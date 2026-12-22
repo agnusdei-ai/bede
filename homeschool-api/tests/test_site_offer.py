@@ -33,12 +33,14 @@ def _dollars(cents: int) -> str:
     return f"${cents // 100:,}" if cents % 100 == 0 else f"${cents / 100:,.2f}"
 
 
-# The annual plan's first year (docs/DECISIONS.md entry 69): $1,999, then the
-# regular amount_cents. The retired chooser fixture showed the first-year figure.
-FIRST_YEAR_CENTS = _plan("family_annual").get("first_year_cents", _plan("family_annual")["amount_cents"])
+# The founding price (docs/DECISIONS.md entries 69 and 70): $1,999 a year, the
+# figure the retired chooser fixture showed for the annual plan. The fixture's
+# $199/month and $389 saving belong to the monthly plan entry 69 withdrew, so
+# they are checked as withdrawn rather than as current prices.
+FIRST_YEAR_CENTS = _plan("family_founding_annual")["amount_cents"]
 ANNUAL = _dollars(FIRST_YEAR_CENTS)
-MONTHLY = _dollars(_plan("family_monthly")["amount_cents"])
-SAVING = _dollars(_plan("family_monthly")["amount_cents"] * 12 - FIRST_YEAR_CENTS)
+WITHDRAWN = {"$199", "$389"}
+CURRENT = {_dollars(p["amount_cents"]) for p in PRICING["plans"] if p.get("audience") == "family"}
 
 
 def _section() -> str:
@@ -87,9 +89,16 @@ def test_the_trial_length_is_the_signed_one():
 @pytest.mark.parametrize("figure", ["$1,999", "$199", "$389"])
 def test_legacy_prices_remain_consistent_with_the_storefront(figure):
     """The storefront prints license-server/src/pricing.json, which it
-    imports; the chooser fixture must show the same figures."""
+    imports. The chooser fixture's annual figure is still the founding price;
+    its monthly and saving figures are from the withdrawn monthly plan and
+    must not be current Family prices."""
     assert figure in OFFER, f"{figure} is missing from the chooser"
-    assert figure in {ANNUAL, MONTHLY, SAVING}, f"{figure} is not a price in license-server/src/pricing.json"
+    if figure in WITHDRAWN:
+        assert figure not in CURRENT, f"{figure} is a withdrawn monthly figure but pricing.json carries it"
+        assert not any(p.get("cadence") == "monthly" and p.get("audience") == "family" for p in PRICING["plans"]), \
+            "pricing.json has a Family monthly plan again"
+    else:
+        assert figure in CURRENT, f"{figure} is not a price in license-server/src/pricing.json"
     assert 'from "../pricing"' in STOREFRONT, "the storefront no longer reads its prices from pricing.json"
     assert figure not in LAUNCH, f"{figure} must not be published on the marketing page"
 

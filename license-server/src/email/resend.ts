@@ -7,8 +7,10 @@
  * re-delivers the stored key), never silently swallowed.
  */
 
+import type { Env } from "../types";
 import { TRIAL_DAYS } from "../license/issue";
 import { DOWNLOAD_URL, SUPPORT_EMAIL } from "../onboarding";
+import { emailButton, emailKeyBlock, emailLayout, htmlToText } from "./layout";
 
 const RESEND_URL = "https://api.resend.com/emails";
 
@@ -16,7 +18,7 @@ export interface ResendClient {
   /** Resolves when the provider ACCEPTED the message; rejects otherwise.
    * The provider's own message id is returned when it gave one, so a
    * delivery can later be matched to the provider's dashboard and logs. */
-  send(input: { to: string; subject: string; html: string }): Promise<void | { id?: string }>;
+  send(input: { to: string; subject: string; html: string; text?: string }): Promise<void | { id?: string }>;
 }
 
 /** Escape for interpolation into HTML email bodies — customer emails are
@@ -38,13 +40,22 @@ function activationSteps(licenseKey: string, keyLabel: string): string[] {
   const download = escapeHtml(DOWNLOAD_URL);
   const support = escapeHtml(SUPPORT_EMAIL);
   return [
-    "<p>Download Bede using the link below, install it, and enter this license key when asked.</p>",
-    `<p><a href="${download}">${download}</a></p>`,
-    `<p>${keyLabel}</p>`,
-    `<p style=\"font-family: ui-monospace, monospace; font-size: 13px; word-break: break-all;\">${escapeHtml(licenseKey)}</p>`,
-    "<p>After activation, follow the setup steps to begin your first activity.</p>",
-    `<p>Need help? <a href="mailto:${support}">${support}</a></p>`,
+    "<p>To get started, download Bede, install it, and paste this key when Bede asks for it.</p>",
+    emailButton(download, "Download Bede"),
+    emailKeyBlock(keyLabel, escapeHtml(licenseKey)),
+    "<p>Once the key is in, Bede walks you through setup and your first lesson.</p>",
+    `<p>Questions? Write to us at <a href="mailto:${support}">${support}</a>.</p>`,
   ];
+}
+
+/** Every template's body, put in the shared layout (logo, colors, footer).
+ * `preheader` is the line an inbox shows beside the subject. */
+function branded(lines: string[], preheader: string): string {
+  return emailLayout({
+    body: lines.filter((line) => line.length > 0).join("\n"),
+    preheader: escapeHtml(preheader),
+    supportEmail: escapeHtml(SUPPORT_EMAIL),
+  });
 }
 
 export function licenseDeliveryEmail(input: {
@@ -53,13 +64,16 @@ export function licenseDeliveryEmail(input: {
 }): { subject: string; html: string } {
   return {
     subject: `Your Bede license: ${input.planName}`,
-    html: [
-      "<p>Welcome to Bede!</p>",
-      `<p>Your ${escapeHtml(input.planName)} is active.</p>`,
-      ...activationSteps(input.licenseKey, "Your license key:"),
-      "<p>Keep this email — it is your only copy of the key. If you lose it, write to us and we can re-send it.</p>",
-      "<p>— The Bede team</p>",
-    ].join("\n"),
+    html: branded(
+      [
+        "<p>Thank you for choosing Bede.</p>",
+        `<p>Your ${escapeHtml(input.planName)} is active.</p>`,
+        ...activationSteps(input.licenseKey, "Your license key:"),
+        "<p>Keep this email, since it holds your key. If you lose it, write to us and we will send it again.</p>",
+        "<p>The Bede team</p>",
+      ],
+      `Your ${input.planName} is active. Your key and download link are inside.`,
+    ),
   };
 }
 
@@ -81,17 +95,22 @@ export function trialDeliveryEmail(input: {
   /** Where the plans and their full terms are shown. Passed in rather than
    * hardcoded so the link is this deployment's own. */
   storefrontUrl: string;
+  /** Whether paid checkout is open (storefront.ts's checkoutAvailable). While
+   * it is not, the email says so instead of pointing at plans that cannot be
+   * bought. Omitted means open, the behavior before this field existed. */
+  checkoutOpen?: boolean;
 }): {
   subject: string;
   html: string;
 } {
+  const checkoutOpen = input.checkoutOpen ?? true;
   return {
     // `TRIAL_DAYS`, never a literal: a key is signed with the term in
     // force when it was minted, and a literal here would mislabel any key
     // signed under a different one.
     subject: `Your Bede ${TRIAL_DAYS}-day free trial`,
-    html: [
-      "<p>Welcome to Bede!</p>",
+    html: branded([
+      "<p>Thank you for trying Bede.</p>",
       // No card was taken, and that is stated as the fact it is. What is NOT
       // stated is the old blanket "nothing will auto-charge": register entry
       // 39 §2 forbids retaining it, because the trial now converts to a
@@ -99,8 +118,8 @@ export function trialDeliveryEmail(input: {
       // the charge. Saying "no card was taken" is true and narrow; saying
       // "nothing will ever auto-charge" is a promise about a flow that now
       // exists.
-      `<p>Your <strong>${TRIAL_DAYS}-day free trial</strong> is active through <strong>${escapeHtml(input.expiresDate)}</strong>. No card was required to start it, and none is on file. When the trial ends, lessons stop until a licence is applied.</p>`,
-      ...activationSteps(input.licenseKey, "Your trial license key:"),
+      `<p>Your ${TRIAL_DAYS}-day free trial runs through <strong>${escapeHtml(input.expiresDate)}</strong>. We did not ask for a card, and none is on file. When the trial ends, lessons stop until you add a license.</p>`,
+      ...activationSteps(input.licenseKey, "Your trial license key"),
       // Same rule as the trial-ending notice below: no price, no cadence, no
       // recurrence claim. This one asserted "$2,149/year" on DAY ZERO, before
       // the family had chosen a plan or a billing frequency, in the first
@@ -108,9 +127,11 @@ export function trialDeliveryEmail(input: {
       // plan immediately before billing information is collected — nowhere
       // else, because a partial set read early is the version a family
       // remembers.
-      `<p>Nothing is decided during the trial, and no card is on file. If you would like to continue afterwards, the plans and their full terms are at <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a>.</p>`,
-      "<p>— The Bede team</p>",
-    ].join("\n"),
+      checkoutOpen
+        ? `<p>To stay with Bede once the trial ends, the plans and their full terms are at <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a>.</p>`
+        : "<p>Paid membership is not open yet.</p>",
+      "<p>The Bede team</p>",
+    ], `Your free trial runs through ${input.expiresDate}. Your key and download link are inside.`),
   };
 }
 
@@ -144,11 +165,15 @@ export function trialEndingEmail(input: {
    * deployment, and a stale link in a billing email is a dead end at the
    * one moment a family is deciding whether to stay. */
   storefrontUrl: string;
+  /** As trialDeliveryEmail's: while paid checkout is not open, the notice
+   * says so rather than describing a subscription nobody can start. */
+  checkoutOpen?: boolean;
 }): {
   subject: string;
   html: string;
 } {
   const { storefrontUrl } = input;
+  const checkoutOpen = input.checkoutOpen ?? true;
   const when =
     input.daysLeft <= 0
       ? "today"
@@ -157,13 +182,15 @@ export function trialEndingEmail(input: {
         : `in ${input.daysLeft} days`;
   return {
     subject: `Your Bede trial ends ${when}`,
-    html: [
-      `<p>Your Bede ${input.termDays}-day free trial ends <strong>${escapeHtml(input.expiresDate)}</strong> (${escapeHtml(when)}).</p>`,
-      "<p><strong>What happens then.</strong> Lessons stop. Bede will not tutor without a current license key — a parent can still sign in and apply one, and nothing on your machine is deleted. Your instance runs in your house, so your family's work stays where it is.</p>",
+    html: branded([
+      `<p>Your Bede ${input.termDays}-day free trial ends on <strong>${escapeHtml(input.expiresDate)}</strong> (${escapeHtml(when)}).</p>`,
+      "<p>After that, lessons stop until you add a license. You can still sign in, and nothing on your computer is deleted. Your family's work stays in your home.</p>",
       // Narrow and true: no card is on file. Deliberately NOT the old
       // blanket "nothing will auto-charge", which decision 36 §2 forbids
       // retaining now that the trial converts.
-      "<p><strong>No card is on file.</strong> None was taken when the trial started. Continuing means subscribing — you would be asked for a card and to authorize a recurring charge, and that authorization is yours to give.</p>",
+      checkoutOpen
+        ? "<p>No card is on file. If you subscribe, you will enter a card and agree to the recurring charge yourself.</p>"
+        : "<p>No card is on file.</p>",
       // DELIBERATELY NAMES NO PRICE, CADENCE OR RECURRENCE. This line used
       // to read "$2,149 USD per year ... recurring yearly until cancelled",
       // which was three separate problems in one sentence. It stated
@@ -178,10 +205,12 @@ export function trialEndingEmail(input: {
       // a plan the customer has chosen; an email sent on day 2 is none of
       // those things. So this points at where the plans are shown and makes
       // one promise only — the promise that nothing is decided here.
-      `<p>If you would like to continue, the plans are at <a href="${escapeHtml(storefrontUrl)}">${escapeHtml(storefrontUrl)}</a>. You choose the plan and how often you pay, and the full terms — the amount, the currency, how often it recurs, when the first charge lands and how to cancel — are shown there before you are ever asked for a card.</p>`,
-      "<p>If Bede is not right for your family, you need do nothing at all.</p>",
-      "<p>&mdash; The Bede team</p>",
-    ].join("\n"),
+      checkoutOpen
+        ? `<p>To keep using Bede, choose a plan at <a href="${escapeHtml(storefrontUrl)}">${escapeHtml(storefrontUrl)}</a>. You pick the plan and how often you pay, and you see the price, the first charge date and how to cancel before you enter a card.</p>`
+        : `<p>Paid membership is not open yet. If you want to keep using Bede, write to us at <a href="mailto:${escapeHtml(SUPPORT_EMAIL)}">${escapeHtml(SUPPORT_EMAIL)}</a>.</p>`,
+      "<p>If Bede is not right for your family, you don't need to do anything.</p>",
+      "<p>The Bede team</p>",
+    ], `Your Bede trial ends ${input.expiresDate} (${when}).`),
   };
 }
 
@@ -237,20 +266,20 @@ export function cancellationConfirmedEmail(input: {
     const until = input.trialAccessUntilIso;
     return {
       subject: "Your Bede trial will not convert to a paid subscription",
-      html: [
+      html: branded([
         "<p>Your Bede trial will not convert to a paid subscription.</p>",
         `<p>You can continue using your trial until <strong>${escapeHtml(formatInstantUtc(until))}</strong> (${escapeHtml(until)}).</p>`,
         "<p>Cancelling does not restart or extend the trial.</p>",
         `<p><strong>Cancellation confirmed:</strong> ${escapeHtml(input.confirmedAtIso)}</p>`,
         `<p><strong>Reference:</strong> ${escapeHtml(input.reference)}</p>`,
         `<p>Your account: <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a></p>`,
-        "<p>&mdash; The Bede team</p>",
-      ].join("\n"),
+        "<p>The Bede team</p>",
+      ], "Your trial will not convert to a paid subscription."),
     };
   }
   return {
     subject: "Your Bede renewal is cancelled",
-    html: [
+    html: branded([
       "<p>Your subscription will not renew.</p>",
       `<p><strong>Cancellation confirmed:</strong> ${escapeHtml(input.confirmedAtIso)}</p>`,
       input.paidAccessEndsAtIso === null
@@ -263,16 +292,113 @@ export function cancellationConfirmedEmail(input: {
       // The disclaimer, not a promise. Present so nobody assumes the inverse.
       "<p>Cancelling renewal does not automatically refund your current payment.</p>",
       `<p>Your account: <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a></p>`,
-      "<p>&mdash; The Bede team</p>",
-    ]
-      .filter((line) => line.length > 0)
-      .join("\n"),
+      "<p>The Bede team</p>",
+    ], "Your subscription will not renew."),
   };
 }
 
-export function createResendClient(apiKey: string, fromAddress: string): ResendClient {
+/** The mail settings every send reads. `env` satisfies it, and every caller
+ * passes `env`, so the allowlist cannot be forgotten at a call site. */
+export type MailConfig = Pick<Env, "RESEND_API_KEY" | "RESEND_FROM_ADDRESS" | "EMAIL_RECIPIENT_ALLOWLIST"> &
+  Partial<Pick<Env, "BEDE_ENVIRONMENT">>;
+
+/** Thrown when a send is refused because the recipient is not on
+ * EMAIL_RECIPIENT_ALLOWLIST. The message carries no address. */
+/** Resend's error names are short snake_case tokens (validation_error,
+ * rate_limit_exceeded, ...). Anything else is reported as no code at all, so
+ * free text from the provider can never reach a log or a stored row. */
+export function providerErrorCode(name: unknown): string | null {
+  return typeof name === "string" && /^[a-z][a-z0-9_]{0,47}$/.test(name) ? name : null;
+}
+
+/** A send the provider refused. Its message is built from the HTTP status and
+ * a closed, short provider code only: never the response body, which can
+ * carry the recipient's address. */
+export class ResendDeliveryError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string | null,
+  ) {
+    super(`Resend delivery failed (${status}${code ? ` ${code}` : ""})`);
+    this.name = "ResendDeliveryError";
+  }
+}
+
+/** What may be logged or stored about a failed send: a short token, never
+ * the error object or a provider message. */
+export function sendFailureReason(err: unknown): string {
+  if (err instanceof ResendDeliveryError) return `resend_${err.status}${err.code ? `_${err.code}` : ""}`;
+  if (err instanceof RecipientNotAllowedError) return err.code;
+  return err instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(err.name) ? err.name : "error";
+}
+
+export class RecipientNotAllowedError extends Error {
+  constructor(
+    /** Why: not on the allowlist, or a reserved domain that can receive
+     * nothing (RFC 2606/6761), such as a committed placeholder. */
+    readonly code: "recipient_not_allowlisted" | "recipient_reserved_domain" = "recipient_not_allowlisted",
+  ) {
+    super(
+      code === "recipient_reserved_domain"
+        ? "recipient is on a reserved domain that can receive nothing; nothing was sent"
+        : "recipient is not on EMAIL_RECIPIENT_ALLOWLIST; nothing was sent",
+    );
+    this.name = "RecipientNotAllowedError";
+  }
+}
+
+/** Domains reserved by RFC 2606 and RFC 6761: mail to them goes nowhere.
+ * A committed placeholder such as owner@example.invalid must never be POSTed
+ * to the mail provider, even when it is on the allowlist. */
+const RESERVED_TLDS = [".invalid", ".example", ".test", ".localhost"];
+const RESERVED_DOMAINS = ["example.com", "example.net", "example.org"];
+
+export function isReservedRecipient(address: string): boolean {
+  const at = address.trim().toLowerCase().lastIndexOf("@");
+  if (at < 0) return false;
+  const domain = address.trim().toLowerCase().slice(at + 1).replace(/\.$/, "");
+  if (RESERVED_TLDS.some((tld) => domain.endsWith(tld) || domain === tld.slice(1))) return true;
+  return RESERVED_DOMAINS.some((d) => domain === d || domain.endsWith(`.${d}`));
+}
+
+/** The allowlist as exact, lowercased addresses. `null` means no
+ * restriction (empty or unset). A value that is set but holds no usable
+ * address answers an empty list, which refuses everything: a staging Worker
+ * with a broken allowlist must write to nobody, never to everybody. */
+export function parseAllowlist(raw: string | undefined): string[] | null {
+  const text = (raw ?? "").trim();
+  if (text.length === 0) return null;
+  return text
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .filter((part) => /^[^\s@]+@[^\s@]+$/.test(part));
+}
+
+/** Whether this deployment may write to `to`. On staging an unset or empty
+ * allowlist refuses everything rather than allowing everything: there the
+ * allowlist is all that keeps a public test page and its crons from emailing
+ * strangers from the production sending domain. */
+export function recipientAllowed(
+  mail: Pick<Env, "EMAIL_RECIPIENT_ALLOWLIST"> & Partial<Pick<Env, "BEDE_ENVIRONMENT">>,
+  to: string,
+): boolean {
+  const allowed = parseAllowlist(mail.EMAIL_RECIPIENT_ALLOWLIST);
+  if (allowed === null) return mail.BEDE_ENVIRONMENT !== "staging";
+  return allowed.includes(to.trim().toLowerCase());
+}
+
+/**
+ * The one place an email leaves this Worker. The recipient allowlist is
+ * checked here, before the request is built, so a refused send never reaches
+ * the mail provider whichever route, cron or alert asked for it.
+ */
+export function createResendClient(mail: MailConfig): ResendClient {
+  const apiKey = mail.RESEND_API_KEY;
+  const fromAddress = mail.RESEND_FROM_ADDRESS;
   return {
-    async send({ to, subject, html }: { to: string; subject: string; html: string }): Promise<{ id?: string }> {
+    async send({ to, subject, html, text }: { to: string; subject: string; html: string; text?: string }): Promise<{ id?: string }> {
+      if (isReservedRecipient(to)) throw new RecipientNotAllowedError("recipient_reserved_domain");
+      if (!recipientAllowed(mail, to)) throw new RecipientNotAllowedError();
       const response = await fetch(RESEND_URL, {
         method: "POST",
         headers: {
@@ -280,15 +406,24 @@ export function createResendClient(apiKey: string, fromAddress: string): ResendC
           "Content-Type": "application/json",
         },
         // Replies go to SUPPORT_EMAIL (bede@agnusdei.ai), the address every
-        // email gives for questions (owner direction 2026-12-16).
-        body: JSON.stringify({ from: fromAddress, reply_to: SUPPORT_EMAIL, to, subject, html }),
+        // email gives for questions (owner direction 2026-12-16). Every email
+        // also carries a plain-text copy of the same words, for a client that
+        // shows text only (owner report 2026-12-16).
+        body: JSON.stringify({
+          from: fromAddress,
+          reply_to: SUPPORT_EMAIL,
+          to,
+          subject,
+          html,
+          text: text ?? htmlToText(html),
+        }),
       });
       if (!response.ok) {
-        // Never swallow: read the body for the operator's log, then throw.
-        const detail = await response.text().catch(() => "");
-        throw new Error(
-          `Resend delivery failed (${response.status}): ${detail.slice(0, 500)}`,
-        );
+        // Never swallow, and never keep the body: the provider can echo the
+        // request (the recipient's address among it) into its error message.
+        // Only the status and Resend's own short error name are kept.
+        const body = (await response.json().catch(() => null)) as { name?: unknown } | null;
+        throw new ResendDeliveryError(response.status, providerErrorCode(body?.name));
       }
       const accepted = (await response.json().catch(() => null)) as { id?: unknown } | null;
       return typeof accepted?.id === "string" ? { id: accepted.id } : {};

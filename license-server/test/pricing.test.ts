@@ -1,0 +1,177 @@
+/**
+ * Every price lives in src/pricing.json. These tests hold that file to the
+ * pricing decisions (docs/DECISIONS.md entry 67, docs/SELLING_BEDE.md) and
+ * to the pricing reference, and hold the code that shows or sells a price to
+ * that file: none of it may carry a dollar figure of its own.
+ */
+
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  DEPOSIT_PURCHASE_OPEN,
+  PLANS,
+  checkPriceList,
+  dollars,
+  foundingPlan,
+  licensablePlans,
+  openCheckoutPlans,
+  planById,
+  standardPlan,
+  unenforcedRestrictions,
+} from "../src/pricing";
+import { entitlementForPlanId } from "../src/license/entitlements";
+
+const ROOT = join(import.meta.dirname, "..", "..");
+const SRC = join(import.meta.dirname, "..", "src");
+const REFERENCE = readFileSync(join(ROOT, "docs", "marketing", "membership-pricing.html"), "utf8");
+const SELLING = readFileSync(join(ROOT, "docs", "SELLING_BEDE.md"), "utf8");
+
+describe("src/pricing.json", () => {
+  it("Family is $1,999 a year for founding households and $2,599 a year for everyone else, before tax, with no monthly plan (entries 69, 70)", () => {
+    expect(foundingPlan()).toMatchObject({
+      id: "family_founding_annual",
+      amount_cents: 199_900,
+      cadence: "annual",
+      currency: "usd",
+      children: 6,
+      lookup_key: "bede_family_founding_annual",
+      founding: true,
+    });
+    expect(standardPlan()).toMatchObject({
+      id: "family_annual",
+      amount_cents: 259_900,
+      cadence: "annual",
+      currency: "usd",
+      children: 6,
+      lookup_key: "bede_family_annual",
+      founding: false,
+    });
+    const family = PLANS.filter((p) => p.audience === "family");
+    expect(family.map((p) => p.id)).toEqual(["family_founding_annual", "family_annual"]);
+    expect(family.every((p) => p.cadence === "annual")).toBe(true);
+    expect(planById("family_monthly")).toBeNull();
+    // The founding price is a price of its own, never a coupon.
+    const raw = readFileSync(join(SRC, "pricing.json"), "utf8");
+    expect(raw).not.toMatch(/first_year_cents|introductory_coupon_id|bede_family_first_year|bede_family_monthly/);
+  });
+
+  it("the deposit sits on the founding plan, is $999, and the balance is the founding price less the deposit ($1,000)", () => {
+    const deposit = foundingPlan().deposit!;
+    expect(deposit).toMatchObject({ amount_cents: 99_900, balance_cents: 100_000, currency: "usd", lookup_key: "bede_family_deposit" });
+    expect(deposit.amount_cents + deposit.balance_cents).toBe(foundingPlan().amount_cents);
+    expect(deposit.balance_due).toBe("seven days before the confirmed onboarding date");
+    expect(standardPlan().deposit).toBeUndefined();
+    expect(DEPOSIT_PURCHASE_OPEN).toBe(false);
+  });
+
+  it("records the approved first-100 limit and the deposit deadline as approved and not yet enforced", () => {
+    expect(foundingPlan().offer_restrictions).toMatchObject({
+      first_qualifying_families: 100,
+      deposit_before: "2027-01-15",
+      onboarding_begins: "2027-01-22",
+      approved: true,
+      enforced: false,
+      eligibility_rules_decided: false,
+    });
+    expect(foundingPlan().offer_restrictions!.open.join(" ")).toMatch(/which plan a storefront checkout sells/);
+  });
+
+  it("refuses both Family plans while the founding restrictions are unenforced: which one a household pays depends on the first 100", () => {
+    const codes = ["first_qualifying_families", "deposit_before", "founding_eligibility"];
+    expect(unenforcedRestrictions(foundingPlan())).toEqual(codes);
+    expect(unenforcedRestrictions(standardPlan())).toEqual(codes);
+  });
+
+  it("refuses at load a price list whose deposit and balance do not add up to the founding price", () => {
+    const founding = foundingPlan();
+    const standard = standardPlan();
+    expect(() => checkPriceList([founding, standard])).not.toThrow();
+    expect(() => checkPriceList([{ ...founding, deposit: { ...founding.deposit!, balance_cents: 100_100 } }, standard])).toThrow(/deposit plus balance/);
+    expect(() => checkPriceList([{ ...founding, deposit: { ...founding.deposit!, amount_cents: 99_800 } }, standard])).toThrow(/deposit plus balance/);
+    expect(() => checkPriceList([{ ...founding, amount_cents: 259_900 }, standard])).toThrow(/deposit plus balance/);
+    expect(() => checkPriceList([{ ...founding, deposit: { ...founding.deposit!, amount_cents: 99_900.5 } }, standard])).toThrow(/whole positive cents/);
+    expect(() => checkPriceList([founding, { ...standard, deposit: founding.deposit }])).toThrow(/not the founding plan/);
+    expect(() => checkPriceList([founding, { ...standard, cadence: "monthly" }])).toThrow(/every Family plan is yearly/);
+    expect(() => checkPriceList([founding, { ...standard, founding: true }])).toThrow(/exactly one Family plan is the founding price/);
+    expect(() => checkPriceList([founding])).toThrow(/exactly one Family plan is the standard price/);
+  });
+
+  it("agrees with the pricing reference's figures, and the reference has no monthly Family price (entries 69, 70)", () => {
+    const text = REFERENCE.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    expect(text).toContain(`Founding families: ${dollars(foundingPlan().amount_cents)} a year, kept while you renew.`);
+    expect(text).toContain(`After the first 100: ${dollars(standardPlan().amount_cents)} a year.`);
+    expect(text).not.toMatch(/first year|\$199\/month|per child, per month|save \$/i);
+  });
+
+  it("School is $3,500 per location per month and $25 per learner per month, by inquiry only", () => {
+    const school = PLANS.filter((p) => p.audience === "school");
+    expect(school.map((p) => [p.id, p.amount_cents, p.unit, p.cadence, p.checkout, p.lookup_key])).toEqual([
+      ["school_location", 350_000, "location", "monthly", false, null],
+      ["school_learner", 2_500, "learner", "monthly", false, null],
+    ]);
+    expect(SELLING).toContain("$3,500 per physical school location\nper month");
+    expect(SELLING).toContain("$25/learner/month");
+  });
+
+  it("only the two yearly Family plans can ever be sold by checkout", () => {
+    expect(PLANS.filter((p) => p.checkout).map((p) => p.id)).toEqual(["family_founding_annual", "family_annual"]);
+  });
+
+  it("plan ids and lookup keys are unique, and every amount is whole cents", () => {
+    expect(new Set(PLANS.map((p) => p.id)).size).toBe(PLANS.length);
+    const keys = PLANS.map((p) => p.lookup_key).filter((k) => k !== null);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const plan of PLANS) expect(Number.isInteger(plan.amount_cents) && plan.amount_cents > 0, plan.id).toBe(true);
+  });
+});
+
+describe("what a plan issues", () => {
+  it("each family plan issues a core licence for its children; a school plan issues none", () => {
+    expect(licensablePlans().map((p) => p.id)).toEqual(["family_founding_annual", "family_annual"]);
+    expect(entitlementForPlanId("family_annual")).toMatchObject({ tier: "core", seats: 6, maxActivations: 2, cadence: "annual" });
+    expect(entitlementForPlanId("family_founding_annual")).toMatchObject({ tier: "core", seats: 6, maxActivations: 2, cadence: "annual" });
+    expect(entitlementForPlanId("family_monthly")).toBeNull();
+    expect(entitlementForPlanId("school_location")).toBeNull();
+    expect(entitlementForPlanId("nonsense")).toBeNull();
+    expect(planById(undefined)).toBeNull();
+  });
+});
+
+describe("which checkouts a deployment opens", () => {
+  it("only lookup keys of plans that allow checkout, and nothing when unset", () => {
+    expect(openCheckoutPlans({}).map((p) => p.id)).toEqual([]);
+    expect(openCheckoutPlans({ STRIPE_CHECKOUT_LOOKUP_KEYS: "" })).toEqual([]);
+    expect(openCheckoutPlans({ STRIPE_CHECKOUT_LOOKUP_KEYS: " bede_family_annual , bede_family_annual" }).map((p) => p.id)).toEqual(["family_annual"]);
+    expect(openCheckoutPlans({ STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_founding_annual" }).map((p) => p.id)).toEqual(["family_founding_annual"]);
+    expect(openCheckoutPlans({ STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_monthly,price_123" })).toEqual([]);
+  });
+
+  it("production and staging ship with no checkout open", () => {
+    const wrangler = readFileSync(join(import.meta.dirname, "..", "wrangler.jsonc"), "utf8");
+    const values = [...wrangler.matchAll(/"STRIPE_CHECKOUT_LOOKUP_KEYS":\s*"([^"]*)"/g)].map((m) => m[1]);
+    expect(values).toEqual(["", ""]);
+    // And no tax code, recorded obligation or deposit switch ships set.
+    for (const name of ["STRIPE_PRODUCT_TAX_CODE", "TAX_COLLECTION_REQUIRED_STATES", "TAX_NO_OBLIGATION_STATES", "FAMILY_DEPOSIT_CHECKOUT"]) {
+      const set = [...wrangler.matchAll(new RegExp(`"${name}":\\s*"([^"]*)"`, "g"))].map((m) => m[1]);
+      expect(set, name).toEqual(["", ""]);
+    }
+  });
+});
+
+describe("no code carries a price of its own", () => {
+  function files(dir: string): string[] {
+    return readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name);
+      return statSync(path).isDirectory() ? files(path) : path.endsWith(".ts") ? [path] : [];
+    });
+  }
+
+  it("no source file states a dollar figure or a cents amount outside src/pricing.json", () => {
+    for (const path of files(SRC)) {
+      const code = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+      expect(code, path).not.toMatch(/\$\d[\d,]*/);
+      expect(code, path).not.toMatch(/\b(19_?900|199_?900|214_?900|259_?900|99_?900|350_?000)\b/);
+    }
+  });
+});

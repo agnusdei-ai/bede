@@ -37,6 +37,15 @@ The final consumer-ready graphical wizard and verified release distribution
 remain release gates; this first package removes the full source download.
 
 
+## Returning a leased Mac
+
+After Bede is removed with the installer's Remove button, double-click
+**Erase This Mac for Lease Return.command**. It checks that Bede is gone,
+saves an erasure record to a USB drive or network folder, then opens
+Apple's Erase All Content and Settings (or tells IT to send EraseDevice
+from device management). See `LEASED_MAC_ERASURE.md`.
+
+
 ## CPU architecture selection
 
 The release produces two distinct Linux-container payloads:

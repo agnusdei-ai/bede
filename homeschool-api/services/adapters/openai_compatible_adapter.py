@@ -45,6 +45,7 @@ import logging
 from contextvars import ContextVar
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from services import local_model_slots
 from .base import (
     AdapterMessage,
     AdapterUsage,
@@ -366,6 +367,32 @@ _THINKING_LEVEL, _THINKING_MAX_TOKENS = "medium", 2000
 _REASONING_HEADROOM = 1000
 
 
+def _setting(name: str, default: Any) -> Any:
+    from core.config import settings
+    return getattr(settings, name, default)
+
+
+# Lesson replies (requests with tools) a local server generates at once; see
+# settings.local_lesson_concurrency. One semaphore per limit, made on first use.
+_LESSON_GATES: Dict[int, asyncio.Semaphore] = {}
+
+
+def _lesson_gate(request: Dict[str, Any]) -> Optional[asyncio.Semaphore]:
+    limit = int(_setting("local_lesson_concurrency", 0) or 0)
+    if limit <= 0 or not request.get("tools"):
+        return None
+    gate = _LESSON_GATES.get(limit)
+    if gate is None:
+        gate = _LESSON_GATES[limit] = asyncio.Semaphore(limit)
+    return gate
+
+
+def _slot_priority(request: Dict[str, Any]) -> int:
+    """Safety checks, then lesson replies, then background work
+    (services/local_model_slots.py)."""
+    return local_model_slots.priority_for(request)
+
+
 def _build_request(model: str, kwargs: Dict[str, Any]) -> Dict[str, Any]:
     req: Dict[str, Any] = {
         "model": model,
@@ -387,10 +414,13 @@ def _build_request(model: str, kwargs: Dict[str, Any]) -> Dict[str, Any]:
                 req["max_tokens"] = max(req.get("max_tokens", 0), _THINKING_MAX_TOKENS)
             else:
                 req["reasoning_effort"] = "low"
+            forced = _setting("local_lesson_reasoning", "")
+            if forced:
+                req["reasoning_effort"] = forced
     elif PIN_MEDIUM.get() and "gpt-oss" in model:
         req["reasoning_effort"] = _THINKING_LEVEL
     elif BRIEF_VERDICT.get() and "gpt-oss" in model:
-        req["reasoning_effort"] = "low"
+        req["reasoning_effort"] = _setting("local_verdict_reasoning", "low") or "low"
     if not tools and "gpt-oss" in model and "max_tokens" in req:
         req["max_tokens"] += _REASONING_HEADROOM
     tc = _translate_tool_choice(kwargs.get("tool_choice"))
@@ -469,8 +499,36 @@ class _StreamContext:
         self._request = request
         self._raw = None
         self._final: Optional[AdapterMessage] = None
+        self._gate: Optional[asyncio.Semaphore] = None
+        self._turn: Any = None
 
     async def __aenter__(self) -> "_StreamContext":
+        gate = _lesson_gate(self._request)
+        if gate is not None:
+            await gate.acquire()
+            self._gate = gate
+        try:
+            if getattr(self._client, "_model_slots", False):
+                turn = local_model_slots.turn(_slot_priority(self._request))
+                await turn.__aenter__()
+                self._turn = turn
+            return await self._enter()
+        except BaseException:
+            await self._end_turn()
+            self._release()
+            raise
+
+    async def _end_turn(self) -> None:
+        turn, self._turn = self._turn, None
+        if turn is not None:
+            await turn.__aexit__(None, None, None)
+
+    def _release(self) -> None:
+        if self._gate is not None:
+            self._gate.release()
+            self._gate = None
+
+    async def _enter(self) -> "_StreamContext":
         await self._client._with_pictures(self._request)
         if self._client._fallbacks:
             await self._open_with_fallback()
@@ -572,13 +630,19 @@ class _StreamContext:
 
     async def __aexit__(self, *exc: Any) -> None:
         close = getattr(self._raw, "close", None)
-        if close is not None:
+        try:
+            if close is not None:
+                try:
+                    await close()
+                except Exception as exc:
+                    # Closing a finished stream must never fail the turn, but a
+                    # close that keeps failing is a leak worth being able to see.
+                    log.debug("Closing the model stream failed: %s", type(exc).__name__)
+        finally:
             try:
-                await close()
-            except Exception as exc:
-                # Closing a finished stream must never fail the turn, but a
-                # close that keeps failing is a leak worth being able to see.
-                log.debug("Closing the model stream failed: %s", type(exc).__name__)
+                await self._end_turn()
+            finally:
+                self._release()
 
     async def __aiter__(self):
         text_parts: List[str] = []
@@ -626,6 +690,14 @@ class _StreamContext:
                         slot["name"] = fn.name
                     if getattr(fn, "arguments", None):
                         slot["args"] += fn.arguments
+
+        # The model has finished: give its turn back now, not when the caller
+        # closes the stream. The caller handles the replayed tool calls below
+        # (saves, assessments, pictures) while still inside its `async with`,
+        # and holding the turn through that left the model idle while other
+        # children waited (measured on the Mac mini, 2026-12-19: busy 74% of
+        # the time with four children queued).
+        await self._end_turn()
 
         # Replay accumulated tool calls as clean Anthropic event triples.
         content_blocks: List[Any] = []
@@ -711,13 +783,22 @@ class _Messages:
 
     async def create(self, **kwargs: Any) -> AdapterMessage:
         request = _build_request(self._client._model, kwargs)
+        if getattr(self._client, "_model_slots", False):
+            async with local_model_slots.turn(_slot_priority(request)):
+                resp = await self._send(request)
+        else:
+            resp = await self._send(request)
+        return self._message(resp, request)
+
+    async def _send(self, request: Dict[str, Any]) -> Any:
         request["model"] = await self._client._resolved_model()
         if await self._client._with_pictures(request):
-            resp = await self._client._openai.chat.completions.create(**request)
-        elif self._client._fallbacks:
-            resp = await self._create_with_fallback(request)
-        else:
-            resp = await self._client._openai.chat.completions.create(**request)
+            return await self._client._openai.chat.completions.create(**request)
+        if self._client._fallbacks:
+            return await self._create_with_fallback(request)
+        return await self._client._openai.chat.completions.create(**request)
+
+    def _message(self, resp: Any, request: Dict[str, Any]) -> AdapterMessage:
         choice = resp.choices[0]
         msg = choice.message
 
@@ -763,7 +844,11 @@ class OpenAICompatibleClient:
         self, *, base_url: str = "", api_key: str = "", model: str = "",
         strict_local_transport: bool = False, discover_model: bool = False,
         fallback_models: Sequence[str] = (), picture_model: str = "",
+        model_slots: bool = False,
     ) -> None:
+        # The household's own model server: every call waits its turn in
+        # services/local_model_slots.py, safety checks first.
+        self._model_slots = model_slots
         # Enforce at the adapter construction boundary too, not just the
         # router. A direct caller must not bypass school-pilot egress policy
         # by omitting strict_local_transport or selecting an experiment URL.
@@ -929,3 +1014,46 @@ class OpenAICompatibleClient:
             return True
         except Exception:
             return False
+
+    async def model_readiness(self, timeout_seconds: float = 5.0) -> str:
+        """Whether a lesson could reach a model right now: ``"ready"``, or one
+        reason code from ``services/model_readiness.REASONS``.
+
+        Answering /models is not enough: a running server that no longer
+        serves the configured model fails every lesson all the same. So this
+        reads the served list and checks the model Bede will send (or one of
+        LOCAL_LLM_FALLBACK_MODELS) is in it. It only reads that list: it never
+        runs, creates, pulls or deletes a model, and never touches
+        ollama_context's derived copies beyond recognising them by name.
+        The reason codes carry no host, model name or exception text, since
+        GET /health shows them to anyone who can reach Bede."""
+        import openai as _openai_sdk
+        from services.adapters.ollama_context import without_derived
+
+        try:
+            listing = await asyncio.wait_for(self._openai.models.list(), timeout=timeout_seconds)
+        except asyncio.TimeoutError:
+            return "model_server_timeout"
+        except _openai_sdk.APIStatusError:
+            return "model_server_error"
+        except Exception:
+            return "model_server_unreachable"
+        names = {m.id for m in getattr(listing, "data", None) or () if getattr(m, "id", None)}
+        served = names | without_derived(names)
+
+        def is_served(model: str) -> bool:
+            return model in served or f"{model}:latest" in served
+
+        wanted = [m for m in (self._model, *self._fallbacks) if m]
+        if not wanted and self._discover_model:
+            known = _DISCOVERED_MODELS.get(self._base_url)
+            if known:
+                wanted = [known]
+            else:
+                bases = without_derived(names)
+                if len(bases) == 1:
+                    return "ready"
+                return "model_missing" if not bases else "model_not_chosen"
+        if not wanted:
+            return "model_not_chosen"
+        return "ready" if any(is_served(m) for m in wanted) else "model_missing"

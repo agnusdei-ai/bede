@@ -37,7 +37,7 @@ from models.schemas import (
     TermSchedule,
     TutorRequest,
 )
-from services import lesson_pace
+from services import lesson_pace, lesson_seats
 from services.ai_service import (
     _redact_credentials,
     _sanitize_parent_field,
@@ -55,7 +55,12 @@ from services.adversarial_detection import build_signals
 from services.document_extraction import extract_narration_text, UnsupportedNarrationFileError
 from services.email_service import build_summary_email_html, email_configured, send_email
 from services.adapters import router as adapter_router
-from services.moderation import classify_child_message, is_unchecked, unavailable as moderation_unavailable
+from services.moderation import (
+    AUDIT_CATEGORIES,
+    classify_child_message,
+    is_unchecked,
+    unavailable as moderation_unavailable,
+)
 from services.policy_engine import decide as decide_policy
 from services.pause_request import PAUSE_EVENT, is_pause_request, pause_acknowledgment
 from services.voice_synthesis import (
@@ -248,8 +253,8 @@ async def chat(
     if auth.get("role") == "child":
         await require_learner_access(auth, req.session_config.student_name, db)
     # AIUC-1 A008 — redact credential-shaped text (API keys, tokens,
-    # connection strings) before it reaches the safeguarding-audit excerpt
-    # below, model context, or anywhere else this turn's message is used.
+    # connection strings) before it reaches the alert, model context, or
+    # anywhere else this turn's message is used.
     req.child_message = _redact_credentials(req.child_message) or req.child_message
 
     role = auth.get("role")
@@ -372,14 +377,16 @@ async def chat(
         **audit_from_request(request),
     )
 
-    async def _trigger_safeguarding(trigger_excerpt: str, detail_prefix: str = "trigger",
+    async def _trigger_safeguarding(trigger_excerpt: str, source: str = "pattern",
                                     picture: str | None = None, dedupe_source: str | None = None) -> None:
         await log_event(
             AuditEvent.SAFEGUARDING,
             role=auth.get("role"),
             student_name=req.session_config.student_name,
             success=True,
-            detail=f"{detail_prefix}:{trigger_excerpt}",
+            detail=f"trigger={source}" + (
+                f" category={picture}" if picture in content_screen.CRISIS_LABELS.values() else ""
+            ),
             **audit_from_request(request),
         )
         # Fire-and-forget: the child's safety response must not wait on a
@@ -481,7 +488,7 @@ async def chat(
                 student_name=req.session_config.student_name,
                 success=True,
                 detail=(
-                    f"categories={','.join(moderation['categories'])} "
+                    f"categories={','.join(c for c in moderation['categories'] if c in AUDIT_CATEGORIES)} "
                     f"confidence={moderation['confidence']} blocked={moderation['should_block']}"
                 ),
                 **audit_from_request(request),
@@ -490,7 +497,7 @@ async def chat(
             if "self_harm" in moderation["categories"]:
                 # Same crisis path as the regex above — a broader net for
                 # the same kind of signal, not a different kind of response.
-                await _trigger_safeguarding(req.child_message[:80], detail_prefix="trigger(moderation)")
+                await _trigger_safeguarding(req.child_message[:80], source="moderation")
                 yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
             else:
                 yield json.dumps({'type': 'text', 'content': moderation_redirect_response(auth.get("locale", "en"))})
@@ -521,6 +528,19 @@ async def chat(
             )
         if policy.should_redirect:
             yield json.dumps({'type': 'text', 'content': moderation_redirect_response(auth.get("locale", "en"))})
+            yield json.dumps({'type': 'done'})
+            return
+
+        # Seats (services/lesson_seats.py) come after the whole safety
+        # pipeline above, the crisis regex, the moderation classifier and
+        # the policy engine, so a child is never asked to wait before their
+        # message has been checked for distress, and before the model is
+        # asked anything. Only a child takes a seat: a parent, an educator
+        # or a demo visitor never does and is never refused here.
+        seat = lesson_seats.seat_key(auth, req.session_config.student_name)
+        if seat is not None and not lesson_seats.take(seat):
+            log.info("Lesson seats full (%d at once); a child was asked to wait", lesson_seats.limit())
+            yield json.dumps({'type': 'text', 'content': lesson_seats.wait_message(auth.get("locale", "en"))})
             yield json.dumps({'type': 'done'})
             return
 
@@ -560,7 +580,7 @@ async def chat(
             refusal, crisis = await _screen_lesson_picture(
                 picture, auth, req.session_config.student_name, request)
             if crisis:
-                await _trigger_safeguarding(f"[picture: {crisis}]", detail_prefix="trigger(picture)",
+                await _trigger_safeguarding(f"[picture: {crisis}]", source="picture",
                                             picture=crisis, dedupe_source=req.drawing_image)
             if refusal is not None:
                 yield json.dumps({'type': 'text', 'content': refusal})

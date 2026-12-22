@@ -244,9 +244,13 @@ describe("sending", () => {
     // the recurring charge authorized. What stays is the narrow true fact.
     expect(call.html).not.toMatch(/auto-charge/i);
     expect(call.html).toMatch(/No card is on file/i);
-    expect(call.html).toMatch(/authorize a recurring charge/i);
+    // This env has no Stripe key, so checkout is closed: the notice says so
+    // rather than describing a subscription nobody can start (the open-checkout
+    // wording is covered in test/email/checkout-closed.test.ts).
+    expect(call.html).toMatch(/Paid membership is not open yet/i);
+    expect(call.html).not.toMatch(/authorize a recurring charge/i);
     // Never implies the family's work is destroyed — it is on their machine.
-    expect(call.html).toMatch(/nothing on your machine is deleted/i);
+    expect(call.html).toMatch(/nothing on your computer is deleted/i);
   });
 
   it("describes a key by ITS OWN term, not the current one", async () => {

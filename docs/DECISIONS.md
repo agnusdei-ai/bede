@@ -3443,6 +3443,16 @@ merge to `main` impossible (entry 41), so a test could only check that this
 text exists, not that the freeze held. The exception line in each pull request
 is what a reviewer checks.
 
+**Contextual safeguarding (#1035).** Implementation, branch pushes, and
+existing automatic non-production previews are authorized for this scoped
+change. Merge and production deployment are authorized after the recorded
+acceptance requirements pass. Sample tests must not send real alerts or
+modify production learner data. The privacy-only change does not implement
+the requested contextual decisions. Recipient safety and institutional
+reporting require reviewed policy; configuration alone does not establish
+recipient eligibility. This note does not lift Pilot HOLD or change any
+existing safeguarding rule. See `SECURITY.md` for the route inventory and
+overlapping unmerged work.
 **Amendment (2026-12-11, owner): music enrichment.** The owner granted, in
 writing in the working session, a named exception for music enrichment: the
 composer rotation and catalogue, links to public-domain recordings, and a Music

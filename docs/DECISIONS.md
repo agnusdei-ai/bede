@@ -1961,10 +1961,11 @@ coaching or guide time, sends **one reminder** inside the final week, and when
 day 30 passes with no payment the product **ceases to tutor entirely**. Nothing
 auto-charges, because there is nothing on file to charge.
 
-**Amended by entry 70 (2026-12-22):** the trial now takes a card at sign-up,
-sends two reminders, and converts to a paid membership unless the family
-cancels; a 30-day money-back guarantee follows the first charge. The rest of
-this entry is the record of the earlier decision.
+**Amended by entry 70 (2026-12-22, open):** the owner ruled that the trial
+will take a card at sign-up, send two reminders, and convert to a paid
+membership unless the family cancels, with a 30-day money-back guarantee after
+the first charge. None of it is built; until it is, this entry describes the
+product as it runs.
 
 **Most of this needed no code, which is why it was checked before any was
 written.** A trial licence carries a signed, baked-in 30-day `expires`;
@@ -4428,33 +4429,63 @@ entry 67's flat $1,999/year:
 
 ## 70. `[COMMERCIAL]` The trial takes a card and converts, with two reminders and a 30-day money-back guarantee
 
-**Status:** closed
+**Status:** open · needs: the owner to settle the items under "Still open"
+below; recording this entry does not authorize building or turning on any of
+it.
 
-**Decided (2026-12-22, owner).** This amends entry 36 and adds to entry 69.
+**Ruled (2026-12-22, owner).** This amends entry 36 and adds to entry 69.
 
 - **A card at sign-up, nothing charged for 30 days.** A family starts the
   30-day trial with a card on file. Nothing is charged during the trial.
 - **Two reminders before the trial ends:** one a week before the trial
   expires, and one a business day before. A business day is Monday to Friday
-  in Central time (America/Chicago), skipping US federal holidays.
-- **If the family does not cancel by the end of the trial, the membership
-  starts and the first year is charged** at the family's price from entry 69
-  ($1,999 a year for the first 100 families while they renew, $2,599 a year
-  after them), plus tax.
-- **A 30-day money-back guarantee follows the first charge.** A family that
-  cancels within 30 days of that charge gets the full amount back, including
-  any deposit and the tax.
-- **Settled separately, before checkout opens:**
-  - how the deposit in entry 69 fits a trial that converts, and which comes
-    first;
-  - the wording of the disclosures shown when the card is collected and in
-    each reminder, and how cancellation is offered from each;
-  - how a refund is requested and how quickly it is paid;
-  - whether these disclosures and the automatic charge meet the automatic
-    renewal laws that apply, which is for counsel.
-- **What this changes in the product.** Entry 36's no-card trial and its
-  single reminder are replaced, so the licence server needs a card-collecting
-  trial, a second reminder on the business-day rule, conversion at the end of
-  the trial, and the refund promise recorded as adopted. None of that is built
-  yet, and checkout stays shut until it is.
+  in Central time (America/Chicago), skipping US federal holidays. A reminder
+  is a notice, not a cancellation deadline: the family may cancel at any time
+  until the trial expires.
+- **If the family has not cancelled when the trial expires, the membership
+  starts and the first year is charged** at the family's price from entry 69,
+  plus tax.
+- **Two different outcomes, kept apart.** Cancelling before the trial expires
+  means no membership charge is ever made. A family that is charged may ask
+  for a full refund within 30 days of that first charge: the 30-day
+  money-back guarantee. The refund is the full amount paid, including the tax
+  and any deposit.
 
+**Still open, before any of this is built or offered:**
+
+- **The exact expiry instant.** The trial's expiry timestamp and its time
+  zone, which are also the conversion moment and the cancellation cut-off.
+  Today a trial licence carries a signed expiry date with no time of day.
+- **When a family's founding place is counted** among the first 100: at trial
+  sign-up, at the deposit, or at the first successful annual charge.
+  Whichever it is, entry 69's approved restriction stands: the founding price
+  requires a successful deposit before January 15, 2027, Central time, with
+  onboarding from January 22, 2027.
+- **How the deposit fits a trial that converts:** whether a deposit is taken
+  during or instead of the trial, and how the guarantee refunds it. The
+  guarantee is not offered on a deposit until this is settled.
+- **The wording of the disclosures** at card collection and in each reminder,
+  how cancellation is offered from each, and how a refund is requested and
+  paid.
+- **Compliance with the automatic renewal laws that apply is unresolved.**
+  This entry does not make professional sign-off a required step; the owner
+  decides how it is resolved.
+
+**What this does not do.** It does not authorize building or activating card
+collection at sign-up, automatic conversion, the second reminder, or refunds;
+each is a separate change the owner authorizes, and checkout stays shut until
+then. Today's trial takes no card, sends one reminder and converts nothing.
+
+**Copy and documents that now disagree, tracked for correction rather than
+approved:**
+
+- `site/faq/index.html`'s `#guarantee` answer ("can cancel their learning plan
+  at the end of a full month") contradicts the guarantee. It stays as it is
+  until the trial and guarantee are built, then changes in the same release.
+- The licence server's pricing and its runbook still describe entry 69's
+  earlier form, a $1,999 introductory first year followed by $2,599 a year,
+  through a once-only coupon (`license-server/src/pricing.json`,
+  `docs/LICENSE_SERVER_SETUP.md`, the License Server section of `CLAUDE.md`,
+  `docs/marketing/README.md`). Entry 69 as merged (#1118) replaced that with a
+  founding price of $1,999 a year kept while the family renews. The licence
+  server change that applies it is separate.

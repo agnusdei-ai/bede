@@ -173,7 +173,7 @@ const LOCAL_STYLE = `
   .lic-paths a:hover { color: var(--bede-ink, #1b2b3b); }
   .lic-paths a[aria-current="page"] { border-bottom-color: var(--bede-ink, #1b2b3b); color: var(--bede-ink, #1b2b3b); }
   .lic .eyebrow { font: 600 .8rem/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
-    letter-spacing: 0; text-transform: none; color: var(--bede-forest-deep, #304333); margin: 0; }
+    letter-spacing: 0; text-transform: none; color: var(--bede-ink-soft, #45545e); margin: 0; }
   .lic h1 { font-size: clamp(2rem, 4.4vw, 2.7rem); font-weight: 400; line-height: 1.12;
     letter-spacing: -.015em; margin: .35rem 0 .9rem; }
   .lic h2 { font-size: 1.35rem; font-weight: 400; line-height: 1.3; margin: 0 0 .5rem; }
@@ -202,13 +202,14 @@ const LOCAL_STYLE = `
     background: #fff; color: inherit; }
   .lic input:focus-visible, .lic select:focus-visible { outline: 3px solid #735321; outline-offset: 2px; }
   .lic .cta, .lic button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px;
-    max-width: 100%; margin-top: 1.1rem; padding: .75rem 1.5rem; border: 1px solid var(--bede-ink, #1b2b3b);
-    border-radius: 6px; background: var(--bede-ink, #1b2b3b); color: var(--bede-paper, #fbf8f1);
+    max-width: 100%; margin-top: 1.1rem; padding: .75rem 1.5rem; border: 1px solid var(--bede-accent-gold, #b8860b);
+    border-radius: 6px; background: var(--bede-accent-gold, #b8860b); color: var(--bede-accent-ink, #1c2438);
     font: 600 1rem/1.25 system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center; text-decoration: none; cursor: pointer; }
-  .lic .cta:hover, .lic button:hover { background: var(--bede-forest-deep, #304333); border-color: var(--bede-forest-deep, #304333); }
+  .lic .cta:hover, .lic button:hover { background: var(--bede-accent-ink, #1c2438); border-color: var(--bede-accent-ink, #1c2438); color: var(--bede-gold-light, #dfc98e); }
   .lic .cta:focus-visible, .lic button:focus-visible, .lic a:focus-visible { outline: 3px solid #735321; outline-offset: 3px; }
-  .lic button.secondary { background: transparent; color: var(--bede-ink, #1b2b3b); }
-  .lic button.secondary:hover { background: var(--bede-paper-warm, #f2ecdf); }
+  .lic button.secondary { background: transparent; border-color: var(--bede-ink, #1b2b3b); color: var(--bede-ink, #1b2b3b); }
+  .lic button.secondary:hover { background: var(--bede-paper-warm, #f2ecdf); color: var(--bede-ink, #1b2b3b); }
+  .lic-card.lead .cta, .lic-card.lead button:not(.secondary) { border-color: var(--bede-accent-ink, #1c2438); }
   .lic .cta[disabled], .lic button[disabled] { opacity: .6; cursor: wait; }
   .lic a { color: var(--bede-ink, #1b2b3b); text-underline-offset: .25em; }
   .lic .text-link { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; color: var(--bede-ink, #1b2b3b);

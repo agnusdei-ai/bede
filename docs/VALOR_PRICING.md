@@ -34,7 +34,7 @@ No separate recurring fee for standard teacher tools, progress reporting, educat
 
 ## Appliance / deployment assumptions
 
-Apple Silicon Mac mini hardware is sold separately from software licensing. Proposed baselines: 32 GB unified memory / 1 TB storage for smaller deployments; 64 GB / 4 TB for larger campuses. These configurations are **not** approved concurrency or capacity guarantees. Qualify sustained student/educator concurrency, model throughput, response latency, backup/recovery, update procedure, and security before committing campus capacity.
+Apple Silicon Mac mini hardware is sold separately from software licensing. Proposed baselines: 32 GB unified memory / 1 TB storage for smaller deployments; 64 GB / 4 TB for larger campuses. These configurations are **not** approved concurrency or capacity guarantees. Qualify backup/recovery, the update procedure and security before a pilot. Benchmarking concurrency, throughput and latency on these machines is not required ([DECISIONS.md](DECISIONS.md) entry 71), so no campus capacity is committed.
 
 ## Pilot acceptance / contract guardrails
 

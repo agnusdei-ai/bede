@@ -33,7 +33,7 @@ Instructional request includes campus_id resolved from session, pod_id, learning
 One remote discovery meeting, one supported appliance deployment/configuration, up to two remote group training sessions, initial supported roster import/permissions, standard report templates, one pilot midpoint review and one final review, product documentation and remote issue escalation. Exclude custom SIS/LMS integrations, custom curricula, onsite visits, hardware repair, custom infrastructure, and unlimited coaching pending separate scope.
 
 ## Appliance qualification
-Mac mini 32 GB/1 TB and 64 GB/4 TB are candidate configurations, not throughput guarantees. Measure concurrent learner + educator sessions, p50/p95 latency, token throughput, thermal behavior, storage, restart/recovery, backup and restore on exact tested model/version. Preserve local-only guarantees only where validated by traffic capture and configuration tests.
+Mac mini 32 GB/1 TB and 64 GB/4 TB are candidate configurations, not throughput guarantees. Test restart/recovery, backup and restore on the exact installed version. Benchmarking concurrency, latency, throughput and thermal behavior on these machines is not required ([DECISIONS.md](../DECISIONS.md) entry 71). Preserve local-only guarantees only where validated by traffic capture and configuration tests.
 
 ## Shared contract change process
 Only integration lane owns schema/version changes and authorization action registry. Feature lanes propose edits through contract-change PRs. Breaking changes require explicit migration, dual-read compatibility period, and acceptance tests. Merge feature PRs serially after focused and integration gates; never allow branch-to-branch accidental merges.

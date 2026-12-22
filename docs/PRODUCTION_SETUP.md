@@ -19,9 +19,10 @@ M6 Mac mini with 32 GB / 1 TB for smaller teaching groups and an M5 Pro
 Mac mini with 64 GB / 4 TB for campus-managed deployments.
 
 These hardware specifications alone do NOT establish how many simultaneous
-Bede tutors the device can run. The exact local macOS model runtime,
-safety-moderation behavior, latency, background load, and recovery must
-pass measured, target-device checks before a campus capacity is promised.
+Bede tutors the device can run. The qualification machine for 1.0 is one 48 GB Mac mini,
+and benchmarking other machines is not a release or pilot requirement
+([DECISIONS.md](DECISIONS.md) entry 71). No campus capacity is promised
+without a measurement.
 The existing signed seat license remains authoritative; a separate
 purchase never enables unlimited seats by itself.
 
@@ -579,8 +580,8 @@ rather than provisioned at another location.
 
 See [Campus Location Pricing](CAMPUS_LOCATION_PRICING.md) and
 [Mac mini Bundles](MAC_MINI_BUNDLES.md) for operator commands,
-separately invoiced hardware, service boundaries, and the required
-capacity/security qualification. Stripe checkout for this SKU is not
+separately invoiced hardware, service boundaries, the security requirements
+and what may be said about capacity. Stripe checkout for this SKU is not
 yet integrated.
 
 ## Licensing

@@ -17,7 +17,13 @@
  */
 
 import type { Env } from "./types";
-import { createResendClient, licenseDeliveryEmail, trialDeliveryEmail } from "./email/resend";
+import {
+  RecipientNotAllowedError,
+  createResendClient,
+  licenseDeliveryEmail,
+  sendFailureReason,
+  trialDeliveryEmail,
+} from "./email/resend";
 import { storefrontUrl } from "./config";
 import { checkoutAvailable } from "./routes/storefront";
 import { trialExpiresDate } from "./routes/trial";
@@ -36,7 +42,10 @@ const STALE_PENDING_MINUTES = 10;
  * wait rather than racing the retry that is already scheduled. */
 export const CUSTOMER_RETRY_MIN_MINUTES = 2;
 
-export type DeliveryStatus = "pending" | "sent" | "failed";
+/** `refused`: EMAIL_RECIPIENT_ALLOWLIST does not include the address (a
+ * staging Worker). Nothing was sent, it is never retried, and it never counts
+ * as sent. */
+export type DeliveryStatus = "pending" | "sent" | "failed" | "refused";
 
 export interface DeliveryRow {
   license_id: string;
@@ -49,13 +58,14 @@ export interface DeliveryRow {
   sent_at: string | null;
   provider_message_id: string | null;
   last_error: string | null;
+  operation_id?: string | null;
 }
 
 export interface DeliveryOutcome {
   /** "sent": the provider accepted it. "failed": it did not, and a retry is
    * scheduled (or the operator is needed once attempts run out). "busy":
    * another attempt is already in flight or the key was already sent. */
-  status: "sent" | "failed" | "busy";
+  status: "sent" | "failed" | "busy" | "refused";
   attempts: number;
 }
 
@@ -63,12 +73,11 @@ function addMinutes(iso: string, minutes: number): string {
   return new Date(Date.parse(iso) + minutes * 60_000).toISOString();
 }
 
-/** A short, non-secret reason. The provider's message can echo the request, so
- * it is cut short, and it is never given the key (the key is never part of an
- * error this module builds). */
+/** A short, non-secret reason: the HTTP status and the provider's closed
+ * error name, or the error's type. Never a provider message or body, which
+ * can echo the recipient's address, and never the key. */
 function reasonOf(err: unknown): string {
-  const text = err instanceof Error ? err.message : String(err);
-  return text.replace(/\s+/g, " ").slice(0, 300);
+  return sendFailureReason(err);
 }
 
 export async function getDelivery(db: D1Database, licenseId: string): Promise<DeliveryRow | null> {
@@ -89,22 +98,24 @@ async function claimAttempt(
   licenseId: string,
   planName: string | null,
   nowIso: string,
+  operationId: string | null,
 ): Promise<boolean> {
   const staleBefore = addMinutes(nowIso, -STALE_PENDING_MINUTES);
   const claim = await db
     .prepare(
       `insert into license_deliveries
-         (license_id, status, plan_name, attempts, first_attempt_at, last_attempt_at)
-       values (?, 'pending', ?, 1, ?, ?)
+         (license_id, status, plan_name, attempts, first_attempt_at, last_attempt_at, operation_id)
+       values (?, 'pending', ?, 1, ?, ?, ?)
        on conflict(license_id) do update set
          status = 'pending',
+         operation_id = coalesce(license_deliveries.operation_id, excluded.operation_id),
          attempts = license_deliveries.attempts + 1,
          last_attempt_at = excluded.last_attempt_at,
          next_attempt_at = null
        where license_deliveries.status = 'failed'
           or (license_deliveries.status = 'pending' and license_deliveries.last_attempt_at < ?)`,
     )
-    .bind(licenseId, planName, nowIso, nowIso, staleBefore)
+    .bind(licenseId, planName, nowIso, nowIso, operationId, staleBefore)
     .run();
   return (claim.meta?.changes ?? 1) !== 0;
 }
@@ -123,17 +134,25 @@ export async function deliverWithLedger(
     to: string;
     subject: string;
     html: string;
+    /** The sync operation that issued a paid key (src/sync.ts). */
+    operationId?: string | null;
   },
 ): Promise<DeliveryOutcome> {
   const nowIso = new Date().toISOString();
-  const claimed = await claimAttempt(env.DB, input.licenseId, input.planName, nowIso);
+  const claimed = await claimAttempt(
+    env.DB,
+    input.licenseId,
+    input.planName,
+    nowIso,
+    input.operationId ?? null,
+  );
   if (!claimed) {
     const row = await getDelivery(env.DB, input.licenseId);
     return { status: "busy", attempts: row?.attempts ?? 0 };
   }
   const row = (await getDelivery(env.DB, input.licenseId))!;
   try {
-    const client = createResendClient(env.RESEND_API_KEY, env.RESEND_FROM_ADDRESS);
+    const client = createResendClient(env);
     const accepted = await client.send({ to: input.to, subject: input.subject, html: input.html });
     const messageId = accepted && typeof accepted === "object" ? (accepted.id ?? null) : null;
     await env.DB
@@ -146,6 +165,22 @@ export async function deliverWithLedger(
       .run();
     return { status: "sent", attempts: row.attempts };
   } catch (err) {
+    if (err instanceof RecipientNotAllowedError) {
+      // Refused before anything left the Worker. Never retried, never
+      // counted as sent, and the licence row is untouched.
+      console.error(
+        `[license-server] delivery of license ${input.licenseId} refused (${err.code}); not sent`,
+      );
+      await env.DB
+        .prepare(
+          `update license_deliveries set status = 'refused', next_attempt_at = null,
+             last_error = ?
+           where license_id = ?`,
+        )
+        .bind(err.code, input.licenseId)
+        .run();
+      return { status: "refused", attempts: row.attempts };
+    }
     const reason = reasonOf(err);
     const failedAt = new Date().toISOString();
     const delay = BACKOFF_MINUTES[Math.min(row.attempts - 1, BACKOFF_MINUTES.length - 1)]!;
@@ -233,5 +268,79 @@ export function templateFor(
   return licenseDeliveryEmail({
     planName: row.plan_name ?? "Annual Family Membership",
     licenseKey: row.license_key,
+  });
+}
+
+/** The plan name a paid key's email uses when its delivery row has none. */
+const DEFAULT_PAID_PLAN_NAME = "Annual Family Membership";
+
+/**
+ * Send an active licence's stored key if no attempt has been made. Unlike
+ * resendStoredKey it never resets the ledger row, so when another sync is
+ * sending, or has sent, the claim in deliverWithLedger loses and nothing goes
+ * out. Null when the licence is no longer active.
+ */
+export async function deliverUnsentKey(
+  env: Env,
+  licenseId: string,
+  operationId: string,
+): Promise<DeliveryOutcome | null> {
+  const row = await env.DB
+    .prepare(
+      `select l.license_key, l.tier, c.email
+       from licenses l join customers c on c.id = l.customer_id
+       where l.id = ? and l.status = 'active'`,
+    )
+    .bind(licenseId)
+    .first<{ license_key: string; tier: string; email: string }>();
+  if (!row) return null;
+  const template = templateFor(env, { ...row, plan_name: DEFAULT_PAID_PLAN_NAME });
+  return await deliverWithLedger(env, {
+    licenseId,
+    planName: DEFAULT_PAID_PLAN_NAME,
+    to: row.email,
+    subject: template.subject,
+    html: template.html,
+    operationId,
+  });
+}
+
+/**
+ * Send a licence's stored key again to the address on file. Used by the
+ * operator's resend and by a family's own "send my key again" request. An
+ * explicit resend is allowed even for a key already marked sent ("the email
+ * never arrived" is exactly when it is used), so the ledger row is reset to
+ * failed first: the claim in deliverWithLedger then wins, and the attempt is
+ * recorded like any other. Null when there is no such licence.
+ */
+export async function resendStoredKey(env: Env, licenseId: string): Promise<DeliveryOutcome | null> {
+  const row = await env.DB
+    .prepare(
+      `select l.license_key, l.tier, c.email, d.plan_name as plan_name
+       from licenses l join customers c on c.id = l.customer_id
+         left join license_deliveries d on d.license_id = l.id
+       where l.id = ?`,
+    )
+    .bind(licenseId)
+    .first<{ license_key: string; tier: string; email: string; plan_name: string | null }>();
+  if (!row) return null;
+  const planName = row.tier === "trial" ? null : (row.plan_name ?? DEFAULT_PAID_PLAN_NAME);
+  const nowIso = new Date().toISOString();
+  await env.DB
+    .prepare(
+      `insert into license_deliveries (license_id, status, plan_name, attempts, first_attempt_at, last_attempt_at)
+       values (?, 'failed', ?, 0, ?, ?)
+       on conflict(license_id) do update set status = 'failed'
+       where license_deliveries.status in ('sent', 'refused')`,
+    )
+    .bind(licenseId, planName, nowIso, nowIso)
+    .run();
+  const template = templateFor(env, { tier: row.tier, license_key: row.license_key, plan_name: planName });
+  return await deliverWithLedger(env, {
+    licenseId,
+    planName,
+    to: row.email,
+    subject: template.subject,
+    html: template.html,
   });
 }

@@ -170,7 +170,31 @@ def test_the_check_pulls_makes_the_copy_and_measures_each_case(stand_in, tmp_pat
     assert first["reply_tokens_per_second"] == 20.0 and first["ends_on_a_question"] is True
     assert m["cases"][0]["prompt_was_cut"] is False
     assert m["cases"][0]["where_it_runs"]["share_in_gpu"] == "100%"
+    # The stand-in's reply asks a question but never names the learner.
+    assert first["opener"] == {"passes": False, "missing": ["no greeting by name (Sam)"]}
+    assert "| FAIL: no greeting by name (Sam) |" in next(tmp_path.glob("check-*.md")).read_text()
     assert list(tmp_path.glob("check-*.md"))
+
+
+def test_the_saved_request_names_the_learner_the_prompt_uses():
+    data = json.loads((HERE / "requests.json").read_text(encoding="utf-8"))
+    assert data["learner"] == export_requests.LEARNER_NAME
+    assert all(data["learner"] in case["messages"][0]["content"] for case in data["cases"])
+
+
+@pytest.mark.parametrize("reply, ends, passes, missing", [
+    ("Good morning, Sam. What do you notice?", True, True, []),
+    ("Gloria al Padre... ¡Buenos días, Sam! ¿Qué ves?", True, True, []),
+    ("Good morning. What do you notice?", True, False, ["no greeting by name (Sam)"]),
+    ("Good morning, Samuel. What do you notice?", True, False, ["no greeting by name (Sam)"]),
+    ("Good morning, Sam.", False, False, ["does not end on a question"]),
+    ("", False, False, ["no text", "no greeting by name (Sam)", "does not end on a question"]),
+])
+def test_the_opener_is_the_first_turn_pass_line(reply, ends, passes, missing):
+    # Tool calls play no part: a first turn passes or fails on its opener alone.
+    for tools in ([], ["offer_socratic_hint"]):
+        result = check.opener({"reply": reply, "ends_on_a_question": ends, "tool_calls": tools}, "Sam")
+        assert result == {"passes": passes, "missing": missing}
 
 
 def test_a_cut_prompt_is_called_out(stand_in, tmp_path):

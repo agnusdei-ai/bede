@@ -7,6 +7,7 @@
  * re-delivers the stored key), never silently swallowed.
  */
 
+import type { Env } from "../types";
 import { TRIAL_DAYS } from "../license/issue";
 import { DOWNLOAD_URL, SUPPORT_EMAIL } from "../onboarding";
 import { emailButton, emailKeyBlock, emailLayout, htmlToText } from "./layout";
@@ -67,7 +68,7 @@ export function licenseDeliveryEmail(input: {
       [
         "<p>Thank you for choosing Bede.</p>",
         `<p>Your ${escapeHtml(input.planName)} is active.</p>`,
-        ...activationSteps(input.licenseKey, "Your license key"),
+        ...activationSteps(input.licenseKey, "Your license key:"),
         "<p>Keep this email, since it holds your key. If you lose it, write to us and we will send it again.</p>",
         "<p>The Bede team</p>",
       ],
@@ -296,9 +297,108 @@ export function cancellationConfirmedEmail(input: {
   };
 }
 
-export function createResendClient(apiKey: string, fromAddress: string): ResendClient {
+/** The mail settings every send reads. `env` satisfies it, and every caller
+ * passes `env`, so the allowlist cannot be forgotten at a call site. */
+export type MailConfig = Pick<Env, "RESEND_API_KEY" | "RESEND_FROM_ADDRESS" | "EMAIL_RECIPIENT_ALLOWLIST"> &
+  Partial<Pick<Env, "BEDE_ENVIRONMENT">>;
+
+/** Thrown when a send is refused because the recipient is not on
+ * EMAIL_RECIPIENT_ALLOWLIST. The message carries no address. */
+/** Resend's error names are short snake_case tokens (validation_error,
+ * rate_limit_exceeded, ...). Anything else is reported as no code at all, so
+ * free text from the provider can never reach a log or a stored row. */
+export function providerErrorCode(name: unknown): string | null {
+  return typeof name === "string" && /^[a-z][a-z0-9_]{0,47}$/.test(name) ? name : null;
+}
+
+/** A send the provider refused. Its message is built from the HTTP status and
+ * a closed, short provider code only: never the response body, which can
+ * carry the recipient's address. */
+export class ResendDeliveryError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string | null,
+  ) {
+    super(`Resend delivery failed (${status}${code ? ` ${code}` : ""})`);
+    this.name = "ResendDeliveryError";
+  }
+}
+
+/** What may be logged or stored about a failed send: a short token, never
+ * the error object or a provider message. */
+export function sendFailureReason(err: unknown): string {
+  if (err instanceof ResendDeliveryError) return `resend_${err.status}${err.code ? `_${err.code}` : ""}`;
+  if (err instanceof RecipientNotAllowedError) return err.code;
+  return err instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(err.name) ? err.name : "error";
+}
+
+export class RecipientNotAllowedError extends Error {
+  constructor(
+    /** Why: not on the allowlist, or a reserved domain that can receive
+     * nothing (RFC 2606/6761), such as a committed placeholder. */
+    readonly code: "recipient_not_allowlisted" | "recipient_reserved_domain" = "recipient_not_allowlisted",
+  ) {
+    super(
+      code === "recipient_reserved_domain"
+        ? "recipient is on a reserved domain that can receive nothing; nothing was sent"
+        : "recipient is not on EMAIL_RECIPIENT_ALLOWLIST; nothing was sent",
+    );
+    this.name = "RecipientNotAllowedError";
+  }
+}
+
+/** Domains reserved by RFC 2606 and RFC 6761: mail to them goes nowhere.
+ * A committed placeholder such as owner@example.invalid must never be POSTed
+ * to the mail provider, even when it is on the allowlist. */
+const RESERVED_TLDS = [".invalid", ".example", ".test", ".localhost"];
+const RESERVED_DOMAINS = ["example.com", "example.net", "example.org"];
+
+export function isReservedRecipient(address: string): boolean {
+  const at = address.trim().toLowerCase().lastIndexOf("@");
+  if (at < 0) return false;
+  const domain = address.trim().toLowerCase().slice(at + 1).replace(/\.$/, "");
+  if (RESERVED_TLDS.some((tld) => domain.endsWith(tld) || domain === tld.slice(1))) return true;
+  return RESERVED_DOMAINS.some((d) => domain === d || domain.endsWith(`.${d}`));
+}
+
+/** The allowlist as exact, lowercased addresses. `null` means no
+ * restriction (empty or unset). A value that is set but holds no usable
+ * address answers an empty list, which refuses everything: a staging Worker
+ * with a broken allowlist must write to nobody, never to everybody. */
+export function parseAllowlist(raw: string | undefined): string[] | null {
+  const text = (raw ?? "").trim();
+  if (text.length === 0) return null;
+  return text
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .filter((part) => /^[^\s@]+@[^\s@]+$/.test(part));
+}
+
+/** Whether this deployment may write to `to`. On staging an unset or empty
+ * allowlist refuses everything rather than allowing everything: there the
+ * allowlist is all that keeps a public test page and its crons from emailing
+ * strangers from the production sending domain. */
+export function recipientAllowed(
+  mail: Pick<Env, "EMAIL_RECIPIENT_ALLOWLIST"> & Partial<Pick<Env, "BEDE_ENVIRONMENT">>,
+  to: string,
+): boolean {
+  const allowed = parseAllowlist(mail.EMAIL_RECIPIENT_ALLOWLIST);
+  if (allowed === null) return mail.BEDE_ENVIRONMENT !== "staging";
+  return allowed.includes(to.trim().toLowerCase());
+}
+
+/**
+ * The one place an email leaves this Worker. The recipient allowlist is
+ * checked here, before the request is built, so a refused send never reaches
+ * the mail provider whichever route, cron or alert asked for it.
+ */
+export function createResendClient(mail: MailConfig): ResendClient {
+  const apiKey = mail.RESEND_API_KEY;
+  const fromAddress = mail.RESEND_FROM_ADDRESS;
   return {
     async send({ to, subject, html, text }: { to: string; subject: string; html: string; text?: string }): Promise<{ id?: string }> {
+      if (isReservedRecipient(to)) throw new RecipientNotAllowedError("recipient_reserved_domain");
+      if (!recipientAllowed(mail, to)) throw new RecipientNotAllowedError();
       const response = await fetch(RESEND_URL, {
         method: "POST",
         headers: {
@@ -319,11 +419,11 @@ export function createResendClient(apiKey: string, fromAddress: string): ResendC
         }),
       });
       if (!response.ok) {
-        // Never swallow: read the body for the operator's log, then throw.
-        const detail = await response.text().catch(() => "");
-        throw new Error(
-          `Resend delivery failed (${response.status}): ${detail.slice(0, 500)}`,
-        );
+        // Never swallow, and never keep the body: the provider can echo the
+        // request (the recipient's address among it) into its error message.
+        // Only the status and Resend's own short error name are kept.
+        const body = (await response.json().catch(() => null)) as { name?: unknown } | null;
+        throw new ResendDeliveryError(response.status, providerErrorCode(body?.name));
       }
       const accepted = (await response.json().catch(() => null)) as { id?: unknown } | null;
       return typeof accepted?.id === "string" ? { id: accepted.id } : {};

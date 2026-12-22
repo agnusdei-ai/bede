@@ -4550,10 +4550,14 @@ approved:**
   at the end of a full month") does not describe this money-back guarantee.
   It stays as it is until the trial and guarantee are built; changing it is a
   separate `site/` change with the owner's sign-off, in the same release.
-- The licence server's pricing and its runbook still carry the once-only
-  introductory discount (`license-server/src/pricing.json`,
-  `docs/LICENSE_SERVER_SETUP.md`, the License Server section of `CLAUDE.md`,
-  `docs/marketing/README.md`).
+- ~~The licence server's pricing and its runbook still carry the once-only
+  introductory discount.~~ Corrected (2026-12-22, a separately authorized
+  licence-server change under the checkout-tax freeze exception): two yearly
+  Family plans, the founding price on its own recurring Stripe price and the
+  standard price, no coupon and no monthly plan, in
+  `license-server/src/pricing.json`, `docs/LICENSE_SERVER_SETUP.md`, the
+  License Server section of `CLAUDE.md` and `docs/SOC2_PAYMENTS.md`. Checkout
+  stays shut, and which plan a checkout sells is still undecided.
 - `license-server/src/conversion.ts` encodes the superseded
   notice-then-24-hours-then-card order.
 - The trial emails in `license-server/src/email/resend.ts` say no card is on

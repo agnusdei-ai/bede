@@ -16,7 +16,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { CUSTOMER_RETRY_MIN_MINUTES } from "../src/delivery";
-import { dollars, familyPlan } from "../src/pricing";
+import { dollars, foundingPlan, standardPlan } from "../src/pricing";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -144,11 +144,10 @@ describe("the setup runbook matches the Worker's own D1 binding", () => {
 
   /** A superseded price in the runbook is the one an operator compares the
    * live page against. Every "$N,NNN" figure it states is one of the page's
-   * own printed annual figures: the first year, the regular year, or the
-   * deposit's balance (entry 69). */
+   * own printed annual figures: the founding price, the standard price, or the
+   * deposit's balance (entries 69 and 70). */
   it("states no annual price but the ones the storefront prints", () => {
-    const plan = familyPlan("annual");
-    const allowed = [plan.first_year_cents, plan.amount_cents, plan.deposit?.balance_cents].map((c) => dollars(c ?? 0));
+    const allowed = [foundingPlan().amount_cents, standardPlan().amount_cents, foundingPlan().deposit?.balance_cents].map((c) => dollars(c ?? 0));
     const figures = [...RUNBOOK.matchAll(/\$\d,\d{3}/g)].map((m) => m[0]);
     expect(figures.length).toBeGreaterThan(0);
     for (const figure of figures) expect(allowed).toContain(figure);

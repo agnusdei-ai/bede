@@ -33,9 +33,8 @@ import type { SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
 import { storefrontUrl } from "../config";
 import { ANNUAL_TERM_DAYS, annualFamilyEntitlement } from "../license/entitlements";
-import { PLAN_METADATA_KEY, introductoryDiscountCents, type Plan } from "../pricing";
-import { openCheckout, priceForPlan } from "./storefront";
-import { introductoryCouponMatches, liveCouponOf } from "./health";
+import { PLAN_METADATA_KEY, type Plan } from "../pricing";
+import { familyCheckoutPlan, priceForPlan } from "./storefront";
 import { productTaxCode } from "../tax";
 import { syncSubscription, type SyncResult } from "../sync";
 import { maskEmail, record as recordBillingEvent } from "../audit/billing_events";
@@ -103,7 +102,8 @@ export function stripeOperatorDeps(env: Env): OperatorStripeDeps {
       };
     },
     async createCheckoutSession({ customer, plan, successUrl, cancelUrl }) {
-      // The same price, tax code and coupon rules as the storefront. This
+      // The same price and tax code rules as the storefront (no coupon:
+      // entry 70). This
       // route still makes no tax decision of its own before payment (the
       // test-clock customer's address is collected by Checkout), so it is
       // evidence for renewal and dunning mechanics only, never for the
@@ -111,13 +111,6 @@ export function stripeOperatorDeps(env: Env): OperatorStripeDeps {
       if (productTaxCode(env) === null) return { url: null };
       const price = await priceForPlan(env, plan);
       if (price === null) return { url: null };
-      const couponOk = await introductoryCouponMatches(
-        plan,
-        async (id) => liveCouponOf(await stripeClient(env).coupons.retrieve(id, { expand: ["applies_to"] })),
-        price.productId,
-      );
-      if (!couponOk) return { url: null };
-      const discounts = plan.introductory_coupon_id && introductoryDiscountCents(plan) > 0 ? [{ coupon: plan.introductory_coupon_id }] : undefined;
       const session = await stripeClient(env).checkout.sessions.create({
         mode: "subscription",
         customer,
@@ -125,7 +118,6 @@ export function stripeOperatorDeps(env: Env): OperatorStripeDeps {
         billing_address_collection: "required",
         automatic_tax: { enabled: true },
         line_items: [{ price: price.id, quantity: 1 }],
-        ...(discounts ? { discounts } : {}),
         // The licence is issued from this tag, exactly as for the
         // storefront's checkout.
         subscription_data: { metadata: { [PLAN_METADATA_KEY]: plan.id, origin: "test_clock" } },
@@ -520,7 +512,8 @@ async function testClockCheckout(
   if (!key.startsWith("sk_test_") && !key.startsWith("rk_test_")) {
     return Response.json({ error: "live_key_refused" }, { status: 403 });
   }
-  const plan = openCheckout(env, "family_annual");
+  // Whichever single Family plan staging opened; the code picks none.
+  const plan = familyCheckoutPlan(env);
   if (plan === null) return Response.json({ error: "checkout_not_configured" }, { status: 503 });
   let body: unknown;
   try {

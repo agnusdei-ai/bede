@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { assumeOfferRestrictionsEnforcedForTests } from "../src/pricing";
 import Database from "better-sqlite3";
 import type { Env } from "../src/types";
-import { handleHealth, stripeKeyMode, type LiveCoupon, type LivePrice } from "../src/routes/health";
+import { handleHealth, stripeKeyMode, type HealthDeps, type LivePrice } from "../src/routes/health";
 import { createTestD1 } from "./helpers/d1sqlite";
 import { VECTOR } from "./vectors/cross-language";
 
@@ -26,19 +26,15 @@ const ANNUAL: LivePrice = {
   tax_code: TAX_CODE,
   product_id: "prod_family",
 };
-const COUPON: LiveCoupon = {
-  amount_off: 60_000,
-  currency: "usd",
-  duration: "once",
-  valid: true,
-  applies_to_products: ["prod_family"],
-  max_redemptions: null,
-  redeem_by: null,
+/** The founding plan's own recurring yearly price (entry 70; no coupon). */
+const FOUNDING: LivePrice = {
+  ...ANNUAL,
+  lookup_key: "bede_family_founding_annual",
+  unit_amount: 199_900,
+  product_id: "prod_family_founding",
 };
-/** Mock Stripe answers: the introductory coupon as pricing.json implies
- * it, and Stripe Tax's settings active. */
-const TAX_DEPS: { coupon: (id: string) => Promise<LiveCoupon | null>; taxSettingsStatus: () => Promise<string> } = {
-  coupon: async () => COUPON,
+/** Mock Stripe answers: Stripe Tax's settings active. */
+const TAX_DEPS: { taxSettingsStatus: () => Promise<string> } = {
   taxSettingsStatus: async () => "active",
 };
 
@@ -211,9 +207,10 @@ describe("the live Stripe price of every open checkout", () => {
   };
 
   it("passes when the live price matches pricing.json", async () => {
-    const { status, body } = await report([annual]);
+    const { status, body } = await report([annual, FOUNDING]);
     expect(status).toBe(200);
     expect(body.checks.stripe_prices).toBe(true);
+    expect(body.checks.founding_price).toBe(true);
   });
 
   for (const [what, price] of [
@@ -226,7 +223,7 @@ describe("the live Stripe price of every open checkout", () => {
     ["product tax code", { ...annual, tax_code: "txcd_99999999" }],
   ] as const) {
     it(`fails when the live price's ${what} differs, naming the lookup key`, async () => {
-      const { status, body } = await report([price]);
+      const { status, body } = await report([price, FOUNDING]);
       expect(status).toBe(503);
       expect(body.checks.stripe_prices).toBe(false);
       expect(body.info.stripe_price_mismatches).toEqual(["bede_family_annual"]);
@@ -257,7 +254,7 @@ describe("the Customer Portal configuration", () => {
     OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai",
     STRIPE_PRODUCT_TAX_CODE: TAX_CODE,
   };
-  const prices = async () => [ANNUAL];
+  const prices = async () => [ANNUAL, FOUNDING];
   const body = async (res: Response) => (await res.json()) as { checks: Record<string, boolean>; info: Record<string, unknown> };
 
   it("fails portal_configuration while checkout is open and no bpc_ id is set", async () => {
@@ -289,16 +286,16 @@ describe("tax setup while checkout is open (mock Stripe answers)", () => {
     OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai",
     STRIPE_PRODUCT_TAX_CODE: TAX_CODE,
   };
-  const prices = async () => [ANNUAL];
-  const run = async (overrides: Partial<Env>, deps: Partial<typeof TAX_DEPS> = {}) => {
+  const prices = async () => [ANNUAL, FOUNDING];
+  const run = async (overrides: Partial<Env>, deps: HealthDeps = {}) => {
     const res = await handleHealth(env({ ...open, ...overrides }), { ...TAX_DEPS, prices, ...deps });
     return { status: res.status, body: (await res.json()) as { checks: Record<string, boolean>; info: Record<string, unknown> } };
   };
 
-  it("passes with a tax code, active Stripe Tax and the introductory coupon as pricing.json implies it", async () => {
+  it("passes with a tax code, active Stripe Tax and the founding price as pricing.json sets it", async () => {
     const { status, body } = await run({});
     expect(status).toBe(200);
-    expect(body.checks).toMatchObject({ product_tax_code: true, stripe_tax_active: true, introductory_price: true });
+    expect(body.checks).toMatchObject({ product_tax_code: true, stripe_tax_active: true, founding_price: true });
     expect(body.info.product_tax_code).toBe("set");
   });
 
@@ -315,23 +312,31 @@ describe("tax setup while checkout is open (mock Stripe answers)", () => {
     expect((await run({}, { taxSettingsStatus: async () => { throw new Error("down"); } })).status).toBe(503);
   });
 
-  it("fails when the introductory coupon is missing, the wrong amount, not once, invalid, not restricted to the annual product, or carries a redemption limit or deadline", async () => {
-    for (const coupon of [
-      async () => null,
-      async () => ({ ...COUPON, amount_off: 50_000 }),
-      async () => ({ ...COUPON, duration: "forever" }),
-      async () => ({ ...COUPON, valid: false }),
-      async () => ({ ...COUPON, currency: "eur" }),
-      async () => ({ ...COUPON, applies_to_products: null }),
-      async () => ({ ...COUPON, applies_to_products: ["prod_family", "prod_other"] }),
-      async () => ({ ...COUPON, applies_to_products: ["prod_other"] }),
-      async () => ({ ...COUPON, max_redemptions: 100 }),
-      async () => ({ ...COUPON, redeem_by: 1_800_000_000 }),
-    ]) {
-      const { status, body } = await run({}, { coupon });
-      expect(status).toBe(503);
-      expect(body.checks.introductory_price).toBe(false);
+  it("checks the founding price whichever Family plan is open: a wrong amount, a wrong cadence or no price fails it", async () => {
+    for (const keys of ["bede_family_annual", "bede_family_founding_annual"]) {
+      for (const founding of [
+        { ...FOUNDING, unit_amount: 259_900 },
+        { ...FOUNDING, unit_amount: 139_900 },
+        { ...FOUNDING, interval: "month" },
+        { ...FOUNDING, interval_count: 2 },
+        { ...FOUNDING, interval: null, interval_count: null },
+        null,
+      ]) {
+        const live = founding === null ? [ANNUAL] : [ANNUAL, founding];
+        const { status, body } = await run({ STRIPE_CHECKOUT_LOOKUP_KEYS: keys }, { prices: async () => live });
+        expect(status, `${keys} ${JSON.stringify(founding)}`).toBe(503);
+        expect(body.checks.founding_price).toBe(false);
+        expect(body.info.stripe_price_mismatches).toContain("bede_family_founding_annual");
+      }
+      const ok = await run({ STRIPE_CHECKOUT_LOOKUP_KEYS: keys });
+      expect(ok.status, keys).toBe(200);
+      expect(ok.body.checks.founding_price).toBe(true);
     }
+  });
+
+  it("asks Stripe about no coupon", async () => {
+    const { body } = await run({});
+    expect(body.checks).not.toHaveProperty("introductory_price");
   });
 
   it("fails while an approved offer restriction is unenforced", async () => {

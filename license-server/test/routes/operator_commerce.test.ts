@@ -10,7 +10,7 @@ import { handleOperator, stripeOperatorDeps, type OperatorStripeDeps } from "../
 import { createSlidingWindowLimiter } from "../../src/ratelimit";
 import type { Env } from "../../src/types";
 import { createTestD1 } from "../helpers/d1sqlite";
-import { familyPlan } from "../../src/pricing";
+import { standardPlan } from "../../src/pricing";
 import { StripeFake, fakeSubscription } from "../helpers/stripe_fake";
 import { VECTOR } from "../vectors/cross-language";
 
@@ -217,22 +217,21 @@ describe("POST /operator/test-clock-checkout", () => {
     });
   });
 
-  it("the real session builder refuses without a product tax code or a matching coupon, and makes no session", async () => {
-    for (const [overrides, coupons] of [
-      [{}, undefined],
-      [{ STRIPE_PRODUCT_TAX_CODE: "txcd_10000000" }, []],
+  it("the real session builder refuses without a product tax code or a matching price, and makes no session", async () => {
+    for (const [overrides, amount] of [
+      [{}, 259_900],
+      [{ STRIPE_PRODUCT_TAX_CODE: "txcd_10000000" }, 199_900],
     ] as const) {
       const env = makeEnv({ ...TEST_CLOCK, ...overrides });
       const stripe = new StripeFake().install();
-      stripe.prices = [{ id: "price_t", lookup_key: "bede_family_annual", unit_amount: 259_900, currency: "usd", recurring: { interval: "year", interval_count: 1 }, tax_code: "txcd_10000000" }];
-      if (coupons) stripe.coupons = [];
-      const { url } = await stripeOperatorDeps(env).createCheckoutSession({ customer: "cus_ABC123", plan: familyPlan("annual"), successUrl: "https://x/", cancelUrl: "https://x/" });
+      stripe.prices = [{ id: "price_t", lookup_key: "bede_family_annual", unit_amount: amount, currency: "usd", recurring: { interval: "year", interval_count: 1 }, tax_code: "txcd_10000000" }];
+      const { url } = await stripeOperatorDeps(env).createCheckoutSession({ customer: "cus_ABC123", plan: standardPlan(), successUrl: "https://x/", cancelUrl: "https://x/" });
       expect(url).toBeNull();
       expect(stripe.sessions).toEqual([]);
     }
   });
 
-  it("the real session builder finds the price by lookup key, applies tax and the first-year coupon, and tags the subscription with the plan", async () => {
+  it("the real session builder finds the price by lookup key, applies tax with no coupon, and tags the subscription with the plan", async () => {
     const env = makeEnv({ ...TEST_CLOCK, STRIPE_PRODUCT_TAX_CODE: "txcd_10000000" });
     const stripe = new StripeFake().install();
     stripe.prices = [{ id: "price_t", lookup_key: "bede_family_annual", unit_amount: 259_900, currency: "usd", recurring: { interval: "year", interval_count: 1 }, tax_code: "txcd_10000000" }];
@@ -246,9 +245,9 @@ describe("POST /operator/test-clock-checkout", () => {
     expect(stripe.sessions[0]).toMatchObject({
       customer: "cus_ABC123",
       automatic_tax: { enabled: true },
-      discounts: [{ coupon: "bede_family_first_year" }],
       line_items: [{ price: "price_t", quantity: 1 }],
       subscription_data: { metadata: { bede_plan: "family_annual" } },
     });
+    expect(stripe.sessions[0]).not.toHaveProperty("discounts");
   });
 });

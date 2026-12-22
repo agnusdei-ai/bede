@@ -2,6 +2,63 @@ import SwiftUI
 import AppKit
 import Foundation
 
+/// The setup script's progress pipe, read on one serial path. The readability
+/// handler and the final read after the script exits both run on `queue`, so
+/// clearing the handler cannot race a read already under way, and nothing is
+/// read after the final one.
+final class SetupOutput: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "ai.agnusdei.bede.setup-output")
+    private var finished = false
+
+    /// From the readability handler. The read is the same non-blocking one
+    /// as finish's, so even an event with nothing left to read never holds
+    /// the queue (and with it finish) on a blocking read.
+    func readAvailable(_ handle: FileHandle, then deliver: (Data) -> Void) {
+        queue.sync {
+            guard !finished else { return }
+            let data = Self.readBuffered(handle.fileDescriptor)
+            if !data.isEmpty { deliver(data) }
+        }
+    }
+
+    /// Once, after the script has exited: stop the handler and take what is
+    /// already buffered without waiting for EOF. The handler is cleared
+    /// BEFORE taking the queue, never inside it: FileHandle may hold its own
+    /// lock while it runs the handler, and that handler waits on this queue,
+    /// so calling into FileHandle from inside the queue could deadlock. A
+    /// handler call already under way then finds `finished` and reads nothing.
+    func finish(_ handle: FileHandle, then deliver: (Data) -> Void) {
+        handle.readabilityHandler = nil
+        queue.sync {
+            guard !finished else { return }
+            finished = true
+            let rest = Self.readBuffered(handle.fileDescriptor)
+            if !rest.isEmpty { deliver(rest) }
+        }
+    }
+
+    /// Everything already in the pipe, up to 64 KiB. The descriptor is made
+    /// non-blocking first, so an empty pipe whose write end another process
+    /// still holds answers EAGAIN at once instead of waiting.
+    static func readBuffered(_ fd: Int32) -> Data {
+        let flags = fcntl(fd, F_GETFL)
+        guard flags >= 0, fcntl(fd, F_SETFL, flags | O_NONBLOCK) >= 0 else { return Data() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while data.count < 65536 {
+            let count = buffer.withUnsafeMutableBytes { read(fd, $0.baseAddress, $0.count) }
+            if count > 0 {
+                data.append(contentsOf: buffer[0..<count])
+            } else if count < 0 && errno == EINTR {
+                continue
+            } else {
+                break  // 0: end of file; -1: nothing more buffered (EAGAIN) or an error
+            }
+        }
+        return data
+    }
+}
+
 // This is the only supported Mac setup entry point. The app runs the sealed
 // operator runtime. It never reports success before the runtime health check.
 enum SetupStage: String, CaseIterable, Identifiable {
@@ -449,14 +506,20 @@ final class InstallerController: ObservableObject {
         task.standardOutput = stdout
         task.standardError = stderr
 
-        let consume: (FileHandle) -> Void = { [weak self] handle in
-            let data = handle.availableData
-            guard !data.isEmpty else { return }
-            Task { @MainActor [weak self] in
-                self?.consumeOutput(data)
+        // Every read of the script's output, and the final one, go through
+        // one serial queue, and each hands its lines to the main queue from
+        // inside it. So the termination block below is always queued on main
+        // after every line read before it, even a read already in progress
+        // when the script ended.
+        let output = SetupOutput()
+        let deliver: @Sendable (Data) -> Void = { [weak self] data in
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated { self?.consumeOutput(data) }
             }
         }
-        stdout.fileHandleForReading.readabilityHandler = consume
+        stdout.fileHandleForReading.readabilityHandler = { handle in
+            output.readAvailable(handle, then: deliver)
+        }
         // Errors are only reported through the script's safe stage diagnostic.
         // Never display raw Docker output or credentials in the installer.
         stderr.fileHandleForReading.readabilityHandler = { handle in
@@ -464,10 +527,14 @@ final class InstallerController: ObservableObject {
         }
 
         task.terminationHandler = { [weak self] ended in
-            stdout.fileHandleForReading.readabilityHandler = nil
             stderr.fileHandleForReading.readabilityHandler = nil
+            // The script's last line (often the failed stage's next step) can
+            // still be in the pipe: take what is already there, never waiting
+            // for EOF, which only comes once every process holding the pipe
+            // (a helper start.sh left running) has closed it.
+            output.finish(stdout.fileHandleForReading, then: deliver)
             let code = ended.terminationStatus
-            Task { @MainActor [weak self] in
+            DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated {
                 guard let self else { return }
                 self.process = nil
                 self.running = false
@@ -485,7 +552,7 @@ final class InstallerController: ObservableObject {
                     self.completed = false
                     self.message = self.stageFailure ?? "Setup stopped before Bede was ready. Open the support report for details."
                 }
-            }
+            } }
         }
         do {
             try task.run()

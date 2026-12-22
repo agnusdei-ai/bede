@@ -17,7 +17,7 @@ tool), with `homeschool-api/tests/test_model_release.py`.
 | --- | --- |
 | One private server holds the content machines may install | The owner's release server holds signed model releases. It can be any plain HTTPS file host the owner controls; it runs no Bede code |
 | Content views move through lifecycle stages (Library, Test, Production) | A release moves from candidate, to tested (the capability check, `scripts/local_model_check`, on the same files), to released. Only released folders are signed |
-| Packages are GPG-signed and machines refuse unsigned ones | Every release is signed with an Ed25519 key kept offline on the owner's own computer. The updater refuses anything else |
+| Packages are GPG-signed and machines refuse unsigned ones | Every release carries two signatures, Ed25519 and ML-DSA-65 (post-quantum), made with keys kept offline on the owner's own computer. The updater requires both and refuses anything else |
 | Disconnected Satellite: export content, carry it in, import | A release folder on a USB stick or disk (`--from-dir`). **No network at all. This is the most private path and the one to use by default** |
 | Capsules cache content near the machines | Not built. A school or co-op could later host the same signed folders on its own network |
 | Machines register with subscription-manager, hold an entitlement certificate, check in and report their packages | **Deliberately left out.** A family computer never registers, holds no account, certificate or licence key, and reports nothing back |
@@ -26,7 +26,7 @@ tool), with `homeschool-api/tests/test_model_release.py`.
 
 1. Reads a release folder: from a USB stick (`--from-dir`), or downloaded
    from the one release server (`--server`).
-2. Checks the signature first. Nothing unsigned decides what is downloaded.
+2. Checks both signatures first. Nothing unsigned decides what is downloaded.
 3. Checks every file's size and SHA-256 against the signed manifest.
 4. Refuses anything older than what is installed. Going back to an older
    release needs `--rollback`, chosen on this computer, from a folder.
@@ -67,6 +67,11 @@ python scripts/model_release/sign_release.py --key ~/bede-release-key.pem \
     --folder ./release-3 --name bede-tutor-small --version 3 \
     --ollama-model bede/tutor-small:3 --template ./template.txt
 ```
+
+`--new-key` writes one private file holding both keys and prints two public
+keys. Both public blocks go into `RELEASE_PUBLIC_KEY_PEM`, in the order
+printed; with only one of them every release is refused. Back up the private
+file offline: it is the only copy.
 
 The folder holds the model's `.gguf` file or files and its licence and
 notice files, which travel with it. The signing tool refuses to sign a
@@ -109,6 +114,11 @@ yet, and that work is still to do:
   `model_update.py`. Ollama refused a blob with the wrong digest (400) and
   accepted the right one. The created model kept `num_ctx 32768` and the
   template, answered, and a second install of the same version was refused.
+
+- **Two signatures** (owner ruling, 2026-12-20: hybrid before the first key
+  exists, so there is nothing to migrate). Tests refuse a release where
+  either signature is missing, cut short or from another key, and a public
+  key that is half-pasted or out of order.
 
 ## Not yet done or decided
 

@@ -1,185 +1,240 @@
 /**
- * Stripe adapter — the Phase-1 payment provider (docs/DECISIONS.md entry 11),
- * and at launch the ONLY one: checkout is one path, never a picker.
+ * Stripe adapter: the webhook's trust boundary.
  *
- * This module owns the entire trust boundary of the webhook endpoint: it
- * verifies Stripe's signature BEFORE anything is parsed for dispatch (design
- * §8's highest-severity risk — a handler that trusted payload fields first
- * would be an unauthenticated "issue me a free license" endpoint). The
- * verification uses the Workers-native async path:
+ * It verifies Stripe's signature BEFORE anything is parsed (a handler that
+ * trusted payload fields first would be an unauthenticated "issue me a free
+ * licence" endpoint), refuses a payload older than the API version it reads,
+ * refuses an event in the other mode from this deployment, and then says only
+ * WHICH subscription or charge the event concerns. What the licence becomes is
+ * read back from Stripe by src/sync.ts, so nothing here decides it.
  *
- *   - `webhooks.constructEventAsync` — the sync `constructEvent` throws in
- *     this runtime (workers have no synchronous crypto);
- *   - `createSubtleCryptoProvider()` — HMAC verification via WebCrypto, not
- *     Node buffers;
- *   - `createFetchHttpClient()` — any Stripe HTTP call (none in this module
- *     today) must ride Workers' `fetch`.
- *
- * Translation is near-passthrough because Stripe IS the canonical shape; the
- * small mapping that remains lives in `normalizeEvent`, below, and is
- * table-tested in test/webhook_stripe.test.ts.
+ * Verification uses the Workers-native path: `constructEventAsync` with
+ * `createSubtleCryptoProvider()` (the sync `constructEvent` throws in this
+ * runtime). No Stripe client is made here; that is src/stripe_client.ts.
  */
 
 import Stripe from "stripe";
 import type { Env } from "../types";
 import type { PaymentEvent, PaymentAdapter } from "./base";
+import { expectedStripeLivemode } from "../stripe_client";
 
 /** The subset of Stripe events this worker has a decision for. Every other
  * verified event type yields `null` from verifyAndParse (acknowledged,
  * never dispatched) — Stripe sends many we never asked for (e.g.
  * `invoice.created`, `charge.succeeded`). */
 const HANDLED_EVENT_TYPES = new Set<string>([
-  // A completed subscription-mode Checkout Session — the storefront's ONE
-  // creation path (a later staged task renders its button).
+  // A completed subscription-mode Checkout Session, and one paid by a
+  // delayed method (bank debit) whose money has now cleared.
   "checkout.session.completed",
-  // A renewal invoice was paid — the term extends.
+  "checkout.session.async_payment_succeeded",
+  // Invoices paid or failed, and the subscription's own lifecycle. Each is
+  // only a prompt to read the subscription back.
   "invoice.paid",
-  // The subscription reached its scheduled end — access stops.
-  "customer.subscription.deleted",
-  // A payment attempt failed — revoke only once dunning is exhausted.
   "invoice.payment_failed",
+  "customer.subscription.created",
+  "customer.subscription.updated",
+  "customer.subscription.deleted",
+  // Money went back to the customer, or the customer disputed a charge. Both
+  // place a HOLD, never an automatic revocation.
+  "charge.refunded",
+  "charge.dispute.created",
+  // A renewal invoice drafted: its tax is checked before it is finalized.
+  "invoice.created",
 ]);
+
+/** The oldest Stripe API version whose webhook payloads this adapter reads
+ * correctly. From 2025-03-31.basil an invoice names its subscription under
+ * `parent.subscription_details`; older payloads put it at the top level, and
+ * reading one of those here would issue nothing and say nothing. The webhook
+ * endpoint must be pinned to this version or later. */
+export const MIN_STRIPE_API_VERSION = "2025-03-31";
+
+/** A verified event in a payload shape older than MIN_STRIPE_API_VERSION. */
+export class StripeApiVersionError extends Error {
+  constructor(readonly apiVersion: string) {
+    super(
+      `Stripe event API version ${apiVersion} is older than ${MIN_STRIPE_API_VERSION}; pin the webhook endpoint to 2025-03-31.basil or later`,
+    );
+    this.name = "StripeApiVersionError";
+  }
+}
+
+/**
+ * Refuse a payload this adapter cannot read. Runs only AFTER the signature
+ * is verified, so the version it names is Stripe's, not an attacker's.
+ *
+ * With a version string, its date prefix decides. Without one, the shape
+ * decides, and only for the one combination that is unambiguous: an invoice
+ * carrying the legacy top-level `subscription` field and no `parent`.
+ */
+export function assertSupportedApiVersion(event: Stripe.Event): void {
+  const version = (event as { api_version?: unknown }).api_version;
+  if (typeof version === "string" && version.length > 0) {
+    const date = version.slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && date < MIN_STRIPE_API_VERSION) {
+      throw new StripeApiVersionError(version);
+    }
+    return;
+  }
+  if (event.type.startsWith("invoice.")) {
+    const obj = event.data.object as unknown as Record<string, unknown>;
+    if ("subscription" in obj && !("parent" in obj)) throw new StripeApiVersionError("unknown");
+  }
+}
+
+/** A verified event in the other Stripe mode from this deployment's. */
+export class StripeModeMismatchError extends Error {
+  constructor(readonly expectedLive: boolean, readonly eventLive: boolean | null) {
+    super(
+      `Stripe event is ${eventLive === null ? "in no stated" : eventLive ? "live" : "test"} mode; this deployment takes only ${expectedLive ? "live" : "test"}-mode events`,
+    );
+    this.name = "StripeModeMismatchError";
+  }
+}
 
 export function isHandledStripeEventType(type: string): boolean {
   return HANDLED_EVENT_TYPES.has(type);
 }
 
-function isoFromUnix(unix: number | null | undefined): string | null {
-  if (typeof unix !== "number" || unix <= 0) return null;
-  return new Date(unix * 1000).toISOString();
-}
-
-/** Subscription id from whichever object shape carries one. `string |
- * Subscription` unions are how Stripe's types model expanded fields — the
- * string form is what webhook snapshots deliver. */
-function subscriptionIdOf(
-  sub: string | Stripe.Subscription | null | undefined,
-): string | null {
+/** Subscription id from whichever object shape carries one. */
+function subscriptionIdOf(sub: string | Stripe.Subscription | null | undefined): string | null {
   if (!sub) return null;
   if (typeof sub === "string") return sub;
   return sub.id;
 }
 
-/** The configured price id from `metadata.price_id` — the key the checkout
- * integration (later staged task) MUST set when creating the session from
- * the configured Family price. Missing or empty ⇒ the entitlement mapping
- * cannot run ⇒ no license (never a guess). */
-function priceIdFromMetadata(
-  metadata: Stripe.Metadata | null | undefined,
-): string | null {
-  const priceId = metadata?.["price_id"];
-  return typeof priceId === "string" && priceId.length > 0 ? priceId : null;
+function customerIdOf(customer: string | { id: string } | null | undefined): string {
+  if (!customer) return "";
+  return typeof customer === "string" ? customer : customer.id;
 }
 
-/** The price a renewal was paid against. Renewal invoices carry no checkout
- * metadata, but their line items still identify the price — take the first
- * line's price id. */
-function priceIdFromInvoice(invoice: Stripe.Invoice): string | null {
-  for (const line of invoice.lines?.data ?? []) {
-    const priceId = line.pricing?.price_details?.price;
-    if (typeof priceId === "string" && priceId.length > 0) return priceId;
-  }
-  return null;
+function invoiceSubscriptionId(invoice: Stripe.Invoice): string {
+  return invoice.parent?.type === "subscription_details" && invoice.parent.subscription_details !== null
+    ? subscriptionIdOf(invoice.parent.subscription_details.subscription) ?? ""
+    : "";
+}
+
+function changed(event: Stripe.Event, subscriptionId: string, customerId: string): PaymentEvent {
+  return {
+    external_event_id: event.id,
+    type: "subscription_changed",
+    provider: "stripe",
+    external_customer_id: customerId,
+    external_subscription_id: subscriptionId,
+  };
+}
+
+function invoiceSubscriptionMetadata(invoice: Stripe.Invoice): Record<string, string> {
+  return invoice.parent?.type === "subscription_details" ? invoice.parent.subscription_details?.metadata ?? {} : {};
+}
+
+function invoiceTaxes(invoice: Stripe.Invoice): Array<{ amount: number; inclusive: boolean; reason: string; state: string | null }> {
+  return (invoice.total_taxes ?? []).map((t) => {
+    // The pinned SDK types give a line only its tax rate id; a state is read
+    // when Stripe reports one, and otherwise the invoice's address is used.
+    const details = t.tax_rate_details as unknown as { state?: unknown } | null;
+    return {
+      amount: t.amount,
+      inclusive: t.tax_behavior === "inclusive",
+      reason: String(t.taxability_reason ?? ""),
+      state: typeof details?.state === "string" && details.state.length > 0 ? details.state : null,
+    };
+  });
 }
 
 function normalizeEvent(event: Stripe.Event): PaymentEvent {
   switch (event.type) {
-    case "checkout.session.completed": {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded": {
       const session = event.data.object as Stripe.Checkout.Session;
-      const email = session.customer_details?.email ?? "";
-      if (!email) {
-        // Verified, but a session without a collected email cannot receive
-        // its key — surface it loudly rather than issue to nobody.
-        throw new Error(
-          `verified checkout.session.completed ${session.id} carries no customer email`,
-        );
-      }
-      return {
-        external_event_id: event.id,
-        type: "subscription_created",
-        customer_email: email,
-        external_customer_id:
-          typeof session.customer === "string" ? session.customer : session.customer?.id ?? "",
-        external_subscription_id: subscriptionIdOf(session.subscription) ?? "",
-        tier: "core",
-        seats: 6,
-        provider: "stripe",
-        price_id: priceIdFromMetadata(session.metadata),
-        term_end: null,
-      };
+      // The tax charged is compared once, on the first paid invoice: with
+      // billing_address_collection "auto" the session may carry no state.
+      return changed(event, subscriptionIdOf(session.subscription) ?? "", customerIdOf(session.customer));
     }
-    case "invoice.paid": {
-      const invoice = event.data.object as Stripe.Invoice;
-      // Subscription invoices carry the term this payment covers in their
-      // line periods — take the LATEST end across lines (the subscription's
-      // new period end) without a second API round-trip.
-      const periodEnds = (invoice.lines?.data ?? [])
-        .map((line) => isoFromUnix(line.period?.end))
-        .filter((iso): iso is string => iso !== null)
-        .sort();
-      return {
-        external_event_id: event.id,
-        type: "subscription_renewed",
-        customer_email: invoice.customer_email ?? "",
-        external_customer_id:
-          typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id ?? "",
-        external_subscription_id:
-          invoice.parent?.type === "subscription_details" &&
-          invoice.parent.subscription_details !== null
-            ? subscriptionIdOf(invoice.parent.subscription_details.subscription) ?? ""
-            : "",
-        tier: "core",
-        seats: 6,
-        provider: "stripe",
-        price_id: priceIdFromInvoice(invoice),
-        term_end: periodEnds.length > 0 ? periodEnds[periodEnds.length - 1] : null,
-      };
-    }
-    case "customer.subscription.deleted": {
-      const sub = event.data.object as Stripe.Subscription;
-      return {
-        external_event_id: event.id,
-        type: "subscription_cancelled",
-        customer_email: sub.metadata?.["customer_email"] ?? "",
-        external_customer_id:
-          typeof sub.customer === "string" ? sub.customer : sub.customer?.id ?? "",
-        external_subscription_id: sub.id,
-        tier: "core",
-        seats: 6,
-        provider: "stripe",
-        price_id: priceIdFromMetadata(sub.metadata),
-        term_end: null,
-      };
-    }
+    case "invoice.paid":
     case "invoice.payment_failed": {
       const invoice = event.data.object as Stripe.Invoice;
-      // Dunning-exhausted is the event-local revocation signal: while Stripe
-      // will still retry (`next_payment_attempt` set), the family has time —
-      // revoking on the first blip would gate a household for a typo'd card.
-      // Once Stripe gives up, access stops.
-      const pastDunning = invoice.next_payment_attempt === null;
+      const subscriptionId = invoiceSubscriptionId(invoice);
+      const customerId = customerIdOf(invoice.customer);
+      const base = changed(event, subscriptionId, customerId);
+      if (event.type !== "invoice.paid" || invoice.billing_reason !== "subscription_create") return base;
+      const metadata = invoiceSubscriptionMetadata(invoice);
+      return {
+        ...base,
+        tax_check: {
+          source: "first_invoice",
+          invoiceId: invoice.id ?? "",
+          customerId,
+          subscriptionId,
+          chargedCents: invoice.total_taxes === null || invoice.total_taxes === undefined ? null : invoiceTaxes(invoice).reduce((n, t) => n + t.amount, 0),
+          chargedState: invoice.customer_address?.state ?? null,
+          recordedCents: metadata["bede_tax_cents"] ?? null,
+          recordedDestination: metadata["bede_tax_destination"] ?? null,
+        },
+      };
+    }
+    case "invoice.created": {
+      const invoice = event.data.object as Stripe.Invoice;
+      const subscriptionId = invoiceSubscriptionId(invoice);
+      const metadata = invoiceSubscriptionMetadata(invoice);
+      // Only a subscription sold with tax at checkout (its bede_tax_* record)
+      // is judged; one sold before keeps its own terms.
+      const isBedeRenewal =
+        invoice.billing_reason === "subscription_cycle" &&
+        typeof metadata["bede_plan"] === "string" &&
+        typeof metadata["bede_tax_destination"] === "string";
       return {
         external_event_id: event.id,
-        type: "payment_failed",
-        customer_email: invoice.customer_email ?? "",
-        external_customer_id:
-          typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id ?? "",
-        external_subscription_id:
-          invoice.parent?.type === "subscription_details" &&
-          invoice.parent.subscription_details !== null
-            ? subscriptionIdOf(invoice.parent.subscription_details.subscription) ?? ""
-            : "",
-        tier: "core",
-        seats: 6,
+        type: "renewal_invoice_drafted",
         provider: "stripe",
-        price_id: null,
-        term_end: null,
-        past_dunning: pastDunning,
+        external_customer_id: customerIdOf(invoice.customer),
+        external_subscription_id: subscriptionId,
+        renewal: isBedeRenewal
+          ? {
+              invoiceId: invoice.id ?? "",
+              subscriptionId,
+              subtotalCents: invoice.subtotal,
+              automaticTaxStatus: invoice.automatic_tax?.status ?? null,
+              addressState: invoice.customer_address?.state ?? null,
+              addressCountry: invoice.customer_address?.country ?? null,
+              taxes: invoiceTaxes(invoice),
+            }
+          : null,
+      };
+    }
+    case "customer.subscription.created":
+    case "customer.subscription.updated":
+    case "customer.subscription.deleted": {
+      const sub = event.data.object as Stripe.Subscription;
+      return changed(event, sub.id, customerIdOf(sub.customer));
+    }
+    case "charge.refunded": {
+      const charge = event.data.object as Stripe.Charge;
+      return {
+        external_event_id: event.id,
+        type: "charge_refunded",
+        provider: "stripe",
+        external_customer_id: customerIdOf(charge.customer),
+        external_subscription_id: "",
+        external_charge_id: charge.id,
+        refund_full: charge.refunded === true,
+      };
+    }
+    case "charge.dispute.created": {
+      const dispute = event.data.object as Stripe.Dispute;
+      return {
+        external_event_id: event.id,
+        type: "charge_disputed",
+        provider: "stripe",
+        // A dispute carries no customer; the hold looks it up from the charge.
+        external_customer_id: "",
+        external_subscription_id: "",
+        external_charge_id: typeof dispute.charge === "string" ? dispute.charge : dispute.charge?.id ?? "",
+        external_dispute_id: dispute.id,
       };
     }
     default:
-      // Guarded by isHandledStripeEventType before dispatch; an unknown type
-      // landing here is a programming error, not a runtime case.
+      // Guarded by isHandledStripeEventType before dispatch.
       throw new Error(`unhandled Stripe event type: ${event.type}`);
   }
 }
@@ -218,6 +273,17 @@ export const stripeAdapter: PaymentAdapter = {
     if (!isHandledStripeEventType(event.type)) {
       return null; // verified, but no decision for this event type — ack only
     }
+    // Verified, so the version is Stripe's own. An older payload shape fails
+    // loudly (the webhook answers 400 and Stripe keeps retrying, visible in
+    // its dashboard) instead of parsing into an empty subscription id.
+    assertSupportedApiVersion(event);
+    // Verified, so the mode is Stripe's own. Checked before any write.
+    const expectedLive = expectedStripeLivemode(env);
+    if (expectedLive !== null) {
+      const livemode = (event as { livemode?: unknown }).livemode;
+      const eventLive = typeof livemode === "boolean" ? livemode : null;
+      if (eventLive !== expectedLive) throw new StripeModeMismatchError(expectedLive, eventLive);
+    }
     return normalizeEvent(event);
   },
 };
@@ -231,4 +297,4 @@ export class AdapterVerificationError extends Error {
   }
 }
 
-export { normalizeEvent, subscriptionIdOf, priceIdFromMetadata, isoFromUnix };
+export { normalizeEvent, subscriptionIdOf };

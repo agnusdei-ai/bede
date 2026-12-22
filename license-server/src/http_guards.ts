@@ -23,9 +23,12 @@
 import type { Env } from "./types";
 import { clientIp } from "./ratelimit";
 
-/** POST routes a browser reaches: the storefront's trial card, the cancel pages. */
+/** POST routes a browser reaches: the storefront's trial card, the billing
+ * routes, the cancel pages. */
 const BROWSER_POST_PATHS: ReadonlySet<string> = new Set([
   "/v1/trial",
+  "/v1/billing/portal",
+  "/v1/key/resend",
   "/v1/cancel/email-link",
   "/v1/cancel/state",
   "/v1/cancel/confirm",
@@ -39,6 +42,8 @@ const BROWSER_POST_PATHS: ReadonlySet<string> = new Set([
 /** Of those, the ones whose body is JSON (the /cancel/* pages post forms). */
 const JSON_PATHS: ReadonlySet<string> = new Set([
   "/v1/trial",
+  "/v1/billing/portal",
+  "/v1/key/resend",
   "/v1/cancel/email-link",
   "/v1/cancel/state",
   "/v1/cancel/confirm",
@@ -46,7 +51,12 @@ const JSON_PATHS: ReadonlySet<string> = new Set([
 ]);
 
 /** Routes that send an email to an address the caller supplies. */
-const EMAIL_SENDING_PATHS: ReadonlySet<string> = new Set(["/v1/trial", "/v1/cancel/email-link", "/cancel/email-link"]);
+const EMAIL_SENDING_PATHS: ReadonlySet<string> = new Set([
+  "/v1/trial",
+  "/v1/key/resend",
+  "/v1/cancel/email-link",
+  "/cancel/email-link",
+]);
 
 /**
  * Sec-Fetch-Site, when the browser sends it, decides alone. Origin is only the

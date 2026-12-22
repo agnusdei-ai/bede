@@ -77,6 +77,7 @@ from typing import Literal
 from fastapi import Request
 
 from core.config import settings
+from services import local_model_slots
 
 log = logging.getLogger(__name__)
 
@@ -279,7 +280,7 @@ async def screen_images(client, images: list[tuple[str, str]], context: Context)
     blocks = [{"type": "image", "source": {"type": "base64", "media_type": m, "data": d}} for m, d in images]
     blocks.append({"type": "text", "text": "Check these pictures."})
     try:
-        with exempt("content_screen"):
+        with exempt("content_screen"), local_model_slots.as_check():
             response = await asyncio.wait_for(
                 client.messages.create(
                     model=settings.tutor_model,

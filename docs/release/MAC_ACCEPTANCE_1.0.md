@@ -1,18 +1,22 @@
 # Bede 1.0 Mac acceptance handoff
 
-**Application candidate under test:** `179f04d711ed5f495a417a371faf4c4de70cb7ab`, proposed by the owner on
-2026-12-16 and not yet accepted. [#1081](https://github.com/agnusdei-ai/bede/pull/1081) is not merged; its
-content is already in `main` (see `RELEASE_RECORD_1.0.md`). Both runs are PENDING until performed; neither
-is waived. Record the results in `RELEASE_RECORD_1.0.md`.
+**Candidate under test:** not yet designated. The recommended next fixed candidate is `main` after #1106
+and #1092 merge, built by one dispatch on that exact commit (release record, "Recommended next candidate").
+`fadc1a6b`'s dispatch run 50441856622 failed (no installer) and is not used. Set `SHA` and
+`RUN` below only once the candidate and its run are designated and every job of the run has passed. Every
+check is PENDING until performed on its own build; none is waived. Record the results in `RELEASE_RECORD_1.0.md`,
+keeping source-test, CI-build and physical-install results apart.
 
-The earlier candidate `62a205b1` is superseded: on a household installation with its own model it could
-not teach a lesson (see the release record). Do not install its artifacts, and do not run a
-`bede-1.0-mac-acceptance.sh` sent earlier.
+The tested baseline `877a102e` and the earlier proposed candidate `712e5db2` keep their own evidence and
+status in the release record. Do not install their artifacts as the candidate. The earlier candidates
+`62a205b1` and `179f04d7` are superseded. Do not run a `bede-1.0-mac-acceptance.sh` sent earlier: it
+targets `62a205b1`. Its replacement is `scripts/mac/verify-candidate-build.sh`, below.
 
 Set the commit once in the terminal you use below:
 
 ```
-SHA=179f04d711ed5f495a417a371faf4c4de70cb7ab
+SHA=<the designated candidate's full commit>
+RUN=<its build run>
 git -C ~/Code/bede fetch origin && git -C ~/Code/bede checkout --detach "$SHA"
 test "$(git -C ~/Code/bede rev-parse HEAD)" = "$SHA" && echo ok   # must print ok
 ```
@@ -40,26 +44,23 @@ measured; the owner decides whether the experience is acceptable.
 7. About 40 GB free (`df -h ~`).
 Ollama is installed by Run 1 itself, after asking.
 
-## Step 1: get and check the artifacts (by hand)
+## Step 1: get and check the artifacts, before any testing
 
-Start the build by hand: Actions > "Bede Standard and Offline operator bundles" > Run workflow, on `main`
-while `main` is at the application candidate (a run builds `main` as it is when it starts; a push to `main`
-that touches the build's paths also starts one by itself). Check that the run's `source_sha` equals `$SHA`
-before accepting it. It also pushes that commit's container images to the registry. When every job has
-passed, download the Mac artifact for your chip from the run page. Then, for
-Apple silicon:
+Use only the build run the owner approved for this candidate (the release record names it). One command
+checks the identity and downloads the DMG; nothing is tested until it prints "All identity checks passed":
 
 ```
-shasum -a 256 bede-mac-engineering-unnotarized-arm64-$SHA.zip   # equals the digest the run page shows
-unzip it, then: shasum -a 256 -c Bede-Engineering-Mac-arm64.dmg.sha256     # expected: OK
-grep '"source_sha"' RELEASE_PROVENANCE.json   # expected: the release commit
+bash ~/Code/bede/scripts/mac/verify-candidate-build.sh artifact --candidate "$SHA" --run "$RUN" --arch arm64
 ```
+
+It checks that this checkout is at `$SHA`, that the run built exactly `$SHA` and every job passed, that
+the downloaded zip's SHA-256 equals the digest GitHub recorded for that artifact (before unzipping), that
+the DMG matches its `.sha256`, and that `RELEASE_PROVENANCE.json` names `$SHA`. The DMG is left in
+`~/Bede-1.0-release/$SHA/unzipped/`, and the result in `identity-artifact.txt` beside it.
 
 | Check | Result |
 |---|---|
-| Zip SHA-256 | PENDING |
-| DMG SHA-256 and `shasum -c` | PENDING |
-| `source_sha` | PENDING |
+| `verify-candidate-build.sh artifact` (`identity-artifact.txt`) | PENDING |
 
 ## Run 1: Mac mini local-model measurement
 
@@ -78,8 +79,11 @@ and at medium with 2,000 for the follow-up. Report the folder `bede-local-model-
 the Mac model and memory.
 
 Pass: a `-bede-ctx32k` model with a context of 32768 or more; no cut prompt in any case (the Saints case
-included); the first turn completes with at least one Bede tool call. Time to first answer text is
-reported, not a pass condition: the 30 s figure is the reference above, and a time over it is recorded as
+included); every first turn passes the report's Opener column: text, a greeting by the learner's name
+and a closing question, with no error. Tool calls are reported, not required: Bede's tools answer
+something the child has done (RELEASE_RECORD_1.0.md, Run 1 first-turn tool calls, assessed 2026-12-19).
+This line applies from the next candidate; results already recorded stand as measured. Time to first
+answer text is reported, not a pass condition: the 30 s figure is the reference above, and a time over it is recorded as
 over it (performance work is deferred to 1.0.x, owner 2026-12-14). Also record any empty reply
 ("NO TEXT"), timeout or error: each is a defect. This reading is settled here, before the run.
 
@@ -92,18 +96,30 @@ speech is measured. Run 2 covers the app.
 
 ## Run 2: physical Mac acceptance
 
-From the checkout of the release commit, with the DMG from step 1. Run it first without `--approve-downloads --go`: that is a read-only preflight that lists
+From the checkout of the candidate, with the DMG from step 1
+(`~/Bede-1.0-release/$SHA/unzipped/Bede-Engineering-Mac-arm64.dmg`). Run it first without `--approve-downloads --go`: that is a read-only preflight that lists
 what it would download.
 
 ```
 bash scripts/mac/collect-g3-evidence.sh --session \
   --candidate $SHA \
-  --dmg ~/Bede-1.0-release/Bede-Engineering-Mac-arm64.dmg \
+  --dmg ~/Bede-1.0-release/$SHA/unzipped/Bede-Engineering-Mac-arm64.dmg \
   --license-file <your Family licence file> --context homeschool --voice none --approve-downloads --go
 ```
 
 Evidence lands in `~/Bede-Acceptance/$SHA/`; report `SUMMARY.md`
-and `SHA256SUMS`. With a tablet or phone on the same network, also check:
+and `SHA256SUMS`.
+
+As soon as Bede is installed, and before the scenarios, check that what is running is the candidate's own
+build: the installed `RELEASE`, the installed `IMAGE_DIGESTS` against the verified DMG's, and each running
+container's image against that list. It also reports the model readiness state:
+
+```
+bash ~/Code/bede/scripts/mac/verify-candidate-build.sh installed --candidate "$SHA"
+```
+
+| Installed identity (`identity-installed.txt`) | PENDING |
+|---|---| With a tablet or phone on the same network, also check:
 
 1. Catholic, Saints in plan: Morning Time opens with the prayer for the tablet's own hour.
 2. Tradition blank or Protestant, or Saints removed: no devotion offered unasked.

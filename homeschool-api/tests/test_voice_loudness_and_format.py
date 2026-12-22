@@ -16,6 +16,7 @@ import asyncio
 import importlib.util
 import io
 import json
+import re
 import sys
 import threading
 import types
@@ -258,7 +259,10 @@ def test_the_real_encoder_makes_aac_that_decodes_to_the_right_length(served):
 
 def test_only_the_demo_image_installs_the_encoder():
     demo = (REPO / "deploy" / "demo" / "Dockerfile").read_text()
-    voice_stage = demo.split("FROM python:3.12-slim\n", 1)[0]
+    stages = re.split(r"^FROM ", demo, flags=re.M)[1:]
+    assert len(stages) == 2, "the demo image has a voice stage and an API stage"
+    voice_stage, api_stage = stages
+    assert "requirements-demo" not in api_stage
     assert "--require-hashes -r /opt/voice/requirements-demo.lock.txt" in voice_stage
     assert "requirements-demo" not in (REPO / "voice-service" / "Dockerfile").read_text()
     lock = (REPO / "voice-service" / "requirements-demo.lock.txt").read_text()

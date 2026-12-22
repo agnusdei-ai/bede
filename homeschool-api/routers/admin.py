@@ -22,6 +22,7 @@ from core import license_state, licensing, provider_state
 from models.schemas import AgenticLoopStats, DeviceInfo, UsageSummary
 from services.adapters import router as adapter_router
 from services.adapters.openai_compatible_adapter import local_model_report
+from services import lesson_seats
 from services.voice_auth import list_profiles
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -375,6 +376,11 @@ async def system_status(
         # (services/model_readiness.py): state, reason code, since, last
         # check, consecutive failures. Codes only, never a host or model name.
         "model": _model_readiness_detail(),
+        # How many children can be in a lesson at the same time on this
+        # installation (services/lesson_seats.py); null when there is no limit.
+        # Setup shows it beside the children, so a larger family learns it
+        # there and not from a wait message.
+        "children_at_once": lesson_seats.limit() or None,
         # Surfaced rather than left implicit: a step-up that is configured
         # off looks identical to one that is on until someone tries a
         # privileged action. An operator should be able to see which they

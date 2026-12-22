@@ -1,6 +1,6 @@
 # Bede License Server
 
-A Cloudflare Worker + D1 that owns checkout → issuance for Bede's Annual Family
+A Cloudflare Worker + D1 that owns checkout → issuance for Bede's Family
 Membership, so a sale never requires the operator's laptop. Implements
 `docs/LICENSE_SERVER_DESIGN.md`, narrowed to launch scope; deployment is
 `docs/LICENSE_SERVER_SETUP.md`.
@@ -24,12 +24,16 @@ src/index.ts              fetch handler → route table (404 unknown, 405 wrong 
 src/routes/storefront.ts  GET / (storefront page) + GET /checkout/family-annual
 src/routes/trial.ts       POST /v1/trial — self-serve, no-card trial key
 src/routes/runtime.ts     POST /v1/activate, POST /v1/validate — the family heartbeat
-src/routes/webhooks.ts    POST /v1/webhooks/stripe — verify, claim, dispatch
-src/routes/operator.ts    /operator/* — Bearer OPERATOR_TOKEN; list / comp / revoke / resend
-src/adapters/             PaymentAdapter protocol (base.ts) + Stripe adapter
-src/config.ts             deploy-time price-id mapping (ships EMPTY — see Scope)
+src/routes/webhooks.ts    POST /v1/webhooks/stripe — verify, claim, sync the subscription
+src/routes/billing.ts     POST /v1/billing/portal, POST /v1/key/resend — a family's own billing
+src/routes/operator.ts    /operator/* — Bearer OPERATOR_TOKEN; list / sync / comp / revoke / resend
+src/adapters/             PaymentAdapter protocol (base.ts) + Stripe webhook adapter
+src/sync.ts               syncSubscription: the licence follows the subscription in Stripe
+src/reconcile.ts          the hourly sync of every Bede subscription
+src/stripe_client.ts      the only place a Stripe client is made; refuses the wrong mode
+src/pricing.json          every price: plan, cadence, amount, currency, children, lookup key
 src/license/              encode (canonical JSON) / sign (Ed25519) / issue / entitlements
-src/email/resend.ts       Resend HTTP delivery of the LICENSE_KEY= email
+src/email/resend.ts       Resend HTTP delivery of the license-key email
 scripts/generate-cross-language-vector.mjs   regenerates test/vectors/* from one source
 ```
 
@@ -39,22 +43,33 @@ The launch surface is complete in code: a storefront page and one checkout
 path, a no-card trial, the verified Stripe webhook that turns a payment into
 a signed license row and a delivery email (idempotently), the family
 instance's `activate`/`validate` heartbeat, and a Bearer-token operator API
-for support. Renewals (`invoice.paid`) extend `valid_until`; cancellations
-and payment failures past dunning revoke.
+for support. Every subscription event, the hourly reconciliation and the
+operator's resync read the subscription back from Stripe and set the licence
+to match its status (src/sync.ts), so the order events arrive in does not
+matter.
 
 **What is NOT complete is the deployment, and two committed values are
 placeholders on purpose**, so a half-configured deploy fails loudly instead
 of selling something it cannot fulfil:
 
-- `src/config.ts` → `ANNUAL_FAMILY_ENTITLEMENT.priceId` is `""`. It maps to
-  nothing, so `GET /checkout/family-annual` answers 503 and a webhook for an
-  unmapped price issues no license and logs an error. Paste the real Stripe
-  price id at deploy.
-- `wrangler.jsonc` → `database_id` is all zeros. `wrangler d1 create
-  bede-licenses` prints the real one.
+- `wrangler.jsonc` → `vars.STRIPE_CHECKOUT_LOOKUP_KEYS` is `""`, so no
+  checkout is open: `GET /checkout/family-annual` answers 503 and the
+  storefront offers the trial. Set it per environment in `wrangler.jsonc`
+  `vars` (for example `bede_family_annual`), never in the Cloudflare
+  dashboard: `wrangler deploy` replaces the vars with the file's, so a
+  dashboard value is wiped.
+- `wrangler.jsonc` → `env.staging` carries placeholders (`database_id`
+  `REPLACE-WITH-STAGING-D1-ID`, the `workers.dev` subdomain, and
+  `owner@example.invalid` as the only address staging may email; replace it
+  with a role address on `@agnusdei.ai` and commit that, since a value kept
+  only locally is put back by the next deploy from any other checkout), so
+  `wrangler deploy --env staging` fails until they are filled in. Staging
+  must keep `"routes": []`: an environment inherits `routes` when it omits
+  the key, and staging would take over `licensing.agnusdei.ai`.
+  `wrangler deploy` with no `--env` is the production deploy.
 
-Both steps, the five Workers secrets and the end-to-end test-mode
-verification are [`docs/LICENSE_SERVER_SETUP.md`](../docs/LICENSE_SERVER_SETUP.md).
+Both steps, the six Workers secrets, the staging Worker and the end-to-end
+test-mode verification are [`docs/LICENSE_SERVER_SETUP.md`](../docs/LICENSE_SERVER_SETUP.md).
 
 ## Development
 
@@ -71,10 +86,12 @@ so unique constraints and `ON CONFLICT` clauses have real semantics.
 
 ## Configuration
 
-`src/config.ts` carries the deploy-time mapping (`priceId` → annual Family →
-signed tier `core`, 6 seats, 2 activations). Its `priceId` ships as an empty
-placeholder that maps to NOTHING by design — paste the real Stripe price ID at
-deploy; until then a purchase issues loudly-nothing. Secrets
+Prices live in `src/pricing.json`, and the storefront, checkout, the licence a
+subscription earns and `/v1/health` all read it. Checkout finds the Stripe price
+by the plan's lookup key and writes the plan id into the subscription's
+`bede_plan` metadata; the licence is issued from that tag, never from the price.
+`STRIPE_CHECKOUT_LOOKUP_KEYS` opens checkout per environment, set in
+`wrangler.jsonc` `vars`; it ships empty. Secrets
 (`ED25519_PRIVATE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
 `RESEND_API_KEY`, `OPERATOR_TOKEN`) are Workers secrets — `wrangler secret
 put`, never the repo; see the setup runbook.

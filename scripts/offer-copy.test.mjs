@@ -34,9 +34,10 @@ test("school inquiries preserve pilot limitations and implementation qualificati
   assert.doesNotThrow(() => JSON.parse(json[1]));
 });
 
-test("FAQ explains email pricing for every plan and preserves cancellation policy", () => {
+test("FAQ states the Family Membership prices, email pricing for other plans, and preserves cancellation policy", () => {
   const html = read("faq");
-  assert.match(html, /household memberships, co-ops, school evaluations, and campus plans/);
+  assert.match(html, /Founding families: <strong>\$1,999 a year<\/strong>, kept while you renew\. After the first 100: <strong>\$2,599 a year<\/strong>\. Prices are before tax\./);
+  assert.match(html, /Pricing for co-ops, school evaluations, and campus plans is provided in response to an email request/);
   assert.match(html, /href="\/inquire\/"/);
   assert.match(html, /cancel their learning plan at the end of a full month/);
 });
@@ -49,8 +50,18 @@ function htmlFiles(dir) {
 }
 
 for (const path of [...htmlFiles(site), fileURLToPath(new URL("../demo/public/launch.html", import.meta.url))]) {
-  test(`${path.split("/").slice(-3).join("/")}: no public plan rates or promotional price terms`, () => {
-    const html = readFileSync(path, "utf8");
+  test(`${path.split("/").slice(-3).join("/")}: only the Family Membership's two yearly prices, nothing else`, () => {
+    const raw = readFileSync(path, "utf8");
+    // Entries 69 and 70: the home and homeschool pages show the Family
+    // Membership's two yearly prices, as the licensing page does. Nothing
+    // else may carry a price, and no page may offer a monthly plan.
+    const shown = [...raw.matchAll(/\$[\d,]+(?:<\/strong>)?/g)].map(m => m[0].replace("</strong>", ""));
+    const familyPage = /site\/(?:homeschool\/|faq\/)?index\.html$/.test(path);
+    if (familyPage) assert.deepEqual([...new Set(shown)].sort(), ["$1,999", "$2,599"]);
+    assert.doesNotMatch(raw, /a month|\/month|per month|monthly plan/i);
+    const html = raw
+      .replace(/Founding families: <strong>\$1,999 a year<\/strong>, kept while you renew\./g, "")
+      .replace(/After the first 100: <strong>\$2,599 a year<\/strong>\./g, "");
     // Inspect raw HTML too: prices in metadata and JSON-LD are public disclosures.
     assert.doesNotMatch(html, /\$\s*\d|&#(?:36|x24);|&dollar;|USD\s*\d|\d+\s*(?:%|percent)\s*off/i);
     assert.doesNotMatch(html, /no per-child fees|no charge for the first|30-day.*trial|7-day free trial/i);

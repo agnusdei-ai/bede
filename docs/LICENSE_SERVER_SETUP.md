@@ -12,10 +12,11 @@ installing, pasting the key, what the License card shows — is
 [`PRODUCTION_SETUP.md`](PRODUCTION_SETUP.md). Why the service exists and the
 architecture decisions behind it: [`LICENSE_SERVER_DESIGN.md`](LICENSE_SERVER_DESIGN.md).
 What is for sale at launch: [`DECISIONS.md`](DECISIONS.md) entry 35 — the
-annual Family Membership ($1,999 the first year, then $2,599/year, before
-tax, up to six children; [`DECISIONS.md`](DECISIONS.md) entry 69) and a free 30-day
-no-card trial, self-serve; monthly, Co-op, and Network keep selling through
-the manual runbook in [`SELLING_BEDE.md`](SELLING_BEDE.md).
+annual Family Membership ($1,999 a year for the first 100 founding families,
+kept while they renew, and $2,599 a year for everyone else, before tax, up to
+six children; [`DECISIONS.md`](DECISIONS.md) entries 69 and 70) and a free 30-day
+no-card trial, self-serve; there is no monthly Family offer; Co-op and Network
+keep selling through the manual runbook in [`SELLING_BEDE.md`](SELLING_BEDE.md).
 
 **Do the sections in order.** The keypair handover (next section) is first
 because everything downstream signs with it, and it is the one step that
@@ -100,21 +101,25 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
 1. **Product + prices.** Every Bede price lives in one file,
    `license-server/src/pricing.json`: plan id, label, cadence, amount in
    cents, currency, children, Stripe lookup key, and whether checkout may sell
-   it. The family plans are **$199 USD per month** and, for the annual plan,
-   **$1,999 USD for the first year, then $2,599 USD per year** (DECISIONS.md
-   entry 69, amending entry 67). Every price is before tax. School plans are
-   sold by inquiry and have no Stripe price. In the Stripe dashboard, create
-   one product, "Bede Family Membership", with a recurring price for each
-   family plan you will sell, each with **tax behavior "exclusive"** (before
-   tax), and give each price the **lookup key** pricing.json names for it:
-   `bede_family_annual` for the yearly price (**$2,599**, the regular year),
-   `bede_family_monthly` for the monthly one. The first year's price comes
-   from a coupon with the exact id `bede_family_first_year`: amount off
-   **$600 USD** (the regular year less the first year, which the code works
-   out from pricing.json), duration **once**. Checkout applies it to every
-   new subscription, so the first invoice is $1,999 before tax and each
-   renewal is $2,599 before tax. Checkout and `GET /v1/health` refuse a
-   coupon that is missing, invalid, not "once", or a different amount.
+   it. There are two yearly Family plans and no monthly one (DECISIONS.md
+   entries 69 and 70): the **founding** plan, **$1,999 USD per year**, kept
+   while a founding household renews continuously, and the **standard**
+   plan, **$2,599 USD per year**, for every household after the first 100.
+   Every price is before tax. School plans are sold by inquiry and have no
+   Stripe price. In the Stripe dashboard, create one product, "Bede Family
+   Membership", with a recurring yearly price for each plan, each with
+   **tax behavior "exclusive"** (before tax), and give each price the
+   **lookup key** pricing.json names for it: `bede_family_founding_annual`
+   for the founding price ($1,999, every year), `bede_family_annual` for the
+   standard price ($2,599). **There is no coupon.** The founding price is its
+   own recurring price, so a founding household's renewals stay at $1,999
+   without a discount being reapplied (entry 70; that this behaves as
+   intended across renewals is subject to engineering verification in Stripe
+   test mode, which has not been run). `GET /v1/health` fails while any
+   Family checkout is open and the founding price is missing, a different
+   amount, or not yearly (`founding_price`). If the account still has the
+   `bede_family_first_year` coupon from the earlier introductory model,
+   nothing reads it; archive it.
    **Existing subscriptions are never re-priced**: nothing in the Worker
    updates a subscription's price, and a subscription bought before this
    change keeps its own terms. Nothing about a price id goes into this repository: checkout
@@ -212,10 +217,9 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    | `invoices.list` | Cancellation (open invoices) | Invoices: read |
    | price expansion on `subscriptions.retrieve` | Cancellation (the plan shown to the family) | Prices: read |
    | `prices.list` (by lookup key, product expanded) | Checkout, the test-clock route, and `GET /v1/health`'s price check | Prices: read, Products: read |
-   | `coupons.retrieve` (applies_to expanded) | Checkout, the test-clock route, and `GET /v1/health`'s coupon check | Coupons: read |
    | `tax.calculations.create` | `POST /checkout/family-annual` (tax before payment) | Tax calculations and transactions: write |
    | `tax.settings.retrieve` | `GET /v1/health`'s `stripe_tax_active` | Tax settings: read |
-   | `customers.list` (by email) | `POST /checkout/family-annual` (has this household had a first year?) | Customers: read |
+   | `customers.list` (by email) | `POST /checkout/family-annual` (the pre-entry-70 founding eligibility check, below) | Customers: read |
    | `subscriptions.list` (status all) | The same check | Subscriptions: read |
    | `customers.create` | `POST /checkout/family-annual`, only after the tax decision passes | Customers: write |
    | `checkout.sessions.create` | `POST /checkout/family-annual`, and the staging-only test-clock route | Checkout Sessions: write |
@@ -276,25 +280,31 @@ Tax at checkout is in 1.0 under `Freeze exception: checkout tax`
 
 1. `GET /checkout/family-annual` shows a billing-address form (email, street,
    city, state, ZIP). Addresses in the 50 states and D.C. only.
-2. `POST /checkout/family-annual` checks the live price, the coupon and the
-   product tax code, then asks Stripe Tax (`tax.calculations.create`) what is
-   owed on the first year at that address. It decides from Stripe's answer
+2. `POST /checkout/family-annual` checks the live price and the product tax
+   code, then asks Stripe Tax (`tax.calculations.create`) what is owed on one
+   year of the plan at that address. It decides from Stripe's answer
    (`src/tax.ts`) and writes the decision to the billing ledger
    (`checkout_tax_decided`, with destination, Stripe's taxability reasons,
    the recorded obligation and the tax in cents).
-3. The first-year price is meant once per household. Today the code refuses
-   it (`introductory_already_used`) for an email (compared in lower case)
-   that already has a non-trial licence here, or a Stripe customer with any
-   subscription in any status. Who should count is not decided (see "Who has
-   already had the introductory first year" below), so checkout stays shut
-   until it is.
+3. **Which plan the route sells is not decided.** The founding price belongs
+   to the first 100 qualifying households and nothing counts them yet, so
+   the code chooses nothing: the route sells the one Family plan a deployment
+   opens in `STRIPE_CHECKOUT_LOOKUP_KEYS`, and answers `checkout_not_configured`
+   when none or both are open. Either way the restriction gate below refuses
+   it. For the founding plan the code still applies the eligibility check
+   written for the earlier once-only discount (`introductory_already_used`:
+   an email, compared in lower case, with a non-trial licence here or a
+   Stripe customer with any subscription in any status). That check
+   **predates entry 70 and needs an owner-approved redesign**: under entry 70
+   a founding place is reserved by a successful deposit, and as written a
+   household whose card trial was cancelled would be refused.
 4. If the sale may go on, it creates the Stripe customer with that address
    (only now, so a refused sale leaves no customer behind) and a
    subscription-mode Checkout Session with automatic tax on, the customer's
    address locked (`customer_update.address = never`), billing address
-   collection `auto` (only what the card needs) and the first-year coupon.
-   The family sees a page with the first-year price, the tax line and the
-   total, and a link to Stripe's payment page.
+   collection `auto` (only what the card needs) and the plan's own price, with
+   no coupon. The family sees a page with the year's price, the tax line and
+   the total, and a link to Stripe's payment page.
 5. Renewals are taxed by Stripe at renewal. Each drafted renewal invoice is
    checked with the same rules (the webhook table above).
 
@@ -339,22 +349,25 @@ sale blocks today):
   `GET /v1/health`'s `stripe_tax_active` reads the settings status.
 
 **Approved offer restrictions** (owner, recorded with entry 69): the
-first-year price is for the **first 100 qualifying families**, and the
-**booking deadline is a successful deposit before January 15, 2027**, with
-**onboarding beginning January 22, 2027**. `src/pricing.json` records both.
-Still open, and **not yet enforced** by the code:
+founding price is for the **first 100 qualifying households**, a place is
+reserved by **a successful deposit before January 15, 2027, Central time**
+(entry 70), with **onboarding beginning January 22, 2027**.
+`src/pricing.json` records both on the founding plan. Still open, and **not
+yet enforced** by the code:
 
-- how families are counted, and what qualifies a family;
+- how founding places are counted, and what qualifies a household;
 - how the limit and the deadline are enforced;
-- the time zone of the deadline.
+- the deadline's exact boundary (entry 70 leaves it to the owner);
+- which plan a storefront checkout sells, since that depends on the count.
 
-The coupon is refused by checkout and `GET /v1/health` if it carries a
-`max_redemptions` or `redeem_by` of its own, so neither restriction is
-enforced by a Stripe setting nobody chose either.
+No Stripe setting enforces either restriction: the founding price is an
+ordinary recurring price, with no redemption limit or deadline.
 
 **The code keeps checkout closed while enforcement is missing.** While
 `pricing.json` has an approved restriction with `enforced: false`, or
-`eligibility_rules_decided: false` (below), checkout refuses
+`eligibility_rules_decided: false` (below), checkout refuses **both Family
+plans** (the standard price applies after the first 100, so it cannot be
+sold before they are counted either)
 (`offer_restrictions_not_enforced`) and `GET /v1/health` fails
 (`offer_restrictions_enforced`), whatever the settings say. This gate stops
 the offer opening; it does not itself enforce the first-100 limit or the
@@ -374,13 +387,13 @@ deadline. The deposit path stays closed too.
 - **Collection obligations and registrations** per state, which fill the two
   lists above.
 - **Deposit treatment**, below.
-- **Who has already had the introductory first year: not decided.**
-  - Free trial: the owner's recommendation is that a free trial should NOT
-    use up the introductory first year, if the household otherwise
-    qualifies. This is a recommendation, not a recorded decision.
+- **Who qualifies for the founding price: not decided.** Entry 70 reserves a
+  place by a successful deposit, not by applying or by trial sign-up.
+  - Free trial: a trial alone reserves nothing and should not disqualify a
+    household (entry 70). How the code tells them apart is not built.
   - Complimentary licence: it must NOT count automatically. A short
     evaluation licence and a complimentary full-year membership are
-    different cases; which of them, if either, uses up the first year is
+    different cases; which of them, if either, affects the founding price is
     for the owner to decide.
   - Until both are recorded, `pricing.json`'s `eligibility_rules_decided` is
     false and checkout stays shut through the gate above. The reuse check in
@@ -392,7 +405,7 @@ deadline. The deposit path stays closed too.
     still a different customer to the code).
 - **Membership start and licence start.** What the code does today: the
   licence is issued when the payment has arrived and is valid to Stripe's
-  current period end, so a first year runs from the purchase date. Nothing
+  current period end, so a membership year runs from the purchase date. Nothing
   reads the onboarding date (January 22, 2027) yet. Whether the membership,
   and the licence, should start at onboarding instead is open.
 
@@ -410,11 +423,11 @@ Run it, and review its output, before production checkout opens.
 ### Deposit
 
 The 1.0 offer includes an optional **$999 deposit**, with the **$1,000
-balance** (the first year less the deposit) **due seven days before the
+balance** (the founding price less the deposit) **due seven days before the
 confirmed onboarding date**. `src/pricing.json` records the deposit, the
 balance, the due date and the lookup key `bede_family_deposit` (a one-time,
 tax-exclusive price), and refuses to load if the deposit and the balance do
-not add up to the first-year price.
+not add up to the founding price.
 
 **The deposit purchase path is closed.** `GET|POST /checkout/family-deposit`
 answers 503 whatever **`FAMILY_DEPOSIT_CHECKOUT`** says
@@ -430,7 +443,8 @@ Decisions still needed before it opens:
 
 1. How the balance is requested or charged (an invoice, a second checkout,
    or another way), and what happens if it is not paid by the due date.
-2. How the deposit and the tax on it are credited against the first year.
+2. How the deposit and the tax on it are credited against the founding
+   membership.
 3. Refund and rescheduling treatment for the deposit and the balance.
 4. When the membership, and so the licence, starts (see "Membership start
    and licence start" above).
@@ -598,7 +612,7 @@ checkout creates its own customer, so staging has one extra operator route,
 `POST /operator/test-clock-checkout`. It answers 404 unless
 `STRIPE_TEST_CLOCK_CHECKOUT` is `enabled` (set only in the staging block) and
 `BEDE_ENVIRONMENT` is `staging`, and 403 for a live key. It uses the same
-price, product tax code and first-year coupon checks as the storefront, with
+price and product tax code checks as the storefront (no coupon), with
 automatic tax on, but makes no tax decision before payment (Checkout collects
 the test-clock customer's address). **It is evidence for renewal and dunning
 mechanics only, never for the purchase flow**, which only the storefront's
@@ -779,9 +793,9 @@ npx wrangler deploy            # production: the top-level block (same as --env=
 
 Wrangler prints the Worker's URL (`https://<your-worker-subdomain>.workers.dev`).
 Opening it in a browser renders the storefront page: the Family Membership
-card and the trial card, with the figures from `src/pricing.json` ($1,999
-the first year, then $2,599/year, or $199/month, before tax, up to six
-children; 30-day trial, no card to start) and, once checkout is open, one
+card and the trial card, with the figures from `src/pricing.json` (founding
+families $1,999 a year, kept while they renew; $2,599 a year after the first
+100; before tax, up to six children; 30-day trial, no card to start) and, once checkout is open, one
 path into it, no processor choice. The storefront test checks those figures
 against `docs/marketing/membership-pricing.html` and
 [`DECISIONS.md`](DECISIONS.md) entry 69.
@@ -1109,8 +1123,8 @@ deliberate version of the same operation.
 
 - [`LICENSE_SERVER_DESIGN.md`](LICENSE_SERVER_DESIGN.md) — the architecture
   this runbook deploys
-- [`SELLING_BEDE.md`](SELLING_BEDE.md) — the manual runbook monthly, Co-op,
-  and Network sales keep using
+- [`SELLING_BEDE.md`](SELLING_BEDE.md) — the manual runbook Co-op and Network
+  sales keep using
 - [`PRODUCTION_SETUP.md`](PRODUCTION_SETUP.md) — the family's install and
   the License card
 - [`DECISIONS.md`](DECISIONS.md) — entries 28 (explicit tier mapping), 29

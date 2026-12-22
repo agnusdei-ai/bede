@@ -39,19 +39,17 @@ import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
 import { SUPPORT_EMAIL } from "../onboarding";
 import { TRIAL_DAYS } from "../license/issue";
 import {
-  annualSavingCents,
   DEPOSIT_PURCHASE_OPEN,
   dollars,
-  familyPlan,
-  firstYearCents,
-  introductoryDiscountCents,
+  foundingPlan,
   openCheckoutPlans,
   PLAN_METADATA_KEY,
+  standardPlan,
   unenforcedRestrictions,
   type Plan,
 } from "../pricing";
 import { stripeClient, stripeKeyAllowed } from "../stripe_client";
-import { introductoryCouponMatches, liveCouponOf, livePriceOf, priceMismatches } from "./health";
+import { livePriceOf, priceMismatches } from "./health";
 import { decideTax, isJurisdiction, productTaxCode, US_JURISDICTIONS, type BillingAddress, type TaxDecision } from "../tax";
 import { newOperationId, record as recordBillingEvent } from "../audit/billing_events";
 
@@ -71,15 +69,13 @@ export const SITE_STYLESHEETS = [
 export const TRIAL_CHILDREN = "six";
 
 /** Family Membership prices, from src/pricing.json (docs/DECISIONS.md entries
- * 10, 67 and 69). ANNUAL_PRICE_CENTS is the regular year; the first year
- * costs FIRST_YEAR_CENTS. The saving is the first year's against twelve
- * months, computed, never typed. All are before tax. */
-export const ANNUAL_PRICE_CENTS = familyPlan("annual").amount_cents;
-export const FIRST_YEAR_CENTS = firstYearCents(familyPlan("annual"));
-export const MONTHLY_PRICE_CENTS = familyPlan("monthly").amount_cents;
-export const ANNUAL_SAVING_CENTS = annualSavingCents();
-export const DEPOSIT_CENTS = familyPlan("annual").deposit?.amount_cents ?? 0;
-export const BALANCE_CENTS = familyPlan("annual").deposit?.balance_cents ?? 0;
+ * 69 and 70). FOUNDING_PRICE_CENTS is the founding plan's yearly price, kept
+ * while a founding household renews; ANNUAL_PRICE_CENTS is every other
+ * household's. Both are yearly and before tax; there is no monthly offer. */
+export const FOUNDING_PRICE_CENTS = foundingPlan().amount_cents;
+export const ANNUAL_PRICE_CENTS = standardPlan().amount_cents;
+export const DEPOSIT_CENTS = foundingPlan().deposit?.amount_cents ?? 0;
+export const BALANCE_CENTS = foundingPlan().deposit?.balance_cents ?? 0;
 
 export { dollars };
 
@@ -116,10 +112,25 @@ export function openCheckout(
   return openCheckoutPlans(env).find((plan) => plan.id === planId) ?? null;
 }
 
+/** The Family plan /checkout/family-annual sells on this deployment, or null.
+ * Which plan a household is sold is NOT decided in code: the founding price
+ * belongs to the first 100 qualifying households, and nothing counts them
+ * yet (entry 70). So the code chooses nothing. A deployment that opens
+ * exactly one Family lookup key gets that plan; one that opens none, or both,
+ * gets null. Either way unenforcedRestrictions() keeps checkout refusing
+ * until the counting is built and the owner opens it. */
+export function familyCheckoutPlan(
+  env: Pick<Env, "STRIPE_SECRET_KEY" | "STRIPE_CHECKOUT_LOOKUP_KEYS" | "BEDE_ENVIRONMENT">,
+): Plan | null {
+  if (!stripeKeyAllowed(env)) return null;
+  const family = openCheckoutPlans(env).filter((plan) => plan.audience === "family");
+  return family.length === 1 ? family[0]! : null;
+}
+
 export function checkoutAvailable(
   env: Pick<Env, "STRIPE_SECRET_KEY" | "STRIPE_CHECKOUT_LOOKUP_KEYS" | "BEDE_ENVIRONMENT">,
 ): boolean {
-  return openCheckout(env, "family_annual") !== null;
+  return familyCheckoutPlan(env) !== null;
 }
 
 export type LicensingPath = "families" | "schools" | "none";
@@ -153,44 +164,70 @@ export const FOOTER = [
 const LOCAL_STYLE = `
   body { margin: 0; background: var(--bede-paper, #fbf8f1); color: var(--bede-ink, #1b2b3b);
     font-family: Georgia, Cambria, "Times New Roman", serif; line-height: 1.7; }
-  .lic { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem 3.5rem; }
-  .lic-paths { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 2rem; }
-  .lic-paths a { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: .95rem;
-    padding: .45rem .9rem; border: 1px solid var(--bede-rule, #d9d0c0); border-radius: 999px;
-    color: var(--bede-ink, #1b2b3b); text-decoration: none; }
-  .lic-paths a[aria-current="page"] { background: var(--bede-ink, #1b2b3b); border-color: var(--bede-ink, #1b2b3b);
-    color: var(--bede-paper, #fbf8f1); }
-  .lic .eyebrow { font: 600 .72rem/1.8 system-ui, -apple-system, "Segoe UI", sans-serif;
-    letter-spacing: .14em; text-transform: uppercase; color: var(--bede-gold, #92703b); margin: 0; }
-  .lic h1 { font-size: clamp(1.8rem, 4vw, 2.4rem); line-height: 1.2; margin: .3rem 0 .6rem; }
-  .lic h2 { font-size: 1.25rem; line-height: 1.3; margin: 0 0 .4rem; }
-  .lic .lede { font-size: 1.1rem; color: var(--bede-ink-soft, #394957); margin: 0 0 1.75rem; }
-  .lic-card { background: #fff; border: 1px solid var(--bede-rule, #d9d0c0); border-radius: 12px;
-    padding: 1.5rem; margin: 0 0 1.25rem; box-shadow: var(--bede-shadow, none); }
-  .lic-card.quiet { background: var(--bede-paper-warm, #f2ecdf); box-shadow: none; }
+  .lic { width: min(100% - 2rem, 44rem); margin: 0 auto; padding: 3rem 0 4.5rem; }
+  .lic-paths { display: flex; flex-wrap: wrap; gap: 0 1.75rem; margin: 0 0 2.5rem;
+    border-bottom: 1px solid var(--bede-rule, #d9d0c0); }
+  .lic-paths a { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -1px;
+    border-bottom: 2px solid transparent; color: var(--bede-ink-soft, #394957); text-decoration: none;
+    font: 550 .95rem/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .lic-paths a:hover { color: var(--bede-ink, #1b2b3b); }
+  .lic-paths a[aria-current="page"] { border-bottom-color: var(--bede-ink, #1b2b3b); color: var(--bede-ink, #1b2b3b); }
+  .lic .eyebrow { font: 600 .8rem/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+    letter-spacing: 0; text-transform: none; color: var(--bede-forest-deep, #304333); margin: 0; }
+  .lic h1 { font-size: clamp(2rem, 4.4vw, 2.7rem); font-weight: 400; line-height: 1.12;
+    letter-spacing: -.015em; margin: .35rem 0 .9rem; }
+  .lic h2 { font-size: 1.35rem; font-weight: 400; line-height: 1.3; margin: 0 0 .5rem; }
+  .lic .lede { font-size: 1.15rem; color: var(--bede-ink-soft, #394957); margin: 0 0 2.25rem; }
+  .lic-card { margin: 0; padding: 2rem 0; border-top: 1px solid var(--bede-rule, #d9d0c0); }
+  .lic-card.lead { padding: 1.75rem; margin-bottom: 2.5rem; border: 1px solid var(--bede-rule, #d9d0c0);
+    border-radius: 10px; background: var(--bede-paper-warm, #f2ecdf); }
+  .lic-card.lead + .lic-card { margin-top: 1rem; }
   .lic .amount { font-size: 2rem; margin: .2rem 0 0; }
-  .lic-prices { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; margin: 1rem 0 .25rem; }
-  .lic-price { border: 1px solid var(--bede-rule, #d9d0c0); border-radius: 10px; padding: .9rem 1rem; }
+  .lic-prices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: 1.25rem 2rem; margin: 1.25rem 0 .5rem; }
+  .lic-price { padding: .25rem 0 0 1rem; border-left: 2px solid var(--bede-ink, #1b2b3b); }
+  .lic-price + .lic-price { border-left-color: var(--bede-rule, #d9d0c0); }
   .lic-price p { margin: 0; }
+  .lic-price-line { margin: 0 0 .6rem; font-size: 1.1rem; }
+  .lic-price-line strong.amount { font-size: 1.3rem; font-weight: 600; margin: 0; }
   .lic .per, .lic .fine { color: var(--bede-muted, #536067); }
   .lic .fine { font-size: .95rem; margin: .75rem 0 0; }
   .lic ul, .lic ol { margin: .5rem 0 0; padding-left: 1.25rem; }
-  .lic li { margin: .3rem 0; }
-  .lic label { display: block; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: .95rem; margin: 0 0 .35rem; }
-  .lic input[type="email"] { width: 100%; padding: .75rem .9rem; border: 1px solid var(--bede-rule, #d9d0c0);
-    border-radius: 8px; font: inherit; background: var(--bede-paper, #fbf8f1); color: inherit; }
-  .lic .cta { display: inline-block; margin-top: .9rem; padding: .8rem 1.4rem; border: 1px solid var(--bede-ink, #1b2b3b);
-    border-radius: 999px; background: var(--bede-ink, #1b2b3b); color: var(--bede-paper, #fbf8f1);
-    font: 600 1rem/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; text-decoration: none; cursor: pointer; }
-  .lic .cta:hover { background: var(--bede-forest-deep, #304333); border-color: var(--bede-forest-deep, #304333); }
-  .lic .cta[disabled] { opacity: .6; cursor: wait; }
-  .lic .text-link { color: var(--bede-forest-deep, #304333); font-weight: 600; }
+  .lic li { margin: .35rem 0; }
+  .lic label { display: block; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: .95rem;
+    margin: .9rem 0 .35rem; color: var(--bede-ink, #1b2b3b); }
+  .lic form label:first-child { margin-top: 0; }
+  .lic input:not([type="checkbox"]):not([type="radio"]), .lic select { box-sizing: border-box; width: 100%;
+    min-height: 48px; padding: .7rem .9rem; border: 1px solid #b9ae99; border-radius: 6px; font: inherit;
+    background: #fff; color: inherit; }
+  .lic input:focus-visible, .lic select:focus-visible { outline: 3px solid #735321; outline-offset: 2px; }
+  .lic .cta, .lic button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px;
+    max-width: 100%; margin-top: 1.1rem; padding: .75rem 1.5rem; border: 1px solid var(--bede-ink, #1b2b3b);
+    border-radius: 6px; background: var(--bede-ink, #1b2b3b); color: var(--bede-paper, #fbf8f1);
+    font: 600 1rem/1.25 system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center; text-decoration: none; cursor: pointer; }
+  .lic .cta:hover, .lic button:hover { background: var(--bede-forest-deep, #304333); border-color: var(--bede-forest-deep, #304333); }
+  .lic .cta:focus-visible, .lic button:focus-visible, .lic a:focus-visible { outline: 3px solid #735321; outline-offset: 3px; }
+  .lic button.secondary { background: transparent; color: var(--bede-ink, #1b2b3b); }
+  .lic button.secondary:hover { background: var(--bede-paper-warm, #f2ecdf); }
+  .lic .cta[disabled], .lic button[disabled] { opacity: .6; cursor: wait; }
+  .lic a { color: var(--bede-ink, #1b2b3b); text-underline-offset: .25em; }
+  .lic .text-link { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; color: var(--bede-ink, #1b2b3b);
+    font: 600 .98rem/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; text-decoration-color: var(--bede-gold, #92703b); }
+  .lic p .text-link, .lic .fine .text-link { display: inline; min-height: 0; }
   .lic .banner { background: var(--bede-paper-warm, #f2ecdf); border-left: 4px solid var(--bede-gold, #92703b);
     padding: .9rem 1rem; margin: 0 0 1.5rem; display: none; }
   .lic .banner.on { display: block; }
-  .lic .result { display: none; margin-top: .9rem; padding: .75rem .9rem; border-radius: 8px; background: var(--bede-paper-warm, #f2ecdf); }
+  .lic .result { display: none; margin-top: .9rem; padding: .75rem .9rem; border-radius: 6px; background: #fff; }
   .lic .result.on { display: block; }
   .lic .result.err { color: var(--bede-alert, #7e4137); }
+  .lic dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3rem 1rem; margin: 1rem 0; }
+  .lic dt { color: var(--bede-muted, #536067); } .lic dd { margin: 0; }
+  .lic .note { margin: 1.75rem 0; padding: .9rem 1.1rem; border-left: 3px solid var(--bede-gold, #92703b);
+    background: var(--bede-paper-warm, #f2ecdf); }
+  .lic .ref { font-family: ui-monospace, monospace; font-size: .9em; word-break: break-all; }
+  .lic h1 + p, .lic h2 + p { margin-top: 0; }
+  .lic > h2 { margin-top: 2.5rem; padding-top: 2rem; border-top: 1px solid var(--bede-rule, #d9d0c0); }
+  .lic > h1 + p + h2, .lic > h1 + h2 { border-top: 0; padding-top: 0; margin-top: 1.5rem; }
   .classical-brand img { width: 54px; height: 54px; }
 `;
 
@@ -309,25 +346,18 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
   // Shown only where a deposit can really be paid: never while
   // DEPOSIT_PURCHASE_OPEN is false.
   const canDeposit = (options.depositAvailable ?? DEPOSIT_PURCHASE_OPEN) && canPay;
-  const firstYear = dollars(FIRST_YEAR_CENTS);
+  const founding = dollars(FOUNDING_PRICE_CENTS);
   const annual = dollars(ANNUAL_PRICE_CENTS);
-  const monthly = dollars(MONTHLY_PRICE_CENTS);
-  const saving = dollars(ANNUAL_SAVING_CENTS);
   const membership = `
   <section class="lic-card" aria-labelledby="family-heading">
     <h2 id="family-heading">Family Membership</h2>
     <p>One price for the household, for up to six children.</p>
     <div class="lic-prices">
       <div class="lic-price">
-        <p class="eyebrow">Annual</p>
-        <p class="amount">${firstYear}<span class="per"> first year</span></p>
-        <p class="per">Then ${annual}<span class="per">/year</span></p>
-        <p class="per">Save ${saving} in the first year</p>
+        <p class="lic-price-line">Founding families: <strong class="amount">${founding} a year</strong>, kept while you renew.</p>
       </div>
       <div class="lic-price">
-        <p class="eyebrow">Monthly</p>
-        <p class="amount">${monthly}<span class="per">/month</span></p>
-        <p class="per">${dollars(MONTHLY_PRICE_CENTS * 12)} over a year</p>
+        <p class="lic-price-line">After the first 100: <strong class="amount">${annual} a year</strong>.</p>
       </div>
     </div>
     <p class="fine" id="before-tax">Prices are before tax. Tax is worked out from your billing address, and you see it before you pay.</p>
@@ -335,7 +365,7 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
       ? `<p class="fine" id="deposit-option">You can start with a ${dollars(DEPOSIT_CENTS)} deposit. The ${dollars(BALANCE_CENTS)} balance is due seven days before your onboarding date.</p>`
       : ""}
     ${canPay
-      ? `<a class="cta" id="subscribe" href="/checkout/family-annual">Subscribe for ${firstYear} the first year</a>
+      ? `<a class="cta" id="subscribe" href="/checkout/family-annual">Subscribe</a>
     <p class="fine">Secure checkout by Stripe.</p>`
       : `<p class="fine" id="membership-not-open">Paid membership is not open yet. Start with the free trial above.</p>`}
   </section>`;
@@ -348,7 +378,7 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
   <h1>Start your ${TRIAL_DAYS}-day free trial</h1>
   <p class="lede">For one household with up to ${TRIAL_CHILDREN} children. Free for ${TRIAL_DAYS} days, no card required. Your license key arrives by email.</p>
 
-  <section class="lic-card" aria-labelledby="trial-heading">
+  <section class="lic-card lead" aria-labelledby="trial-heading">
     <h2 id="trial-heading">Get your trial key</h2>
     <form id="trial-form" novalidate>
       <label for="trial-email">Email address for your license key</label>
@@ -359,7 +389,7 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
     <p class="fine">${afterTrial}</p>
   </section>
 ${membership}
-  <section class="lic-card quiet" aria-labelledby="how-heading">
+  <section class="lic-card" aria-labelledby="how-heading">
     <h2 id="how-heading">How it works</h2>
     <ol>
       <li>Enter your email above. Your license key arrives within a few minutes.</li>
@@ -369,7 +399,7 @@ ${membership}
     <p class="fine">Bede runs on your own computer at home.</p>
   </section>
 
-  <section class="lic-card quiet" aria-labelledby="coop-heading">
+  <section class="lic-card" aria-labelledby="coop-heading">
     <h2 id="coop-heading">Running a co-op?</h2>
     <p>A household trial covers one family. Co-ops arrange a separate offer with us.</p>
     <a class="text-link" href="${SITE}/inquire/?audience=coop">Send a co-op inquiry <span aria-hidden="true">&rarr;</span></a>
@@ -393,13 +423,13 @@ export function schoolsPage(): string {
   <h1>School licenses are arranged with us directly</h1>
   <p class="lede">Schools do not use the household trial. Each campus needs its own license. Pricing is sent in reply to your inquiry.</p>
 
-  <section class="lic-card" aria-labelledby="ask-heading">
+  <section class="lic-card lead" aria-labelledby="ask-heading">
     <h2 id="ask-heading">Request school pricing</h2>
     <p>Tell us your school name, number of campuses, learner estimates and setup needs. We reply by email.</p>
     <a class="cta" id="school-inquiry" href="${SITE}/inquire/?audience=charter_school">Request school pricing</a>
   </section>
 
-  <section class="lic-card quiet" aria-labelledby="pilot-heading">
+  <section class="lic-card" aria-labelledby="pilot-heading">
     <h2 id="pilot-heading">What the school pilot covers today</h2>
     <ul>
       <li>Teachers lead every demonstration and use example records, never real students' work.</li>
@@ -476,7 +506,7 @@ export async function priceIdForPlan(env: Env, plan: Plan): Promise<string | nul
   return (await priceForPlan(env, plan))?.id ?? null;
 }
 
-/** priceIdForPlan, with the price's product id (the coupon must name it). */
+/** priceIdForPlan, with the price's product id. */
 export async function priceForPlan(env: Env, plan: Plan): Promise<{ id: string; productId: string | null } | null> {
   if (plan.lookup_key === null) return null;
   const prices = await stripeClient(env).prices.list({ lookup_keys: [plan.lookup_key], active: true, limit: 1, expand: ["data.product"] });
@@ -490,11 +520,19 @@ export async function priceForPlan(env: Env, plan: Plan): Promise<{ id: string; 
   return { id: price.id, productId: live.product_id ?? null };
 }
 
-/** Whether this household has had a first year already: a paid or
+/** Whether this household has had a Bede membership already: a paid or
  * complimentary Bede licence here (a trial is not one), or any Stripe
- * subscription, in any status, on a customer with this email. The
- * introductory price is once per household (owner review of #1119). A
- * Stripe error propagates; the caller refuses. */
+ * subscription, in any status, on a customer with this email. A Stripe error
+ * propagates; the caller refuses.
+ *
+ * This gate PREDATES entry 70 and needs an owner-approved redesign. It was
+ * written for #1119's once-only first-year discount. Under entry 70 the
+ * founding price is kept while a household renews, and a founding place is
+ * reserved by a successful deposit, not by having no past subscription: as
+ * written, a household whose card trial was cancelled would be refused the
+ * founding price. It is left in place, still applied to the founding plan,
+ * because removing an eligibility check is not this change's to make; checkout
+ * stays shut by unenforcedRestrictions() meanwhile. */
 export async function introductoryAlreadyUsed(env: Env, email: string): Promise<boolean> {
   const normalized = email.trim().toLowerCase();
   if (env.DB) {
@@ -524,7 +562,9 @@ export async function handleFamilyAnnualCheckout(
   env: Env,
   limiter: SlidingWindowLimiter,
 ): Promise<Response> {
-  return handleCheckout(req, env, limiter, "family_annual");
+  // Which plan this is comes from the deployment, never from code: see
+  // familyCheckoutPlan. No plan, or an ambiguous one, is "not configured".
+  return handleCheckout(req, env, limiter, familyCheckoutPlan(env)?.id ?? "");
 }
 
 /** What checkout says when it will not go on. JSON callers get the code. */
@@ -540,8 +580,8 @@ const TAX_REFUSAL: Record<string, { status: number; title: string; body: string 
   calculation_failed: { status: 502, title: "We could not work out the tax", body: "Something went wrong working out the tax. Please try again in a few minutes." },
   jurisdiction_missing: { status: 409, title: "We could not confirm the tax", body: "The tax for that address could not be confirmed, so we stopped." },
   jurisdiction_mismatch: { status: 409, title: "Please check your address", body: "The ZIP code and the state do not match, so we stopped." },
-  offer_restrictions_not_enforced: { status: 503, title: "Online checkout is not open yet", body: "The first-year offer cannot be bought online yet." },
-  introductory_already_used: { status: 409, title: "The first-year price is used", body: "The first-year price is once per household, and this email already has a membership." },
+  offer_restrictions_not_enforced: { status: 503, title: "Online checkout is not open yet", body: "The Family Membership cannot be bought online yet." },
+  introductory_already_used: { status: 409, title: "We cannot offer the founding price online", body: "This email already has a Bede membership, so we cannot sell the founding price online." },
 };
 
 function taxRefusal(req: Request, code: keyof typeof TAX_REFUSAL): Response {
@@ -565,14 +605,16 @@ const STATE_OPTIONS = US_JURISDICTIONS.map((s) => `<option value="${s}">${s}</op
 
 /** The billing-address form. Exported so the copy rules are checked against it. */
 export function addressFormPage(plan: Plan, error: string | null = null): string {
-  const firstYear = dollars(firstYearCents(plan));
-  const regular = dollars(plan.amount_cents);
+  const price = dollars(plan.amount_cents);
+  const priceLine = plan.founding === true
+    ? `Founding families: ${price} a year, kept while you renew. Prices are before tax.`
+    : `After the first 100 families: ${price} a year. Prices are before tax.`;
   return licensingLayout({
     title: "Your billing address | Bede",
     path: "none",
     body: `
   <h1>Your billing address</h1>
-  <p class="lede">The first year is ${firstYear}, then ${regular} a year. Prices are before tax.</p>
+  <p class="lede" id="price-line">${priceLine}</p>
   <p>We work out the tax from your billing address. You see the tax and the total before you pay.</p>
   ${error ? `<div class="result on err" role="alert" id="address-error">${error}</div>` : ""}
   <form class="lic-card" id="address-form" method="post" action="/checkout/family-annual">
@@ -605,12 +647,14 @@ export function totalPage(plan: Plan, decision: TaxDecision, sessionUrl: string)
     body: `
   <h1>Your total</h1>
   <section class="lic-card" aria-labelledby="total-heading">
-    <h2 id="total-heading">Annual Family Membership, first year</h2>
-    <p>First year: <span id="subtotal">${dollars(firstYearCents(plan))}</span></p>
+    <h2 id="total-heading">${plan.founding === true ? "Annual Family Membership, founding price" : "Annual Family Membership"}</h2>
+    <p>One year: <span id="subtotal">${dollars(plan.amount_cents)}</span></p>
     <p>Tax (${decision.destination.slice(3)}): <span id="tax-line">${taxLine}</span></p>
     <p><strong>Total today: <span id="total">${dollars(decision.totalCents)}</span></strong></p>
     ${zeroNote}
-    <p class="fine">After the first year, the membership renews at ${dollars(plan.amount_cents)} a year plus any tax due then.</p>
+    <p class="fine">${plan.founding === true
+      ? `The membership renews at ${dollars(plan.amount_cents)} a year plus any tax due then, while you keep renewing.`
+      : `The membership renews at ${dollars(plan.amount_cents)} a year plus any tax due then.`}</p>
     <a class="cta" id="pay" href="${sessionUrl}">Continue to secure payment</a>
     <p class="fine">Secure payment by Stripe. Nothing is charged until you pay there.</p>
   </section>`,
@@ -689,7 +733,7 @@ export async function handleCheckout(
   }
 
   const origin = new URL(req.url).origin;
-  const amount = firstYearCents(plan);
+  const amount = plan.amount_cents;
   const operationId = newOperationId();
   let decision: TaxDecision;
   let sessionUrl: string;
@@ -697,15 +741,15 @@ export async function handleCheckout(
   try {
     const price = await priceForPlan(env, plan);
     const priceId = price?.id ?? null;
-    if (price === null || !(await introductoryCouponMatches(plan, async (id) => {
-      return liveCouponOf(await stripeClient(env).coupons.retrieve(id, { expand: ["applies_to"] }));
-    }, price.productId))) {
-      console.error(`[license-server] checkout: no usable Stripe price or introductory coupon for ${plan.lookup_key}`);
+    if (price === null) {
+      console.error(`[license-server] checkout: no usable Stripe price for ${plan.lookup_key}`);
       if (wantsHtml(req)) return refusalPage("unconfigured", 503, { "retry-after": "3600" });
       return Response.json({ error: "checkout_not_configured" }, { status: 503, headers: { "retry-after": "3600" } });
     }
 
-    if (introductoryDiscountCents(plan) > 0 && (await introductoryAlreadyUsed(env, parsed.email))) {
+    // The pre-entry-70 eligibility gate, kept until its owner-approved
+    // redesign (see introductoryAlreadyUsed).
+    if (plan.founding === true && (await introductoryAlreadyUsed(env, parsed.email))) {
       return taxRefusal(req, "introductory_already_used");
     }
 
@@ -735,9 +779,6 @@ export async function handleCheckout(
       bede_tax_cents: String(decision.taxCents),
       bede_operation: operationId,
     };
-    const discounts = plan.introductory_coupon_id && introductoryDiscountCents(plan) > 0
-      ? [{ coupon: plan.introductory_coupon_id }]
-      : undefined;
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: customer.id,
@@ -749,8 +790,9 @@ export async function handleCheckout(
       customer_update: { address: "never", name: "auto" },
       billing_address_collection: "auto",
       automatic_tax: { enabled: true },
+      // The plan's own recurring price, with no discount: the founding price
+      // is a price, not a coupon (entry 70).
       line_items: [{ price: priceId!, quantity: 1 }],
-      ...(discounts ? { discounts } : {}),
       // The licence is issued from this tag, never from the price, so a
       // family on an older price is still issued (src/sync.ts).
       subscription_data: { metadata: { [PLAN_METADATA_KEY]: plan.id, ...taxMetadata } },

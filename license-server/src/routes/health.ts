@@ -13,8 +13,10 @@
  * webhook secret and the operator alert address. Required for each checkout
  * the deployment opens: a live Stripe price with that plan's lookup key whose
  * amount, currency, cadence, tax behaviour and product tax code match
- * src/pricing.json, the introductory coupon, an active Stripe Tax setup and
- * a set STRIPE_PRODUCT_TAX_CODE. A trial-only
+ * src/pricing.json, an active Stripe Tax setup and a set
+ * STRIPE_PRODUCT_TAX_CODE. While any Family checkout is open, the founding
+ * price is checked too, whichever plan is open: its own recurring yearly
+ * Stripe price at the founding amount (entry 70; no coupon is involved). A trial-only
  * deployment with no Stripe secrets stays healthy.
  *
  * `info` is reported and never fails the check: which kind of Stripe key is
@@ -29,7 +31,7 @@
 import type { Env } from "../types";
 import { importPrivateKeyPem, isProductionSigningKey } from "../license/sign";
 import type Stripe from "stripe";
-import { introductoryDiscountCents, openCheckoutPlans, stripeInterval, unenforcedRestrictions, type Plan } from "../pricing";
+import { foundingPlan, openCheckoutPlans, stripeInterval, unenforcedRestrictions, type Plan } from "../pricing";
 import { obligationCounts, productTaxCode, productTaxCodeSetting, type TaxCodeSetting } from "../tax";
 import { isReservedRecipient, parseAllowlist } from "../email/resend";
 import { alertAddress } from "../alerts";
@@ -63,8 +65,9 @@ export interface HealthReport {
     product_tax_code?: boolean;
     /** While checkout is open, Stripe Tax's settings are active. */
     stripe_tax_active?: boolean;
-    /** While checkout is open, each plan's introductory coupon matches pricing.json. */
-    introductory_price?: boolean;
+    /** While a Family checkout is open, the founding plan's live Stripe price
+     * exists and matches pricing.json: amount, currency, yearly, once a year. */
+    founding_price?: boolean;
     /** While checkout is open, no approved offer restriction is unenforced. */
     offer_restrictions_enforced?: boolean;
   };
@@ -120,36 +123,8 @@ export interface LivePrice {
   readonly product_id?: string | null;
 }
 
-/** A live Stripe coupon, as the introductory-price check compares it. */
-export interface LiveCoupon {
-  readonly amount_off: number | null;
-  readonly currency: string | null;
-  readonly duration: string;
-  readonly valid: boolean;
-  /** applies_to.products: the coupon must name exactly the annual product. */
-  readonly applies_to_products: readonly string[] | null;
-  /** Neither is trusted: a coupon carrying either is refused (the
-   * first-100 limit and any deadline are open owner decisions). */
-  readonly max_redemptions: number | null;
-  readonly redeem_by: number | null;
-}
-
-/** A Stripe coupon as the checks compare it. */
-export function liveCouponOf(c: Stripe.Coupon): LiveCoupon {
-  return {
-    amount_off: c.amount_off ?? null,
-    currency: c.currency ?? null,
-    duration: c.duration,
-    valid: c.valid,
-    applies_to_products: c.applies_to?.products ?? null,
-    max_redemptions: c.max_redemptions ?? null,
-    redeem_by: c.redeem_by ?? null,
-  };
-}
-
 export interface HealthDeps {
   readonly prices?: (lookupKeys: string[]) => Promise<LivePrice[]>;
-  readonly coupon?: (id: string) => Promise<LiveCoupon | null>;
   /** Stripe Tax's account settings status ("active" when tax can be calculated). */
   readonly taxSettingsStatus?: () => Promise<string>;
 }
@@ -174,48 +149,6 @@ export function livePriceOf(price: Stripe.Price): LivePrice {
 async function livePrices(env: Env, lookupKeys: string[]): Promise<LivePrice[]> {
   const list = await stripeClient(env).prices.list({ lookup_keys: lookupKeys, active: true, limit: 100, expand: ["data.product"] });
   return list.data.map(livePriceOf);
-}
-
-async function liveCoupon(env: Env, id: string): Promise<LiveCoupon | null> {
-  try {
-    return liveCouponOf(await stripeClient(env).coupons.retrieve(id, { expand: ["applies_to"] }));
-  } catch (err) {
-    if (isStripeNotFound(err)) return null;
-    throw err;
-  }
-}
-
-/** Whether a plan's introductory coupon takes exactly the difference between
- * the regular price and the first-year price off, once. True for a plan with
- * no introductory price. A Stripe error counts as a mismatch. */
-export async function introductoryCouponMatches(
-  plan: Plan,
-  fetch: (id: string) => Promise<LiveCoupon | null>,
-  productId: string | null,
-): Promise<boolean> {
-  const off = introductoryDiscountCents(plan);
-  if (off === 0) return true;
-  if (!plan.introductory_coupon_id) return false;
-  let coupon: LiveCoupon | null;
-  try {
-    coupon = await fetch(plan.introductory_coupon_id);
-  } catch {
-    return false;
-  }
-  return (
-    coupon !== null &&
-    coupon.valid &&
-    coupon.duration === "once" &&
-    coupon.amount_off === off &&
-    (coupon.currency ?? "").toLowerCase() === plan.currency.toLowerCase() &&
-    // Restricted to the annual product, and to nothing else.
-    productId !== null &&
-    coupon.applies_to_products !== null &&
-    coupon.applies_to_products.length === 1 &&
-    coupon.applies_to_products[0] === productId &&
-    coupon.max_redemptions === null &&
-    coupon.redeem_by === null
-  );
 }
 
 /** The lookup keys of open plans whose live price is missing, or differs from
@@ -345,23 +278,25 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
   }
 
   let mismatches: string[] = [];
+  // The founding price is checked whenever a Family checkout is open,
+  // whichever plan that is: which price a household pays depends on the
+  // first 100, so both prices have to be right before either is sold.
+  const founding = foundingPlan();
+  const checkedPlans = openPlans.some((p) => p.audience === "family") && !openPlans.includes(founding)
+    ? [...openPlans, founding]
+    : openPlans;
   if (openPlans.length > 0) {
     if (stripeKeyAllowed(env)) {
       const fetchPrices = deps.prices ?? ((keys: string[]) => livePrices(env, keys));
       let live: LivePrice[] = [];
       try {
-        live = await fetchPrices(openPlans.map((p) => p.lookup_key).filter((k): k is string => k !== null));
+        live = await fetchPrices(checkedPlans.map((p) => p.lookup_key).filter((k): k is string => k !== null));
       } catch {
         live = [];
       }
-      mismatches = await priceMismatches(openPlans, async () => live, productTaxCode(env));
+      mismatches = await priceMismatches(checkedPlans, async () => live, productTaxCode(env));
       checks.stripe_prices = mismatches.length === 0;
-      const coupon = deps.coupon ?? ((id: string) => liveCoupon(env, id));
-      checks.introductory_price = (
-        await Promise.all(
-          openPlans.map((plan) => introductoryCouponMatches(plan, coupon, live.find((p) => p.lookup_key === plan.lookup_key)?.product_id ?? null)),
-        )
-      ).every(Boolean);
+      if (checkedPlans.includes(founding)) checks.founding_price = !mismatches.includes(founding.lookup_key ?? founding.id);
       try {
         checks.stripe_tax_active = (await (deps.taxSettingsStatus ?? (async () => (await stripeClient(env).tax.settings.retrieve()).status))()) === "active";
       } catch {
@@ -370,9 +305,9 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
     } else {
       // No usable key: the prices cannot be confirmed, and checkout is shut.
       checks.stripe_prices = false;
-      checks.introductory_price = false;
+      if (checkedPlans.includes(founding)) checks.founding_price = false;
       checks.stripe_tax_active = false;
-      mismatches = openPlans.map((plan) => plan.lookup_key ?? plan.id);
+      mismatches = checkedPlans.map((plan) => plan.lookup_key ?? plan.id);
     }
     // No tax code, no sale: the classification is the owner's to record.
     checks.product_tax_code = productTaxCodeSetting(env) === "set";

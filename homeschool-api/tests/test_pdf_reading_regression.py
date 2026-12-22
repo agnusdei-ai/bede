@@ -142,7 +142,8 @@ def test_a_damaged_narration_pdf_is_refused_not_half_read(damage):
     if damage == "truncated":
         raw = raw[: len(raw) // 2]
     elif damage == "broken_xref":
-        raw = raw.replace(b"xref\n", b"xrex\n")
+        # Damage the table only; "startxref" further down stays intact.
+        raw = raw.replace(b"endobj\nxref\n", b"endobj\nxrex\n")
     else:
         raw = b"%PDF-1.4\n" + b"\x00\xff" * 200 + b"\n%%EOF"
     with pytest.raises(UnsupportedNarrationFileError):
@@ -159,12 +160,13 @@ def _blueish(png: bytes) -> tuple[int, int, int]:
 @pytest.mark.asyncio
 async def test_practice_pages_are_drawn_in_page_order():
     # "jpeg" pages are dark blue (10, 40, 160); "raw" pages light blue (90, 140, 200).
-    raw = make_pdf(("jpeg", "raw", "jpeg"))
+    # Not a palindrome, so pages drawn in reverse order give a different answer.
+    raw = make_pdf(("jpeg", "jpeg", "raw"))
     pages = await upload_safety.prepare_pages([_b64(raw)])
     assert len(pages) == 3
     colours = [_blueish(base64.b64decode(data)) for _, data in pages]
     dark = [c[0] < 50 for c in colours]
-    assert dark == [True, False, True], colours
+    assert dark == [True, True, False], colours
 
 
 @pytest.mark.asyncio

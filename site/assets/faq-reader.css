@@ -138,6 +138,24 @@ body.bede-theme main .faq :where(.card-grid, .bede-curriculum-reading, .classica
   min-width: 0;
 }
 
+/* A phone, or a large text size. Each open section sits inside the page band,
+   the panel and its own section, and each of those adds padding in rem, which
+   grows with the text size. At 390px and 200% text the columns were left
+   about 140px wide, so headings broke mid-word and the page scrolled sideways.
+   The query reads the FAQ's own width in rem, so it follows the text size;
+   wider screens keep the padding they had. */
+@media screen {
+  body.bede-theme main .faq { container-type: inline-size; }
+}
+
+@container (max-width: 34rem) {
+  body.bede-theme main .faq .streamlined-detail { padding-inline: min(0.9rem, 3vw); }
+  body.bede-theme main .faq .streamlined-detail__body > section { padding-inline: 0; }
+  body.bede-theme main .faq .compare-col { padding: min(1.75rem, 4vw); }
+  /* "Session 20 minutes" may wrap rather than run past the screen edge. */
+  body.bede-theme main .faq .curriculum.band-curriculum .subject-facts li:not(:last-child) { white-space: normal; }
+}
+
 body.bede-theme main .faq .bede-curriculum-entry,
 body.bede-theme main .faq .subject-facts,
 body.bede-theme main .faq .subject-facts li {
@@ -356,14 +374,18 @@ body.bede-theme #faq-reader-status {
     background: #fff !important;
   }
 
-  body.bede-theme main .faq :where(.card-grid, .bede-curriculum-reading, .classical-human-cycle) {
+  /* Two- and four-column grids (the "What it does / will not do" comparison
+     and the grade-stage cards) print as one column too. Side by side, a PDF's
+     text comes out with the columns' lines interleaved, so an answer is no
+     longer readable, or copyable, as one passage. */
+  body.bede-theme main .faq :where(.card-grid, .bede-curriculum-reading, .classical-human-cycle, .compare, .classical-stages) {
     display: block !important;
     width: 100% !important;
     max-width: none !important;
     padding-inline: 0 !important;
   }
 
-  body.bede-theme main .faq :where(.card-grid > *, .bede-curriculum-entry, .classical-human-cycle > li) {
+  body.bede-theme main .faq :where(.card-grid > *, .bede-curriculum-entry, .classical-human-cycle > li, .compare > *, .classical-stages > *) {
     display: block !important;
     width: 100% !important;
     max-width: none !important;

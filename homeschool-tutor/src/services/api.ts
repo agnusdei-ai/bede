@@ -806,6 +806,20 @@ export interface SystemStatus {
   audit_log: string
   usage: UsageSummary
   license: LicenseStatus | null
+  /** Whether a lesson could reach Bede's model right now. Absent on an
+   *  older server. `not_checked` is a cloud model, which real turns check. */
+  model?: ModelReadiness
+  /** How many children can be in a lesson at the same time on this
+   *  installation; null when there is no limit. Absent on an older server. */
+  children_at_once?: number | null
+}
+
+export interface ModelReadiness {
+  state: 'ready' | 'not_ready' | 'fallback' | 'checking' | 'not_checked'
+  reason: string | null
+  since: string | null
+  checked_at: string | null
+  failures: number
 }
 
 export async function fetchLicenseStatus(token: string): Promise<LicenseStatus | null> {

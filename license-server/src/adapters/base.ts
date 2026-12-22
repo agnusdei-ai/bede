@@ -16,44 +16,47 @@
  */
 
 import type { Env } from "../types";
+import type { ChargedTax, RenewalInvoice } from "../billing/tax_check";
 
-/** The canonical event vocabulary. `tier`/`seats` are launch-scoped by the
- * entitlement mapping (see license/entitlements.ts) — a provider never
- * decides what a purchase means. */
+/** The canonical event vocabulary. A webhook names WHICH subscription or
+ * charge changed; what the licence becomes is read back from the provider
+ * (src/sync.ts), so the order events arrive in does not matter. */
 export type PaymentEventType =
-  | "subscription_created"
-  | "subscription_renewed"
-  | "subscription_cancelled"
-  | "payment_failed";
+  /** Something about a subscription changed: a checkout completed, an
+   * invoice was paid or failed, the subscription was created, updated or
+   * deleted. The licence is synced from the subscription's current state. */
+  | "subscription_changed"
+  /** A charge was refunded, in full or in part. Places a hold, never a
+   * revocation (src/billing/refund_policy.ts). */
+  | "charge_refunded"
+  /** A dispute (chargeback) was opened on a charge. Places a hold. */
+  | "charge_disputed"
+  /** A renewal invoice was drafted; its tax is checked (src/billing/tax_check.ts). */
+  | "renewal_invoice_drafted";
 
 export type PaymentProvider = "stripe";
 
 export interface PaymentEvent {
-  /** The provider's own event id — the idempotency key (at-least-once
-   * delivery must not double-issue). */
+  /** The provider's own event id, claimed once (at-least-once delivery). */
   readonly external_event_id: string;
   readonly type: PaymentEventType;
-  readonly customer_email: string;
-  readonly external_customer_id: string;
-  readonly external_subscription_id: string;
-  /** Launch scope: annual Family membership only (spec-locked mapping). */
-  readonly tier: "core";
-  readonly seats: number;
   readonly provider: PaymentProvider;
-
-  /** Provider-event-local detail the issuance pipeline needs. Optional so the
-   * canonical fields above stay minimal; each is documented at its use. */
-
-  /** Which configured price produced this purchase — the entitlement
-   * mapping's lookup key (unmapped ⇒ no license). */
-  readonly price_id?: string | null;
-  /** ISO-8601 end of the paid term this event covers (renewal invoices carry
-   * the new period's end; creation events may be null — the term is then
-   * taken from the entitlement config). */
-  readonly term_end?: string | null;
-  /** payment_failed only: true when Stripe will not retry again — the
-   * event-local signal that dunning is exhausted and revocation is due. */
-  readonly past_dunning?: boolean;
+  readonly external_customer_id: string;
+  /** subscription_changed: the subscription to sync. Empty for a checkout
+   * with no subscription (a one-off payment), which is not a Bede purchase. */
+  readonly external_subscription_id: string;
+  /** charge_refunded / charge_disputed: the charge concerned. */
+  readonly external_charge_id?: string | null;
+  /** charge_refunded: true when the whole charge was refunded. */
+  readonly refund_full?: boolean;
+  /** charge_disputed: the dispute id. */
+  readonly external_dispute_id?: string | null;
+  /** subscription_changed from a completed checkout or a first invoice: the
+   * tax charged beside the tax recorded before payment. */
+  readonly tax_check?: ChargedTax | null;
+  /** renewal_invoice_drafted: the renewal to check; null when the invoice is
+   * not a Bede renewal (nothing to do). */
+  readonly renewal?: RenewalInvoice | null;
 }
 
 /** Provider registration surface. One adapter per payment provider; exactly

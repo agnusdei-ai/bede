@@ -15,6 +15,9 @@ sse-starlette>=2.1.0
 python-multipart>=0.0.12
 # Encryption at rest (AES-256-GCM, no cffi dependency)
 pycryptodome>=3.21.0
+# ML-DSA-65, the post-quantum half of the model-release signature
+# (services/model_release.py). Floor is the version it was checked on.
+cryptography>=50.0.1
 # Managed PostgreSQL async driver + ORM
 asyncpg>=0.30.0
 sqlalchemy[asyncio]>=2.0.36

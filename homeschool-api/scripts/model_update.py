@@ -85,7 +85,7 @@ def fetch(server: str, staging: Path, public_key_pem: Optional[str] = None) -> P
     """Download one release into `staging`, checking as it goes."""
     op = _opener()
     _download(op, _server_url(server, mr.MANIFEST), staging / mr.MANIFEST, 1 << 20)
-    _download(op, _server_url(server, mr.SIGNATURE), staging / mr.SIGNATURE, 4096)
+    _download(op, _server_url(server, mr.SIGNATURE), staging / mr.SIGNATURE, mr.MAX_SIGNATURE_FILE_BYTES)
     rel = load(staging, public_key_pem)  # signature first: nothing unsigned decides what to download
     for f in rel.files:
         _download(op, _server_url(server, f.path), staging / f.path, f.size)

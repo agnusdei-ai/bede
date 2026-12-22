@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from services.turn_replay import EvidenceGate
 
 from services import action_governance, tool_registry
+from services.repeat_guard import RepeatGuard
 from services.poetry_catalog import poetry_note as _poetry_catalog_note
 from services.prayer_catalog import prayer_note as _prayer_catalog_note
 from services.prayer_catalog import daily_prayer_note as _daily_prayer_catalog_note
@@ -2824,7 +2825,8 @@ happen more than once before your reply is done. That result is the OUTCOME of y
 message from the child: they have not spoken again since this turn began, and nothing has happened on their end \
 while you waited for it. Keep the reply moving forward as one continuous thought rather than opening fresh — never \
 a new greeting, and never praise or react as though they just answered something, the same principle as Rule 11's \
-"[CONTINUE]" case, applied here to a pause of your own making rather than theirs.
+"[CONTINUE]" case, applied here to a pause of your own making rather than theirs. Never repeat or restate \
+anything you already said earlier in this turn: the child can still see it. Add only what is new, or nothing.
 15. Praise only what's actually there. Sometimes a turn arrives with SOMETHING in it — a stray word, noise the \
 microphone picked up and mistook for speech, a filler like "um" or "hmm" — but nothing that amounts to a real \
 answer, insight, or comment from {config.display_name}. Treat that exactly like Rule 11's "[CONTINUE]" case even \
@@ -7246,14 +7248,21 @@ async def _math_evidence_in(config: SessionConfig, history: List[ChatMessage], c
     note = await _diagnostic_context(config, Subject.mathematics, None, None, 0)
     listing = [line for line in note.splitlines() if line.startswith("- ")]
     lines = [f"{'Tutor' if m.role == 'assistant' else 'Child'}: {m.content[-600:]}" for m in history[-5:]]
-    response = await _client.messages.create(
-        model=settings.session_model,
-        # A thinking model spends this budget before it answers.
-        max_tokens=2000,
-        temperature=0,
-        system=_math_evidence_rules(listing),
-        messages=[{"role": "user", "content": "\n".join([*lines, f"Child (LAST message): {child_said[:600]}"])}],
-    )
+    # A verdict like the safety check's, so a local thinking model reasons at
+    # its low level: at the default it once spent 2,133 tokens (38 s of the
+    # household's only model turn) on one answer.
+    brief = BRIEF_VERDICT.set(True)
+    try:
+        response = await _client.messages.create(
+            model=settings.session_model,
+            # A thinking model spends this budget before it answers.
+            max_tokens=2000,
+            temperature=0,
+            system=_math_evidence_rules(listing),
+            messages=[{"role": "user", "content": "\n".join([*lines, f"Child (LAST message): {child_said[:600]}"])}],
+        )
+    finally:
+        BRIEF_VERDICT.reset(brief)
     text = "".join(block.text for block in response.content if getattr(block, "type", None) == "text")
     try:
         answer = json.loads(text[text.index("{"): text.rindex("}") + 1])
@@ -7609,6 +7618,9 @@ async def stream_tutor_response(
     music_practice_offered_this_turn = False
     classical_practice_offered_this_turn = False
     final_message = None
+    # What this turn has already said, so a later round of the loop below
+    # cannot say it again (services/repeat_guard.py).
+    repeat_guard = RepeatGuard()
 
     # How hard to think is decided here, once, from this turn (services/
     # reasoning_policy.py). An answer code can check is checked before the
@@ -7704,6 +7716,14 @@ async def stream_tutor_response(
                     block = event.content_block
                     if hasattr(block, "type"):
                         if block.type == "tool_use":
+                            # Text this later round held back (see
+                            # repeat_guard below) belongs before the card
+                            # that is about to start, so release it now.
+                            released = repeat_guard.release()
+                            if released:
+                                said_text += released
+                                yield json.dumps({'type': 'text', 'content': released})
+                                ends_on_questionless_tool = None
                             tool_calls_buffer[block.id] = {
                                 "name": block.name,
                                 "input_str": "",
@@ -7714,9 +7734,19 @@ async def stream_tutor_response(
                     delta_type = delta.type
 
                     if delta_type == "text_delta":
-                        said_text += delta.text
-                        yield json.dumps({'type': 'text', 'content': delta.text})
-                        ends_on_questionless_tool = None
+                        if round_num == 0:
+                            repeat_guard.said(delta.text)
+                            said_text += delta.text
+                            yield json.dumps({'type': 'text', 'content': delta.text})
+                            ends_on_questionless_tool = None
+                        else:
+                            # A later round, reached because a tool's result
+                            # went back to the model. It often writes its
+                            # whole reply again, which the child would see
+                            # twice in one bubble. Held until the round ends
+                            # or a card starts, then released minus any
+                            # repeat (services/repeat_guard.py).
+                            repeat_guard.hold(delta.text)
 
                     elif delta_type == "input_json_delta":
                         # Accumulate tool input JSON
@@ -8189,6 +8219,12 @@ async def stream_tutor_response(
                 )
             except Exception:
                 log.warning("Failed to capture usage for a tutor turn", exc_info=True)
+
+        released = repeat_guard.release()
+        if released:
+            said_text += released
+            yield json.dumps({'type': 'text', 'content': released})
+            ends_on_questionless_tool = None
 
         stop_reason = getattr(final_message, "stop_reason", None)
 

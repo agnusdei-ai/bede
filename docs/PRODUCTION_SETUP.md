@@ -30,7 +30,11 @@ capacity run ([CAPACITY.md](CAPACITY.md)) steps real browser sessions up to 10
 against one stack and reports the curve, the limit that binds first and a
 PASS/FAIL at 10. It runs on a CI runner with a model stub, so read the shape
 and the binding limit rather than the absolute count, and measure on the
-target device before promising a number.
+target device before promising a number. On the sold Mac mini (M4 Pro, 48 GB) with
+`gpt-oss:20b`, that number is **four children in a lesson at the same time**
+(`MAX_CHILDREN_AT_ONCE`, default 4); a fifth is asked to wait a moment, and
+Setup shows the limit beside the children. Enrolment is separate: a household
+can enrol every child its licence allows.
 
 ## Parental Notice and Consent at install
 

@@ -10,6 +10,130 @@ or PENDING (not yet performed).
 
 ## 1. Release candidate
 
+**Correction, 2026-12-19: three commits, three records.** Until now this section named one candidate,
+`712e5db2`. Physical evidence was collected instead on `877a102e`, and `main` has moved to `fadc1a6b`.
+Each commit keeps its own evidence and status. Nothing passes from one to another, and none is accepted.
+Owner, 2026-12-19: preserve `877a102e` as the tested baseline.
+
+| Commit | Role | Status |
+|---|---|---|
+| `712e5db2c670c12bfbc6c5de99857433d8b9081c` | Proposed private acceptance candidate (2026-12-18), build run 50296443123 | **Superseded for testing; not accepted.** Its build's checks on the Mac were never run (no download was made). The Run 1 results below were measured from a source checkout at this commit, not from its build |
+| `877a102ec2918a6411376f319eea69e1aacf13a6` | **Tested baseline** (owner, 2026-12-19): #1102's merge, build run 50425249121 | **Physical evidence collected; not accepted.** It has FAIL results and NOT RUN checks (below) |
+| `fadc1a6b9650bee55618cd98886e224e7f673d83` | Proposed next candidate (2026-12-19): `main` after #1073 | **Build FAILED; not tested; recommended superseded.** Build run 50441856622 (dispatched with the owner's approval, 2026-12-19 04:11 UTC) finished in failure: the Mac app, Windows and both Linux installer jobs failed at their download step, so it produced no installer (cause below). Its backend tests passed. It carries none of the confirmed capacity fix (#1106), so its packaged checks would be repeated on the next commit. Every check stays PENDING; none is run on this build unless the owner asks |
+| next candidate, not yet a commit | **Recommended next fixed candidate:** `main` after #1106 and #1092 merge (below) | **PENDING.** Needs the owner's merges, then one build (a dispatch, because of the trigger gap below) |
+
+### Run 1 on a source checkout of `712e5db2` (2026-12-19 01:24 UTC)
+
+From `scripts/local_model_check`, unchanged by #1102. It ran on the Mac mini recorded below
+(Mac16,11, M4 Pro, 48 GB, macOS 26.7.1, Ollama 0.40.22, `gpt-oss:20b`). This is a source-level measurement.
+It is not a check of build 50296443123, and not of `877a102e`.
+
+| Check | Result |
+|---|---|
+| Context: `-bede-ctx32k` model, 32768 or more | PASS |
+| No prompt cut, Saints case included | PASS |
+| The first turn makes at least one Bede tool call | **FAIL: 0 of 4 cases** |
+| Time to first answer text, cold (reported, not gated) | 22.4 / 18.9 / 20.8 / 30.2 s |
+| Time to first answer text, warm (reported, not gated) | 18.6 / 18.0 / 21.1 / 41.0 s |
+
+### Tested baseline `877a102e`: physical evidence (2026-12-19)
+
+The Mac mini is as recorded below. The install was a **scripted** Homeschool install: the DMG's sealed bundle,
+its own `start.sh`, and the setup wizard's forms posted by script. It was **not** the app window and not
+`collect-g3-evidence.sh` (Run 2), so Run 2 and scenarios 1–10 are NOT RUN on this commit. The install
+ran alongside an existing household install, which it did not change. The licence was an existing trial
+licence (6 learners), not a new purchase. Evidence stays on the Mac in
+`~/Bede-Acceptance/877a102e/` and `~/Bede-1.0-release/877a102ec2918a6411376f319eea69e1aacf13a6/`. This
+record holds no licence, credential or child content.
+
+| Identity | Result |
+|---|---|
+| Run 50425249121 built `877a102e`, every job passed | PASS |
+| Zip `bede-mac-engineering-unnotarized-arm64-877a102e…` (artifact 17284231818) SHA-256 `3b0e256d2e00175819d44f700dd3ee426dbb4e530f41693672c943b569cbbfbf` = GitHub's digest | PASS |
+| DMG `Bede-Engineering-Mac-arm64.dmg` SHA-256 `3ed2ced0f783ec5277e1c05c10e8a63abad8c8a420dffbe97683ebc75f4a7891` (`shasum -c`) | PASS |
+| `RELEASE_PROVENANCE.json` `source_sha` = `877a102e` | PASS |
+| Installed `RELEASE`, `IMAGE_DIGESTS` = DMG's, running images (`verify-candidate-build.sh installed`, 01:39 UTC) | PASS: api `sha256:e1fd6dd0…99f8`, ui `sha256:c50008d4…dc7f`, trust `sha256:07bbc204…07e9`, voice `sha256:d9af9bcd…875e` (arm64) |
+
+| Check | Result |
+|---|---|
+| Scripted install | PASS: 55 s, every stage done, the model reachable |
+| Health; adult sign-in by API | PASS: `ready: true`; HTTP 200, no second factor demanded |
+| Lessons: grade 4 science; grades 9 history, 10 science, 11 living books, 12 mathematics | PASS: openers' first text 17.1–18.7 s; replies ended in a tool card, or text at 42.2 s (grade 12) |
+| Voice: audio generated | PASS: 5.2 s of audio in 0.9 s; 13.3 s in 2.2 s |
+| Voice: listened to by the owner | PASS on both lines. Defect: "leaf" heard as "lay-f". The phonemes are correct (`lˈiːf`), so the voice model distorts the vowel. Owner: keep `bm_fable` for 1.0 |
+| Fault 1: model server stopped 60 s | PASS: `model_server_unreachable` reported in 34 s; health stayed 200; a child turn got a friendly message in 1.3 s; ready 5 s after the model server reopened |
+| Fault 2: API frozen three times | PASS: recovered in 92 s, then 194 s (the 120 s startup grace counts); the third freeze gave `recovery_budget_exhausted`, the supervisor stayed alive, and `start.sh` recovered in 12 s. The bound of 2 restarts in 15 minutes held. Finding: a hang inside the 120 s startup grace goes undetected until the grace ends |
+| Fault 3: compose stop, then `start.sh` | PASS: 20 s |
+| Fault 4: Docker Desktop stopped and started | PASS: Bede returned on its own 4 s after Docker Desktop started |
+| Fault 5: child cancels mid-reply | PASS: the model request ended 0.2 s after the drop; the next turn took 1.4 s |
+| False restarts | None, in lessons with turns up to 43 s and in the workload trials |
+| Data kept through faults 3 and 4 | PASS, judged from row timestamps (the step-by-step counts were lost to a test-harness defect) |
+| Scripted update to `148e93bc` (#1103's head), then rollback to `877a102e` | PASS: `start.sh` 12 s each way, healthy, expected images; every table's row count and the learner, licence and device-binding digests identical after each; `.env` unchanged. The first attempt's data comparison was invalid (a harness quoting defect) and was rerun |
+| Update through the Mac app | **FAIL**: the app stops on a different installed `RELEASE` ("This Mac has another Bede pilot build. Review the installation before upgrading."), so there is no supported update path (DECISIONS row 31). Judged from the code, not run in the app window |
+| Six learners at once, three trials | **FAIL**: the tutor answered 15 of 54 turns (28%); 34 stalled past the 45 s stall limit and 5 hit the safety-check timeout. Ollama serves one request at a time: queue wait median 18.1 / 9.7 / 18.0 s, p90 and max 45 s; generation median 1 s. No hang, crash or restart; every failed turn showed a recoverable message, and no unchecked message reached the tutor. The API log behind these counts was lost when the update test recreated the container; the per-turn client timings remain |
+| Two, three and four learners at once (diagnostic, same script, no tuning, 3 trials each) | **Measured, no pass bound set.** Turns answered: 2 learners 15 of 18 (83%), 3 learners 21 of 27 (78%), 4 learners 29 of 36 (81%). Safety-check timeouts 2 / 3 / 5; 45 s stalls 1 / 3 / 2. Losses start at two learners and are mostly the safety check: with one model slot it queues behind other children's lesson replies and its 20 s timer runs out before the model starts on it (10 such timeouts in the API log). Confirmed defect, fixed in #1106; measured on this install before merging (below). Evidence: `workload-diag/` |
+| Trial backup | PASS: restored into a throwaway database, and the counts matched |
+
+NOT RUN on `877a102e`, each kept as NOT RUN:
+- the install through the app window, and Gatekeeper;
+- trusting Bede's certificate in Keychain;
+- recovery after sign-in or a restart;
+- a fresh self-service licence and its email;
+- an off-Mac backup;
+- Run 2 (`collect-g3-evidence.sh`) and scenarios 1–10;
+- the drawing checks;
+- Run 1 on this commit's build.
+
+**Run 1 first-turn tool calls, assessed 2026-12-19.** The FAIL stands as measured against the criterion
+set before the run. The assessment is that the criterion, not the product, is at fault: Sacred Rule 9 in
+`services/ai_service.py` tells Bede to open a subject with a greeting, one sentence introducing it and a
+Socratic question, and every first turn did exactly that. Bede's tools (hints, narration, drawing) answer
+something the child has done, so a first turn without one is the intended behavior. The criterion for
+the next candidate is set before its run, not fitted to this result: the first turn completes with the
+opener (greeting by name and a question) and no error or safety-check message; tool calls are reported,
+not required. This does not change any result recorded here.
+
+### Next fixed candidate `fadc1a6b` and its rerun scope
+
+`git log 877a102e..fadc1a6b` is four merges:
+
+| Merge | Commit | Ships in | Rerun on `fadc1a6b`'s own build |
+|---|---|---|---|
+| #1103 | `f134487c` | Mac bundle (`docker-ready.sh`), Mac app (`BedeInstallerApp.swift`) | Artifact identity; scripted install; faults 3 and 4; the app-window install (human) |
+| #1104 | `f28ee6a4` | Docs; licence-server test only | None |
+| #1101 | `0b91be60` | Records; `verify-candidate-build.sh` and its test (acceptance tooling, never shipped) | The merged checker is used for both identity checks |
+| #1073 | `fadc1a6b` | API image (`services/ai_service.py`, new `services/repeat_guard.py`); Run 1 requests regenerated | Installed identity; health; lessons (grade 4 and grades 9–12); Run 1, four cases, with the regenerated requests; fault 5 (later-round text is now held); fault 2 with its false-restart watch; the 2/3/4/6-learner workload with the same script |
+
+These apply in every case, because each image is rebuilt and carries its own digest, and nothing is
+inherited:
+- installed identity for every image;
+- fault 1;
+- one voice line;
+- the scripted update `877a102e` → `fadc1a6b` with the data comparison, which is also this candidate's update test.
+
+`voice-service/` is unchanged since `877a102e`, so the owner's listening result applies to the voice
+source, not to `fadc1a6b`'s build. Listening on that build is NOT RUN unless the owner repeats it. Every
+NOT RUN item above stays NOT RUN until exercised. No FAIL above is cleared by this candidate: none of the
+four merges addresses capacity, the in-app update path, first-turn tool calls or the startup grace.
+
+**`fadc1a6b` had no build of its own.** The push trigger of `build-bede-operator.yml` lists `packaging/**`,
+`voice-service/**` and a few named API files, but not `homeschool-api/services/**`. So #1073 started no
+installer or image build, and no `sha-fadc1a6b…` images exist. The owner approved a `workflow_dispatch`
+of that workflow on `main` while `main` was exactly `fadc1a6b`, with the default targets. It pushes
+container images to the registry. It runs as
+[50441856622](https://github.com/agnusdei-ai/bede/actions/runs/50441856622), with `head_sha` `fadc1a6b`
+confirmed (2026-12-19 04:11 UTC). Until it finishes and passes, and its artifacts pass the identity
+check, every check above is PENDING. The trigger gap means
+an API-only change can reach `main` with no installer or image of its own.
+
+**Run 50441856622 FAILED (2026-12-19 04:22 UTC).** The Linux packages built, but the Mac app, Windows and
+both Linux installer jobs stopped at their download step: `Artifact not found for name:
+bede-standard-linux-arm64-fadc1a6b…`. The dispatch's default targets (`mac-arm64 windows-amd64
+linux-arm64`) leave out `bundles`, and only the `bundles` target uploads the bundle each installer job
+downloads, so a dispatch with the default targets cannot produce an installer. This is a defect of the
+build workflow, not of Bede. It needs no workflow change to work around: the next dispatch names `bundles`
+with its targets (for the Mac mini, `bundles mac-arm64`). `fadc1a6b` is not rebuilt.
+
 **Correction, 2026-12-16.** This record said the release commit would be the merge commit of
 [#1081](https://github.com/agnusdei-ai/bede/pull/1081). That is no longer required, and the pull request
 is not to be merged to create one. Its content is already in `main`: a trial merge of #1081's head
@@ -25,22 +149,144 @@ here. It is never written as "the tip of `main`".
 
 | Item | Value |
 |---|---|
-| Application candidate | `179f04d711ed5f495a417a371faf4c4de70cb7ab` (`main` after #1087 and #1088). **Proposed by the owner on 2026-12-16; not accepted** |
-| Tag target | `bede-operator-v1.0.0` at the accepted application candidate, once acceptance passes. Not pushed |
-| CI on it | Read 2026-12-16 after every run had finished: 27 check runs succeeded, 3 skipped, 1 failed, `Workers Builds: bede` (its log is in the Cloudflare dashboard; cause not yet read). The owner has not accepted this result |
-| Installer build of it | PENDING. A manual dispatch builds `main` as it is when the run starts, so it is dispatched only while `main` is at the candidate, and the run's `source_sha` is then checked against it. A push to `main` that touches the build's paths also starts a build on its own |
+| Proposed acceptance candidate | `712e5db2c670c12bfbc6c5de99857433d8b9081c`, the squash merge of [#1099](https://github.com/agnusdei-ai/bede/pull/1099) (model readiness), merged 2026-12-18 with the owner's confirmation at the reviewed head `3d9106a7d7576a9f7e5461dd630cd29f00ff0565`; same file tree (`857428e0995c836d90bb667dd9328c932eb32b82`). **A private acceptance candidate: not accepted, not the final candidate while a required shipping fix remains outside it.** Superseded for testing on 2026-12-19 by the tested baseline `877a102e` (correction above) |
+| Release coordinator | One session chooses, builds and publishes the candidate (owner, 2026-12-18). Other sessions work in isolated branches and report commits and evidence to it |
+| CI on #1099's head | PASS: 58 of 58 check runs succeeded on `3d9106a7` |
+| CI on the candidate | PASS: 74 check runs succeeded, 23 skipped, none failed (read 2026-12-19 00:45 UTC, every run finished) |
+| Independent review of #1099 | PASS: nothing blocking. Its two should-fix items (a readiness wait that could stop a successful install under Windows PowerShell 5.1, and "make sure Ollama is open" said when the model is not installed) were fixed in `3d9106a7`. Open nits: "ready" means the model is listed, not that its context-sized copy can be made; "fallback" assumes the backup provider works; a model that keeps dropping could trip the backend-failure email; no test boots the real app startup to start the check |
+| Acceptance build | Run [50296443123](https://github.com/agnusdei-ai/bede/actions/runs/50296443123), started by the merge's push (pushes build every target), all 11 jobs succeeded. **Designated by the owner on 2026-12-19 00:44 UTC (2026-12-18 18:44 UTC−6) as the private acceptance build, subject to the identity checker.** This selects what is tested; it accepts and publishes nothing |
+| Lifecycle recovery | The watchdog revision is **outside** this candidate. It merged afterwards as [#1102](https://github.com/agnusdei-ai/bede/pull/1102) (`877a102ec2918a6411376f319eea69e1aacf13a6`, 2026-12-19 01:26 UTC: Docker Desktop opened on start, an out-of-process API watchdog), merged outside the release coordinator; its push build is run 50425249121. Its follow-up, [#1103](https://github.com/agnusdei-ai/bede/pull/1103) (the Docker wait keeps its promised time), merged the same way at 2026-12-19 02:20 UTC as `f134487c`. Acceptance on `712e5db2` makes no claim about the revised watchdog contract. If #1102 is required for 1.0, a newer candidate is designated and the affected checks are repeated on it |
+| Licence server | Production deployment of `bede-license-server` from `712e5db2` (its `license-server/` is identical to #1097's merge `46e9b146`): **approved by the owner 2026-12-19 00:34 UTC (2026-12-18 18:34 UTC−6), not executed.** Blocker: the release-coordinator session has no deploy tool, no Cloudflare credential and no network route to Cloudflare, and the owner is not running commands by hand. The live Worker (last modified 2026-12-17 01:41 UTC) predates #1094 and #1097. Cross-site refusal, plain-text refusal and health checks after deployment: PENDING |
+| Tag target | `bede-operator-v1.0.0` at the accepted candidate, once acceptance passes. Not pushed |
 | Public demo API | Not a release gate |
 
-**Application candidate and documentation commit.** This correction, and any later records-only change,
-lands after the application candidate and carries no application change. Before the tag is cut,
-`git diff --stat <application candidate> <documentation commit>` must list only files under `docs/`; the
-tag stays on the application candidate.
+### Artifacts of run 50296443123
 
-**Another build of the same application files exists.** Run 49870181384, started by the push of #1087,
-built `6e7e4baa0629ba9ed45bb9f41cc2b7e7d7c5c170`, the commit before #1088. It differs from the candidate
-only in wording in three files (decision 66, the speaker-encoder test and its sample-embeddings file). It
-is a different commit with its own artifact and image identities, so it is not the candidate's build and
-is not substituted for it.
+Zip SHA-256 as GitHub records each artifact (retained until 2027-01-17).
+
+| Artifact | ID | Bytes | Zip SHA-256 |
+|---|---|---|---|
+| `bede-linux-native-standard-amd64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17226799728 | 476,999 | `2c65b36313731c2eb856eb1273f92a6f43a01800e778e8c6bedde36c1ba15c65` |
+| `bede-linux-native-standard-arm64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17227571184 | 477,009 | `db8ebb56fb2c4a8c8720ff7a6f1a9123d2518f3eceb44dae329a74e7e5c28c2f` |
+| `bede-mac-engineering-unnotarized-amd64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17226599424 | 1,361,451 | `0f90058d6159fdb838a33f9d4818e967113fe103aead78509bd36b259628ed95` |
+| `bede-mac-engineering-unnotarized-arm64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17227420809 | 1,355,482 | `c86e90836d6984350da338a2e8316655032ed03d4e376e8de8328516512bf4a9` |
+| `bede-offline-linux-amd64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17227531840 | 926,949,522 | `fb23a6f753c868ed71afdfca06fdd689a70bb281a206ffe5060eb977cf8efec2` |
+| `bede-offline-linux-arm64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17226102868 | 890,374,799 | `2bffddc333bf87b24ab309eb6044739aae32131773e510158b46257d9aaaf091` |
+| `bede-standard-linux-amd64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17226539310 | 53,480 | `c47d641bff08656ef7f5eabe69ab89b04023e0f5969e00b39fc37ea0a7e1f4fb` |
+| `bede-standard-linux-arm64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17227475177 | 53,347 | `8780b4f971866dbb9d05423d405c5fa0ac6e7f401eee648fd834e6b81bd3ab08` |
+| `bede-valor-prepilot-walkthrough-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17224729289 | 8,743 | `c00126714565259a91b04d4f78e305db1aabcad740669e0ffb38af8db1ff48b7` |
+| `bede-windows-engineering-unsigned-amd64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17225743691 | 2,150,798 | `56cdee3d8cb8d34769b89af8200e3f37c8e449c8b840e2ac7e1125d0d9bd7bb4` |
+
+### Container images of run 50296443123
+
+Tag `ghcr.io/agnusdei-ai/bede-<image>:sha-712e5db2c670c12bfbc6c5de99857433d8b9081c-<arch>`; manifest digests
+as `docker push` reported them in the package jobs.
+
+| Image | amd64 | arm64 |
+|---|---|---|
+| bede-api | `sha256:860e1d5877b8a09f7d0dfb2390c4fb6766e4c65a70074ba9792fc90cff03c947` | `sha256:7969a9148c1be7a91ed132a67e148f7fc3cfb6630aad1ee4917c2113bd854635` |
+| bede-ui | `sha256:34ff2f73203c78fd47b72bbdadc2bc351c1af1587380581b04d383314ea3e17d` | `sha256:06a3993068656b7654f1d56dfed784f36b84caf42b48565a00e02f1bd4f02580` |
+| bede-trust | `sha256:508356a28bcc7039c1fef539761cd8a326c91ede29ae8ad7263ed6dfaef6f9dd` | `sha256:25c87050df6ea8712397a6c2edff04de039acfe83d5a0ae9516286241fe51358` |
+| bede-voice | `sha256:91cec0db5cc83e30c6d902bbec11b5aed20405265735629768bf24439a896eef` | `sha256:102b2ee3b1248462d8e29efd18cd3319e7bba56c5304d37b7321eec1fe68fd73` |
+| bede-wizard | `sha256:98365db184be2d90c1f94ec900b364461a407a61dea960600b817d02a67af8bb` | `sha256:cd007c8053881beaa91a1cbd2dced0759fdc8a6805946b1e499293a28270e5e9` |
+
+### Identity check of the acceptance build (`verify-candidate-build.sh artifact`)
+
+Run from the release-coordinator session (Linux, CI-side, not the Mac) on 2026-12-19 00:45 UTC.
+
+| Check | Result |
+|---|---|
+| checkout at `712e5db2` | PASS |
+| run 50296443123 built `712e5db2` | PASS (event `push`) |
+| every job of the run passed | PASS |
+| zip download, zip SHA-256 against GitHub's digest, DMG `shasum -c`, `source_sha` | NOT RUN: the session cannot reach GitHub's artifact storage. Not run on the Mac either: testing moved to `877a102e` before this build was downloaded |
+
+### Candidate history
+
+None of these candidates has release acceptance. Each keeps only its own evidence; nothing is inherited
+by a later commit.
+
+| Candidate | Commit | Status |
+|---|---|---|
+| `62a205b1` | #1078's merge, 2026-12-14 | Superseded by #1082: a household install with its own model could not teach. Build run 49215850079 is its own record only |
+| `179f04d7` | `main` after #1088, 2026-12-16 | Proposed by the owner, not accepted. Its CI had one failure (`Workers Builds: bede`, unread). No installer build or acceptance ran on it. Superseded by the merges below |
+| `712e5db2` | #1099's merge, 2026-12-18 | Proposed acceptance candidate; superseded for testing 2026-12-19. Run 1 from its source only; its build never checked on the Mac |
+| `877a102e` | #1102's merge, 2026-12-19 | Tested baseline (owner, 2026-12-19). Physical evidence above, with FAIL and NOT RUN results; not accepted |
+| `fadc1a6b` | `main` after #1073, 2026-12-19 | Proposed; build run 50441856622 FAILED (no installer: dispatch targets lacked `bundles`); not tested; recommended superseded by `main` after #1106 and #1092 |
+
+### What `712e5db2` carries since `179f04d7`
+
+`git log 179f04d7..712e5db2` is seven merges. Five reach the installers or images:
+
+| Merge | Commit | Ships in | Change |
+|---|---|---|---|
+| #1089 | `5aedf6cf` | the repository only | Records: the candidate named by full SHA |
+| #1090 | `3832ea53` | API, setup wizard, Mac installer, licence server | Activation from the welcome email; onboarding links point at real addresses |
+| #1091 | `cbcba1b6` | UI image, licence server | Vite advisory patched; G3 lockfile test fixed |
+| #1094 | `86f07d79` | licence server, docs | Licensing pages, one per path, both prices |
+| #1097 | `46e9b146` | licence server | Refuses cross-site posts that send email; security headers |
+| #1098 | `d56405fd` | API | Six children in a lesson at once (`lesson_seats.py`); switches for the local-model speed experiments |
+| #1099 | `712e5db2` | API, UI, every installer and launcher | Model readiness: Bede reports whether it can reach its model |
+
+### Open pull requests the owner has not yet ruled on for 1.0
+
+Until each is ruled required or deferred to 1.0.x, no candidate is the final candidate. #1073 merged on
+2026-12-19 (`fadc1a6b`). Still open, with the assessment against what was observed (2026-12-19):
+
+| PR | What it does | Observed failure it addresses | Recommendation |
+|---|---|---|---|
+| [#1106](https://github.com/agnusdei-ai/bede/pull/1106) | Local model: safety checks served first, then lessons, then background work; the check's limit starts once it has the model; four children at once by default, and Setup says so | Two to six learners at once (safety-check starvation) | **Required for 1.0.** In the next candidate. Ships in the API image |
+| [#1092](https://github.com/agnusdei-ai/bede/pull/1092) | Setup screen's "Need a license?" goes to the trial page that emails a key, not the inquiry form; licence server address `licensing.agnusdei.ai` | 1.0 requires a self-service licence path; the setup screen sent families to a form that emails the owner (manual issuance). The fresh self-service licence is NOT RUN on `877a102e` | **Required for 1.0.** In the next candidate (it changes the setup wizard). Its licence-server half takes effect only when the owner deploys the licence server, a separate decision |
+| [#1095](https://github.com/agnusdei-ai/bede/pull/1095) | One layout and a plain-text copy for every licence email; plainer wording. Built on #1092's commits | None observed; the trial email arrived as unstyled HTML. A plain-text copy helps the self-service email arrive | **Include with #1092's licence-server deploy**, merged after #1092. Its only shipped change outside the licence server is #1092's wizard line, so it does not move the candidate |
+| [#1093](https://github.com/agnusdei-ai/bede/pull/1093) | Website: family offer and buttons go to the trial page | The site sent families to the inquiry form | **For the 1.0 launch, not the candidate.** Merge only after `licensing.agnusdei.ai` is live (the site deploys from `main`) |
+
+### #1106 measured before merging (877a102e install, 2026-12-18 and 19)
+
+#1106's changed API files were mounted read-only over the `877a102e` API image (no build; removed
+afterwards, and the installed identity re-checked: PASS). Same scripts as the diagnostic above, no tuning;
+a turn of 45 s or more counts as missed. Ollama `gpt-oss:20b` on the Mac mini.
+
+| Run | Setup | 2 learners | 3 learners | 4 learners | Six at once |
+|---|---|---|---|---|---|
+| `877a102e` (above) | no queue, one model slot | 83% | 78% | 81% | 28% |
+| A, `35c2b8d5` | one slot, limit 4 | 100% | 100% | 94% | 4 taught, 2 asked to wait, no failures |
+| B, `35c2b8d5` | two slots, limit 6 | 89% | 93% | 86% | 43% (26 stalls) |
+| C, `35c2b8d5` | one slot, `ministral-3:14b`, limit 6 | 1 of 6 in one trial | NOT RUN | NOT RUN | NOT RUN |
+| V3, `6d7826d3` | one slot, limit 6 | 89% | 100% | 92% | about 35% (35 stalls) |
+
+Safety-check timeouts: 10 on `877a102e`, none in any #1106 run. An earlier version of #1106 (`b8b73527`)
+held the model's turn while tool calls were replayed and answered 64% at four learners; its run was stopped
+and kept as aborted. Two B trials run with the earlier limit of 4 are kept apart and excluded. C was stopped
+on the owner's instruction (the wrong model for this Mac: it read prompts about five times slower than
+`gpt-oss:20b`). V3's change (background work after lessons, and low reasoning for the math-evidence check)
+showed no measurable gain; it is kept because it is correct. The limit for 1.0: **four children in a lesson
+at once**, one model slot. Evidence: `~/Bede-Acceptance/1106-v2/`, `~/Bede-Acceptance/1106-v3/SUMMARY.md`.
+
+### Recommended next candidate and its rerun scope
+
+`main` after #1106 and #1092 merge. Because of the trigger gap below, its build is a dispatch on that exact
+commit. Valid `877a102e` evidence carries over where nothing it depends on changed: faults 1, 3 and 4,
+the trial backup, scripted install and update tooling, the voice service (unchanged) and every NOT RUN item.
+Rerun on the new build:
+- artifact and installed identity;
+- the scripted update `877a102e` → candidate with the data comparison, then rollback to `877a102e`;
+- core smoke: health, sign-in, one lesson in grade 4 and one in grades 9–12, one voice line;
+- the changed paths: two and four learners at once with the same script (#1106), Setup's line saying how
+  many children can be in a lesson at once, checked as rendered (#1106), fault 2 with its
+  false-restart watch and fault 5 (#1073), Run 1's four cases with the criterion above (#1073);
+- the setup screen's licence link goes to the trial page (#1092), checked in the setup wizard's source and
+  its page. The fresh licence email stays NOT RUN until the licence server is deployed.
+
+**Application candidate and documentation commit.** Records changes land after the candidate and carry
+no application change. Before the tag is cut, `git diff --stat <candidate> <documentation commit>` must
+list only files under `docs/`, plus the acceptance tooling that never ships in an installer or image:
+`scripts/mac/verify-candidate-build.sh`, its test `homeschool-api/tests/test_verify_candidate_build.py`
+and that test's entry in `.github/workflows/test.yml`'s change filter (added 2026-12-18). The tag stays on
+the candidate.
+
+**Builds of earlier commits are not the candidate's build.** Run 49870181384 built `6e7e4baa` (the commit
+before #1088). It and every other earlier build keep their own artifact and image identities and are not
+substituted for the candidate's.
 
 **Earlier evidence keeps its own identities.** None of it is moved onto the candidate. The installer built
 from `c829cc09571a8f607df8603558ca9a9aa3525cfc` (run 49710164548) is evidence for that artifact only, and
@@ -85,11 +331,14 @@ move the tag.
 - Acceptance is the existing final-candidate checks in `MAC_ACCEPTANCE_1.0.md` (artifact identity,
   Run 1 and Run 2), not a new qualification program.
 
-### Acceptance on the application candidate
+### Acceptance on the next candidate (`fadc1a6b`)
+
+The scope is in its rerun table above. Results for `712e5db2` and `877a102e` are in their own sections.
 
 | Check | Result |
 |---|---|
-| Artifact identity: arm64 zip SHA-256, DMG `shasum -c`, `source_sha` | PENDING |
+| Artifact identity: `scripts/mac/verify-candidate-build.sh artifact` (run, zip SHA-256 against GitHub's digest, DMG `shasum -c`, `source_sha`) | PENDING: build run 50441856622 in progress |
+| Installed identity: `verify-candidate-build.sh installed` (installed `RELEASE`, `IMAGE_DIGESTS`, running image digests) | PENDING |
 | Run 1, four cases, on the Mac mini above with `gpt-oss:20b` (time to first word reported, not a pass condition) | PENDING |
 | Run 2, physical Mac acceptance (`SUMMARY.md`, `SHA256SUMS`) | PENDING |
 | Scenarios 1-10 (scenario 8, a spoken turn each way, stays PENDING if Run 2 is text-first with `--voice none`) | PENDING |
@@ -98,9 +347,16 @@ move the tag.
 
 ### Remaining work, in order
 
-1. Not needed: #1081 is not merged to create a release commit; its content is already in `main` (section 1).
-2. PENDING: the owner reviews the candidate's CI (one failure, section 1) and approves the exact build workflow and its external effects; the installer build is then dispatched on the application candidate.
-3. PENDING: the owner runs the acceptance checks above on the Mac with those installers.
+0. Run 50441856622 (`fadc1a6b`, owner-approved dispatch) FAILED: no installer, because the default
+   targets lack `bundles`. Recommended: do not rebuild or test it; #1106 and #1092 are required, so the next candidate is `main` after both
+   merge, built by one dispatch with targets `bundles mac-arm64`, with the rerun scope above.
+1. PENDING: the owner rules each open pull request above required for 1.0 or deferred to 1.0.x. A
+   required one goes in through review, and a newer candidate is designated before packaged acceptance.
+2. PENDING: the owner approves the exact build (the push-started run 50296443123, or a dispatch) and its
+   external effects (it pushes the candidate's container images to the registry).
+3. PENDING: on the Mac, `scripts/mac/verify-candidate-build.sh artifact` passes for the candidate and
+   that run, then the acceptance checks above, then `verify-candidate-build.sh installed` passes.
+   Source-test, CI-build and physical-install results are recorded separately.
 4. `bede-operator-v1.0.0` is pushed at that exact commit; the tag build is verified (last section);
    the GitHub release "Bede 1.0" is published.
 

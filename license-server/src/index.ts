@@ -6,9 +6,13 @@
  *   Purchase path (no operator steps):
  *     GET  /                        families and co-ops: the trial (+ membership card when checkout is open)
  *     GET  /schools                 private and charter schools: inquiry only, no self-service license
- *     GET  /checkout/family-annual  Stripe Checkout Session → 303 to Stripe
+ *     GET  /checkout/family-annual  the billing-address form
+ *     POST /checkout/family-annual  tax at that address, then the total and a link to Stripe Checkout
+ *     GET|POST /checkout/family-deposit  closed (503) until the deposit's mechanics are decided
  *     POST /v1/trial                self-serve, no-card trial key
- *     POST /v1/webhooks/stripe      verified events → issue/renew/revoke
+ *     POST /v1/webhooks/stripe      verified events → sync the subscription
+ *     POST /v1/billing/portal       Stripe Customer Portal, by licence key
+ *     POST /v1/key/resend           email the key again, to the address on file
  *
  *   Runtime path (the family instance's daily heartbeat):
  *     POST /v1/activate             bind an install to a license (cap 2)
@@ -19,6 +23,10 @@
  *     POST /operator/comp
  *     POST /operator/licenses/:id/revoke
  *     POST /operator/licenses/:id/resend
+ *     POST /operator/licenses/:id/reinstate     lift an administrative revocation
+ *     POST /operator/licenses/:id/release-hold  clear a refund or dispute hold
+ *     POST /operator/subscriptions/:id/sync     set the licence from Stripe
+ *     POST /operator/test-clock-checkout        staging only, test keys only
  *
  * Rate limiting: every public surface gets its own per-IP sliding-window
  * bucket (core/middleware.py's pattern) EXCEPT the Stripe webhook — its
@@ -45,14 +53,17 @@ import {
   handleCancelRequest,
   handleCancelState,
 } from "./routes/cancel";
-import { handleStorefront, handleSchools, handleFamilyAnnualCheckout, pageHeaders as cancelPageHeaders } from "./routes/storefront";
+import { handleStorefront, handleSchools, handleFamilyAnnualCheckout, handleFamilyDepositCheckout, pageHeaders as cancelPageHeaders } from "./routes/storefront";
+import { handleBillingPortal, handleKeyResend } from "./routes/billing";
 import { handleTrial } from "./routes/trial";
 import { handleActivate, handleValidate } from "./routes/runtime";
 import { handleOperator } from "./routes/operator";
 import { sendDueTrialReminders } from "./reminders";
 import { retryUndelivered } from "./delivery";
+import { reconcile } from "./reconcile";
 import { handleHealth } from "./routes/health";
 import { serve } from "./http_guards";
+import { purgeStagingData } from "./staging_purge";
 
 /** The once-a-day cron in wrangler.jsonc (trial-ending reminders). */
 const DAILY_CRON = "0 14 * * *";
@@ -76,29 +87,48 @@ export default {
    */
   async scheduled(event: ScheduledController, env: Env): Promise<void> {
     const nowIso = new Date().toISOString();
-    // Every tick re-tries license emails that did not go out (src/delivery.ts),
-    // so a provider outage is recovered in minutes, not at tomorrow's run.
-    const retried = await retryUndelivered(env, nowIso);
-    console.log(
-      `license deliveries ${nowIso}: considered=${retried.considered} sent=${retried.sent} failed=${retried.failed}`,
-    );
+    // Both crons fire together at 14:00 UTC. The daily one sends reminders
+    // only; everything else belongs to the 15-minute one, so the delivery
+    // retry, the reconciliation and its operator alert never run twice at
+    // once. (A trigger with no cron name, such as a manual test run, does
+    // everything.)
+    const daily = event.cron === DAILY_CRON;
+    if (!daily) {
+      // Every tick re-tries license emails that did not go out
+      // (src/delivery.ts), so a provider outage is recovered in minutes.
+      const retried = await retryUndelivered(env, nowIso);
+      console.log(
+        `license deliveries ${nowIso}: considered=${retried.considered} sent=${retried.sent} failed=${retried.failed}`,
+      );
+      // The tick in the first quarter of each hour syncs every Bede
+      // subscription from Stripe (src/reconcile.ts). It never throws into
+      // this handler.
+      const minute = new Date(event.scheduledTime ?? Date.now()).getUTCMinutes();
+      await reconcile(env, nowIso, { includeStripe: minute < 15 });
+    }
     // The trial-ending reminders stay on their once-a-day cadence.
-    if (event.cron === undefined || event.cron === DAILY_CRON) {
+    if (event.cron === undefined || daily) {
       const today = nowIso.slice(0, 10);
       const run = await sendDueTrialReminders(env, today);
       console.log(
         `trial reminders ${today}: considered=${run.considered} sent=${run.sent} failed=${run.failed}`,
       );
+      // Staging only (BEDE_ENVIRONMENT=staging): its data is disposable.
+      // Production never runs this (src/staging_purge.ts).
+      const purged = await purgeStagingData(env, nowIso);
+      if (purged.ran) {
+        console.log(`staging purge ${today}: customers=${purged.customers} licenses=${purged.licenses}`);
+      }
     }
   },
 
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     // Guards and headers wrap every route (src/http_guards.ts).
-    return serve(request, env, route);
+    return serve(request, env, (req, e) => route(req, e, ctx));
   },
 } satisfies ExportedHandler<Env>;
 
-async function route(request: Request, env: Env): Promise<Response> {
+async function route(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -113,8 +143,11 @@ async function route(request: Request, env: Env): Promise<Response> {
         if (method === "GET" || method === "HEAD") return handleSchools();
         return methodNotAllowed("GET, HEAD");
       case "/checkout/family-annual":
-        if (method === "GET") return handleFamilyAnnualCheckout(request, env, globalLimiter);
-        return methodNotAllowed("GET");
+        if (method === "GET" || method === "POST") return handleFamilyAnnualCheckout(request, env, globalLimiter);
+        return methodNotAllowed("GET, POST");
+      case "/checkout/family-deposit":
+        if (method === "GET" || method === "POST") return handleFamilyDepositCheckout(request, env);
+        return methodNotAllowed("GET, POST");
       case "/v1/health":
         if (method === "GET") return handleHealth(env);
         return methodNotAllowed("GET");
@@ -126,6 +159,14 @@ async function route(request: Request, env: Env): Promise<Response> {
         return methodNotAllowed("POST");
       case "/v1/validate":
         if (method === "POST") return handleValidate(request, env, globalLimiter);
+        return methodNotAllowed("POST");
+      // A family's own billing routes (src/routes/billing.ts). POST: the
+      // licence key or address travels in the body, never in a URL.
+      case "/v1/billing/portal":
+        if (method === "POST") return handleBillingPortal(request, env, globalLimiter);
+        return methodNotAllowed("POST");
+      case "/v1/key/resend":
+        if (method === "POST") return handleKeyResend(request, env, globalLimiter, ctx);
         return methodNotAllowed("POST");
       // The cancellation SCREENS. Pages are GET and credentials travel by
       // POST: a licence key or one-time token in a query string is written

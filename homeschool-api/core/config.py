@@ -270,6 +270,32 @@ class Settings(BaseSettings):
     # A second model on the same local server that can see pictures, for a main
     # model that cannot. Empty: pictures go to the main model, as before.
     local_llm_picture_model: str = ""
+    # How hard gpt-oss reasons on the local safety verdict (the child-message
+    # classifier): "low" as before, or "none" / "medium". An experiment
+    # setting: whether it saves GPU time is not yet measured (the server
+    # counted a median of 29 generated tokens per check, 2026-12-17).
+    local_verdict_reasoning: str = "low"
+    # Forces the reasoning level of every local lesson turn. Empty: the
+    # per-turn choice in services/reasoning_policy.py, as before.
+    local_lesson_reasoning: str = ""
+    # Most lesson replies a local model server generates at once. 0 = no
+    # limit, as before. One under the server's slots (OLLAMA_NUM_PARALLEL)
+    # leaves a slot free so a safety check never waits behind lessons.
+    local_lesson_concurrency: int = Field(default=0, ge=0, le=64)
+    # Requests the local model server answers at once; match its own parallel
+    # setting (Ollama's OLLAMA_NUM_PARALLEL, 1 by default). Bede queues every
+    # call to it here, safety checks before lesson replies, so a child's check
+    # never waits behind other children's replies (services/local_model_slots.py).
+    # 0 = no queue, the server's own arrival order, as before.
+    local_model_slots: int = Field(default=1, ge=0, le=64)
+    # Most children in a lesson at once (services/lesson_seats.py); the next
+    # child is asked to wait a few minutes. 0 = no limit. Four, from the
+    # measurement on the Mac mini (M4 Pro, 48 GB, gpt-oss:20b, 2026-12-19): with
+    # the same fixed script, 2, 3 and 4 children at once had 78-83% of turns
+    # answered (most losses were the safety check waiting behind lessons, which
+    # services/local_model_slots.py removes), and six had 28%. A household
+    # licence still covers up to six learners; this is how many learn at once.
+    max_children_at_once: int = Field(default=4, ge=0, le=64)
 
     # ── OpenAI chat adapter (secondary; distinct from OpenAI TTS above) ────────
     # Reuses OPENAI_API_KEY (defined below for TTS) as the credential, plus this

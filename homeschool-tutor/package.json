@@ -49,6 +49,8 @@
     "postcss-selector-parser": "^7.1.6",
     "glob": "^14.0.2",
     "minimatch": "11.0.10",
-    "tar": "8.0.2"
+    "tar": "8.0.2",
+    "parse5": "8.1.1",
+    "plist": "5.0.1"
   }
 }

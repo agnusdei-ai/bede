@@ -37,7 +37,7 @@ from models.schemas import (
     TermSchedule,
     TutorRequest,
 )
-from services import lesson_pace
+from services import lesson_pace, lesson_seats
 from services.ai_service import (
     _redact_credentials,
     _sanitize_parent_field,
@@ -521,6 +521,19 @@ async def chat(
             )
         if policy.should_redirect:
             yield json.dumps({'type': 'text', 'content': moderation_redirect_response(auth.get("locale", "en"))})
+            yield json.dumps({'type': 'done'})
+            return
+
+        # Seats (services/lesson_seats.py) come after the whole safety
+        # pipeline above, the crisis regex, the moderation classifier and
+        # the policy engine, so a child is never asked to wait before their
+        # message has been checked for distress, and before the model is
+        # asked anything. Only a child takes a seat: a parent, an educator
+        # or a demo visitor never does and is never refused here.
+        seat = lesson_seats.seat_key(auth, req.session_config.student_name)
+        if seat is not None and not lesson_seats.take(seat):
+            log.info("Lesson seats full (%d at once); a child was asked to wait", lesson_seats.limit())
+            yield json.dumps({'type': 'text', 'content': lesson_seats.wait_message(auth.get("locale", "en"))})
             yield json.dumps({'type': 'done'})
             return
 

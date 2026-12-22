@@ -4445,15 +4445,15 @@ This amends entry 36 and entry 69.
 
 - **The trial.** A household starts the free 30-day trial with a card on
   file. It lasts exactly 30 × 24 hours from successful activation, and its
-  exact end is shown in Central time at sign-up and in each reminder. No
+  exact end is displayed in Central time. No
   payment is taken during the trial. The licence server decides when the
   entitlement ends; the application's existing documented offline and grace
   behavior is unchanged.
-- **Conversion.** If the household has not cancelled when the trial ends, the
-  membership starts and is charged at its annual price, plus tax: $2,599 a
-  year as the standard price, or $1,999 a year for a qualifying founding
-  household. Whatever price an automatic conversion will charge is disclosed
-  before the household authorizes it.
+- **Conversion.** If the household has not cancelled when the trial ends, it
+  is charged its annual price, plus tax. The standard price is $2,599 a year;
+  a qualifying founding household's price is $1,999 a year, paid through the
+  deposit and balance below. Whatever price an automatic conversion will
+  charge is disclosed before the household authorizes it.
 - **Founding places.** A successful $999 deposit before the approved deadline
   reserves one of the first 100 qualifying household places. Trial sign-up
   alone reserves nothing. A household may explicitly choose to end its trial
@@ -4471,14 +4471,15 @@ This amends entry 36 and entry 69.
 - **Reminders.** One goes seven days before the trial ends. The final one goes
   at 9am Central on the last eligible business day that still gives at least
   one business day's notice. Business days are Monday to Friday in Central
-  time, excluding observed US federal holidays. A reminder is a notice, not a
+  time (the owner's earlier answer), excluding observed US federal holidays. A reminder is a notice, not a
   cancellation deadline: the household may cancel at any time until the trial
   ends.
 - **A failed reminder delays the charge.** Sending is retried, and the full
   notice interval runs from the successful send. "Sent" means sent
   successfully, which does not guarantee it reached the inbox.
-- **Two outcomes, kept apart.** Cancelling before the trial ends means no
-  membership charge is ever made. Separately, a request within 30 days of the
+- **Two outcomes, kept apart.** Cancelling before the trial ends produces no
+  membership charge (the owner's review instruction of the same evening; how
+  this applies to a household that has paid a deposit is flagged below). Separately, a request within 30 days of the
   first membership charge refunds the full amount paid toward that membership,
   including applicable tax and any credited deposit: the 30-day money-back
   guarantee. Access ends when the refund completes, and a founding place is
@@ -4513,6 +4514,8 @@ year and entry 10's figures through it.
   package says no payment is taken during the trial and the deposit is made by
   choosing to end the trial early. Which applies is for the owner to confirm.
 - **How a refund is requested** (the channel).
+- **What "credited" means for tax** when the deposit counts toward the
+  membership.
 - **The wording of the disclosures** at card collection, in each reminder and
   at the founding reservation, and how cancellation is offered from each.
 - **Compliance with the automatic renewal laws that apply is unresolved.**
@@ -4530,9 +4533,8 @@ behavior.
 **What this does not do.** It changes no product behavior and authorizes no
 merge, implementation, deployment, Stripe change or checkout activation. Card
 collection, conversion, the reminder schedule, refunds and the founding
-reservation are each a separate change the owner authorizes; all new
-purchasing behavior stays disabled until the whole flow is tested, and
-checkout stays shut until then. Today's trial takes no card, sends one
+reservation are each a separate change the owner authorizes, and checkout
+stays shut until the owner opens it. Today's trial takes no card, sends one
 reminder and converts nothing. The 1.0 candidate (`d1cdcb97`) is unaffected.
 
 **Copy and code that now disagree, tracked for correction rather than

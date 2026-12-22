@@ -27,8 +27,9 @@
  *    before plays (PREFETCH_AHEAD of them). The voice speaks one line at a
  *    time, so on a small server that read-ahead can queue work faster than
  *    the voice finishes it, and every later line then waits behind it. The
- *    governor lowers how many are fetched ahead (2, then 1, then 0) when a
- *    piece was slow or failed, and raises it again after a few quick ones.
+ *    governor keeps one piece ahead whenever the voice is keeping up with
+ *    the audio it makes, drops to none only after a failed or silent piece,
+ *    and holds two only while synthesis is clearly faster than playback.
  *    It changes only how many requests are in flight, never what is said.
  */
 
@@ -84,31 +85,73 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   window.addEventListener('pagehide', () => clearSpeechCache())
 }
 
-/** A piece slower than this lowers the read-ahead. A healthy voice answers a
- *  piece of up to 220 characters in about 3 to 4 seconds on the demo's
- *  hardware; the backlog seen on 2026-12-11 took 6 to 12 seconds. */
+/** Without a known audio length, a piece slower than this counts as slow. */
 export const SLOW_PIECE_MS = 6000
 /** Quick pieces in a row before the read-ahead goes back up one step. */
 export const RECOVER_AFTER = 3
+/** Ok pieces in a row before the read-ahead goes from none back to one. */
+export const RECOVER_FROM_NONE = 2
 export const MAX_AHEAD = 2
+/** Synthesis at most this fraction of the audio it made counts as clearly faster. */
+export const CLEARLY_FASTER = 0.6
 
+/** Bytes per second of what /tutor/speak returns: AAC at 56 kbps on the demo,
+ *  16-bit mono 24 kHz WAV everywhere else. Measured: 55,850 bytes of AAC is
+ *  about 8 seconds. Only an estimate, used to compare synthesis with playback. */
+const AAC_BYTES_PER_SECOND = 7000
+const WAV_BYTES_PER_SECOND = 48000
+
+export function audioSecondsOf(blob: { size: number; type?: string }): number {
+  const rate = (blob.type ?? '').includes('wav') ? WAV_BYTES_PER_SECOND : AAC_BYTES_PER_SECOND
+  return blob.size / rate
+}
+
+/**
+ * How many pieces after the playing one may be asked for now.
+ *
+ * What matters is whether the voice keeps up with the audio it makes, not how
+ * long one piece took. A small server can take 7 to 10 seconds for a piece that
+ * plays for 8 to 14, which is slow and still faster than speech: one piece
+ * ahead gives continuous speech, and none at all leaves a silence as long as
+ * the synthesis (owner trace, 2026-12-11: 9 to 10 second gaps). So:
+ *   - a failed, timed out or silent (204) piece drops the read-ahead to none,
+ *     and it comes back to one after RECOVER_FROM_NONE ok pieces;
+ *   - a piece whose synthesis took longer than the audio it made (a backlog
+ *     building up) drops two to one, and never below one;
+ *   - two is held only while synthesis is clearly faster than the audio
+ *     (CLEARLY_FASTER), and returns after RECOVER_AFTER such pieces.
+ * With no audio length the old absolute limit SLOW_PIECE_MS decides.
+ */
 export class ReadAheadGovernor {
   private level = MAX_AHEAD
   private quick = 0
-  /** How many pieces after the playing one may be fetched now. */
   ahead(): number { return this.level }
   /** A piece that was really requested and finished or failed; never a
    *  piece dropped by stop(), and never a cache hit. */
-  record(ms: number, ok: boolean): void {
-    if (!ok || ms > SLOW_PIECE_MS) {
+  record(ms: number, ok: boolean, audioSeconds?: number): void {
+    if (!ok) {
       this.quick = 0
-      this.level = Math.max(0, this.level - 1)
+      this.level = 0
+      return
+    }
+    // Under a second the byte estimate means nothing (a real piece is longer).
+    const known = audioSeconds !== undefined && audioSeconds >= 1
+    const slow = known ? ms > audioSeconds * 1000 : ms > SLOW_PIECE_MS
+    const fast = known ? ms <= audioSeconds * 1000 * CLEARLY_FASTER : false
+    if (slow) {
+      this.quick = 0
+      if (this.level > 1) this.level = 1
       return
     }
     this.quick += 1
-    if (this.quick >= RECOVER_AFTER && this.level < MAX_AHEAD) {
-      this.level += 1
+    if (this.level === 0 && this.quick >= RECOVER_FROM_NONE) {
+      this.level = 1
       this.quick = 0
+    } else if (this.level === 1 && fast && this.quick >= RECOVER_AFTER) {
+      this.level = MAX_AHEAD
+      this.quick = 0
+    } else if (!fast && this.level === 1) {
+      this.quick = 0 // only clearly faster pieces count toward two
     }
   }
   reset(): void { this.level = MAX_AHEAD; this.quick = 0 }

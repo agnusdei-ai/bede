@@ -25,7 +25,7 @@ a form in your browser. The whole setup takes under 20 minutes either way.
 - A database: `make setup` asks which you want:
   - **Local Postgres (recommended)**: nothing to sign up for. It runs
     alongside Bede in Docker on your own machine; nothing leaves your house.
-    You're responsible for backing it up yourself (`make db-backup`).
+    You're responsible for backing it up yourself: use **Back up Bede** ([how](PROTECTING_YOUR_BEDE.md)), or `make db-backup` on a source copy.
   - **Managed Postgres**: [Neon](https://neon.tech) or [Supabase](https://supabase.com)
     both have generous free tiers. An extra account, but automatic backups.
 - Bede's spoken voice comes with Bede and runs on your computer, with no
@@ -102,15 +102,24 @@ whatever the model's tag currently resolves to, not a pinned snapshot):
 | `ministral-3:3b` (a computer with 16GB or more and no graphics card) | ~3.0GB |
 | `granite3.3:8b` | ~4.9GB |
 | `ministral-3:14b` | ~9.1GB |
-| `mistral-small3.2:24b` (strongest tier — a real GPU) | ~15GB |
+| `gpt-oss:20b` (a 24 GB or larger Apple silicon Mac, or a 20 GB+ graphics card) | ~14GB |
 
-These come from Mistral AI (France) and IBM (US) under the Apache-2.0
-licence. Bede no longer installs a Qwen model by default
-(`docs/DECISIONS.md` entry 43), but you can still choose the Qwen models
-when you run the installer; see "Choosing the Qwen models" in either
-installer guide. If Bede already runs a local model on your computer,
-updating Bede or running the installer again keeps that model: nothing is
-re-downloaded, switched or deleted.
+These come from OpenAI, Mistral AI (France) and IBM (US) under the Apache-2.0
+licence; OpenAI also asks users of `gpt-oss` to follow its usage policy. If
+Bede already runs a local model on your computer, updating Bede or running the
+installer again keeps that model: nothing is re-downloaded, switched or
+deleted.
+
+On a Mac with Apple silicon, the installer now picks the model by how much
+memory the Mac has, because the Mac's memory is also its graphics memory:
+a 16 GB Mac still gets `ministral-3:3b`, and a Mac with 24 GB or more gets
+`gpt-oss:20b`.
+
+You may notice a second entry such as `ministral-3:3b-bede-ctx32k` in
+`ollama list`. That is not a second download. Bede's instructions are longer
+than Ollama lets a model read by default, so Bede makes a copy of your model
+that reads more at once (it uses the same files) and uses that copy. If you
+remove it, Bede makes it again the next time it starts.
 
 A cloud AI provider (Anthropic, OpenAI, Mistral) skips this download and
 this RAM/VRAM cost entirely: the model runs on their servers, not yours.
@@ -175,7 +184,7 @@ ahead to step 4 below; the installer already did steps 2 and 3 for you.
 Open the unzipped folder and:
 
 - **macOS**: double-click `setup-gui.command`.
-- **Windows**: double-click `setup-gui.bat`.
+- **Windows**: run the **Bede Setup** installer (`BedeSetup.exe`); everything happens in its window.
 
 A browser tab opens with a short form: fill in the items from step 1
 above, click the button, and everything else happens automatically. When
@@ -263,7 +272,7 @@ Bede uses **three separate layers**, and it matters which one you tell your chil
 
 | Credential | Who knows it | What it does |
 |---|---|---|
-| **Parent password** | You only — never the child | Full administrative access: configure students, view progress reports and transcripts, approve a session if voice check fails. |
+| **Parent sign-in** | You only — never the child | Full administrative access: configure students, view progress reports and transcripts, approve a session if voice check fails. There is no password to invent: after setup a page opens where you choose a PIN and set up your fingerprint, face or authenticator app. If you cannot sign in, go to the computer that runs Bede, on Windows open the Start menu and choose **Help me sign in to Bede**; on a Mac or Linux computer, open the Bede folder and double-click **bede-sign-in-help**. (An older install may still use a parent password.) |
 | **Child PIN** | Every child in the household (it's shared, not per-child) | Gets to the "child" login screen — a low-stakes shared secret, like a house key. Must be 6+ digits and not an easily-guessable pattern — no sequential run (`123456`), repeated block (`111111`, `123123`), or palindrome (`669966`); repeated digits are otherwise fine. Both installers offer you a freshly generated PIN if you'd rather not think one up, and neither prints a fixed example, because a PIN printed in Bede's own instructions would be public. The app refuses to start in production mode with a weak one, or with any PIN published in this repository. |
 | **A child's own PIN** *(optional)* | That one child | Signs that child in as themselves. Once a child has their own PIN, the shared child PIN no longer opens their lessons or records, from any tablet. Same strength rules as the shared PIN. Set it in **Setup** (see §5, "Give a child their own PIN"). |
 | **Voice passphrase** | Each child, for their own profile | The actual identity check — after entering the PIN, the child says *"I am ready to learn today!"* and Bede matches their voice against their enrolled profile. This is what personalizes their session, not the PIN. |
@@ -439,6 +448,25 @@ Bede sends a child's name to its AI provider only where the lesson or your notes
 ### How Bede's voice says each child's name (optional)
 
 Bede's voice already knows how to say many names, including common Spanish and Latin American names such as Mateo, Joaquín, Ximena and Guadalupe. If it still says your child's name wrong, fill in **How to say this name** under the preferred name.
+
+**How long Bede thinks before answering.** When Bede runs on this computer, it
+can think a little or a bit more before each reply. Under the name, choose:
+
+- **Let Bede choose** (recommended): Bede thinks longer about answers, mistakes
+  and questions, and answers greetings and "next please" quickly.
+- **Quicker**: every reply starts sooner, with a little less thought.
+- **Deeper**: Bede thinks longer about every reply, so replies take longer to start.
+
+Bede never goes beyond its middle setting, whatever anyone picks. If replies
+start running slow, Bede thinks less on its own until they are quick again, then
+goes back to your choice.
+
+**Let your child choose during a lesson** (on unless you turn it off) adds
+*Answer faster / Let Bede choose / Think longer* to the lesson's **More** menu.
+Your child's pick lasts for that sitting only and wins over yours while it lasts,
+so they can ask for quicker replies when waiting is hard, or for more thought
+when a question is a hard one. Turn it off to keep your choice for every lesson.
+None of this changes anything when Bede uses an online AI service.
 
 Write the name the way it sounds, with a hyphen between syllables and the loud syllable in capitals:
 
@@ -871,6 +899,52 @@ break every hour for every child, but it will not tell you that your
    catechism's structure for a family that hasn't enabled Saints &
    Catechism). Choose "Prefer not to say" and Bede simply won't assume any particular
    tradition beyond what your subject choices already signal.
+
+   **If you choose Catholic and Saints & Catechism is in the child's plan**
+   (both are needed; choosing Catholic alone does nothing, and neither does
+   having Saints & Catechism with another tradition), Bede adds a few
+   traditional devotions to Morning Time and Saints & Catechism, and only there. Using your child's own device
+   clock, the day's opening prayer is a Marian prayer for that hour (the
+   Angelus around 6:00, 12:00 and 6:00 in the evening, another in the morning
+   and afternoon), and the closing prayer is the Hail Holy Queen. If the
+   device sends no hour, Bede uses its usual daily prayer. From June (the nine days before the Sacred Heart) it may offer the Favorite Novena to the Sacred Heart, and from December 25 to January 2 the Novena to the Holy Name of Jesus. In January, May and
+   June it may offer the Litany of the Holy Name, the Litany of Loreto or the
+   Litany of the Sacred Heart, and from December 16 to 24 the Novena in
+   Preparation for Christmas. It may also offer the Divine Mercy Chaplet, and from Good Friday
+   through the Saturday before Divine Mercy Sunday the "Divine Mercy Novena — daily intentions with the Chaplet": each day
+   names that day's intention in Bede's own words, then the Chaplet (it is not the
+   Diary's own daily prayers). Catholics ask Mary to pray for us, and Bede
+   teaches it that way: it never says a prayer will bring a result, never tells
+   a child they must pray, never counts prayers or days, and sends questions
+   about belief to your priest or deacon. The prayers are quoted word for word
+   from the old prayer books and the 1958 leaflet named in docs/CONTENT_CONTRIBUTING.md.
+   **Asking is different from being invited.** Whatever church tradition you
+   chose, or none, Bede has the exact words of the Divine Mercy Chaplet, every
+   novena it holds (Christmas, Sacred Heart, Holy Name, Divine Mercy and the Holy
+   Face of Jesus, on any day, not only in their nine days) and the Rosary's prayers
+   in Morning Time, Scripture & Bible Study and Saints & Catechism, so if your
+   child (or you) asks to pray or learn one, Bede answers from its own judgement
+   and its constitution, using those exact words. A novena is prayed one day at a
+   time: the Sign of the Cross, the opening prayer, then that day's part, and Bede
+   waits until you are ready for the next. It is prayer, not a lesson. Bede never
+   names or starts a novena it doesn't hold.
+   **Evening prayers, in any subject.** If your child (or you) asks to pray at
+   night, Bede can pray a short Night Prayer, the prayer to the Guardian Angel,
+   or an evening examination with them, in any lesson, at any grade, whatever
+   your tradition. Every word comes from two old prayer books (Gahan's *Complete
+   Manual of Catholic Piety*, 1844, and Lings's *Our Monthly Devotions*, 1899).
+   The examination keeps the book's steps with quiet pauses: what was good
+   today, where did I fall short, thank God. Bede never asks your child to say
+   what they did wrong, never comments on it, and keeps nothing. Afterwards it
+   goes back to the lesson only if your child wants to. English only; in Spanish
+   Bede prays the Spanish Our Father, Hail Mary and Glory Be and points to your
+   family's prayer book for the rest.
+   **These new prayers are in English only.** In a Spanish session Bede uses
+   the Spanish Hail Mary and Memorare it already has, or its usual Spanish
+   daily prayer, and tells the child the other prayers are in your family's own
+   prayer book, because no Spanish wording could be checked. The novena, the
+   litanies and the Angelus are therefore not available in Spanish yet. Choose
+   anything else, or "Prefer not to say", and nothing changes.
 
    One boundary on that field: Bede teaches Scripture, saints, and faith
    content from the historic Christian faith shared across the Catholic,
@@ -1432,8 +1506,10 @@ where those editions differ (for example "Crispin's day" and "Crispian's day")
 either reading counts.
 
 **Art & Music also includes composer study — talked through, not played.**
-Alongside picture study, Bede introduces one composer at a time (currently
-Antonio Vivaldi, with more composers to be added over time) and, each week,
+Alongside picture study, Bede introduces one composer for the school year,
+the one your child's year plan names (Mozart for kindergarten and grade 1,
+then Haydn, Vivaldi, Bach, Schubert, Chopin, Tchaikovsky and Beethoven for
+grades 2 to 8; grades 9 to 12 meet the same composers one per term) and, each week,
 one specific piece of that composer's music: the piece's title, movement,
 what instruments play it, and a few sourced, true facts about the composer
 and what to listen for. Bede has no way to actually play audio in a
@@ -1443,11 +1519,42 @@ recording of the piece (from a streaming service, CD, or a source like
 recordings) playing in the room, especially nice as quiet background music
 during handwriting, composition, or drawing time. If you don't have a
 recording playing, Bede still teaches from the facts and won't pretend
-music is playing. Which composer is featured follows the same **Term**
-dropdown as picture study; which of that composer's pieces comes up
+music is playing. Which composer is featured follows your child's grade;
+which of that composer's pieces comes up
 rotates weekly on its own, same as the picture, poem, and prayer above.
 
-The same piece comes up regardless of your child's grade, but how Bede
+**Music Practice** 🎼. In an Art & Music lesson, from 3rd grade, Bede may
+offer a short round at most once a session: your child watches one worked
+question, does one together, then three on their own by tapping. Every
+question is about written music, never about how your child felt about a
+piece, and nothing is played or sung: it asks how many beats a note lasts,
+whether the notes in a bar add up, what a time signature or a word like
+*allegro* or *forte* means, and the letter name of a note on the staff or a
+key on a drawn keyboard. In the high-school grades it asks about notation
+(intervals, key signatures, ledger lines) and the shape of a form (binary,
+ternary, rondo, theme and variations, the order of a sonata-form movement),
+and only for the parts of music that grade's fine arts course teaches, so
+for some high-school grades there is no round. Every answer is worked out by
+Bede's own code, never by the AI. A question right on the first try counts a
+little toward the Music knowledge row, right on the second try half as much,
+and one where the answer had to be shown counts for nothing; only the first
+round each time your child signs in counts, and nothing they tap is kept
+beyond that. In Spanish, a note's letter name has its do-re-mi name beside it.
+There is nothing to turn on: it comes with Art & Music. The music tables and
+the Spanish wording are standard but have not yet been checked by a music
+teacher.
+
+When Bede has a **free recording** of that week's piece that a person has
+opened and checked (public domain or openly licensed, on Wikimedia Commons,
+the Internet Archive or a similar free archive), a plain **Listen to a free
+recording** link sits at the top of the Art & Music lesson. It opens in a new
+tab on your own device and leaves Bede, so that site can see your visit like
+any link you follow; Bede sends nothing, plays nothing and starts no sound by
+itself, and never reads a web address aloud. Some weeks have no link yet, and
+an installation that keeps everything on this computer never shows one. Your
+own recording works just as well.
+
+Each piece suits any age, and how Bede
 talks about it grows with them, the same way it already paces every other
 subject to your child's stage: a K-2 child gets simple, physical questions
 ("does it feel fast or slow? can you tap the beat?"), a 3rd-5th grader

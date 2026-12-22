@@ -15,6 +15,7 @@ import EssayStudioEntry from '../components/EssayStudioEntry'
 import OratorsStudioEntry from '../components/OratorsStudioEntry'
 import MoreMenu, { MORE_ITEM_CLASS, MoreGroup } from '../components/MoreMenu'
 import VoiceSpeedControl from '../components/VoiceSpeedControl'
+import ReplyDepthControl from '../components/ReplyDepthControl'
 import { voiceSpeaks } from '../hooks/useTextToSpeech'
 import {
   ACTIONS_CLASS, BRAND_CLASS, ESSAY_SLOT_CLASS, HEADER_CLASS, HEADER_ROW_CLASS, LESSON_CLASS,
@@ -407,7 +408,7 @@ export default function TutorSession() {
       try {
         const elapsed = sessionStartedAt ? Math.floor((Date.now() - sessionStartedAt.getTime()) / 60000) : 0
         setSummaryDurationMin(elapsed)
-        const text = await fetchSessionSummary(token, sessionConfig, getApiMessages(useSessionStore.getState().displayMessages), subjectsCompleted, elapsed, endingSessionId)
+        const text = await fetchSessionSummary(token, sessionConfig, getApiMessages(useSessionStore.getState().displayMessages.filter((m) => !m.private)), subjectsCompleted, elapsed, endingSessionId)
         setSummary(text)
       } catch {
         setSummary(t('tutorSession.unableToGenerateSummary'))
@@ -426,7 +427,7 @@ export default function TutorSession() {
       loading={summaryLoading}
       onDone={() => { logout(); navigate('/') }}
       onEmail={notesEmailEnabled ? (email) => emailSessionSummary(
-        token!, email, sessionConfig, getApiMessages(useSessionStore.getState().displayMessages), subjectsCompleted, summaryDurationMin
+        token!, email, sessionConfig, getApiMessages(useSessionStore.getState().displayMessages.filter((m) => !m.private)), subjectsCompleted, summaryDurationMin
       ) : undefined}
     />
   )
@@ -559,6 +560,10 @@ export default function TutorSession() {
                             />
                           </div>
                         )}
+
+                        {/* How long Bede thinks before answering, for this sitting,
+                            when the parent allows the learner to choose. */}
+                        {sessionConfig.student_reply_choice !== false && <ReplyDepthControl />}
 
                         {role === 'child' && (
                           <button type="button" data-more-item="" className={MORE_ITEM_CLASS}

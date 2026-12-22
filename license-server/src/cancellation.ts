@@ -36,7 +36,7 @@
  * locked away from the means of fixing a payment cannot fix the payment.
  */
 
-import type { BillingCadence } from "./license/entitlements";
+import type { BillingCadence } from "./pricing";
 import { NOTHING_PROMISED, mayPromise, type PromiseAuthorisation } from "./promises";
 
 /** An amount as the provider reports it: minor units plus its currency, never

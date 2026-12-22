@@ -1,4 +1,5 @@
 import asyncio
+import time
 import base64
 import binascii
 import hashlib
@@ -13,6 +14,7 @@ from services.adapters.openai_compatible_adapter import backend_failure_detail
 from core.audit import AuditEvent, audit_from_request, log_event, log_event_nowait, run_in_background
 from core.log_redaction import exc_summary, learner_ref
 from core.config import settings
+from core import constitution
 from core import consent
 from core.database import get_db, release_idle_connection
 from core.demo_code_session import (
@@ -35,6 +37,7 @@ from models.schemas import (
     TermSchedule,
     TutorRequest,
 )
+from services import lesson_pace, lesson_seats
 from services.ai_service import (
     _redact_credentials,
     _sanitize_parent_field,
@@ -231,6 +234,17 @@ async def chat(
     role. Passes db so Bede can persist narration assessments server-side
     mid-stream (skipped for the demo role — see below).
     """
+    # First turn of a session id re-checks the constitution file (every turn
+    # when the client sent no id); see core/constitution.py.
+    try:
+        constitution.verify_for_session(req.session_id)
+    except constitution.ConstitutionIntegrityError:
+        log_event_nowait(
+            AuditEvent.CONSTITUTION_INTEGRITY, role=auth.get("role", "unknown"), success=False,
+            detail="constitution failed its pinned-digest check at a session's first turn",
+            **audit_from_request(request),
+        )
+        raise HTTPException(status_code=503, detail=constitution.SESSION_REFUSED_LINE) from None
     if auth.get("role") == "child":
         await require_learner_access(auth, req.session_config.student_name, db)
     # AIUC-1 A008 — redact credential-shaped text (API keys, tokens,
@@ -510,6 +524,19 @@ async def chat(
             yield json.dumps({'type': 'done'})
             return
 
+        # Seats (services/lesson_seats.py) come after the whole safety
+        # pipeline above, the crisis regex, the moderation classifier and
+        # the policy engine, so a child is never asked to wait before their
+        # message has been checked for distress, and before the model is
+        # asked anything. Only a child takes a seat: a parent, an educator
+        # or a demo visitor never does and is never refused here.
+        seat = lesson_seats.seat_key(auth, req.session_config.student_name)
+        if seat is not None and not lesson_seats.take(seat):
+            log.info("Lesson seats full (%d at once); a child was asked to wait", lesson_seats.limit())
+            yield json.dumps({'type': 'text', 'content': lesson_seats.wait_message(auth.get("locale", "en"))})
+            yield json.dumps({'type': 'done'})
+            return
+
         # A clear request to pause ("wait", "give me a minute", "espérame
         # tantito"), checked only now, after safeguarding, moderation and the
         # policy engine have all passed the message, so a pause request can
@@ -575,11 +602,13 @@ async def chat(
                     drawing_image=picture,
                     demo_code=auth.get("code") if is_demo_code else None,
                     time_of_day=req.local_time_of_day,
+                    local_hour=req.local_hour,
                     previous_subject=req.previous_subject,
                     local_date=req.local_date,
                     locale=auth.get("locale", "en"),
                     role=role,
                     session_id=req.session_id,
+                    child_reply_depth=req.reply_depth,
                     time_remaining_seconds=req.time_remaining_seconds,
                     # One attempt of a retried turn records the child's work;
                     # the others answer and record nothing (turn_replay.py).
@@ -595,7 +624,15 @@ async def chat(
                 chunks = pilot_authz.guarded_stream(
                     chunks, tutor_ctx, stage="tutor", request_ctx=audit_from_request(request),
                 )
+            # How long a reply takes to start decides whether this sitting's
+            # later replies think less (services/lesson_pace.py).
+            started = time.monotonic()
+            timed = req.child_message != "[START]" and bool(req.conversation_history)
             async for chunk in chunks:
+                # The app's own "that is right" is not the model starting.
+                if timed and '"verified": true' not in chunk:
+                    lesson_pace.note(req.session_id, time.monotonic() - started)
+                    timed = False
                 yield chunk
         except pilot_authz.AuthzRevoked:
             # The grant stopped holding mid-turn. Generation is already
@@ -721,6 +758,52 @@ async def voice_status(auth: dict = Depends(require_auth)) -> dict:
             "where": {"local": "local", "openai": "cloud"}.get(provider or ""),
             "reason": unconfigured_reason(),
             "available": await voice_available(auth.get("locale") or settings.locale)}
+
+
+@router.get("/composer-recording")
+async def composer_recording(
+    grade: str,
+    current_term: int = 1,
+    term_schedule: str = "trimester",
+    local_date: str | None = None,
+    auth: dict = Depends(require_auth),
+) -> dict:
+    """The free recording this week's Art & Music composer work carries, for
+    the lesson screen's "Listen to a free recording" link. The work is picked
+    by the same function the lesson prompt uses (services/ai_service.py's
+    _composer_work_for), so the link and Bede always name the same piece.
+
+    Returns {"recording": null} when there is nothing to offer: no verified
+    recording for this week's work, or an installation that keeps everything
+    on this computer. Only a recording a person opened and confirmed is ever
+    returned (services/catalog_service.recording_is_showable). Takes only a
+    grade and term (no name, no id), reads nothing about the child, stores
+    nothing, and sends nothing anywhere: the browser opens the link itself."""
+    from datetime import date as _date
+    from models.schemas import VALID_GRADES, TermSchedule, grade_to_stage
+    from services.ai_service import composer_recording_for
+
+    if grade not in VALID_GRADES:
+        raise HTTPException(status_code=422, detail="Unknown grade")
+    try:
+        schedule = TermSchedule(term_schedule)
+    except ValueError:
+        schedule = TermSchedule.trimester
+    try:
+        today = _date.fromisoformat(local_date) if local_date else None
+    except ValueError:
+        today = None
+    if auth.get("role") == "demo_code":
+        # The demo's lesson prompt is built from the server's own copy of the
+        # visitor's session, so the link follows that, not the query.
+        config = await _demo_session_config(auth.get("code"))
+    else:
+        config = SessionConfig(
+            student_name="Learner", grade=grade, grade_stage=grade_to_stage(grade),
+            subjects=[Subject.art_music], term_schedule=schedule,
+            current_term=max(1, min(4, current_term)),
+        )
+    return {"recording": composer_recording_for(config, today)}
 
 
 _DISCONNECT_POLL_SECONDS = 0.2

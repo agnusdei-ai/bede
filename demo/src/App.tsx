@@ -4,7 +4,7 @@ import { useTranslation, Trans } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { BookOpenCheck, Calculator, AudioLines, Map as MapIcon, Send, Loader2, Mic, Volume2, VolumeX, PenLine, FileUp, X, ShieldAlert, Lock, Sparkles, KeyRound, Mail, Check, FlaskConical, ArrowLeft, ChevronDown, ChevronUp, AlertCircle, MessageSquare, Star, GraduationCap, Coffee, Globe, LogOut, CheckCircle2, Radio, Footprints, Pause, Play } from 'lucide-react'
 import {
-  streamTutorChat, deriveTimeOfDay, logout, getDemoConfig,
+  streamTutorChat, deriveTimeOfDay, deriveLocalHour, logout, getDemoConfig,
   generateDemoCode, loginWithCode, emailTrialSummary, streamSandboxDemoChat,
   isFeedbackEnabled, submitFeedback, extractNarrationText,
   fetchDiagnosticSummary, streamDiagnosticChat, fetchAvailableLocales, fetchDemoActivity,
@@ -43,8 +43,11 @@ import {
   ORATOR_MENU_SLOT_CLASS, ORATOR_SLOT_CLASS, SUBJECT_BUTTON_CLASS,
 } from './lessonHeaderLayout'
 import DemoParentSetup from './DemoParentSetup'
+import LocutoPreview from './LocutoPreview'
 import EssayStudio from './EssayStudio'
 import EssayStudioEntry from './EssayStudioEntry'
+import ComposerRecordingLink from './ComposerRecordingLink'
+import { useComposerRecording } from './useComposerRecording'
 import OratorsStudio from './OratorsStudio'
 import OratorsStudioEntry from './OratorsStudioEntry'
 import {
@@ -70,9 +73,10 @@ import K2MathPractice from './K2MathPractice'
 import K2PhonicsPractice from './K2PhonicsPractice'
 import MapPractice from './MapPractice'
 import LogicPractice from './LogicPractice'
+import MusicPractice from './MusicPractice'
 import ClassicalPractice from './ClassicalPractice'
 import type { ClassicalLanguage } from './classicalPracticeTypes'
-import { demoClassicalTransport, demoLogicTransport, demoMapTransport, demoMathTransport, demoOratorTransport, demoPhonicsTransport, fetchVoiceAvailable } from './api'
+import { demoClassicalTransport, demoLogicTransport, demoMapTransport, demoMusicTransport, demoMathTransport, demoOratorTransport, demoPhonicsTransport, fetchVoiceAvailable } from './api'
 import VoiceSpeedControl from './VoiceSpeedControl'
 import FaithTraditionSelect from './FaithTraditionSelect'
 
@@ -962,6 +966,8 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   const [showMapPractice, setShowMapPractice] = useState(false)
   // Reasoning Practice (Logic, grades 3-12), opened by Bede's card.
   const [showLogic, setShowLogic] = useState(false)
+  // Music Practice (grades 3-8 in the demo), opened by Bede's card in Art & Music.
+  const [showMusic, setShowMusic] = useState(false)
   // Latin or Greek practice, opened by Bede's card in that lesson.
   const [classicalLanguage, setClassicalLanguage] = useState<ClassicalLanguage | null>(null)
   // Any K-2 round open: chat, auto-continue and chat speech wait until it closes.
@@ -976,7 +982,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // rehearsal screen on its own sheet. The demo's routes compare an attempt
   // in memory and record nothing.
   const [showOratorsStudio, setShowOratorsStudio] = useState(false)
-  const practiceOpen = showNumberTime || showSoundTime || showMapPractice || showLogic || classicalLanguage !== null || runningQuiz !== null || essayDraftId !== null
+  const practiceOpen = showNumberTime || showSoundTime || showMapPractice || showLogic || showMusic || classicalLanguage !== null || runningQuiz !== null || essayDraftId !== null
     || showOratorsStudio
   const [approvedPractice, setApprovedPractice] = useState<DemoPracticeDeliveryItem[]>([])
   const [practiceRun, setPracticeRun] = useState(0)
@@ -1004,6 +1010,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // server has just been told this session does not include.
   const [activeSubjects, setActiveSubjects] = useState<readonly Subject[]>(subjects)
   const [showParentSetup, setShowParentSetup] = useState(false)
+  const [showLocutoPreview, setShowLocutoPreview] = useState(false)
   const [parentSetup, setParentSetup] = useState<DemoParentConfig | undefined>(initialParentConfig)
   // Re-render every 15s so break/conclude transitions are noticed promptly
   // even when nothing else is happening (same trick as the full app).
@@ -1092,6 +1099,8 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     restored && subjects.includes(restored.subject) ? restored.subject : (subjects[0] ?? 'living_books')
   )
   const [subjectsCompleted, setSubjectsCompleted] = useState<Subject[]>(() => restored?.subjectsCompleted ?? [])
+  // This week's free recording link for Art & Music's composer (a plain link).
+  const composerRecording = useComposerRecording(subject === 'art_music', token ?? null, grade)
   // The subject the visitor was on before this one, sent as previous_subject
   // so Bede marks the change instead of greeting them again on every subject
   // (the backend's _subject_transition_note). Updated during render rather
@@ -1583,6 +1592,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           // only the repeated words are dropped, not the action.
           if (chunk.tool === 'invite_handwriting') invitedCanvas.invite()
           if (chunk.tool === 'invite_logic_practice') setShowLogic(true)
+          if (chunk.tool === 'invite_music_practice') setShowMusic(true)
           if (chunk.tool === 'invite_classical_practice' && (chunk.language === 'latin' || chunk.language === 'greek')) {
             setClassicalLanguage(chunk.language)
           }
@@ -2016,6 +2026,10 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
                         onToggleDebug={() => setShowDebug((v) => !v)}
                         label={t('parentControls.tooltip')}
                       />
+                      <button type="button" data-more-item="" className={MORE_ITEM_CLASS}
+                        onClick={() => { close(); setShowLocutoPreview(true) }}>
+                        <MessageSquare size={16} aria-hidden="true" /> {t('moreMenu.locuto')}
+                      </button>
                       {/* Ask Bede, Mastery preview and Feedback: rows, each closing the menu. */}
                       <div onClick={close} className="flex flex-col">
                         {header}
@@ -2135,6 +2149,20 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           onClose={() => {
             stopNumberTimeSpeech()
             setShowLogic(false)
+          }}
+          onSpeak={ttsEnabled ? speakNumberTime : undefined}
+        />
+      )}
+      {/* Music Practice: the household round, built from the server's fixed
+          music tables and checked by the server; no sound is played. Right
+          "Your turn" answers go to this demo session's work record only.
+          Spoken in Bede's own voice only, like Number Time. */}
+      {showMusic && (
+        <MusicPractice
+          transport={demoMusicTransport(token)}
+          onClose={() => {
+            stopNumberTimeSpeech()
+            setShowMusic(false)
           }}
           onSpeak={ttsEnabled ? speakNumberTime : undefined}
         />
@@ -2268,6 +2296,11 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           </div>
         </div>
       )}
+      {subject === 'art_music' && composerRecording && (
+        <div className="border-b border-sage-200 bg-parchment-50 px-4 py-2">
+          <ComposerRecordingLink recording={composerRecording} />
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         {approvedPractice.length > 0 && (
           <DemoPracticeDelivery
@@ -2282,6 +2315,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
             key={msg.id} msg={msg} studentName={displayName} bubbleClass={bubble.className}
             onOpenOrator={isStreaming || sessionPaused ? undefined : () => { stopSpeech(); stopListening(); setShowOratorsStudio(true) }}
             onOpenLogic={isStreaming || sessionPaused ? undefined : () => { stopSpeech(); stopListening(); setShowLogic(true) }}
+            onOpenMusic={isStreaming || sessionPaused ? undefined : () => { stopSpeech(); stopListening(); setShowMusic(true) }}
             onOpenClassical={isStreaming || sessionPaused ? undefined : (language) => { stopSpeech(); stopListening(); setClassicalLanguage(language) }}
           />
         ))}
@@ -2464,6 +2498,8 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
         />
       )}
 
+      {showLocutoPreview && <LocutoPreview onClose={() => setShowLocutoPreview(false)} />}
+
       {showParentSetup && (
         <DemoParentSetup
           token={token}
@@ -2510,7 +2546,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
  * building. Same in every locale, so a stored card reopens the right language. */
 const GREEK_PRACTICE_CARD_PREFIX = '\u{1F3FA} '
 
-function MessageBubble({ msg, studentName, bubbleClass, onOpenOrator, onOpenLogic, onOpenClassical }: {
+function MessageBubble({ msg, studentName, bubbleClass, onOpenOrator, onOpenLogic, onOpenMusic, onOpenClassical }: {
   msg: DisplayMessage
   studentName: string
   bubbleClass: string
@@ -2518,6 +2554,8 @@ function MessageBubble({ msg, studentName, bubbleClass, onOpenOrator, onOpenLogi
   onOpenOrator?: () => void
   /** Reopens Reasoning Practice from its card. */
   onOpenLogic?: () => void
+  /** Reopens Music Practice from its card. */
+  onOpenMusic?: () => void
   /** Reopens Latin or Greek practice from its card. */
   onOpenClassical?: (language: ClassicalLanguage) => void
 }) {
@@ -2539,6 +2577,7 @@ function MessageBubble({ msg, studentName, bubbleClass, onOpenOrator, onOpenLogi
       subject_complete: 'border-l-[3px] border-navy-400 bg-navy-50/70 font-medium',
       invite_orators_studio: 'border-l-[3px] border-navy-400 bg-parchment-100/80',
       invite_logic_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
+      invite_music_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
       invite_classical_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
     }
     return (
@@ -2559,6 +2598,14 @@ function MessageBubble({ msg, studentName, bubbleClass, onOpenOrator, onOpenLogi
             className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
           >
             {t('logicPractice.open')}
+          </button>
+        )}
+        {msg.tool === 'invite_music_practice' && onOpenMusic && (
+          <button
+            type="button" onClick={onOpenMusic}
+            className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
+          >
+            {t('musicPractice.open')}
           </button>
         )}
         {msg.tool === 'invite_classical_practice' && onOpenClassical && (
@@ -3495,6 +3542,7 @@ function DemoFlow({ token, code, onSessionEnded, onLogout, onOpenSandbox, onOpen
   // greeting/prayer-framing itself the way it opened rather than flipping
   // mid-session. See api.ts's deriveTimeOfDay for the actual bucketing.
   const timeOfDay = useMemo(() => deriveTimeOfDay(new Date(sessionStartRef.current)), [])
+  const localHour = useMemo(() => deriveLocalHour(new Date(sessionStartRef.current)), [])
 
   useEffect(() => {
     getDemoConfig(token).then(setConfig).catch((err) => setError(friendlyErrorMessage(err, 'Could not start your session')))
@@ -3505,8 +3553,8 @@ function DemoFlow({ token, code, onSessionEnded, onLogout, onOpenSandbox, onOpen
 
   const runChat = useCallback(
     (subject: Subject, history: ChatMessage[], childMessage: string, drawingImage: string | null, signal: AbortSignal, previousSubject: Subject | null) =>
-      streamTutorChat(token, config!, subject, history, childMessage, drawingImage, signal, timeOfDay, previousSubject),
-    [token, config, timeOfDay],
+      streamTutorChat(token, config!, subject, history, childMessage, drawingImage, signal, timeOfDay, previousSubject, localHour),
+    [token, config, timeOfDay, localHour],
   )
 
   const handleLogout = (reason?: 'paused-idle') => {

@@ -80,13 +80,16 @@ irreversible.
   tablet with `POST /auth/child-devices/{device_id}/revoke`. See
   `docs/COPPA_OPERATOR_PROFILE.md` §3.
 
-**Backups:** deleting a student destroys the encryption key that their data
-was stored under, not just the rows. Every copy of that child's data
-becomes permanently unreadable at the same moment — including backups
-already taken, and including by this deployment itself. The rows still
-physically exist in an old `make db-backup` dump; nothing can open them.
-That is what makes "irreversible" above literally true rather than a
-statement about the live database only.
+**Backups: deleting a student does not remove them from backups taken
+before the deletion.** The student's encryption key is destroyed in the live
+database, but a database dump or one-click backup made earlier holds both the
+rows and that key (wrapped under this installation's own secrets, which a
+one-click backup also carries). Restoring it brings the child back. To finish
+an erasure, destroy the older backup files, or delete the child again after any
+restore (`docs/COPPA_OPERATOR_PROFILE.md`, "The property this depends on").
+
+What destroying the key does cover: copies of that child's rows left behind
+without it, such as dead rows in the live database.
 
 Two caveats, stated plainly because they are the difference between a
 promise and a guarantee:
@@ -152,8 +155,8 @@ to the AI provider for each turn, as before.
   that cannot be read, counts as off. The consent check runs first and is
   unchanged (`routers/transcripts.py`).
 - **Encryption:** under the child's own key (`core/student_keys.py`), so
-  deleting the child crypto-shreds every saved conversation, backups
-  included. New rows are also bound to their own row (student plus the
+  deleting the child crypto-shreds every saved conversation in the live
+  database (not in backups taken earlier, see "Backups" above). New rows are also bound to their own row (student plus the
   row's saved-at time to the microsecond), so two of one child's saved
   conversations cannot be swapped undetected. Rows saved before this change
   used the student-only binding and stay readable.
@@ -205,6 +208,13 @@ device (no localStorage, sessionStorage, IndexedDB, Cache API or service
 worker) and nothing is sent anywhere. They are gone when the session ends, at
 sign-out or idle sleep, or when the tab closes. The server, including the
 voice, keeps no audio.
+
+## Play It Back recordings (nothing is kept)
+
+The child's recording of a melody is sent to the family's own Bede server,
+checked as audio (and virus-scanned where a scanner is set up), read in memory
+to find the notes, and dropped. It is not stored, logged or sent anywhere, and
+no record of the attempt is made.
 
 ## The license server's data (operator-run)
 
@@ -262,6 +272,15 @@ log". The technical behaviour an operator needs is:
 - A learner in a log line is a keyed reference (`learner:…`), not a name, and
   child-facing paths log exception types and locations, not messages. See
   `core/log_redaction.py` and `tests/test_log_redaction.py`.
+
+## Free recording links (nothing is kept)
+
+Art & Music's "Listen to a free recording" link (`GET /tutor/composer-recording`)
+stores nothing: the route takes a grade and term, reads no learner record,
+writes no row, no ledger entry and no log line about a click, and the link is
+opened by the browser in a new tab. What the host of a recording sees when a
+family follows it is the host's own matter, as with any link; Bede sends nothing.
+An installation that keeps everything on this computer shows no link.
 
 ## Not a compliance certification
 
@@ -375,3 +394,17 @@ inference about the child; this holds an observation of an event. It is
 parent-facing only, is never shown to a child, and is removed in full by
 the cascading student deletion (`services/student_deletion.py`) like every
 other per-student table.
+
+## What a child prays about
+
+Conversations in Morning Time, Scripture & Bible Study and Saints & Catechism
+are not saved, not included in the parent summary or its email, and not kept as
+resume notes or observations. The summary only says the subject was covered.
+
+In other subjects there is no private mode. An exchange that names prayer is
+left out, but one that does not name it is kept like the rest of the lesson.
+
+Two limits. A safety alert still records a short excerpt, whatever the subject.
+Records saved before this change are still there: a parent can delete saved
+conversations on the Progress screen.
+

@@ -139,6 +139,9 @@ _SPECS: Tuple[ToolSpec, ...] = (
     # Opens the grades 3-12 logic practice round (services/logic_practice.py).
     # Wholly server-composed; the model sends no input with the call.
     ToolSpec("invite_logic_practice"),
+    # Opens the grades 3-12 Music Practice round (services/music_practice.py).
+    # Wholly server-composed; the model sends no input with the call.
+    ToolSpec("invite_music_practice"),
     # Puts an Essay Studio card in the lesson (docs/ESSAY_STUDIO.md). The
     # student opens it; the card frame is the server's.
     ToolSpec("invite_essay_studio"),

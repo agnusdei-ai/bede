@@ -31,7 +31,9 @@ Three rules hold throughout:
 """
 from __future__ import annotations
 
+from core.constitution_gate import exempt
 import asyncio
+import contextlib
 import json
 import logging
 import re
@@ -255,17 +257,21 @@ def finish_extracted(data: dict, subject: str, grade: str) -> TeacherQuiz:
 
 
 async def _ask(client, system: str, content: list[dict], max_tokens: int) -> dict:
+    # Copying a teacher's quiz or a student's answers off a page is exempt;
+    # the rubric proposal judges a child's work and carries the constitution.
+    reading = system in (_EXTRACT_RULES, _READ_RULES)
     try:
-        response = await asyncio.wait_for(
-            client.messages.create(
-                model=settings.tutor_model,
-                max_tokens=max_tokens,
-                temperature=0,
-                system=system,
-                messages=[{"role": "user", "content": content}],
-            ),
-            timeout=READ_TIMEOUT_SECONDS,
-        )
+        with exempt("page_reader") if reading else contextlib.nullcontext():
+            response = await asyncio.wait_for(
+                client.messages.create(
+                    model=settings.tutor_model,
+                    max_tokens=max_tokens,
+                    temperature=0,
+                    system=system,
+                    messages=[{"role": "user", "content": content}],
+                ),
+                timeout=READ_TIMEOUT_SECONDS,
+            )
     except asyncio.TimeoutError as exc:
         raise extract.ReadingFailed("Reading took too long; please try again with fewer pages.") from exc
     except Exception as exc:  # never log the request: it can hold students' work

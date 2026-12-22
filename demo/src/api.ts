@@ -1,6 +1,7 @@
 import type { DiagramSpec } from './Diagram'
 import type { ClassicalAnswerResult, ClassicalLanguage, ClassicalLesson, ClassicalPracticeTransport } from './classicalPracticeTypes'
 import type { LogicAnswerResult, LogicLesson, LogicPracticeTransport } from './logicPracticeTypes'
+import type { MusicAnswerResult, MusicLesson, MusicPracticeTransport } from './musicPracticeTypes'
 // Client for the demo — talks to a real homeschool-api backend instead of
 // Anthropic directly, so the operator's key never reaches the browser. This
 // is the ONLY safe way to do it: a purely static site cannot hide a secret
@@ -12,7 +13,7 @@ import type { LogicAnswerResult, LogicLesson, LogicPracticeTransport } from './l
 
 import { logDebug } from './debugBus'
 import { currentVoiceRate } from './useVoiceSpeed'
-import { governor, speechCache, speechCacheKey } from './speechCache'
+import { audioSecondsOf, governor, speechCache, speechCacheKey } from './speechCache'
 import { isNetworkFailure, StreamTruncatedError } from './networkFailure'
 import type { MathLesson, MathPracticeAnswer, MathPracticeTransport } from './k2MathTypes'
 import type { PhonicsAnswerResult, PhonicsLesson, PhonicsPracticeTransport } from './k2PhonicsTypes'
@@ -274,6 +275,28 @@ export function demoLogicTransport(token: string): LogicPracticeTransport {
     load: () => demoLogicFetch<LogicLesson>(token, '/lesson'),
     answer: (lessonId, phase, index, choice) =>
       demoLogicFetch<LogicAnswerResult>(token, `/lessons/${encodeURIComponent(lessonId)}/answers`, { phase, index, choice }),
+  }
+}
+
+// Music Practice (grades 3-8) in the public demo: the household round, built
+// from the server's fixed music tables and checked by the server. It plays no
+// sound. Each right "Your turn" answer goes to this demo session's work record
+// only, never a mastery estimate; grades 9-12 are declined, as every engine does.
+async function demoMusicFetch<T>(token: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${apiBase()}/music-practice/demo${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  if (!res.ok) throw new Error('That practice step could not finish.')
+  return res.json()
+}
+
+export function demoMusicTransport(token: string): MusicPracticeTransport {
+  return {
+    load: () => demoMusicFetch<MusicLesson>(token, '/lesson'),
+    answer: (lessonId, phase, index, choice) =>
+      demoMusicFetch<MusicAnswerResult>(token, `/lessons/${encodeURIComponent(lessonId)}/answers`, { phase, index, choice }),
   }
 }
 
@@ -704,7 +727,7 @@ export async function speakViaBackend(
       return { audio: null, configured }
     }
     const audio = await res.blob()
-    governor.record(performance.now() - asked, true)
+    governor.record(performance.now() - asked, true, audioSecondsOf(audio))
     speechCache.set(key, audio)
     return { audio, configured }
   } catch {
@@ -729,6 +752,41 @@ export async function fetchVoiceAvailable(token: string): Promise<boolean> {
     return body?.configured === true && body?.available === true
   } catch {
     return false
+  }
+}
+
+/** A free recording of this week's Art & Music composer work (GET
+ *  /tutor/composer-recording): only ever one a person opened and confirmed.
+ *  The browser opens `url` in a new tab itself; nothing is embedded. */
+export interface ComposerRecording {
+  title: string
+  performer?: string | null
+  year?: string | null
+  url: string
+  host: string
+  licence: string
+  composer: string
+  work_title: string
+  movement: string
+}
+
+/** This week's free recording link, or null (none for this work, an older
+ *  server, or any failure). Sends only the grade and the device's date; the
+ *  server picks the work from this demo session. */
+export async function fetchComposerRecording(
+  token: string, grade: string, localDate: string,
+): Promise<ComposerRecording | null> {
+  try {
+    const qs = new URLSearchParams({ grade, local_date: localDate })
+    const res = await fetch(`${apiBase()}/tutor/composer-recording?${qs}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (!res.ok) return null
+    const r = (await res.json())?.recording
+    if (!r || typeof r.url !== 'string' || !r.url.startsWith('https://') || typeof r.host !== 'string') return null
+    return r as ComposerRecording
+  } catch {
+    return null
   }
 }
 
@@ -1216,6 +1274,11 @@ export function deriveTimeOfDay(date: Date): TimeOfDay {
   return 'evening'
 }
 
+// Mirrors homeschool-tutor's deriveLocalHour: the device hour at session start.
+export function deriveLocalHour(date: Date): number {
+  return date.getHours()
+}
+
 export async function* streamTutorChat(
   token: string,
   config: SessionConfig,
@@ -1226,6 +1289,7 @@ export async function* streamTutorChat(
   signal?: AbortSignal,
   timeOfDay?: TimeOfDay | null,
   previousSubject?: Subject | null,
+  localHour?: number | null,
 ): AsyncGenerator<StreamChunk> {
   const localDate = deriveLocalDate()
   // The debug panel is the only way a report like "greeting doesn't match
@@ -1257,6 +1321,7 @@ export async function* streamTutorChat(
           drawing_image: drawingImageDataUrl ? stripDataUrlPrefix(drawingImageDataUrl) : null,
           local_date: localDate,
           local_time_of_day: timeOfDay ?? null,
+          local_hour: localHour ?? null,
           // The subject the visitor just came from, so Bede marks the change
           // instead of greeting them again (TutorRequest.previous_subject).
           previous_subject: previousSubject ?? null,

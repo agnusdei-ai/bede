@@ -515,6 +515,29 @@ class SessionConfig(BaseModel):
     # /tutor/speak line); it never reaches a prompt or anything stored about
     # the child beyond this saved plan. See docs/VOICE_SETUP.md.
     name_pronunciation: str = Field(default="", max_length=NAME_PRONUNCIATION_MAX_CHARS)
+    # How long Bede thinks before each reply (services/reasoning_policy.py),
+    # read only by a local reasoning model and never above medium. "auto"
+    # chooses turn by turn; "quicker" is low for every reply; "deeper" is
+    # medium for every reply, except that a sitting whose replies run slow
+    # drops to low until they are quick again. deeper_replies is the earlier
+    # on/off form of "deeper" and is kept in step with it.
+    reply_depth: Literal["auto", "quicker", "deeper"] = "auto"
+    deeper_replies: bool = False
+    # Whether the learner may choose "Answer faster" or "Think longer" for
+    # their own sitting, which then outranks reply_depth. On by default.
+    student_reply_choice: bool = True
+
+    @field_validator("reply_depth", mode="before")
+    @classmethod
+    def _clean_reply_depth(cls, v):
+        return v if v in ("auto", "quicker", "deeper") else "auto"
+
+    @model_validator(mode="after")
+    def _sync_deeper_replies(self):
+        if self.deeper_replies and self.reply_depth == "auto":
+            self.reply_depth = "deeper"
+        self.deeper_replies = self.reply_depth == "deeper"
+        return self
 
     @field_validator("name_pronunciation", mode="before")
     @classmethod
@@ -1075,6 +1098,13 @@ class TutorRequest(BaseModel):
     # sandbox, in which case Bede just doesn't adjust its greeting/prayer
     # framing for time of day.
     local_time_of_day: Optional[Literal["morning", "afternoon", "evening"]] = None
+    # The device clock's hour (0-23) at the START of the session, read once
+    # alongside local_time_of_day (sessionStore.ts's deriveLocalHour). Only
+    # services/devotions_catalog.py reads it, to tell the traditional Angelus
+    # hours (about 6, 12 and 18) apart from the three coarse buckets above,
+    # and only for a family that named a Catholic tradition. Never the
+    # server's clock. None for older clients and the sandbox: nothing changes.
+    local_hour: Optional[int] = Field(default=None, ge=0, le=23)
     # The child's device calendar date at login (see sessionStore.ts's
     # deriveLocalDate) — used so the weekly poetry/prayer rotation
     # (services/poetry_catalog.py, services/prayer_catalog.py) picks the
@@ -1090,6 +1120,15 @@ class TutorRequest(BaseModel):
     # rather than the student. Absent from older clients and the sandbox,
     # in which case there is simply nothing to accumulate into.
     session_id: Optional[str] = Field(default=None, max_length=64)
+    # The learner's own choice for this sitting: "quicker" or "deeper" (never
+    # above medium). Ignored unless the saved plan allows it
+    # (SessionConfig.student_reply_choice). Anything else reads as no choice.
+    reply_depth: Optional[str] = Field(default=None, max_length=16)
+
+    @field_validator("reply_depth", mode="before")
+    @classmethod
+    def _clean_child_reply_depth(cls, v):
+        return v if v in ("quicker", "deeper") else None
     # Minted client-side once per child turn (services/api.ts's
     # streamTutorChat) and reused by every retry of that same turn, so the
     # server lets exactly one attempt record the child's work — see

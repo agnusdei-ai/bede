@@ -128,18 +128,39 @@ class SecretScan(unittest.TestCase):
 
 
 class MacLockfile(unittest.TestCase):
+    GPU = r"(nvidia-|cuda-|triton)"
+
+    @staticmethod
+    def names(text):
+        return [line.split("==")[0] for line in text.splitlines() if re.match(r"[A-Za-z0-9]", line)]
+
     def test_drops_only_the_linux_gpu_packages_and_keeps_hashes(self):
+        # The real lockfile no longer holds any GPU package (#1087 removed
+        # PyTorch), so the filter is proven on a lockfile that does.
+        with tempfile.TemporaryDirectory() as tmp:
+            lock = Path(tmp) / "requirements.lock.txt"
+            lock.write_text(
+                "numpy==2.3.4 \\\n    --hash=sha256:" + "a" * 64 + "\n"
+                "nvidia-cublas-cu12==12.8.4.1 \\\n    --hash=sha256:" + "b" * 64 + "\n"
+                "    # via torch\n"
+                "cuda-pathfinder==1.3.1 \\\n    --hash=sha256:" + "c" * 64 + "\n"
+                "triton==3.5.0 \\\n    --hash=sha256:" + "d" * 64 + "\n"
+                "pypdfium2==4.30.0 \\\n    --hash=sha256:" + "e" * 64 + "\n"
+            )
+            got = lib(f'mac_lock "{lock}"')
+            self.assertEqual(got.returncode, 0, got.stderr)
+            self.assertEqual(self.names(got.stdout), ["numpy", "pypdfium2"])
+            self.assertEqual(got.stdout.count("--hash=sha256:"), 2)
+            self.assertNotIn("# via torch", got.stdout)
+
+    def test_the_real_lockfile_passes_through_whole(self):
         lock = ROOT / "homeschool-api" / "requirements-dev.lock.txt"
         got = lib(f'mac_lock "{lock}"')
         self.assertEqual(got.returncode, 0, got.stderr)
-        kept = [line.split("==")[0] for line in got.stdout.splitlines() if re.match(r"[A-Za-z0-9]", line)]
-        original = [line.split("==")[0] for line in lock.read_text().splitlines() if re.match(r"[A-Za-z0-9]", line)]
-        dropped = set(original) - set(kept)
-        self.assertTrue(dropped, "nothing was dropped")
-        self.assertTrue(all(re.match(r"(nvidia-|cuda-|triton)", name) for name in dropped), dropped)
-        self.assertEqual([n for n in kept if re.match(r"(nvidia-|cuda-|triton)", n)], [],
+        kept, original = self.names(got.stdout), self.names(lock.read_text())
+        self.assertEqual(kept, [n for n in original if not re.match(self.GPU, n)])
+        self.assertEqual([n for n in kept if re.match(self.GPU, n)], [],
                          "a Linux-only GPU package would make the Mac install fail")
-        self.assertIn("torch", kept)
         self.assertIn("pypdfium2", kept)
         self.assertGreater(got.stdout.count("--hash=sha256:"), 100)
 

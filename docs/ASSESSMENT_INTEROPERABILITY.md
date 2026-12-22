@@ -112,7 +112,8 @@ and safe cross-framework interpretation.
   management, but all scores, provenance and measure details are encrypted.
 - Retention: until the student is deleted or an incorrect record is
   individually removed. Removal is an actual database delete; destruction
-  of the student key makes prior encrypted copies unreadable. No new
+  of the student key covers the live database, not backups taken earlier
+  (docs/DATA_RETENTION.md, "Backups"). No new
   cloud sync, background agent, or model-training export is created.
 - Access: parent only, enforced in the assembled-app route guard matrix;
   no demo or child-role access. The panel is shown only in Progress.

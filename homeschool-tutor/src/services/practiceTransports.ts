@@ -3,10 +3,11 @@
 // progress. The public demo supplies its own temporary, unrecorded transports
 // instead.
 import {
-  answerLogicTask, answerMapTask, answerPhonicsTask, answerSpellingTask, fetchHandwritingLesson,
-  fetchLogicLesson, fetchMapLesson, fetchPhonicsLesson, fetchSpellingLesson, finishHandwritingRound,
+  answerLogicTask, answerMapTask, answerMusicTask, answerPhonicsTask, answerSpellingTask, fetchHandwritingLesson,
+  fetchLogicLesson, fetchMapLesson, fetchMusicLesson, fetchPhonicsLesson, fetchSpellingLesson, finishHandwritingRound,
 } from './api'
 import type { LogicPracticeTransport } from './logicPracticeTypes'
+import type { MusicPracticeTransport } from './musicPracticeTypes'
 import type { HandwritingPracticeTransport } from './k2HandwritingTypes'
 import type { PhonicsPracticeTransport } from './k2PhonicsTypes'
 import type { SpellingPracticeTransport } from './k2SpellingTypes'
@@ -41,6 +42,14 @@ export function logicTransport(token: string, studentName: string): LogicPractic
   return {
     load: () => fetchLogicLesson(token, studentName),
     answer: (lessonId, phase, index, choice) => answerLogicTask(token, studentName, lessonId, phase, index, choice),
+  }
+}
+
+/** Music Practice, grades 3-12: a lesson in, one tapped choice out. */
+export function musicTransport(token: string, studentName: string): MusicPracticeTransport {
+  return {
+    load: () => fetchMusicLesson(token, studentName),
+    answer: (lessonId, phase, index, choice) => answerMusicTask(token, studentName, lessonId, phase, index, choice),
   }
 }
 

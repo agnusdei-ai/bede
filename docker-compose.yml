@@ -91,6 +91,7 @@ services:
       # (e.g. a deployment driving the API directly with no frontend). See
       # docs/SECURITY.md. GET /admin/status reports which posture you have.
       - ELEVATION_ENFORCED=${ELEVATION_ENFORCED:-true}
+      - BEDE_PASSWORDLESS_SETUP=${BEDE_PASSWORDLESS_SETUP:-false}
       # Separate original Grade 8 student adapter; publication never enables it.
       # Existing institutional corpus/promotion controls are unchanged.
       - BEDE_GRADE8_CURRICULUM_ENABLED=${BEDE_GRADE8_CURRICULUM_ENABLED:-true}
@@ -118,6 +119,8 @@ services:
       - LOCAL_LLM_BASE_URL=${LOCAL_LLM_BASE_URL:-}
       - LOCAL_LLM_API_KEY=${LOCAL_LLM_API_KEY:-not-needed}
       - LOCAL_LLM_MODEL=${LOCAL_LLM_MODEL:-}
+      - LOCAL_LLM_FALLBACK_MODELS=${LOCAL_LLM_FALLBACK_MODELS:-}
+      - LOCAL_LLM_PICTURE_MODEL=${LOCAL_LLM_PICTURE_MODEL:-}
       - BEDE_OFFLINE_INSTALLATION=${BEDE_OFFLINE_INSTALLATION:-false}
       # uvicorn reads this itself. BEDE_OFFLINE_INSTALLATION=true needs
       # asyncio (uvloop's network calls are invisible to the boundary), and
@@ -179,6 +182,8 @@ services:
       # test/explore Bede's behavior. Requires already being logged in as
       # parent; leave unset to disable entirely. See routers/sandbox.py.
       - SANDBOX_PIN=${SANDBOX_PIN:-}
+      - BEDE_DISK_ENCRYPTION=${BEDE_DISK_ENCRYPTION:-}
+      - BEDE_ENCRYPTION_WAIVER_AT=${BEDE_ENCRYPTION_WAIVER_AT:-}
       # Parent MFA. Both of these must be set for security keys to work at
       # all: mfa_service.webauthn_enabled() is `rp_id and origin`, and with
       # it false, enrollment and authentication both refuse and
@@ -335,6 +340,12 @@ services:
       - internal
       - voice
     restart: unless-stopped
+    # Longer than the watchdog's 20 s SIGTERM-to-SIGKILL wait
+    # (BEDE_WATCHDOG_TERM_GRACE_SECONDS), so a stop that arrives while the
+    # watchdog is ending a hung API lets it finish and exit itself rather than
+    # Docker killing it mid-recovery. Docker's default is 10 s.
+    # tests/test_api_watchdog.py pins the relation.
+    stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
     cap_drop:

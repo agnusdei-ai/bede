@@ -2,6 +2,63 @@ import SwiftUI
 import AppKit
 import Foundation
 
+/// The setup script's progress pipe, read on one serial path. The readability
+/// handler and the final read after the script exits both run on `queue`, so
+/// clearing the handler cannot race a read already under way, and nothing is
+/// read after the final one.
+final class SetupOutput: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "ai.agnusdei.bede.setup-output")
+    private var finished = false
+
+    /// From the readability handler. The read is the same non-blocking one
+    /// as finish's, so even an event with nothing left to read never holds
+    /// the queue (and with it finish) on a blocking read.
+    func readAvailable(_ handle: FileHandle, then deliver: (Data) -> Void) {
+        queue.sync {
+            guard !finished else { return }
+            let data = Self.readBuffered(handle.fileDescriptor)
+            if !data.isEmpty { deliver(data) }
+        }
+    }
+
+    /// Once, after the script has exited: stop the handler and take what is
+    /// already buffered without waiting for EOF. The handler is cleared
+    /// BEFORE taking the queue, never inside it: FileHandle may hold its own
+    /// lock while it runs the handler, and that handler waits on this queue,
+    /// so calling into FileHandle from inside the queue could deadlock. A
+    /// handler call already under way then finds `finished` and reads nothing.
+    func finish(_ handle: FileHandle, then deliver: (Data) -> Void) {
+        handle.readabilityHandler = nil
+        queue.sync {
+            guard !finished else { return }
+            finished = true
+            let rest = Self.readBuffered(handle.fileDescriptor)
+            if !rest.isEmpty { deliver(rest) }
+        }
+    }
+
+    /// Everything already in the pipe, up to 64 KiB. The descriptor is made
+    /// non-blocking first, so an empty pipe whose write end another process
+    /// still holds answers EAGAIN at once instead of waiting.
+    static func readBuffered(_ fd: Int32) -> Data {
+        let flags = fcntl(fd, F_GETFL)
+        guard flags >= 0, fcntl(fd, F_SETFL, flags | O_NONBLOCK) >= 0 else { return Data() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while data.count < 65536 {
+            let count = buffer.withUnsafeMutableBytes { read(fd, $0.baseAddress, $0.count) }
+            if count > 0 {
+                data.append(contentsOf: buffer[0..<count])
+            } else if count < 0 && errno == EINTR {
+                continue
+            } else {
+                break  // 0: end of file; -1: nothing more buffered (EAGAIN) or an error
+            }
+        }
+        return data
+    }
+}
+
 // This is the only supported Mac setup entry point. The app runs the sealed
 // operator runtime. It never reports success before the runtime health check.
 enum SetupStage: String, CaseIterable, Identifiable {
@@ -10,6 +67,7 @@ enum SetupStage: String, CaseIterable, Identifiable {
     case settings = "Completing setup"
     case services = "Starting Bede"
     case health = "Confirming secure access"
+    case model = "Checking Bede's AI"
 
     var id: String { rawValue }
 }
@@ -96,6 +154,12 @@ struct MacCheck {
     let memoryGiB: Int
     let diskGiB: Int
     let dockerReady: Bool
+    // Docker Desktop is installed but its engine is not answering. This
+    // status check never opens it; choosing Install does (start.sh's
+    // docker-ready.sh), which is Bede's explicit startup path.
+    let dockerInstalled: Bool
+    var engineCanStart: Bool { dockerReady || dockerInstalled }
+    static let dockerDesktopApp = "/Applications/Docker.app"
 
     static func inspect() -> MacCheck {
         var memory: Int64 = 0
@@ -127,7 +191,8 @@ struct MacCheck {
             architecture: cpu,
             memoryGiB: result == 0 ? Int(memory / 1_073_741_824) : 0,
             diskGiB: Int(freeSpace / 1_073_741_824),
-            dockerReady: working
+            dockerReady: working,
+            dockerInstalled: FileManager.default.fileExists(atPath: dockerDesktopApp)
         )
     }
 }
@@ -142,6 +207,9 @@ final class InstallerController: ObservableObject {
     @Published var oldInstallers: [URL] = []
     @Published var completed = false
     @Published var browserTrustReady = false
+    // Whether a lesson could reach Bede's model (GET /api/health's "ready").
+    // nil until asked. Running containers alone never make Bede "ready".
+    @Published var modelReady: Bool? = nil
     @Published var stopped = false
     @Published var message = "Bede will guide you through the installation."
     @Published var details = false
@@ -151,11 +219,14 @@ final class InstallerController: ObservableObject {
     @Published var architecture: DeploymentArchitecture = .containerized
     @Published var context: InstallContext = .campus
     @Published var campusID = "bede-mac-pilot-2026"
-    @Published var check = MacCheck(architecture: "Checking", memoryGiB: 0, diskGiB: 0, dockerReady: false)
+    @Published var check = MacCheck(architecture: "Checking", memoryGiB: 0, diskGiB: 0, dockerReady: false, dockerInstalled: false)
     @Published var checkingMac = false
 
     private var process: Process?
     private var pending = ""
+    // A stage the script reported as failed carries its own next step (for
+    // example what to do about Docker); it replaces the generic sentence.
+    private var stageFailure: String? = nil
 
     nonisolated static func commandEnvironment() -> [String: String] {
         var env = ProcessInfo.processInfo.environment
@@ -197,7 +268,7 @@ final class InstallerController: ObservableObject {
 
     var prepared: Bool {
         let resourcesReady = check.diskGiB >= 30 && check.memoryGiB >= 16 && validContext
-        return resourcesReady && (architecture == .containerized ? check.dockerReady : nativeRuntimeReady)
+        return resourcesReady && (architecture == .containerized ? check.engineCanStart : nativeRuntimeReady)
     }
 
     private var installationDirectory: URL {
@@ -213,6 +284,57 @@ final class InstallerController: ObservableObject {
 
     var installed: Bool {
         FileManager.default.fileExists(atPath: installationDirectory.appendingPathComponent("bede-operator/RELEASE").path)
+    }
+
+    @Published var snapshotting = false
+    @Published var backupStatus = ""
+
+    /// What the backup script last recorded. Reads files only; a status that
+    /// cannot be read is left blank rather than shown as good.
+    func refreshBackupStatus() {
+        guard installed && validContext,
+              let script = bundleDirectory?.appendingPathComponent("snapshot.sh"),
+              FileManager.default.fileExists(atPath: script.path) else { backupStatus = ""; return }
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/bash")
+        task.arguments = [script.path, "status", installationDirectory.appendingPathComponent("bede-operator").path]
+        task.environment = Self.commandEnvironment()
+        let output = Pipe()
+        task.standardOutput = output
+        task.standardError = FileHandle.nullDevice
+        do { try task.run() } catch { backupStatus = ""; return }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        task.waitUntilExit()
+        backupStatus = task.terminationStatus == 0
+            ? String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) : ""
+    }
+
+    /// One-click full snapshot or restore. The sealed script asks its own
+    /// questions in dialogs; nothing is typed into a terminal.
+    func snapshot(_ action: String) {
+        guard !running && !removing && !snapshotting && installed && validContext,
+              let script = bundleDirectory?.appendingPathComponent("snapshot.sh"),
+              FileManager.default.fileExists(atPath: script.path) else {
+            message = "Backup tools are missing from this installer. Please use an updated Bede installer."
+            return
+        }
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/bash")
+        task.arguments = [script.path, action, installationDirectory.appendingPathComponent("bede-operator").path]
+        task.environment = Self.commandEnvironment()
+        task.standardOutput = FileHandle.nullDevice
+        task.standardError = FileHandle.nullDevice
+        task.terminationHandler = { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.snapshotting = false
+                self?.refreshBackupStatus()
+            }
+        }
+        snapshotting = true
+        do { try task.run() } catch {
+            snapshotting = false
+            message = "Could not start the backup tools."
+        }
     }
 
     func removeInstallation() {
@@ -305,7 +427,9 @@ final class InstallerController: ObservableObject {
                 } else if self.completed && !inspected.dockerReady {
                     self.completed = false
                     self.finished = []
-                    self.message = "Bede is installed, but Docker is not running. Start Docker and check again."
+                    self.message = inspected.dockerInstalled
+                        ? "Bede is installed, but Docker is not running. Choose Install Bede to open Docker Desktop and start Bede."
+                        : "Bede is installed, but Docker is not running. Start Docker and check again."
                 }
             }
         }
@@ -329,13 +453,15 @@ final class InstallerController: ObservableObject {
         stopped = false
         completed = false
         browserTrustReady = false
+        modelReady = nil
+        stageFailure = nil
         finished = []
         current = .requirements
         guard prepared else {
             if !validContext { message = "Enter the campus ID shown in your pilot license."; return }
-            message = check.dockerReady
+            message = check.engineCanStart
                 ? "This Mac needs at least 16 GB of memory and 30 GB of free space."
-                : "Start your container engine, then choose Check again."
+                : "Install Docker Desktop, or start your container engine, then choose Check again."
             return
         }
         guard let sealed = bundleDirectory else {
@@ -380,14 +506,20 @@ final class InstallerController: ObservableObject {
         task.standardOutput = stdout
         task.standardError = stderr
 
-        let consume: (FileHandle) -> Void = { [weak self] handle in
-            let data = handle.availableData
-            guard !data.isEmpty else { return }
-            Task { @MainActor [weak self] in
-                self?.consumeOutput(data)
+        // Every read of the script's output, and the final one, go through
+        // one serial queue, and each hands its lines to the main queue from
+        // inside it. So the termination block below is always queued on main
+        // after every line read before it, even a read already in progress
+        // when the script ended.
+        let output = SetupOutput()
+        let deliver: @Sendable (Data) -> Void = { [weak self] data in
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated { self?.consumeOutput(data) }
             }
         }
-        stdout.fileHandleForReading.readabilityHandler = consume
+        stdout.fileHandleForReading.readabilityHandler = { handle in
+            output.readAvailable(handle, then: deliver)
+        }
         // Errors are only reported through the script's safe stage diagnostic.
         // Never display raw Docker output or credentials in the installer.
         stderr.fileHandleForReading.readabilityHandler = { handle in
@@ -395,10 +527,14 @@ final class InstallerController: ObservableObject {
         }
 
         task.terminationHandler = { [weak self] ended in
-            stdout.fileHandleForReading.readabilityHandler = nil
             stderr.fileHandleForReading.readabilityHandler = nil
+            // The script's last line (often the failed stage's next step) can
+            // still be in the pipe: take what is already there, never waiting
+            // for EOF, which only comes once every process holding the pipe
+            // (a helper start.sh left running) has closed it.
+            output.finish(stdout.fileHandleForReading, then: deliver)
             let code = ended.terminationStatus
-            Task { @MainActor [weak self] in
+            DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated {
                 guard let self else { return }
                 self.process = nil
                 self.running = false
@@ -406,16 +542,17 @@ final class InstallerController: ObservableObject {
                     self.message = "Setup was stopped. You can return when you are ready."
                     self.completed = false
                 } else if code == 0 {
-                    self.finished = Set(SetupStage.allCases)
+                    // The model step is checked only if it actually passed.
+                    self.finished = Set(SetupStage.allCases.filter { $0 != .model || self.modelReady == true })
                     self.completed = true
                     self.browserTrustReady = false
                     self.message = "Bede services started. Checking macOS HTTPS trust before opening the browser."
                     self.verifyBrowserTrust()
                 } else {
                     self.completed = false
-                    self.message = "Setup stopped before Bede was ready. Open the support report for details."
+                    self.message = self.stageFailure ?? "Setup stopped before Bede was ready. Open the support report for details."
                 }
-            }
+            } }
         }
         do {
             try task.run()
@@ -439,6 +576,9 @@ final class InstallerController: ObservableObject {
             guard fields.count == 4, let stage = SetupStage(rawValue: String(fields[1])) else { continue }
             if fields[2] == "done" { finished.insert(stage) }
             if fields[2] == "working" { current = stage }
+            if stage == .model && fields[2] == "done" { modelReady = true }
+            if stage == .model && fields[2] == "failed" { modelReady = false }
+            if stage != .model && fields[2] == "failed" { stageFailure = String(fields[3]) }
             message = String(fields[3])
         }
     }
@@ -451,14 +591,32 @@ final class InstallerController: ObservableObject {
         let session = URLSession(configuration: .ephemeral)
         var request = URLRequest(url: URL(string: "https://localhost/api/health")!)
         request.timeoutInterval = 7
-        session.dataTask(with: request) { [weak self] _, response, error in
+        session.dataTask(with: request) { [weak self] data, response, error in
             let trusted = error == nil && (response as? HTTPURLResponse)?.statusCode == 200
+            // The same answer carries whether a lesson could reach the model.
+            // Trust and model are separate: a model that is not answering is
+            // never reported as a certificate problem, or the reverse.
+            var lessonsReady: Bool? = nil
+            var modelReason: String? = nil
+            if trusted, let data,
+               let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                lessonsReady = body["ready"] as? Bool
+                modelReason = (body["model"] as? [String: Any])?["reason"] as? String
+            }
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.browserTrustReady = trusted
-                self.message = trusted
-                    ? "Secure access is verified by macOS. You can open Bede."
-                    : "Bede services are installed, but macOS has not trusted the Bede HTTPS certificate. Review the certificate in Keychain Access, approve it explicitly, then check again."
+                if trusted { self.modelReady = lessonsReady ?? false }
+                if self.modelReady == true { self.finished.insert(.model) } else { self.finished.remove(.model) }
+                if !trusted {
+                    self.message = "Bede services are installed, but macOS has not trusted the Bede HTTPS certificate. Review the certificate in Keychain Access, approve it explicitly, then check again."
+                } else if self.modelReady == true {
+                    self.message = "Secure access is verified by macOS. You can open Bede."
+                } else if modelReason == "model_missing" || modelReason == "model_not_chosen" {
+                    self.message = "Bede is running, but the AI model it was set up with is not on the model server, so lessons will not start until it is. Choose Check again once it is installed."
+                } else {
+                    self.message = "Bede is running, but it cannot reach its AI model, so lessons will not start yet. Make sure Ollama is open. Bede keeps trying on its own; choose Check again to see whether it is ready."
+                }
             }
             session.invalidateAndCancel()
         }.resume()
@@ -497,7 +655,13 @@ struct InstallerView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var confirmRemoval = false
     @State private var confirmHousekeeping = false
-    private let green = Color(red: 0.29, green: 0.38, blue: 0.32)
+    // The window is always light cream, so every colour in it is set here and
+    // none is left to the system's adaptive text colours: in macOS Dark Mode
+    // those turn near-white and were unreadable on the cream (1.07:1).
+    // Contrast on cream: green 10.7:1, softGreen 6.6:1; gold on green 5.7:1.
+    private let green = Color(red: 0.12, green: 0.24, blue: 0.17)      // #1F3D2B
+    private let softGreen = Color(red: 0.25, green: 0.36, blue: 0.29)  // #3F5C4A
+    private let gold = Color(red: 0.83, green: 0.69, blue: 0.22)       // #D4AF37
     private let cream = Color(red: 0.97, green: 0.95, blue: 0.92)
 
     @ViewBuilder private var headerSection: some View {
@@ -513,11 +677,14 @@ struct InstallerView: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text("Welcome to Bede").font(.system(size: 29, weight: .semibold, design: .serif))
-                Text("Prepare Bede for your pilot on this Mac.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(gold)
+                Text(installer.context == .campus ? "Prepare Bede for your pilot on this Mac." : "Prepare Bede for your family on this Mac.")
+                    .foregroundStyle(cream)
             }
+            Spacer()
         }
-        Divider()
+        .padding(16)
+        .background(green, in: RoundedRectangle(cornerRadius: 14))
     }
 
     private var contextSection: some View {
@@ -535,20 +702,22 @@ struct InstallerView: View {
             }.pickerStyle(.segmented).disabled(installer.running || installer.completed)
             if installer.architecture == .native {
                 Text("Native installation requires signed and verified native API, inference and teacher components.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(softGreen)
             }
             if installer.context == .campus {
                 TextField("Campus ID", text: $installer.campusID)
                     .textFieldStyle(.roundedBorder)
                     .disabled(installer.running || installer.completed)
                 Text("Use the campus ID printed with your pilot license.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(softGreen)
             }
         }
     }
 
     @ViewBuilder private var stagesSection: some View {
-        Text(installer.completed && installer.browserTrustReady ? "Bede is ready" : "Installation")
+        Text(installer.completed && installer.browserTrustReady
+             ? (installer.modelReady == true ? "Bede is ready" : "Bede is running, but not ready for lessons")
+             : "Installation")
             .font(.title3.weight(.semibold))
         VStack(alignment: .leading, spacing: 13) {
             ForEach(SetupStage.allCases) { stage in
@@ -558,11 +727,11 @@ struct InstallerView: View {
                     } else if installer.running && installer.current == stage {
                         ProgressView().controlSize(.small)
                     } else {
-                        Image(systemName: "circle").foregroundStyle(.secondary)
+                        Image(systemName: "circle").foregroundStyle(softGreen)
                     }
                     Text(stage.rawValue)
                         .foregroundStyle(installer.finished.contains(stage) || installer.current == stage
-                            ? .primary : .secondary)
+                            ? green : softGreen)
                     Spacer()
                 }
                 .accessibilityElement(children: .combine)
@@ -590,7 +759,7 @@ struct InstallerView: View {
                         ProgressView().controlSize(.small)
                         Text("Downloading verified images — transfer percentage unavailable")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(softGreen)
                     }
                 }
             }
@@ -600,8 +769,15 @@ struct InstallerView: View {
         }
 
         Text(installer.message)
-            .foregroundStyle(installer.completed ? green : .secondary)
+            .foregroundStyle(installer.completed ? green : softGreen)
             .frame(maxWidth: .infinity, alignment: .leading)
+
+        if !installer.backupStatus.isEmpty {
+            Text(installer.backupStatus)
+                .font(.callout)
+                .foregroundStyle(softGreen)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
 
         if let error = installer.removalError {
             VStack(alignment: .leading, spacing: 4) {
@@ -617,13 +793,13 @@ struct InstallerView: View {
                 Text("Memory: \(installer.check.memoryGiB) GB")
                 Text("Free space: \(installer.check.diskGiB) GB")
                 if installer.architecture == .containerized {
-                    Text("Container engine: \(installer.check.dockerReady ? "Ready" : "Not running")")
+                    Text("Container engine: \(installer.check.dockerReady ? "Ready" : installer.check.dockerInstalled ? "Docker Desktop will be opened when you install" : "Not running")")
                 } else {
                     Text("Native runtime: \(installer.nativeRuntimeReady ? "Verified" : "Not yet qualified")")
                 }
             }
             .font(.callout)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(softGreen)
         }
     }
 
@@ -631,6 +807,12 @@ struct InstallerView: View {
     // narrow for one row (a small display, larger text), the same buttons
     // take two rows instead of shrinking their labels.
     @ViewBuilder private var toolButtons: some View {
+        if installer.installed && !installer.running && !installer.removing {
+            Button("Back up Bede") { installer.snapshot("backup") }
+                .disabled(installer.snapshotting)
+            Button("Restore from a backup…") { installer.snapshot("restore") }
+                .disabled(installer.snapshotting)
+        }
         Button(installer.details ? "Hide Mac details" : "Mac details") {
             installer.details.toggle()
         }
@@ -653,18 +835,28 @@ struct InstallerView: View {
     @ViewBuilder private var mainButtons: some View {
         if installer.installed && !installer.running && !installer.removing {
             Button("Remove Bede", role: .destructive) { confirmRemoval = true }
+                .disabled(installer.snapshotting)
         }
         if installer.removing {
-            Text("Removing…").foregroundStyle(.secondary)
+            Text("Removing…").foregroundStyle(softGreen)
         } else if installer.running {
             Button("Stop setup") { installer.stop() }
         } else if installer.completed {
-            if installer.browserTrustReady {
+            if installer.browserTrustReady && installer.modelReady == true {
                 Button("Open Bede") {
                     NSWorkspace.shared.open(URL(string: "https://localhost")!)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(green)
+            } else if installer.browserTrustReady {
+                // Bede still opens (a parent may need it to choose another
+                // model), but checking again is the main action.
+                Button("Open Bede") {
+                    NSWorkspace.shared.open(URL(string: "https://localhost")!)
+                }
+                Button("Check again") { installer.verifyBrowserTrust() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(green)
             } else {
                 Button("Review certificate") { installer.revealCertificate() }
                 Button("Check secure access") { installer.verifyBrowserTrust() }
@@ -714,12 +906,20 @@ struct InstallerView: View {
             actionsSection
         }
         .padding(28)
+        .foregroundStyle(green)
         .background(cream)
+        .preferredColorScheme(.light)
         .frame(minWidth: 520, idealWidth: 620, maxWidth: .infinity,
                minHeight: 440, idealHeight: 700, maxHeight: .infinity)
-        .onAppear { installer.reconcileInstallationState() }
+        .onAppear {
+            installer.reconcileInstallationState()
+            installer.refreshBackupStatus()
+        }
         .onChange(of: scenePhase) { _, newPhase in
-            if newPhase == .active { installer.reconcileInstallationState() }
+            if newPhase == .active {
+                installer.reconcileInstallationState()
+                installer.refreshBackupStatus()
+            }
         }
         .alert("Previous Bede installers found", isPresented: $confirmHousekeeping) {
             Button("Keep copies", role: .cancel) { }
@@ -731,7 +931,7 @@ struct InstallerView: View {
             Button("Cancel", role: .cancel) { }
             Button("Remove Bede and its data", role: .destructive) { installer.removeInstallation() }
         } message: {
-            Text("This permanently removes the selected Bede installation, its local learning records, containers, and certificates associated with this installation. Other Docker apps and your separately stored installer and license are preserved.")
+            Text("This permanently removes the selected Bede installation, its local learning records, containers, and certificates associated with this installation. Other Docker apps and your separately stored installer and license are preserved. To keep the records, cancel and choose Back up Bede first.")
         }
     }
 }

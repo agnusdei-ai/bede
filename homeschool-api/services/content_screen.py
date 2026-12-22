@@ -66,6 +66,7 @@ constitution.
 """
 from __future__ import annotations
 
+from core.constitution_gate import exempt
 import asyncio
 import json
 import logging
@@ -76,6 +77,7 @@ from typing import Literal
 from fastapi import Request
 
 from core.config import settings
+from services import local_model_slots
 
 log = logging.getLogger(__name__)
 
@@ -278,19 +280,20 @@ async def screen_images(client, images: list[tuple[str, str]], context: Context)
     blocks = [{"type": "image", "source": {"type": "base64", "media_type": m, "data": d}} for m, d in images]
     blocks.append({"type": "text", "text": "Check these pictures."})
     try:
-        response = await asyncio.wait_for(
-            client.messages.create(
-                model=settings.tutor_model,
-                max_tokens=160,
-                # A safety verdict must not change between two sends of the
-                # same picture: at the default temperature the live demo
-                # passed a game screen once and refused it the next run.
-                temperature=0,
-                system=_rules(context),
-                messages=[{"role": "user", "content": blocks}],
-            ),
-            timeout=SCREEN_TIMEOUT_SECONDS,
-        )
+        with exempt("content_screen"), local_model_slots.as_check():
+            response = await asyncio.wait_for(
+                client.messages.create(
+                    model=settings.tutor_model,
+                    max_tokens=160,
+                    # A safety verdict must not change between two sends of the
+                    # same picture: at the default temperature the live demo
+                    # passed a game screen once and refused it the next run.
+                    temperature=0,
+                    system=_rules(context),
+                    messages=[{"role": "user", "content": blocks}],
+                ),
+                timeout=SCREEN_TIMEOUT_SECONDS,
+            )
     except asyncio.TimeoutError as exc:
         raise ScreeningUnavailable("timeout") from exc
     except Exception as exc:  # never log the request: it holds the pictures

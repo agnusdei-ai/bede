@@ -1,6 +1,10 @@
 #Requires -Version 5.1
 # Source-free Bede Windows Standard operator launcher, installed by BedeRelease.iss.
 # Not a trusted distribution or a declaration of Pilot GO.
+param(
+    [ValidateSet('homeschool','campus')][string]$Context = 'homeschool',
+    [string]$CampusId = ''
+)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $packageRoot = $PSScriptRoot
@@ -71,21 +75,19 @@ if ($dockerArch -cne 'amd64') { Stop-Install 'Container engine architecture does
 Invoke-BedeDocker @('compose','version')
 
 # Separate protected installation data and database volumes per context.
-$choice = Read-Host 'Installation: [1] Homeschool (default) or [2] approved Campus'
+# BedeControl.ps1 asks which in a dialog and passes the answer in.
 $env:BEDE_INSTALL_CONTEXT = 'homeschool'
 $env:BEDE_CAMPUS_ID = ''
 $env:COMPOSE_PROJECT_NAME = 'bede_homeschool_local'
-if ($choice -eq '2') {
-    $campus = Read-Host 'Approved campus ID'
+if ($Context -eq 'campus') {
+    $campus = $CampusId
     if ($campus -cnotmatch '^[a-z0-9][a-z0-9_-]{2,63}$') { Stop-Install 'Invalid campus ID' }
     $env:BEDE_INSTALL_CONTEXT = 'campus'
     $env:BEDE_CAMPUS_ID = $campus
     $env:COMPOSE_PROJECT_NAME = 'bede_campus_' + $campus.Replace('-','_')
     $runtimeDir = Join-Path (Join-Path (Join-Path $env:LOCALAPPDATA 'Bede\Campus') $campus) 'bede-operator'
-} elseif ($choice -eq '' -or $choice -eq '1') {
-    $runtimeDir = Join-Path $env:LOCALAPPDATA 'Bede\Homeschool\local\bede-operator'
 } else {
-    Stop-Install 'Unknown installation context'
+    $runtimeDir = Join-Path $env:LOCALAPPDATA 'Bede\Homeschool\local\bede-operator'
 }
 New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
 $priorShaPath = Join-Path $runtimeDir 'RELEASE'
@@ -159,5 +161,44 @@ while ((Get-Date) -lt $deadline) {
     Start-Sleep -Seconds 2
 }
 if (-not $verified) { Stop-Install 'Bede did not become healthy with verified HTTPS' }
-Write-Host ('Bede '+$sourceSha.Substring(0,12)+' is ready at https://localhost')
+# "Ready" means a lesson could start: the API can reach its AI model
+# (GET /api/health's "ready" and "model", services/model_readiness.py), not
+# only that the containers answer. The API checks at once and retries every
+# few seconds, so wait briefly while it is still making its first check.
+$modelState = 'unknown'; $modelReason = ''
+$modelDeadline = (Get-Date).AddSeconds(45)
+while ((Get-Date) -lt $modelDeadline) {
+    # -s without -S: curl writes nothing to stderr while the API restarts,
+    # and try/catch keeps a stderr line from becoming a terminating error
+    # under $ErrorActionPreference = 'Stop' in Windows PowerShell 5.1.
+    $raw = $null
+    try { $raw = & curl.exe -fs --max-time 5 --cacert $certPath https://localhost/api/health 2>$null } catch { $raw = $null }
+    if ($LASTEXITCODE -eq 0 -and $raw) {
+        try {
+            $health = ($raw -join '') | ConvertFrom-Json
+            if ($health.model) { $modelState = [string]$health.model.state; $modelReason = [string]$health.model.reason }
+        } catch { $modelState = 'unknown' }
+    }
+    if ($modelState -ne 'checking' -and $modelState -ne 'unknown') { break }
+    Start-Sleep -Seconds 2
+}
+if ($modelState -eq 'ready' -or $modelState -eq 'not_checked') {
+    Write-Host ('Bede '+$sourceSha.Substring(0,12)+' is ready at https://localhost')
+} elseif ($modelState -eq 'fallback' -and ($modelReason -eq 'model_missing' -or $modelReason -eq 'model_not_chosen')) {
+    Write-Warning ('Bede '+$sourceSha.Substring(0,12)+' is ready at https://localhost, but the AI model it was set up with is not on this computer''s model server, so lessons are using the backup provider you set up.')
+} elseif ($modelState -eq 'fallback') {
+    Write-Warning ('Bede '+$sourceSha.Substring(0,12)+' is ready at https://localhost, but the AI model on this computer is not answering, so lessons are using the backup provider you set up. Make sure Ollama is open.')
+} elseif ($modelReason -eq 'model_missing' -or $modelReason -eq 'model_not_chosen') {
+    Write-Warning ('Bede '+$sourceSha.Substring(0,12)+' is running at https://localhost, but the AI model it was set up with is not on the model server, so lessons will not start until it is.')
+} elseif ($modelState -eq 'not_ready') {
+    Write-Warning ('Bede '+$sourceSha.Substring(0,12)+' is running at https://localhost, but it cannot reach its AI model, so lessons will not start yet. Make sure Ollama is open; Bede will keep trying on its own.')
+} else {
+    Write-Warning ('Bede '+$sourceSha.Substring(0,12)+' is running at https://localhost, but it could not yet confirm it can reach its AI model.')
+}
 Start-Process 'https://localhost'
+# Offers the first sign-in page when nobody has set sign-in up yet.
+$control = Join-Path $packageRoot 'BedeControl.ps1'
+if (Test-Path -LiteralPath $control -PathType Leaf) {
+    Start-Process powershell.exe -ArgumentList ('-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass ' +
+        '-File "' + $control + '" -Action SignInHelp -FirstTime -BedeFolder "' + $runtimeDir + '"')
+}

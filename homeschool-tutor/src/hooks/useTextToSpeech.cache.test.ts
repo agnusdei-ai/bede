@@ -8,10 +8,10 @@
  */
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetVoiceGateForTests, splitForSpeech, useTextToSpeech } from './useTextToSpeech'
+import { resetVoiceGateForTests, useTextToSpeech } from './useTextToSpeech'
 import { resetVoiceSpeedForTests } from './useVoiceSpeed'
 import { useSessionStore } from '../store/sessionStore'
-import { speechCache, governor, SLOW_PIECE_MS } from '../utils/speechCache'
+import { speechCache, governor } from '../utils/speechCache'
 
 const LINE = 'Glory be to the Father, and to the Son, and to the Holy Spirit.'
 let speakCalls: { text: string; token: string }[] = []
@@ -127,47 +127,22 @@ describe('a line said before is said again without asking the server', () => {
   })
 })
 
-describe('the voice reads fewer pieces ahead while it is slow', () => {
-  const REPLY = Array.from({ length: 10 }, (_, i) =>
-    `Sentence number ${i + 1} tells the story of the sea, the ships, and the patient sailors who crossed it long ago.`).join(' ')
-
-  it('goes from two ahead to one after a slow piece, and back after quick ones', async () => {
-    const pieces = splitForSpeech(REPLY)
-    expect(pieces.length).toBeGreaterThan(5)
-    let now = 0
-    vi.spyOn(performance, 'now').mockImplementation(() => now)
-    const slowFirst = vi.fn(async (url: string, init?: RequestInit) => {
-      if (String(url).includes('/tutor/voice')) return { ok: true, json: async () => ({ configured: true, available: true }) }
-      const text = JSON.parse(String(init?.body)).text
-      speakCalls.push({ text, token: '' })
-      now += speakCalls.length === 1 ? SLOW_PIECE_MS + 500 : 100
-      return { status: 200, headers: new Headers({ 'X-TTS-Configured': 'True' }), blob: async () => new Blob([text]) }
-    })
-    vi.stubGlobal('fetch', slowFirst)
-    const { result } = renderHook(() => useTextToSpeech('sample-token'))
-    act(() => { result.current.speak(REPLY) })
-    await waitFor(() => expect(plays.length).toBe(1))
-    expect(governor.ahead()).toBe(1)
-    // One piece ahead of the one playing: pieces 0 and 1 asked for, not 2.
-    await waitFor(() => expect(speakCalls.length).toBe(2))
-    await settle()
-    expect(speakCalls.length).toBe(2)
-    for (let i = 1; i < 5; i++) {
-      endCurrent()
-      await waitFor(() => expect(plays.length).toBe(i + 1))
-    }
-    expect(governor.ahead()).toBe(2) // three quick pieces in a row
-    expect(speakCalls.map((c) => c.text)).toEqual(pieces.slice(0, speakCalls.length)) // order unchanged
-  })
-
-  it('a piece that times out lowers it too, and a stop() does not', async () => {
+describe('the voice reads ahead by whether it keeps up, not by one slow piece', () => {
+  it('a silent (204) answer drops it to none, and ok pieces bring it back to one', async () => {
     const { result } = renderHook(() => useTextToSpeech('sample-token'))
     status = 204
     act(() => { result.current.speak(LINE) })
     await waitFor(() => expect(speakCalls.length).toBe(1))
     await settle()
+    expect(governor.ahead()).toBe(0)
+    status = 200
+    await sayOnce(result, 'Another line to say.')
+    await sayOnce(result, 'And a third line to say.')
     expect(governor.ahead()).toBe(1)
-    governor.reset()
+  })
+
+  it('a piece that times out drops it to none, and a stop() does not', async () => {
+    const { result } = renderHook(() => useTextToSpeech('sample-token'))
     vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
       if (String(url).includes('/tutor/voice')) return Promise.resolve({ ok: true, json: async () => ({ configured: true, available: true }) })
       return new Promise((_r, reject) => init!.signal!.addEventListener('abort', () => reject(new DOMException('a', 'AbortError'))))

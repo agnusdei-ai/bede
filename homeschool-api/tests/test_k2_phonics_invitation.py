@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import pytest
 
+from turn_fallback import without_fallback
 from core.audit import AuditEvent
 from models.schemas import ChatMessage, GradeStage, SessionConfig, Subject
 from services import ai_service, k2_practice, tool_registry
@@ -64,7 +65,7 @@ async def _dispatch(config, subject, area="phonics", *, history=None, demo_code=
         ):
             chunks.append(_json.loads(chunk))
     system = " ".join(b.get("text", "") for b in seen.get("system") or [] if isinstance(b, dict))
-    return [c for c in chunks if c["type"] == "tool"], system
+    return [c for c in without_fallback(chunks) if c["type"] == "tool"], system
 
 
 def _card(locale="en"):

@@ -37,6 +37,101 @@ homeschool-api/services/adapters/
                                 resolve_with_failover() (Phase-6 failover router).
 ```
 
+### Ollama's context length (why a `-bede-ctx32k` model appears)
+
+Bede's first turn of a lesson is about 17,000 to 19,000 tokens before the
+conversation starts: its rules and constitution are about 8,500 and the 19
+tool descriptions about 8,800 (measured 2026-12-04 with Mistral's own
+tokenizer on the real tutoring call, grades K, 3, 6 and 10, English and
+Spanish). Ollama gives a model **4,096 tokens of context** on any machine with
+less than 24 GB of GPU memory (docs.ollama.com/context-length), which is every
+family machine below the largest tier, and the OpenAI-compatible endpoint has
+no way to ask for more. So on those machines most of Bede's instructions did
+not fit.
+
+`services/adapters/ollama_context.py` fixes it the way Ollama documents
+("Setting the local context size"): for the local adapter only, Bede asks the
+server (`POST /api/show`) what context the model runs with, and when that is
+under 32,768 tokens it creates a copy with `num_ctx` set (`POST /api/create`
+with `from` and `parameters`) and sends lessons to the copy. It does this once
+at startup, before a child's first turn, so a running install picks it up on
+its next restart or `make update` with nothing to edit.
+
+- The copy is named `<model>-bede-ctx32k`, for example
+  `ministral-3:3b-bede-ctx32k`. It **shares the model's files**: nothing is
+  downloaded, and `ollama list` shows it beside the original. `ollama rm` on
+  the copy removes only the copy; Bede makes it again on the next start.
+- A model already set to 32K or more is used as it is. A model trained for less
+  gets what it was trained for, and Bede logs that lessons may be cut short. A
+  model trained for under 20,480 tokens cannot hold Bede's first turn at all,
+  so Bede refuses lessons on it.
+- A server that is not Ollama (vLLM, LM Studio) has no `/api/show`, so nothing
+  is changed there. vLLM uses the model's full context unless told otherwise.
+  No other provider is ever asked.
+- If the copy cannot be made, or Ollama still reports too little context for
+  it, Bede does **not** send the lesson: the server would silently drop the
+  start of the prompt, which holds the constitution. The child hears the usual
+  "let a grown-up know" line, `AI_BACKEND_FAILURE` is audited with the fix, and
+  after three in ten minutes a parent is emailed. Bede logs the manual fix once
+  (a Modelfile with `FROM <model>` and `PARAMETER num_ctx 32768`, then
+  `LOCAL_LLM_MODEL=` the new name) and tries again on the next turn. Not
+  covered: a server that is not Ollama (it has no `/api/show`) and a server that
+  cannot be asked at all (the lesson request then fails on its own). A separate
+  check of every request against the loaded context is the runtime guard in
+  #1016 (`services/adapters/context_guard.py`, called from
+  `openai_compatible_adapter.py` line 521 on that branch); this change does not
+  depend on it and does not touch it.
+- With `LOCAL_LLM_MODEL` unset, a server serving one model plus Bede's copy of
+  it still counts as serving one model.
+- **Memory**: 32K of context costs memory beside the model's files, roughly
+  3 to 5 GB for the default lineup's models (an estimate from each family's
+  published shape, not yet measured). A machine at the bottom of its tier may
+  run some of the model on its processor, which is slower but works. Apple
+  Silicon Macs are now sized for this (`docs/UNIX_INSTALLER.md`); NVIDIA tiers
+  are unchanged.
+
+Covered by `tests/test_ollama_context.py`, which drives the real adapter and
+the real startup hook against a stand-in Ollama over HTTP. **Not yet run
+against a real Ollama**: the build environment cannot download a model, so
+the first real check is on a family or pilot machine (`ollama ps` shows the
+`CONTEXT` column).
+
+### Checking a local model on a Mac
+
+`homeschool-api/scripts/local_model_check/run_on_mac.sh` measures how a model
+runs Bede's real lesson turn on the Mac it is run on, with nothing to set up
+first:
+
+```bash
+bash homeschool-api/scripts/local_model_check/run_on_mac.sh
+bash homeschool-api/scripts/local_model_check/run_on_mac.sh --models ministral-3:3b gemma4:12b granite4.2:8b
+```
+
+It installs Ollama if the Mac has none (Ollama's own download, the way
+`install.sh` does), picks the model `install.sh` would pick for this Mac unless
+`--models` names others, downloads what is missing (several GB each), makes the
+same 32K-context copy Bede makes, and sends Bede's real first turn and a
+follow-up for four sample cases (grade 3 math, grade 4 Morning Time in
+Spanish, kindergarten language arts, and grade 4 Saints & Catechism in English
+for a Catholic family, the largest first turn; the learner is the sample "Sam"). It needs
+only the Mac's own Python 3.9 or later (`xcode-select --install` if missing),
+and talks only to the Mac's own Ollama.
+
+The report (`./bede-local-model-check/check-<time>.md`, plus a `.json` with
+every reply) gives, per turn: load time, time to the first word, how many prompt
+tokens the model read (**Cut? YES** means fewer than Bede's first turn holds),
+prompt and reply speed, how much of the model sits in the GPU, whether the reply
+ended on a question, and whether every tool it called is a real Bede tool.
+These are measurements, not a quality verdict: read the replies before deciding
+anything, and run `spanish_local_model_probe.py` for the Spanish check.
+
+The prompt it sends is a saved copy, `scripts/local_model_check/requests.json`,
+built from the real code by `export_requests.py` with the date fixed;
+`tests/test_local_model_check.py` fails when the copy no longer matches the
+code (run the exporter again), and also runs `check.py` against a stand-in
+Ollama and `run_on_mac.sh` with stand-in macOS commands. It has not been run on
+a real Mac yet.
+
 ### The one OpenAI-compatible class covers every non-Anthropic provider
 
 `OpenAICompatibleClient` talks to any endpoint that speaks OpenAI's
@@ -67,9 +162,9 @@ It translates symmetrically:
 **The image translation needs a vision-capable model on the far end.** OpenAI's
 default (`gpt-4.1-mini`) is vision-capable, so a child's handwriting/drawing
 submission (`invite_handwriting`) reaches it intact. The recommended vLLM
-model, Mistral Small 3.2, accepts images, and so do the
-`ministral-3` and `mistral-small3.2` Ollama models the installers pull on
-most tiers. The `granite3.3` Ollama models are text-only, and Mistral's API
+model, Mistral Small 3.2, accepts images, and so does
+`ministral-3`. `gpt-oss:20b`, which the installers pull on the largest tier
+(entry 63), is **text-only**, as are the `granite3.3` Ollama models, and Mistral's API
 default `mistral-large-latest` is text-only — configuring one of those as
 primary means a drawing submission may be rejected or ignored by that
 backend rather
@@ -88,6 +183,7 @@ All in `homeschool-api/core/config.py` (env vars via `.env`):
 | `BEDE_FORCE_ADAPTER` | *(empty)* | Pin to one adapter, skipping order/failover. |
 | `LOCAL_LLM_BASE_URL` | *(empty)* | vLLM/OpenAI-compatible `/v1` endpoint. Empty ⇒ local adapter skipped. |
 | `LOCAL_LLM_API_KEY` | `not-needed` | Placeholder; vLLM's OpenAI server has no built-in auth. |
+| `LOCAL_LLM_FALLBACK_MODELS` | *(empty)* | Optional, local models only. Models the same local server tries, in this order, when `LOCAL_LLM_MODEL` fails for a reason about the model (not found, out of memory, no answer in 20 seconds, an empty reply). Needs `LOCAL_LLM_MODEL`. Never a cloud provider, and never after the reply has begun. See "The local model lineup" below. |
 | `LOCAL_LLM_MODEL` | *(not set)* | Model name the local server serves. Written by every installer and by setup. Not set: the server's only model, or an error naming this setting (see "When `LOCAL_LLM_MODEL` is not set" below). Recommended for vLLM: `mistralai/Mistral-Small-3.2-24B-Instruct-2506`. |
 | `OPENAI_MODEL` | `gpt-4.1-mini` | Chat model for the OpenAI adapter (reuses `OPENAI_API_KEY`). |
 | `MISTRAL_API_KEY` / `MISTRAL_MODEL` | *(empty)* / `mistral-large-latest` | Mistral secondary. |
@@ -305,6 +401,41 @@ and restart. A slow check also adds that time before every reply, so if you
 need much more than 10 seconds, choose a faster or smaller model for the
 check instead.
 
+## The local model lineup and its failover chain (docs/DECISIONS.md entry 59)
+
+For a 24 or 32 GB Apple Silicon Mac mini the owner pinned: `gpt-oss:20b`
+first, `ministral-3:14b` second, `gemma4:26b-a4b-it-qat` as the failback
+(`homeschool-api/data/approved_local_models.json`, with every digest). Set it
+with `LOCAL_LLM_MODEL=gpt-oss:20b` and
+`LOCAL_LLM_FALLBACK_MODELS=ministral-3:14b,gemma4:26b-a4b-it-qat`.
+
+How the chain behaves (`services/adapters/openai_compatible_adapter.py`):
+
+- It tries the next model only when the failure is about the model: a 404, a
+  5xx (Ollama answers a load failure or out-of-memory that way), no first piece
+  of reply within 20 seconds (not applied to the last model), or an empty reply.
+  A refused connection, a bad key or a rejected request is not retried on
+  another model, because swapping loads gigabytes and cannot help.
+- It decides before the child sees a word. Once the first piece of a reply has
+  gone out, nothing restarts.
+- It stays on the one local server (the offline boundary is unchanged) and never
+  falls back to a cloud adapter. When all models fail, the lesson gets the same
+  "let a grown-up know" as any other unreachable backend, and the audit entry
+  says `cause=local_model_fallback models=<names>` (names only).
+- The parent's AI provider card (`GET /admin/ai-provider`, `local_model`) says
+  which model is answering, in plain words.
+- The route's own 45-second stall limit still governs a whole turn, so a slow
+  swap may not fit in it. The safety check on each message (see "The safety
+  check on each message" above) is untouched. It now fails closed, so a
+  message whose check runs out of time is never passed on: the child is asked
+  to try again. A slower fallback model, or a swap while the main model is
+  failing, can exceed its 3-second default. **On the Mac mini, measure the
+  check on each of the three models and raise `MODERATION_TIMEOUT_SECONDS`
+  above the slowest time you see.**
+
+**Unqualified.** None of the three has been measured on Apple Silicon. Memory
+numbers are estimates. The installers do not write `LOCAL_LLM_FALLBACK_MODELS`.
+
 ## Infrastructure note — the local model needs a GPU, and Render has none
 
 The backend is deployed on **Render**, which has **no GPU instance types**. The
@@ -347,7 +478,7 @@ reasoning.
 
 **Which models the installers pull, and why.** The default lineup, its
 developers and licences, and the selection criteria are `docs/DECISIONS.md`
-entry 43. The Qwen lineup is still offered as an explicit installer choice.
+entry 43. The installers no longer offer a Qwen lineup (entry 63).
 
 ## Setup guide — configuring and installing each adapter
 
@@ -522,3 +653,11 @@ branch in `router._build` / `router._is_configured` pointing an
 `OpenAICompatibleClient` at its `base_url`, plus its config fields. Only a
 provider with a genuinely different wire protocol would need a new adapter class
 implementing the `base.ChatAdapter` shape.
+
+## A second local model for pictures
+
+`gpt-oss` takes text only. `LOCAL_LLM_PICTURE_MODEL` names a model on the same
+server that can see (tried: `gemma4:12b`). It answers the content check on a
+lesson picture, and describes the picture for the main model in a lesson turn.
+It needs memory for both models at once. It does not hear music.
+

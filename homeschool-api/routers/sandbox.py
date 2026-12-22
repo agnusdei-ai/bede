@@ -1,5 +1,4 @@
 import asyncio
-import hmac
 import json
 import logging
 
@@ -9,6 +8,7 @@ from sse_starlette.sse import EventSourceResponse
 from services.adapters.openai_compatible_adapter import backend_failure_detail
 from core.audit import AuditEvent, audit_from_request, log_event, log_event_nowait
 from core.config import settings
+from core.env_secret import matches_env_secret
 from core.demo_code_session import (
     claim_message as demo_code_claim_message,
 )
@@ -122,7 +122,7 @@ async def chat(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Sandbox mode is not enabled on this deployment.",
         )
-    if not hmac.compare_digest(req.sandbox_pin, settings.sandbox_pin):
+    if not await asyncio.to_thread(matches_env_secret, req.sandbox_pin, settings.sandbox_pin):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect sandbox PIN")
 
     async def event_generator():

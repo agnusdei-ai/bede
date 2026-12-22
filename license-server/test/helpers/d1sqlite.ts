@@ -18,6 +18,11 @@ const MIGRATIONS_DIR = fileURLToPath(new URL("../../migrations/", import.meta.ur
 
 export function createTestD1(): D1Database {
   const sqlite = new Database(":memory:");
+  // Real D1 enforces foreign keys. better-sqlite3 is built with them on by
+  // default (SQLITE_DEFAULT_FOREIGN_KEYS=1); this states it rather than
+  // relying on a library default, and test/d1sqlite-foreign-keys.test.ts
+  // fails if enforcement is ever off.
+  sqlite.pragma("foreign_keys = ON");
   // Apply every migration in filename order — the same order
   // `wrangler d1 migrations apply` would. New migration files are picked
   // up without touching this helper.
@@ -28,16 +33,16 @@ export function createTestD1(): D1Database {
   return {
     prepare: (sql: string) => {
       const stmt = sqlite.prepare(sql);
-      return {
-        bind: (...params: unknown[]) => ({
-          run: () => {
-            const info = stmt.run(...(params as never[]));
-            return { meta: { changes: info.changes } };
-          },
-          first: <T>() => (stmt.get(...(params as never[])) as T | undefined) ?? null,
-          all: () => ({ results: stmt.all(...(params as never[])) }),
-        }),
-      };
+      // D1 lets a statement run bound or unbound; code under test does both.
+      const methods = (params: unknown[]) => ({
+        run: () => {
+          const info = stmt.run(...(params as never[]));
+          return { meta: { changes: info.changes } };
+        },
+        first: <T>() => (stmt.get(...(params as never[])) as T | undefined) ?? null,
+        all: () => ({ results: stmt.all(...(params as never[])) }),
+      });
+      return { bind: (...params: unknown[]) => methods(params), ...methods([]) };
     },
   } as unknown as D1Database;
 }

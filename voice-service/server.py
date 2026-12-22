@@ -198,6 +198,7 @@ def pieces(text: str, limit: int = PIECE_CHARS) -> list:
 # espeak-ng en-gb phonemes, as kokoro-onnx's Tokenizer returns them.
 READ_PAST = "ɹˈɛd"
 LEAD_METAL = "lˈɛd"
+LEADS_METAL = "lˈɛdz"
 WIND_TURN = "wˈaɪnd"
 WOUND_TURN = "wˈaʊnd"
 CLOSE_SHUT = "klˈəʊz"
@@ -218,6 +219,11 @@ LEARNED_ADJ = "lˈɜːnɪd"
 LEARNED_PAST = "lˈɜːnd"
 AGED_ADJ = "ˈeɪdʒɪd"
 LOURED = "lˈaʊəd"
+LIVE_VERB = "lˈɪv"
+TEAR_VERB = "tˈeə"
+REFUSE_NOUN = "ɹˈɛfjuːs"
+ROW_QUARREL = "ɹˈaʊ"
+CONTENT_ADJ = "kəntˈɛnt"
 
 # Words whose verb is stressed on the second syllable and whose noun (or
 # adjective) is not. espeak reads the verb right after "to" and wrong in most
@@ -258,8 +264,55 @@ _PAST_BEFORE = {"had", "has", "have", "i've", "we've", "you've", "they've", "alr
 _PAST_TIME = {"yesterday", "ago"}
 _LAST_WHAT = {"night", "week", "month", "year", "time", "summer", "winter", "spring", "autumn", "fall"}
 
+# "lead" the metal. Said /led/, never /leed/. espeak says /leed/ every time, so
+# every metal "lead" must be settled by a rule; one no rule reaches is heard as
+# "leed" (a pencil's lead, "the lead in a pencil", "a lead sinker").
 _LEAD_METAL_AFTER = {"pipe", "pipes", "paint", "pencil", "pencils", "poisoning", "weight",
-                     "weights", "shot", "soldier", "soldiers"}
+                     "weights", "shot", "soldier", "soldiers", "sinker", "sinkers", "bullet",
+                     "bullets", "apron", "aprons", "glass", "crystal", "acid", "battery",
+                     "batteries", "solder", "plumbing", "poison", "poisoned", "lined",
+                     "lining", "core", "ore", "mine", "mines", "roof", "roofs", "foil", "plate",
+                     "plates", "block", "blocks", "bar", "bars", "ingot", "ingots", "pellet",
+                     "pellets", "free", "based", "contamination", "exposure", "levels",
+                     "balloon", "dust", "sheeting", "paste", "oxide", "smelter", "smelting"}
+# A word right after "lead" that makes it the front or the main one, said /leed/,
+# whatever else the sentence is about ("the lead actor in a pencil ad").
+_LEAD_ROLE_AFTER = {"singer", "singers", "guitar", "guitarist", "vocalist", "vocals", "role",
+                    "roles", "actor", "actress", "character", "story", "stories", "time",
+                    "paragraph", "sentence", "author", "dog", "horse", "car", "vehicle",
+                    "runner", "runners", "pack", "off", "on", "sheet", "sheets", "article",
+                    "editor", "teacher", "scientist", "researcher", "investigator", "in",
+                    "by", "with", "out", "up", "back", "away", "into", "us", "them", "me",
+                    "him", "her", "you", "it"}
+# Words just before "lead" that name the metal ("pencil lead", "pure lead", "used lead").
+_LEAD_METAL_BEFORE = {"of", "from", "no", "some", "pencil", "red", "white", "pure", "soft",
+                      "heavy", "molten", "melted", "toxic", "poisonous", "solid", "with",
+                      "without", "used", "use", "uses", "using", "melt", "melts", "melting",
+                      "contains", "contain", "contained", "containing", "pour", "poured",
+                      "pours", "pouring", "mined", "mining", "smelted", "coated", "lined",
+                      "graphite", "pencil's"}
+# "set in lead", "wrapped in lead": "in" is a metal's only before these.
+_LEAD_IN_AFTER = {"set", "coated", "covered", "wrapped", "lined", "dipped", "sealed", "encased",
+                  "cast", "found", "trace", "traces", "traced"}
+# Words that, near "lead", make the sentence about the metal or the pencil's core.
+_LEAD_THINGS = {"pencil", "pencils", "pipe", "pipes", "paint", "graphite", "poisoning", "poison",
+                "toxic", "periodic", "element", "atomic", "sinker", "sinkers", "bullets",
+                "solder", "gasoline", "plumbing", "plumbers", "leaded", "unleaded", "sharpen",
+                "sharpened", "sharpener", "water", "batteries", "battery", "toys", "pencil's"}
+# "the lead in a pencil", "lead in paint": "in/of/from" then one of these.
+_LEAD_IN_THINGS = {"pencil", "pencils", "pipe", "pipes", "paint", "gasoline", "water", "batteries",
+                   "battery", "bullets", "toys", "solder", "glass", "crystal", "soil", "fuel",
+                   "plumbing", "dust", "blood", "pottery", "ammunition"}
+# A sentence's own start, where "Lead is a metal" can be told from "the lead is two points".
+_LEAD_CLAUSE_START = {"careful", "that", "because", "if", "when", "and", "but", "since", "while",
+                      "though", "so", "remember", "note", "like", "as", "than", "know", "learned",
+                      "knew", "says", "said"}
+_LEAD_METAL_VERB = {"is", "was", "are", "were", "weighs", "melts", "can", "has", "had", "may",
+                    "does", "doesn't", "isn't", "sinks", "makes", "gets", "stays", "turns", "becomes",
+                    "comes", "poisons", "hurts", "harms"}
+_REFUSE_BEFORE = {"garbage", "trash", "rubbish", "waste", "litter", "household"}
+_PEOPLE = {"people", "anyone", "anybody", "everyone", "everybody", "someone", "nobody", "children",
+           "men", "women", "parents", "students", "citizens", "folks", "neighbors", "workers"}
 _METALS = {"gold", "silver", "copper", "iron", "tin", "zinc", "mercury", "metal", "metals",
            "aluminum", "aluminium", "steel", "bronze", "brass", "nickel", "platinum"}
 
@@ -275,7 +328,7 @@ _MODALS = {"will", "would", "can", "could", "may", "might", "must", "shall", "sh
 _WOUND_THINGS = {"clock", "clocks", "watch", "watches", "yarn", "string", "thread", "rope",
                  "bandage", "spring", "toy", "key", "music"}
 _WOUND_PATH = {"up", "around", "round", "through", "down", "along", "back", "its"}
-_DIVE_WHERE = {"into", "under", "in", "off", "down", "deep", "beneath", "through", "below",
+_DIVE_WHERE = {"for", "from", "onto", "toward", "towards", "headfirst", "straight", "into", "under", "in", "off", "down", "deep", "beneath", "through", "below",
                "underwater", "after"}
 _LIVE_WHERE = {"in", "on", "at", "near", "with", "by", "under", "there", "here", "alone", "far",
                "inside", "among", "beside", "underground", "together"}
@@ -288,7 +341,8 @@ _SHIP = {"ship", "ships", "boat", "boats", "vessel", "canoe", "ark"}
 _TINY_THINGS = {"speck", "specks", "detail", "details", "amount", "amounts", "particle",
                 "particles", "creature", "creatures", "grain", "grains", "piece", "pieces",
                 "quantity", "quantities", "hair", "hairs", "insects", "bits", "drop", "drops"}
-_FISHING = {"caught", "catch", "fish", "fished", "fishing", "lake", "river", "pond", "hook", "bait"}
+_FISHING = {"swam", "swim", "swims", "swimming", "dock", "ate", "eat", "ponds", "largemouth",
+            "smallmouth", "striped", "fillet", "dinner", "fins", "caught", "catch", "fish", "fished", "fishing", "lake", "river", "pond", "hook", "bait"}
 _MUSIC = {"play", "plays", "played", "sing", "sings", "sang", "guitar", "band", "voice", "voices",
           "part", "clef", "drum", "notes", "note", "music", "choir", "singer", "line"}
 _PIG = {"piglet", "piglets", "pig", "pigs", "litter", "farrow", "boar", "pigsty", "sty"}
@@ -362,19 +416,68 @@ def _reading(words: List[str], i: int) -> Optional[str]:
             return None
         if prev in _PAST_BEFORE:
             return READ_PAST
+        if prev == "i" and nxt in {"was", "were"}:
+            return READ_PAST  # "The book I read was long."
         everywhere = [x.lower() for x in words]
         if any(x in _PAST_TIME for x in everywhere):
             return READ_PAST
         if any(a == "last" and b in _LAST_WHAT for a, b in zip(everywhere, everywhere[1:])):
             return READ_PAST
         return None
+    if w == "leads":
+        # Only the pencil's: "Pencil leads are thin". A verb or a clue ("the road leads
+        # to town", "this clue leads on") is left to espeak.
+        if lowered & {"pencil", "pencils"} and prev not in _SUBJECTS | _DETERMINERS | {"that", "which", "who"} \
+                and nxt not in _DETERMINERS | _OBJECTS | {"to", "on", "by", "from", "into", "us", "the"}:
+            return LEADS_METAL
+        return None
     if w == "lead":
-        if prev in {"of", "from", "no", "some", "pencil", "red", "white"} or nxt in _LEAD_METAL_AFTER:
+        if nxt in _LEAD_ROLE_AFTER - {"in"}:
+            return None  # a lead singer, a lead role, "lead on", "lead us": /leed/
+        if prev == "not" and before_prev not in _MODALS | _SUBJECTS | {"to"} \
+                and nxt in _LEAD_METAL_VERB | {"in", ""}:
+            return LEAD_METAL  # "Graphite, not lead, is in a pencil."
+        if prev in _MODALS | _SUBJECTS | {"to", "who", "that", "which", "or"}:
+            return None  # "You lead", "will lead", "to lead", "who lead"
+        if prev in _LEAD_METAL_BEFORE and nxt not in _LEAD_ROLE_AFTER - {"in"}:
             return LEAD_METAL
-        if i == 0 and nxt in {"is", "was", "weighs", "melts", "can", "has"}:
+        if nxt in _LEAD_METAL_AFTER:
             return LEAD_METAL
-        if lowered & _METALS and prev not in _MODALS | _SUBJECTS and nxt not in _OBJECTS | _DETERMINERS:
+        if prev == "in" and before_prev in _LEAD_IN_AFTER:
             return LEAD_METAL
+        if nxt in {"in", "of", "from"} and _LEAD_IN_THINGS & set(after[1:3] + after[2:4]):
+            return LEAD_METAL
+        if (i == 0 or prev in _LEAD_CLAUSE_START) and nxt in _LEAD_METAL_VERB:
+            return LEAD_METAL
+        if lowered & (_METALS | _LEAD_THINGS) and prev not in _MODALS | _SUBJECTS \
+                and nxt not in _OBJECTS | _DETERMINERS:
+            return LEAD_METAL
+        return None
+    if w == "tear":
+        if i == 0 and nxt in {"it", "the", "a", "this", "that", "off", "up", "out", "your", "them",
+                              "each", "one", "these", "those", "my", "our"}:
+            return TEAR_VERB  # "Tear it in half." (a tear on a cheek is already right)
+        return None
+    if w == "refuse":
+        if nxt in {"bin", "bins", "truck", "trucks", "collector", "collectors", "dump", "heap", "pile"} \
+                or prev in _REFUSE_BEFORE or (prev == "and" and before_prev in _REFUSE_BEFORE):
+            return REFUSE_NOUN  # garbage; the verb ("I refuse") is already right
+        return None
+    if w == "row":
+        if prev == "a" and before_prev in {"had", "have", "has", "having", "got", "get", "gets",
+                                           "started", "start", "caused", "made"} and nxt not in {"of", "in"}:
+            return ROW_QUARREL
+        if prev in {"loud", "noisy", "terrible", "furious", "blazing", "big"} and before_prev == "a" \
+                and nxt not in {"of", "in"} and not lowered & {"boat", "seeds", "corn", "chairs", "desks", "seats", "trees"}:
+            return ROW_QUARREL  # "a loud row" (a quarrel); a row of seeds is already right
+        return None
+    if w == "content":
+        if prev in {"am", "is", "are", "was", "were", "be", "been", "felt", "feel", "feels", "quite", "very",
+                    "so", "perfectly", "fully", "rather", "really", "feeling"} \
+                or (prev == "and" and before_prev in {"happy", "calm", "safe", "glad", "satisfied",
+                                                      "peaceful", "quiet", "warm"}):
+            if nxt not in {"of", "is", "was", "area", "creator", "creators", "provider", "marketing"}:
+                return CONTENT_ADJ  # "I am content"; the noun ("the content of") is already right
         return None
     if w == "wind":
         if nxt == "up" or after[:2] in (["it", "up"], ["them", "up"]):
@@ -389,7 +492,7 @@ def _reading(words: List[str], i: int) -> Optional[str]:
             return None
         if nxt in _WOUND_PATH:
             return WOUND_TURN
-        if prev in _SUBJECTS and nxt in _DETERMINERS:
+        if prev in _SUBJECTS and (nxt in _DETERMINERS or nxt in {"it", "them", "up", "back"}):
             return WOUND_TURN
         if len(after) >= 2 and after[0] in _DETERMINERS and after[1] in _WOUND_THINGS:
             return WOUND_TURN
@@ -409,6 +512,11 @@ def _reading(words: List[str], i: int) -> Optional[str]:
             return BOW_BEND
         if prev in _DETERMINERS and _SHIP & {x.lower() for x in words[i + 1:i + 5]}:
             return BOW_BEND
+        if prev.endswith("'s") and prev[:-2] in _SHIP:
+            return BOW_BEND  # "the ship's bow" is /bau/, the front of a ship
+        if prev in {"deep", "low", "polite", "graceful", "formal", "final", "slight", "little",
+                    "small", "respectful", "courtly"} and before_prev in _DETERMINERS | {"made", "make"}:
+            return BOW_BEND  # "a deep bow"
         if prev not in _DETERMINERS and prev not in {"violin", "cello", "fiddle", "his", "her"} \
                 and nxt in _BOW_BEND_AFTER:
             return BOW_BEND
@@ -423,10 +531,16 @@ def _reading(words: List[str], i: int) -> Optional[str]:
         if prev not in _DETERMINERS and prev not in {"white", "gray", "grey", "little"} \
                 and nxt in _DIVE_WHERE:
             return DOVE_DIVED
+        if prev in _SUBJECTS:
+            return DOVE_DIVED  # "She dove."
         return None
     if w == "bass":
         if lowered & _FISHING and not lowered & _MUSIC:
             return BASS_FISH
+        return None
+    if w == "live":
+        if prev == "long" and i == 1:
+            return LIVE_VERB  # "Long live the king"
         return None
     if w == "lives":
         if prev == "long" and before_prev in {"so", "as"}:
@@ -484,6 +598,8 @@ def _reading(words: List[str], i: int) -> Optional[str]:
         return None
     if w == "lour'd":
         return LOURED  # "the clouds that lour'd upon our house" (Richard III): lowered
+    if w in {"object", "protest", "rebel", "conflict"} and prev in _PEOPLE and nxt not in {"was", "is"}:
+        return VERB_READINGS[w]  # "Some people object to homework."
     if w in VERB_READINGS and _verb_context(words, i):
         return VERB_READINGS[w]
     return None

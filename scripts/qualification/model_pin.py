@@ -48,6 +48,23 @@ PIN_HISTORY = {
 }
 
 
+#: Two different facts, kept apart (docs/DECISIONS.md entry 43, amendment
+#: 2026-12-11). The REGISTRY's manifest is the bytes registry.ollama.ai serves
+#: for a tag: the read-only drift check compares against these. The ON-DISK
+#: manifest is the file Ollama writes into its own store after a pull, which is
+#: not always the same bytes (same layers and config, a differently written
+#: file): the comparison run's gate compares against the workflow's MODELS pin.
+#: Neither is a mistake. A tag with no on-disk entry has not been pulled and
+#: observed yet; a first pull records it, and nothing here is invented.
+REGISTRY_MANIFEST = {
+    "ministral-3:3b-instruct-2512-q4_K_M": "f04aa1c738f64e13c625b82ae92504fc0260fa6723b509ed1ece0fa188179b1d",
+    "gemma4:e2b-it-qat": "07ea59a474013479c8b6b802bef095c40e964a1d776ba02f264c0e30e1aede0c",
+}
+ON_DISK_MANIFEST = {
+    "ministral-3:3b-instruct-2512-q4_K_M": "1814c22fd82af275b2aa88073a99ba71c9030a11b7449571d407a4594d68034e",
+}
+
+
 def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 

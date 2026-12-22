@@ -68,6 +68,11 @@ from — and you can still move it on this tablet if you want to.
 
 ## Talking with me
 
+If your grown-up lets you, the **More** menu has **How Bede answers**: tap
+**Answer faster** if waiting for me is hard, **Think longer** when a question is
+a tricky one, or **Let Bede choose**. You can change it any time, and it goes
+back to **Let Bede choose** next time.
+
 You can answer me in whichever way feels easiest:
 
 - **Type** your answer in the box at the bottom.
@@ -252,6 +257,17 @@ We can find a clearer path together without rushing.
   There's a little clock that counts up while you practice. It's only there if
   you're curious: take all the time you like. A prayer is just for praying, so
   you see all its words and I can say it with you. Nobody keeps what you said.
+- Sometimes in Art & Music I'll ask if you'd like to do some **Music Practice** 🎼.
+  It's for reading music on the page, so there's no sound in it. First you watch
+  me work one out. Then we do one together. Then it's your turn: look at the notes
+  or the word, and tap the answer you think is best. If it isn't the one, look
+  again and try once more, and then I'll show you the answer and why. There's no
+  score and no timer, and I'm never asking whether you liked a piece, only what
+  the music on the page says. You can close it whenever you like.
+- In Art & Music, some weeks there is a **Listen to a free recording** link at
+  the top. A grown-up can open it: it takes you to another website, in a new
+  tab, where you can hear the piece we're talking about. I can't play it
+  myself, and nothing plays until you press it.
 - In Art & Music, we learn a piece of Shakespeare by heart, a little at a
   time. When you're ready, press **Practice reciting**. First you read it and
   hear it. Then you say it with only the first letter of every other word to
@@ -396,6 +412,32 @@ We can find a clearer path together without rushing.
 - If we covered a subject before, I'll remember roughly where we left off and
   remind you when we come back to it, so you don't have to remember it all
   yourself or start over from the beginning.
+
+### Prayers with Mary, and the Christmas novena
+
+If your family is Catholic and Saints & Catechism is part of your day, in Morning Time or Saints & Catechism I may
+invite you to say a prayer to Mary that fits the time of day on your device,
+like the Angelus around noon or the Hail Holy Queen in the evening. Some
+months I may also invite you to say a litany, and in the nine days before the feast of the Sacred Heart, or around New Year, a novena. These new prayers are in
+English only for now; in Spanish I'll tell you your family's own prayer book
+has them. Catholics ask Mary to pray for us, the way you
+might ask a friend. And in the nine days before Christmas I may invite you to
+pray the Christmas novena. I may also invite you to pray the Divine Mercy Chaplet, and in the nine days from Good Friday to the Saturday before Divine Mercy Sunday, to pray it for that day's intention. It is always an invitation. You can say "not
+today" and that's perfectly fine. I won't keep count of anything.
+
+And if you ever ask me to pray the Divine Mercy Chaplet, the Rosary or a novena
+with you, I will gladly pray it with you, one line at a time. A novena goes one day
+at a time, and I'll wait until you're ready for the next part.
+
+### Evening prayers
+
+Whenever you ask, in any lesson, I can pray evening prayers with you: a night
+prayer, the prayer to your guardian angel, or a quiet look back over your day.
+For that one, I'll give you a moment to think about what was good today, where
+you fell short, and to thank God. You don't have to tell me anything; that part
+is between you and God. Then we can go back to the lesson, or stop for the
+night. These are in English only for now; in Spanish I'll pray the Our Father
+and the Hail Mary with you, and your family's prayer book has the rest.
 
 ## If the page reloads
 

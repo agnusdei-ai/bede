@@ -381,3 +381,27 @@ def test_deleting_the_student_removes_saved_conversations_and_their_key(ctx):
     assert r.status_code in (200, 204), r.text
     assert _count(ctx, "Ada") == 0
     assert _db(ctx, lambda s: student_keys.get_existing(s, "Ada")) is None
+
+
+# ── What a child prays about is not kept ────────────────────────────────────
+
+@pytest.mark.parametrize("subject", ["morning_time", "scripture", "saints"])
+def test_a_faith_subject_conversation_is_not_stored(ctx, subject):
+    _save_plan(ctx, _cfg("Ada", save_lesson_conversations=True))
+    r = ctx.post("/transcripts/Ada", json={**_body("Ada"), "subjects": [subject]}, headers=_h())
+    assert r.status_code == 200 and r.json() == {"saved": False, "reason": "private"}
+    assert _count(ctx) == 0
+
+
+def test_a_prayer_in_another_subject_is_left_out_of_what_is_stored(ctx):
+    _save_plan(ctx, _cfg("Ada", save_lesson_conversations=True))
+    body = _body("Ada")
+    body["messages"] += [
+        {"role": "user", "content": "please pray for my grandma Ruth", "timestamp": "2026-11-29T10:01:00Z"},
+        {"role": "assistant", "content": "We will remember Ruth.", "timestamp": "2026-11-29T10:01:05Z"},
+    ]
+    assert ctx.post("/transcripts/Ada", json=body, headers=_h()).json() == {"saved": True}
+    listed = ctx.get("/transcripts/Ada", headers=_h()).json()
+    items = listed if isinstance(listed, list) else listed["transcripts"]
+    shown = ctx.get(f"/transcripts/Ada/{items[0]['id']}", headers=_h()).text
+    assert "seven hills" in shown and "Ruth" not in shown

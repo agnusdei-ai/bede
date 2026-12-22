@@ -1,59 +1,28 @@
 /**
- * POST /v1/webhooks/stripe — the purchase path's front door.
+ * POST /v1/webhooks/stripe.
  *
- * Order of operations, and why each step is where it is:
+ *   1. VERIFY (adapter): the signature first, then the API version, then the
+ *      mode. Any failure answers 400 with no database write.
+ *   2. CLAIM (webhook_events): the event id is recorded once. A second
+ *      delivery of the same event answers 200 and does nothing.
+ *   3. SYNC: a subscription event names a subscription, and the licence is
+ *      set from that subscription's state in Stripe (src/sync.ts). A refund
+ *      or dispute places a hold (src/billing/holds.ts).
  *
- *   1. VERIFY (adapter) — signature first, always; a bad or missing
- *      signature answers 400 with ZERO D1 writes (design §8's
- *      highest-severity risk; tested by deliberately tampered deliveries).
- *   2. CLAIM (webhook_events) — record the event id BEFORE acting. The
- *      unique(payment_provider, external_event_id) constraint makes the
- *      claim the idempotency lock: Stripe delivers at-least-once, and the
- *      second delivery of the same event must find the claim already taken
- *      and answer 200 WITHOUT issuing, extending, or revoking twice.
- *   3. DISPATCH (issue / extend / revoke) — canonical decisions on the
- *      verified event; D1 failures after the claim propagate (Stripe
- *      retries; the claim makes the retry a safe no-op).
- *
- * Verified-but-uninteresting event types return null from the adapter and
- * are acknowledged (200) without a claim or dispatch — they never failed,
- * so Stripe must not retry them.
+ * A failure in step 3 releases the claim and answers 500, so Stripe retries;
+ * the hourly reconciliation syncs every Bede subscription regardless, so a
+ * retry that never comes still ends in the right licence.
  */
 
 import type { Env } from "../types";
-import { AdapterVerificationError, stripeAdapter } from "../adapters/stripe";
+import { AdapterVerificationError, StripeApiVersionError, StripeModeMismatchError, stripeAdapter } from "../adapters/stripe";
 import type { PaymentEvent } from "../adapters/base";
-import { configuredEntitlements } from "../config";
-import {
-  entitlementForEvent,
-  entitlementForPriceId,
-  shortestConfiguredTermDays,
-} from "../license/entitlements";
-import {
-  issueLicenseForEvent,
-  extendLicenseForRenewal,
-  revokeLicenseForEvent,
-  type IssuedLicense,
-  type Logger,
-} from "../license/issue";
-import { createResendClient, licenseDeliveryEmail } from "../email/resend";
+import { checkChargedTax, checkRenewalTax } from "../billing/tax_check";
+import { syncSubscription, type SyncResult } from "../sync";
+import { applyHold, type HoldDeps } from "../billing/holds";
 
-function consoleLogger(): Logger {
-  return {
-    info: (message) => console.log(`[license-server] ${message}`),
-    error: (message) => console.error(`[license-server] ${message}`),
-  };
-}
-
-/** Attempt to CLAIM the event: insert the webhook_events row and report
- * whether THIS invocation won (true) or the event was already handled
- * (false). `on conflict do nothing` makes the check-and-insert one atomic
- * statement — D1 has no cross-statement transaction to race around. */
-export async function claimEvent(
-  db: D1Database,
-  event: PaymentEvent,
-  receivedAtIso: string,
-): Promise<boolean> {
+/** Record the event id; true when this delivery is the first. */
+export async function claimEvent(db: D1Database, event: PaymentEvent, receivedAtIso: string): Promise<boolean> {
   const result = await db
     .prepare(
       `insert into webhook_events (id, payment_provider, external_event_id, type, received_at)
@@ -65,117 +34,85 @@ export async function claimEvent(
   return result.meta.changes === 1;
 }
 
-/** Deliver the issued key. Separated from issuance so tests can observe the
- * seam; failures propagate (the event is claimed; the operator API's resend
- * action — later staged task — re-delivers the stored key). */
-export async function deliverLicenseEmail(
-  env: Env,
-  customerEmail: string,
-  issued: IssuedLicense,
-  planName: string,
-): Promise<void> {
-  const client = createResendClient(env.RESEND_API_KEY, env.RESEND_FROM_ADDRESS);
-  const email = licenseDeliveryEmail({
-    // The matched row's own name. Hardcoding "Annual Family Membership" here
-    // would tell a monthly subscriber they had bought an annual plan.
-    planName,
-    licenseKey: issued.licenseKey,
-  });
-  await client.send({ to: customerEmail, subject: email.subject, html: email.html });
+/** Release a claim whose work failed, so Stripe's retry is processed. */
+export async function releaseClaim(db: D1Database, event: PaymentEvent): Promise<void> {
+  await db
+    .prepare("delete from webhook_events where payment_provider = ? and external_event_id = ?")
+    .bind(event.provider, event.external_event_id)
+    .run();
 }
 
-export async function handleStripeWebhook(req: Request, env: Env): Promise<Response> {
-  const logger = consoleLogger();
+/** Test seams only. Production passes nothing and Stripe is asked directly. */
+export interface WebhookDeps {
+  readonly hold?: HoldDeps;
+  readonly sync?: (env: Env, subscriptionId: string) => Promise<SyncResult>;
+}
 
-  // 1. VERIFY — the only door in. 400 + zero writes on any failure.
+export async function handleStripeWebhook(req: Request, env: Env, deps: WebhookDeps = {}): Promise<Response> {
   let event: PaymentEvent | null;
   try {
     event = await stripeAdapter.verifyAndParse(req, env);
   } catch (err) {
     if (err instanceof AdapterVerificationError) {
-      logger.error(`webhook rejected: ${err.message}`);
+      console.error(`[license-server] webhook rejected: ${err.message}`);
       return Response.json({ error: "signature verification failed" }, { status: 400 });
     }
-    throw err; // not a verification failure — a real bug; let it surface
+    if (err instanceof StripeApiVersionError) {
+      console.error(`[license-server] webhook rejected: ${err.message}`);
+      return Response.json({ error: "unsupported_api_version", api_version: err.apiVersion }, { status: 400 });
+    }
+    if (err instanceof StripeModeMismatchError) {
+      // A test-mode endpoint pointed at production, or the reverse. Never
+      // acted on: a test card must not mint a production licence.
+      console.error(`[license-server] webhook rejected: ${err.message}`);
+      return Response.json({ error: "stripe_mode_mismatch" }, { status: 400 });
+    }
+    throw err;
   }
-  if (event === null) {
-    // Verified, no decision for this event type: acknowledge, don't retry.
+  if (event === null) return Response.json({ received: true, handled: false });
+
+  // An invoice drafted that is not a Bede renewal: nothing to check.
+  if (event.type === "renewal_invoice_drafted" && !event.renewal) {
     return Response.json({ received: true, handled: false });
   }
 
-  // 2. CLAIM — idempotency lock. Lose the race → the first delivery is
-  // already doing (or did) the work.
-  const won = await claimEvent(env.DB, event, new Date().toISOString());
-  if (!won) {
-    logger.info(
-      `event ${event.external_event_id} (${event.type}): already handled — idempotent no-op`,
-    );
+  // A checkout with no subscription is a one-off payment, not a Bede purchase.
+  if (event.type === "subscription_changed" && event.external_subscription_id.length === 0) {
+    return Response.json({ received: true, handled: true, synced: false });
+  }
+
+  if (!(await claimEvent(env.DB, event, new Date().toISOString()))) {
     return Response.json({ received: true, handled: true, deduplicated: true });
   }
 
-  // 3. DISPATCH — exactly one decision per canonical event type.
-  let issued: IssuedLicense | null = null;
-  switch (event.type) {
-    case "subscription_created": {
-      // Mapping first: an unmapped/unconfigured price issues NOTHING (a
-      // misconfigured price costs a sale, never mints a wrong entitlement).
-      const entitlement = configuredEntitlements()
-        .map((config) => entitlementForEvent(event, config))
-        .find((resolved) => resolved !== null);
-      if (!entitlement) {
-        logger.error(
-          `event ${event.external_event_id}: price_id ${
-            event.price_id ?? "(missing)"
-          } is not a configured price — no license issued`,
-        );
-        return Response.json({ received: true, handled: true, issued: false });
-      }
-      const result = await issueLicenseForEvent({
-        db: env.DB,
-        event,
-        entitlement,
-        privateKeyPem: env.ED25519_PRIVATE_KEY,
-        logger,
-      });
-      if (result.issued) {
-        issued = result.issued;
-        await deliverLicenseEmail(env, event.customer_email, issued, entitlement.planName);
-        logger.info(`license ${issued.id} delivered to ${event.customer_email}`);
-      }
-      break;
+  try {
+    if (event.type === "subscription_changed") {
+      const sync = deps.sync ?? ((e: Env, id: string) => syncSubscription(e, id, { actor: "provider_webhook" }));
+      const result = await sync(env, event.external_subscription_id);
+      // After the sync, so a licence it issued is held on a mismatch.
+      const taxCheck = event.tax_check ? await checkChargedTax(env, event.tax_check) : undefined;
+      return Response.json({ received: true, handled: true, outcome: result.outcome, ...(taxCheck ? { tax_check: taxCheck } : {}) });
     }
-    case "subscription_renewed": {
-      // The term a renewal buys comes from the price it was paid against, not
-      // from a constant: a hardcoded year would hand a monthly subscriber
-      // twelve months off one month's payment. When the price cannot be
-      // resolved, the SHORTEST configured term is the safe direction — the
-      // next renewal corrects an under-grant, nothing corrects an over-grant.
-      const rows = configuredEntitlements();
-      const paidAgainst = entitlementForPriceId(rows, event.price_id);
-      if (paidAgainst === null) {
-        logger.error(
-          `renewal event ${event.external_event_id}: price_id ${
-            event.price_id ?? "(missing)"
-          } is not a configured price — falling back to the shortest configured term`,
-        );
-      }
-      await extendLicenseForRenewal({
-        db: env.DB,
-        event,
-        logger,
-        fallbackTermDays: paidAgainst?.termDays ?? shortestConfiguredTermDays(rows),
-      });
-      break;
+    if (event.type === "renewal_invoice_drafted") {
+      const renewal = await checkRenewalTax(env, event.renewal!);
+      return Response.json({ received: true, handled: true, renewal_tax: renewal.ok ? "ok" : renewal.reason });
     }
-    case "subscription_cancelled":
-    case "payment_failed":
-      await revokeLicenseForEvent({ db: env.DB, event, logger });
-      break;
+    const held = await applyHold(env, event, undefined, deps.hold);
+    return Response.json({
+      received: true,
+      handled: true,
+      held: held.held,
+      ...(held.notBede ? { not_bede: true } : {}),
+    });
+  } catch (err) {
+    try {
+      await releaseClaim(env.DB, event);
+    } catch {
+      console.error(`[license-server] event ${event.external_event_id}: could not release the claim`);
+    }
+    console.error(
+      `[license-server] event ${event.external_event_id} (${event.type}) failed: ${err instanceof Error ? err.name : "error"}; claim released, Stripe will retry`,
+    );
+    return Response.json({ error: "processing_failed" }, { status: 500 });
   }
-
-  return Response.json({
-    received: true,
-    handled: true,
-    issued: issued !== null ? { id: issued.id, delivered_to: event.customer_email } : undefined,
-  });
 }

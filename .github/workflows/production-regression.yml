@@ -291,7 +291,8 @@ jobs:
             sleep 0.5
           done
           test -s .env || { echo "Wizard did not persist configuration" >&2; exit 1; }
-          grep -Fxq "CHILD_PIN=${CI_CHILD_PIN}" .env
+          # Sign-in secrets may be stored as one-way hashes, so verify rather than grep.
+          python3 -c 'import os, sys; sys.path.insert(0, "homeschool-api"); from core.env_secret import matches_env_secret as m; v = dict(l.rstrip("\n").split("=", 1) for l in open(".env") if "=" in l); sys.exit(0 if m(os.environ["CI_CHILD_PIN"], v["CHILD_PIN"]) else 1)'
           grep -Fxq "LICENSE_KEY=${CI_TEST_LICENSE_KEY}" .env
           grep -Fxq "COMPOSE_PROFILES=local-db" .env
           # The acknowledgement hash is computed from the real notice file.
@@ -317,7 +318,7 @@ jobs:
           grep -q '^ANTHROPIC_API_KEY=sk-ant-ci-test-key$' .env
           grep -q '^COMPOSE_PROFILES=local-db$' .env
           grep -q '^POSTGRES_PASSWORD=' .env
-          grep -q "^CHILD_PIN=${CI_CHILD_PIN}\$" .env
+          python3 -c 'import os, sys; sys.path.insert(0, "homeschool-api"); from core.env_secret import matches_env_secret as m; v = dict(l.rstrip("\n").split("=", 1) for l in open(".env") if "=" in l); sys.exit(0 if m(os.environ["CI_CHILD_PIN"], v["CHILD_PIN"]) else 1)'
           grep -q "^LICENSE_KEY=${CI_TEST_LICENSE_KEY}\$" .env
           grep -q '@db:5432/bede$' .env
           grep -q '^DATABASE_URL=postgresql+asyncpg://bede_app:' .env

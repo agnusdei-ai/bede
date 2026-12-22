@@ -51,6 +51,7 @@ Never the child's words, never a recording, never a time.
 """
 from __future__ import annotations
 
+from core.constitution_gate import exempt
 import asyncio
 import hashlib
 import re
@@ -366,18 +367,19 @@ async def read_page_text(client, png_b64: str) -> str:
     are the student's."""
     from services.practice.extract import _text_of
 
-    response = await asyncio.wait_for(client.messages.create(
-        model=settings.tutor_model,
-        max_tokens=1500,
-        temperature=0,
-        system=("Copy out the words of the passage on this page exactly as written, line by line, as plain "
-                "text. Keep a speaker's name at the start of a line when the page shows one. Leave out any "
-                "person's own name, school, teacher, class or date. Reply with the text only."),
-        messages=[{"role": "user", "content": [
-            {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": png_b64}},
-            {"type": "text", "text": "The page."},
-        ]}],
-    ), timeout=READ_TIMEOUT_SECONDS)
+    with exempt("page_reader"):
+        response = await asyncio.wait_for(client.messages.create(
+            model=settings.tutor_model,
+            max_tokens=1500,
+            temperature=0,
+            system=("Copy out the words of the passage on this page exactly as written, line by line, as plain "
+                    "text. Keep a speaker's name at the start of a line when the page shows one. Leave out any "
+                    "person's own name, school, teacher, class or date. Reply with the text only."),
+            messages=[{"role": "user", "content": [
+                {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": png_b64}},
+                {"type": "text", "text": "The page."},
+            ]}],
+        ), timeout=READ_TIMEOUT_SECONDS)
     return clean_text(_text_of(response))
 
 

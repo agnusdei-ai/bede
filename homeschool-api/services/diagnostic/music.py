@@ -356,6 +356,8 @@ def build_summary_view(
 
 async def process_evidence(
     db, student_name: str, domain: str, outcome: str, grade: Optional[str] = None,
+    *, weight: float = 1.0, skip_calibration_boost: bool = False,
+    count_toward_calibration: bool = True,
 ) -> Optional[MasteryVector]:
     """
     Persistence-backed entry point — mirrors language_exposure/phonics
@@ -370,7 +372,17 @@ async def process_evidence(
     accept only the high-school domains that grade's course teaches, and a
     9-12 write adds those domains to a vector stored at an earlier grade,
     keeping every value already there.
+
+    `weight`, `skip_calibration_boost` and `count_toward_calibration` follow
+    logic.process_evidence and phonics.process_evidence exactly, and only
+    the Music Practice round passes them: its answers move the estimate by
+    their weight alone (0.5 first try, 0.25 second) and stay out of the count
+    that ends the early boost and the "still getting to know your learner"
+    line. Left at their defaults, a call behaves exactly as it did before the
+    round existed (Bede's own check-in).
     """
+    if isinstance(weight, bool) or not isinstance(weight, (int, float)) or not 0.0 < weight <= 1.0:
+        return None
     upper = is_upper_school_grade(grade)
     allowed = recordable_domains(grade)
     from sqlalchemy import select
@@ -407,10 +419,10 @@ async def process_evidence(
         vector_is_cold_start = True
 
     evidence_count_before = 0 if vector_is_cold_start else row.evidence_count
+    boost = 1.0 if skip_calibration_boost else calibration_weight_for(
+        evidence_count_before, CALIBRATION_THRESHOLD)
     updated_vector, updates = apply_evidence(
-        vector, domain, outcome,
-        calibration_weight=calibration_weight_for(evidence_count_before, CALIBRATION_THRESHOLD),
-        allowed=allowed,
+        vector, domain, outcome, calibration_weight=boost * weight, allowed=allowed,
     )
 
     if not updates:
@@ -421,16 +433,17 @@ async def process_evidence(
         profile_enc = encrypt_json(
             updated_vector, aad, await student_keys.get_or_create(db, student_name),
         )
+        counted = 1 if count_toward_calibration else 0
         if row is None:
             db.add(MasteryProfile(
                 student_name=student_name,
                 subject_area=SUBJECT_AREA,
-                evidence_count=1,
+                evidence_count=counted,
                 profile_enc=profile_enc,
             ))
         else:
             row.profile_enc = profile_enc
-            row.evidence_count += 1
+            row.evidence_count += counted
         await db.commit()
     except Exception as exc:
         await db.rollback()
@@ -440,9 +453,39 @@ async def process_evidence(
     return updated_vector
 
 
+async def load_vector(db, student_name: str) -> Optional[dict]:
+    """The stored vector, or None. Read-only. The Music Practice round's
+    focus comes from here, never from a request."""
+    from sqlalchemy import select
+
+    from core import student_keys
+    from core.database import MasteryProfile
+    from core.encryption import decrypt_json, student_aad
+
+    try:
+        row = (await db.execute(
+            select(MasteryProfile).where(
+                MasteryProfile.student_name == student_name,
+                MasteryProfile.subject_area == SUBJECT_AREA,
+            )
+        )).scalar_one_or_none()
+        if row is None:
+            return None
+        return decrypt_json(
+            row.profile_enc,
+            student_aad("mastery_profiles", "profile_enc", student_name, SUBJECT_AREA),
+            await student_keys.get_existing(db, student_name),
+        )
+    except Exception as exc:
+        log.warning("Music mastery load failed for %s: %s", learner_ref(student_name), exc_text(exc, student_name))
+        return None
+
+
 async def get_music_summary(db, student_name: str) -> Optional[dict]:
     """Render-only parent summary — same defensive load/None-on-missing
-    contract as every sibling engine's get_*_summary."""
+    contract as every sibling engine's get_*_summary, plus the count of
+    Music Practice answers kept apart from Bede's own check-ins (logic's and
+    phonics' `practice_answers`)."""
     from sqlalchemy import select
 
     from core import student_keys
@@ -468,7 +511,11 @@ async def get_music_summary(db, student_name: str) -> Optional[dict]:
         log.warning("Music mastery summary load failed for %s: %s", learner_ref(student_name), exc_text(exc, student_name))
         return None
 
-    return build_summary_view(
+    from services.diagnostic.activity import count_from_source
+
+    view = build_summary_view(
         vector, student_name, row.evidence_count,
         row.updated_at.replace(microsecond=0).isoformat(),
     )
+    view["practice_answers"] = await count_from_source(db, student_name, SUBJECT_AREA, "practice_round")
+    return view

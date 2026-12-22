@@ -102,6 +102,13 @@ class AuditEvent:
     ADVERSARIAL_DETECTED     = "adversarial.detected"
     AGENTIC_LOOP_CAPPED      = "agentic.loop_capped"
     AI_BACKEND_FAILURE       = "ai_backend.failure"
+    #: The constitution file no longer matches the digest pinned in the build,
+    #: found when a session started. The session was refused. Never any text.
+    CONSTITUTION_INTEGRITY   = "constitution.integrity_failed"
+    #: A model call was refused before it was sent because its system prompt
+    #: did not carry Bede's constitution (core/constitution_gate.py). Detail:
+    #: the call's own description, never any prompt text.
+    CONSTITUTION_REFUSED     = "constitution.call_refused"
     # An external MCP tool ran (services/mcp_client.py). Distinct from
     # TOOL_INVOKED on purpose: this is the ONLY event in the system marking a
     # moment when content from outside this process entered model context, and
@@ -134,6 +141,9 @@ class AuditEvent:
     # recovery link). Detail carries the educator UUID and how
     # the one-time link was delivered (email | shown_to_admin), never the
     # link, the ticket, the token or the email address.
+    # routers/adult_signin.py: a parent or administrator set up sign-in
+    # without a password. Detail names the method only.
+    ADULT_SIGNIN_ENROLLED      = "parent.passwordless_enrolled"
     EDUCATOR_INVITED           = "educator.passkey_invited"
     EDUCATOR_RECOVERY_ISSUED   = "educator.passkey_recovery_issued"
     PILOT_GRANT_APPROVED       = "pilot.roster_grant_approved"
@@ -245,6 +255,10 @@ _ANOMALY_RULES: dict[str, tuple[int, float]] = {
     # though the backend is clearly broken. See _GLOBAL_ANOMALY_EVENTS
     # below — this rule's count is pooled across every IP instead.
     AuditEvent.AI_BACKEND_FAILURE: (3, 600),
+    # A constitution that fails its check, or a model call that would have
+    # gone out without it, is never routine: the first one alerts.
+    AuditEvent.CONSTITUTION_INTEGRITY: (1, 600),
+    AuditEvent.CONSTITUTION_REFUSED: (1, 600),
 }
 _ANOMALY_ALERT_COOLDOWN_SECONDS = 1800  # don't re-alert the same (ip, event) pattern for 30 min
 
@@ -257,7 +271,10 @@ _AUDIT_AAD = aad_for("audit_log", "event_enc", "audit")
 # reliability signal about the deployment as a whole, not a security
 # pattern from one actor. _GLOBAL_ANOMALY_KEY is a fixed placeholder, not
 # a real IP, used only to key these events' shared window.
-_GLOBAL_ANOMALY_EVENTS = frozenset({AuditEvent.AI_BACKEND_FAILURE, AuditEvent.FILE_FLAGGED})
+_GLOBAL_ANOMALY_EVENTS = frozenset({
+    AuditEvent.AI_BACKEND_FAILURE, AuditEvent.FILE_FLAGGED,
+    AuditEvent.CONSTITUTION_INTEGRITY, AuditEvent.CONSTITUTION_REFUSED,
+})
 _GLOBAL_ANOMALY_KEY = "*"
 
 _anomaly_windows: dict[tuple[str, str], list[float]] = {}

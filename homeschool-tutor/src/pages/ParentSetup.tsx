@@ -161,6 +161,8 @@ interface StudentForm {
   student_name: string
   preferred_name: string
   name_pronunciation: string
+  reply_depth: 'auto' | 'quicker' | 'deeper'
+  student_reply_choice: boolean
   grade: string
   grade_stage: GradeStage
   // Biological sex, not "gender identity" — see types/index.ts's
@@ -235,6 +237,8 @@ const blankStudent = (): StudentForm => ({
   student_name: '',
   preferred_name: '',
   name_pronunciation: '',
+  reply_depth: 'auto',
+  student_reply_choice: true,
   grade: '',
   grade_stage: '3-5',
   sex: '',
@@ -292,6 +296,8 @@ const formFromConfig = (c: SessionConfig): StudentForm => {
     student_name: c.student_name,
     preferred_name: c.preferred_name ?? '',
     name_pronunciation: c.name_pronunciation ?? '',
+    reply_depth: c.reply_depth ?? (c.deeper_replies ? 'deeper' : 'auto'),
+    student_reply_choice: c.student_reply_choice ?? true,
     grade: c.grade,
     grade_stage: c.grade_stage,
     sex: c.sex ?? '',
@@ -411,6 +417,21 @@ export default function ParentSetup() {
       .catch(() => {})
   }, [token])
 
+  // While the model is not answering (or the first check is still running),
+  // ask again every 30 s so the strip turns green on its own once Ollama is
+  // back, with no reload. One timer at a time; none once the model is ready.
+  // A failed ask re-arms the timer too (recheckTick), so a blip during an
+  // outage cannot stop the rechecks for good.
+  const [recheckTick, setRecheckTick] = useState(0)
+  useEffect(() => {
+    const state = systemStatus?.model?.state
+    if (!token || (state !== 'not_ready' && state !== 'fallback' && state !== 'checking')) return
+    const id = window.setTimeout(() => {
+      fetchSystemStatus(token).then(setSystemStatus).catch(() => setRecheckTick((n) => n + 1))
+    }, 30_000)
+    return () => window.clearTimeout(id)
+  }, [token, systemStatus, recheckTick])
+
   const isEnrolled = (name: string) =>
     enrolledProfiles.some((p) => p.toLowerCase() === name.toLowerCase())
 
@@ -458,6 +479,9 @@ export default function ParentSetup() {
       student_name: s.student_name.trim(),
       preferred_name: s.preferred_name.trim() || undefined,
       name_pronunciation: s.name_pronunciation.trim() || undefined,
+      reply_depth: s.reply_depth,
+      deeper_replies: s.reply_depth === 'deeper',
+      student_reply_choice: s.student_reply_choice,
       grade: s.grade.trim(),
       grade_stage: s.grade_stage,
       sex: s.sex || undefined,
@@ -617,6 +641,8 @@ export default function ParentSetup() {
         <div className={`rounded-xl border px-4 py-3 mb-6 flex items-center gap-4 flex-wrap text-xs ${
           statusError
             ? 'border-red-200 bg-red-50 text-red-700'
+            : systemStatus && (systemStatus.model?.state === 'not_ready' || systemStatus.model?.state === 'fallback')
+            ? 'border-amber-300 bg-amber-50 text-amber-900'
             : systemStatus
             ? 'border-green-200 bg-green-50 text-green-800'
             : 'border-gray-200 bg-gray-50 text-gray-500'
@@ -626,6 +652,25 @@ export default function ParentSetup() {
           ) : systemStatus ? (
             <>
               <span className="flex items-center gap-1.5 font-medium"><Database size={13} /> {t('parentSetup.dbConnected')}</span>
+              {systemStatus.model?.state === 'not_ready' && (
+                <span role="status" className="flex items-center gap-1.5 font-semibold basis-full">
+                  <AlertTriangle size={13} />
+                  {systemStatus.model.reason === 'model_missing' || systemStatus.model.reason === 'model_not_chosen'
+                    ? t('parentSetup.modelMissing')
+                    : t('parentSetup.modelNotAnswering')}
+                </span>
+              )}
+              {systemStatus.model?.state === 'fallback' && (
+                <span role="status" className="flex items-center gap-1.5 font-semibold basis-full">
+                  <AlertTriangle size={13} /> {t('parentSetup.modelFallback')}
+                </span>
+              )}
+              {systemStatus.model?.state === 'checking' && (
+                <span className="flex items-center gap-1.5"><Loader2 size={13} className="animate-spin" /> {t('parentSetup.modelChecking')}</span>
+              )}
+              {systemStatus.model?.state === 'ready' && (
+                <span className="flex items-center gap-1.5"><CheckCircle size={13} /> {t('parentSetup.modelReady')}</span>
+              )}
               <span className="flex items-center gap-1.5"><Shield size={13} /> {systemStatus.encryption}</span>
               <span className="flex items-center gap-1.5">
                 <Users size={13} />
@@ -713,6 +758,11 @@ export default function ParentSetup() {
           >
             <Plus size={16} /> {t('parentSetup.addAnotherStudent')}
           </button>
+        )}
+        {!!systemStatus?.children_at_once && (
+          <p className="mt-2 text-xs text-navy-600" data-testid="children-at-once">
+            {t('parentSetup.childrenAtOnce', { count: systemStatus.children_at_once })}
+          </p>
         )}
 
         {/* Parent HITL consent acknowledgment */}
@@ -922,6 +972,28 @@ function StudentCard({
               spellCheck={false}
             />
             <p className="text-xs text-gray-500 mt-1">{t('parentSetup.namePronunciationHint')}</p>
+            <label className="label mt-3" htmlFor={`reply-depth-${index}`}>{t('parentSetup.replyDepth')}</label>
+            <select
+              id={`reply-depth-${index}`}
+              className="input"
+              value={student.reply_depth}
+              onChange={(e) => onUpdate({ reply_depth: e.target.value as StudentForm['reply_depth'] })}
+            >
+              <option value="auto">{t('parentSetup.replyDepthAuto')}</option>
+              <option value="quicker">{t('parentSetup.replyDepthQuicker')}</option>
+              <option value="deeper">{t('parentSetup.replyDepthDeeper')}</option>
+            </select>
+            <p className="text-xs text-gray-500 mt-1">{t('parentSetup.replyDepthHint')}</p>
+            <label className="flex items-center gap-2 mt-2 text-sm" htmlFor={`student-reply-choice-${index}`}>
+              <input
+                id={`student-reply-choice-${index}`}
+                type="checkbox"
+                checked={student.student_reply_choice}
+                onChange={(e) => onUpdate({ student_reply_choice: e.target.checked })}
+              />
+              {t('parentSetup.studentReplyChoice', { name: student.preferred_name.trim() || student.student_name.trim() || t('parentSetup.yourChild', 'your child') })}
+            </label>
+            <p className="text-xs text-gray-500 mt-1">{t('parentSetup.studentReplyChoiceHint')}</p>
           </div>
           <div>
             <label className="label">{t('parentSetup.grade')}</label>

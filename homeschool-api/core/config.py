@@ -4,6 +4,7 @@ from pydantic_settings import BaseSettings
 from pydantic import Field, field_validator, model_validator
 from typing import List
 
+from core.env_secret import is_hashed, matches_env_secret
 from core.offline_boundary import offline_problems
 from core.scanner_url import ScannerUrlRefused, parse_scanner_url
 from core.voice_url import VoiceUrlRefused, parse_voice_url
@@ -107,6 +108,7 @@ def role_is_exempt_from_provider_requirement(role: str) -> bool:
     return role == PROCESS_ROLE_LOCUTO_IPC
 
 
+_MODEL_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$")
 _WORKSPACE_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
 # The recommended vLLM model and what it needs (docs/DECISIONS.md entry 43).
@@ -163,6 +165,39 @@ class Settings(BaseSettings):
                 "Copy the workspace ID from the Anthropic Console's workspace settings."
             )
         return text
+    @field_validator("local_llm_fallback_models", mode="before")
+    @classmethod
+    def _fallback_models_are_names(cls, value):
+        names = [n.strip() for n in str(value or "").split(",") if n.strip()]
+        for name in names:
+            if not _MODEL_NAME_PATTERN.match(name) or "//" in name:
+                raise ValueError(
+                    "LOCAL_LLM_FALLBACK_MODELS is a comma separated list of model names "
+                    "such as mistral-small3.2:24b,gemma4:26b-a4b-it-qat. "
+                    f"{name[:40]!r} is not a model name."
+                )
+        if len(names) != len(set(names)):
+            raise ValueError("LOCAL_LLM_FALLBACK_MODELS names the same model twice. Name each model once.")
+        if len(names) > 4:
+            raise ValueError("LOCAL_LLM_FALLBACK_MODELS may name at most 4 models.")
+        return ",".join(names)
+
+    @property
+    def local_llm_fallback_model_list(self) -> list:
+        return [n for n in self.local_llm_fallback_models.split(",") if n]
+
+    @model_validator(mode="after")
+    def _fallback_models_need_a_main_model(self):
+        names = self.local_llm_fallback_model_list
+        if names and not self.local_llm_model.strip():
+            raise ValueError(
+                "LOCAL_LLM_FALLBACK_MODELS needs LOCAL_LLM_MODEL too: the first model to try. "
+                "Add LOCAL_LLM_MODEL=<your main model> to .env."
+            )
+        if names and self.local_llm_model.strip() in names:
+            raise ValueError("LOCAL_LLM_FALLBACK_MODELS lists LOCAL_LLM_MODEL again. List only the others.")
+        return self
+
     tutor_model: str = "claude-sonnet-4-6"
     session_model: str = "claude-haiku-4-5-20251001"
 
@@ -224,6 +259,43 @@ class Settings(BaseSettings):
     # non-empty key, so this placeholder is fine for a private/tunnelled server.
     local_llm_api_key: str = "not-needed"
     local_llm_model: str = ""  # empty = not set; see the comment above
+    # Models the local server tries, in this order, when LOCAL_LLM_MODEL fails
+    # for a reason about the model (not found, would not load or out of
+    # memory, no answer in time, an empty reply). Comma separated names, e.g.
+    # "mistral-small3.2:24b,gemma4:26b-a4b-it-qat". Same server, same host,
+    # never a cloud provider, never after a reply has begun
+    # (services/adapters/openai_compatible_adapter.py, docs/DECISIONS.md
+    # entry 59). Empty = today's behaviour exactly. Needs LOCAL_LLM_MODEL.
+    local_llm_fallback_models: str = ""
+    # A second model on the same local server that can see pictures, for a main
+    # model that cannot. Empty: pictures go to the main model, as before.
+    local_llm_picture_model: str = ""
+    # How hard gpt-oss reasons on the local safety verdict (the child-message
+    # classifier): "low" as before, or "none" / "medium". An experiment
+    # setting: whether it saves GPU time is not yet measured (the server
+    # counted a median of 29 generated tokens per check, 2026-12-17).
+    local_verdict_reasoning: str = "low"
+    # Forces the reasoning level of every local lesson turn. Empty: the
+    # per-turn choice in services/reasoning_policy.py, as before.
+    local_lesson_reasoning: str = ""
+    # Most lesson replies a local model server generates at once. 0 = no
+    # limit, as before. One under the server's slots (OLLAMA_NUM_PARALLEL)
+    # leaves a slot free so a safety check never waits behind lessons.
+    local_lesson_concurrency: int = Field(default=0, ge=0, le=64)
+    # Requests the local model server answers at once; match its own parallel
+    # setting (Ollama's OLLAMA_NUM_PARALLEL, 1 by default). Bede queues every
+    # call to it here, safety checks before lesson replies, so a child's check
+    # never waits behind other children's replies (services/local_model_slots.py).
+    # 0 = no queue, the server's own arrival order, as before.
+    local_model_slots: int = Field(default=1, ge=0, le=64)
+    # Most children in a lesson at once (services/lesson_seats.py); the next
+    # child is asked to wait a few minutes. 0 = no limit. Four, from the
+    # measurement on the Mac mini (M4 Pro, 48 GB, gpt-oss:20b, 2026-12-19): with
+    # the same fixed script, 2, 3 and 4 children at once had 78-83% of turns
+    # answered (most losses were the safety check waiting behind lessons, which
+    # services/local_model_slots.py removes), and six had 28%. A household
+    # licence still covers up to six learners; this is how many learn at once.
+    max_children_at_once: int = Field(default=4, ge=0, le=64)
 
     # ── OpenAI chat adapter (secondary; distinct from OpenAI TTS above) ────────
     # Reuses OPENAI_API_KEY (defined below for TTS) as the credential, plus this
@@ -433,6 +505,10 @@ class Settings(BaseSettings):
     # a deployment driving the API directly with no frontend at all. GET
     # /admin/status reports the current posture either way.
     elevation_enforced: bool = True
+    # Written by setup when it never asked anyone for a password: password
+    # sign-in is closed from the first start, and the adult sets up a passkey
+    # or PIN from the one-time link instead.
+    bede_passwordless_setup: bool = False
     algorithm: str = "HS256"
     # Parent sessions: up to 8h (full school day). Child: 4h (single session).
     access_token_expire_minutes: int = 480
@@ -532,6 +608,10 @@ class Settings(BaseSettings):
     # Nothing said in the sandbox is ever written to the database — no
     # narration assessments, no session records, no audit-logged content.
     sandbox_pin: str = ""
+    # Written by scripts/check_disk_encryption.sh on the host; shown to the
+    # parent in admin status. "on", "off", "unknown" or "" (never checked).
+    bede_disk_encryption: str = ""
+    bede_encryption_waiver_at: str = ""
 
     # ── External MCP servers, for the parent sandbox ONLY ─────────────────────
     # Lets a parent connect their own MCP servers (a book library, a file
@@ -929,13 +1009,13 @@ class Settings(BaseSettings):
         would otherwise let someone who only knows the child's PIN talk their
         way into the direct-answer sandbox by guessing it matches."""
         if self.demo_pin and (
-            hmac.compare_digest(self.demo_pin, self.parent_password)
-            or hmac.compare_digest(self.demo_pin, self.child_pin)
+            matches_env_secret(self.demo_pin, self.parent_password)
+            or matches_env_secret(self.demo_pin, self.child_pin)
         ):
             raise ValueError("DEMO_PIN must not match PARENT_PASSWORD or CHILD_PIN")
         if self.sandbox_pin and (
-            hmac.compare_digest(self.sandbox_pin, self.parent_password)
-            or hmac.compare_digest(self.sandbox_pin, self.child_pin)
+            matches_env_secret(self.sandbox_pin, self.parent_password)
+            or matches_env_secret(self.sandbox_pin, self.child_pin)
             or (self.demo_pin and hmac.compare_digest(self.sandbox_pin, self.demo_pin))
         ):
             raise ValueError("SANDBOX_PIN must not match PARENT_PASSWORD, CHILD_PIN, or DEMO_PIN")
@@ -955,14 +1035,14 @@ class Settings(BaseSettings):
             )
         if self.parent_password in self._WEAK_SECRETS:
             problems.append("PARENT_PASSWORD is set to the default dev value")
-        elif len(self.parent_password) < MIN_PASSWORD_LENGTH:
+        elif not is_hashed(self.parent_password) and len(self.parent_password) < MIN_PASSWORD_LENGTH:
             problems.append(
                 f"PARENT_PASSWORD must be at least {MIN_PASSWORD_LENGTH} characters — "
                 "the same minimum setup.sh and the setup wizard already enforce interactively"
             )
         if self.child_pin in self._WEAK_SECRETS or self.child_pin in self._WEAK_CHILD_PINS:
             problems.append("CHILD_PIN is set to the default dev value")
-        elif not pin_is_strong(self.child_pin):
+        elif not is_hashed(self.child_pin) and not pin_is_strong(self.child_pin):
             problems.append(
                 f"CHILD_PIN must be {MIN_PIN_LENGTH}+ digits and not an easily-guessable pattern "
                 "— no sequential run (123456, 654321), repeated block (111111, 123123, 121212), "
@@ -975,7 +1055,7 @@ class Settings(BaseSettings):
                 "or palindrome (669966). Repeated digits are fine otherwise, so long as the PIN isn't one of those shapes — "
                 "it's shared with the public, so it deserves the same bar as CHILD_PIN"
             )
-        if self.sandbox_pin and not pin_is_strong(self.sandbox_pin):
+        if self.sandbox_pin and not is_hashed(self.sandbox_pin) and not pin_is_strong(self.sandbox_pin):
             problems.append(
                 f"SANDBOX_PIN must be {MIN_PIN_LENGTH}+ digits and not an easily-guessable pattern "
                 "— no sequential run (123456, 654321), repeated block (111111, 123123, 121212), "

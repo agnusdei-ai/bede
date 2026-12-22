@@ -446,7 +446,9 @@ def test_the_operator_bundle_carries_the_voice_like_the_api(tmp_path):
     import yaml
 
     for rel in ("docker-compose.yml", "Caddyfile", "packaging/build_operator_bundle.py",
-                "scripts/db_runtime_role_env.sh"):
+                "scripts/db_runtime_role_env.sh", "scripts/snapshot/snapshot.sh",
+                "scripts/snapshot/bede_snapshot.py", "docs/PROTECTING_YOUR_BEDE.md",
+                "docs/LEASED_MAC_ERASURE.md"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / rel, tmp_path / rel)
     for rel in ("packaging/bundle", "packaging/simulation"):
@@ -455,6 +457,9 @@ def test_the_operator_bundle_carries_the_voice_like_the_api(tmp_path):
     env = {"RELEASE_SHA": sha, "RELEASE_ARCH": "arm64", "PATH": "/usr/bin:/bin"}
     subprocess.run([sys.executable, str(tmp_path / "packaging/build_operator_bundle.py")], env=env, check=True,
                    capture_output=True)
+    assert (tmp_path / "dist/bede-operator/LEASED_MAC_ERASURE.md").read_bytes() == (
+        REPO / "docs/LEASED_MAC_ERASURE.md"
+    ).read_bytes()
     bundle = yaml.safe_load((tmp_path / "dist/bede-operator/compose.yaml").read_text())
     voice = bundle["services"]["voice"]
     assert voice["image"] == f"ghcr.io/agnusdei-ai/bede-voice:sha-{sha}-arm64"

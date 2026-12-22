@@ -106,7 +106,7 @@ async def build_registration_options(db: AsyncSession) -> str:
         exclude_credentials=exclude,
         authenticator_selection=AuthenticatorSelectionCriteria(
             resident_key=ResidentKeyRequirement.DISCOURAGED,
-            user_verification=UserVerificationRequirement.PREFERRED,
+            user_verification=UserVerificationRequirement.REQUIRED,
         ),
     )
     from core.mfa_challenge import set_register_challenge
@@ -124,6 +124,7 @@ async def verify_and_store_registration(db: AsyncSession, credential_json: str, 
         expected_challenge=challenge,
         expected_rp_id=settings.webauthn_rp_id,
         expected_origin=settings.webauthn_origin,
+        require_user_verification=True,
     )
     record = {
         "credential_id": bytes_to_base64url(verification.credential_id),
@@ -160,7 +161,7 @@ async def build_authentication_options(db: AsyncSession) -> str | None:
     options = webauthn.generate_authentication_options(
         rp_id=settings.webauthn_rp_id,
         allow_credentials=allow,
-        user_verification=UserVerificationRequirement.PREFERRED,
+        user_verification=UserVerificationRequirement.REQUIRED,
     )
     from core.mfa_challenge import set_authenticate_challenge
     set_authenticate_challenge(options.challenge)
@@ -197,6 +198,7 @@ async def verify_authentication(db: AsyncSession, credential_json: str) -> bool:
             expected_origin=settings.webauthn_origin,
             credential_public_key=base64url_to_bytes(target_cred["public_key"]),
             credential_current_sign_count=target_cred["sign_count"],
+            require_user_verification=True,
         )
     except Exception:
         return False

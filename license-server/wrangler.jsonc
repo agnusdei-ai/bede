@@ -12,15 +12,64 @@
   "name": "bede-license-server",
   "main": "src/index.ts",
   "compatibility_date": "2026-07-01",
-  // Daily trial-ending reminder (src/reminders.ts). 14:00 UTC is mid-morning
-  // in the US — a reminder that lands overnight is read late or not at all.
-  // The job is idempotent per licence, so the exact minute does not matter and
-  // a missed day is absorbed by the 7-day reminder window.
-  // NOT a secret: the deployment's own public origin, which emails sent
+  // `vars` are NOT secrets, and each environment block declares its own.
+  //
+  // Prices are not here: every price lives in src/pricing.json. Which plans a
+  // deployment opens for checkout lives HERE, never in the Cloudflare
+  // dashboard: `wrangler deploy` replaces the Worker's vars with this file's,
+  // so a value set in the dashboard is wiped by the next deploy. Closing
+  // checkout never affects a family already subscribed: their licence follows
+  // their subscription's state in Stripe (src/sync.ts).
+  //
+  // PUBLIC_BASE_URL: the deployment's own public origin, which emails sent
   // from the cron need because they have no inbound request to read an
-  // origin from. Set it to this Worker's real hostname at deploy time.
-  "vars": { "PUBLIC_BASE_URL": "" },
-  "triggers": { "crons": ["0 14 * * *"] },
+  // origin from. It is the trial page the setup screen links to.
+  // STRIPE_CHECKOUT_LOOKUP_KEYS: the Stripe price lookup keys this deployment
+  // sells by checkout, comma separated, each a plan in src/pricing.json (for
+  // example "bede_family_annual"). Empty: no checkout, and the storefront
+  // offers only the trial.
+  // STRIPE_PORTAL_CONFIGURATION: the Customer Portal configuration (bpc_...)
+  // /v1/billing/portal opens. Empty uses the account's default portal.
+  // OPERATOR_ALERT_EMAIL: where operator alerts go. Required (by /v1/health)
+  // once a Stripe key is set.
+  // EMAIL_RECIPIENT_ALLOWLIST: empty means no restriction (production).
+  // BEDE_ENVIRONMENT: "production" here, "staging" in env.staging. Staging
+  // refuses production's signing key and purges its data after 14 days.
+  "vars": {
+    "PUBLIC_BASE_URL": "https://licensing.agnusdei.ai",
+    "STRIPE_CHECKOUT_LOOKUP_KEYS": "",
+    "STRIPE_PORTAL_CONFIGURATION": "",
+    // Tax at checkout (docs/LICENSE_SERVER_SETUP.md, "Tax at checkout"). All
+    // empty: no tax code means no sale, and a state in neither obligation
+    // list is unresolved, so a "not collecting" zero there blocks.
+    "STRIPE_PRODUCT_TAX_CODE": "",
+    "TAX_COLLECTION_REQUIRED_STATES": "",
+    "TAX_NO_OBLIGATION_STATES": "",
+    // The deposit checkout stays closed whatever this says (src/pricing.ts).
+    "FAMILY_DEPOSIT_CHECKOUT": "",
+    "OPERATOR_ALERT_EMAIL": "",
+    "EMAIL_RECIPIENT_ALLOWLIST": "",
+    "BEDE_ENVIRONMENT": "production"
+  },
+  // The public address families open. A Worker custom domain: Cloudflare
+  // adds its DNS record and certificate on deploy, nothing else in the zone.
+  "routes": [{ "pattern": "licensing.agnusdei.ai", "custom_domain": true }],
+  // The daily run (14:00 UTC, mid-morning in the US) sends trial-ending
+  // reminders (src/reminders.ts) and nothing else. It is idempotent per
+  // licence, and a missed day is caught up on the next run, because a notice
+  // is due "on or after" its day. The 15-minute run re-tries license emails
+  // that did not go out (src/delivery.ts), and once an hour syncs every Bede
+  // subscription from Stripe (src/reconcile.ts).
+  "triggers": { "crons": ["0 14 * * *", "*/15 * * * *"] },
+  // A per-address limit on the routes that send email (src/http_guards.ts),
+  // shared by every isolate in a Cloudflare location, unlike src/ratelimit.ts's
+  // per-isolate window (Cloudflare counts it per location, approximately).
+  // 5 a minute per route and address; the hourly trial bucket still applies.
+  // namespace_id is account-wide: a binding elsewhere in the Agnus Dei account
+  // with the same id would share these counters, so it is a distinctive one.
+  "ratelimits": [
+    { "name": "EMAIL_SEND_LIMITER", "namespace_id": "20261217", "simple": { "limit": 5, "period": 60 } }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
@@ -28,8 +77,71 @@
       // Deploy-time value: `wrangler d1 create bede-licenses` prints the id.
       // Local dev and the vitest suite (miniflare) create their own local
       // database regardless of what sits here.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "ae4cbe77-52cf-4c03-8d32-82310b7e8109",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  // `wrangler deploy` with no --env deploys the top-level block above: that
+  // is the production deploy. `wrangler deploy --env staging` deploys this
+  // one. vars, d1_databases and ratelimits are NOT inherited, so the staging
+  // block declares each. routes, triggers and workers_dev ARE inherited, so
+  // the staging block sets each explicitly: "routes": [] is what stops a
+  // staging deploy taking licensing.agnusdei.ai away from production. Staging
+  // is reached only on its workers.dev address. The placeholder database id
+  // makes a staging deploy fail until the operator creates the staging
+  // database (docs/LICENSE_SERVER_SETUP.md, "Staging").
+  "env": {
+    "staging": {
+      "name": "bede-license-server-staging",
+      "workers_dev": true,
+      // Explicitly empty. Omitted, it would inherit production's custom
+      // domain, and the first staging deploy would move licensing.agnusdei.ai
+      // to this Worker.
+      "routes": [],
+      "vars": {
+        "PUBLIC_BASE_URL": "https://bede-license-server-staging.REPLACE-WITH-ACCOUNT-SUBDOMAIN.workers.dev",
+        // Lookup keys of TEST-mode prices. /v1/health checks each against
+        // src/pricing.json, and its stripe_key_mode shows which key is set.
+        "STRIPE_CHECKOUT_LOOKUP_KEYS": "",
+        // The test-mode Customer Portal configuration (bpc_...).
+        "STRIPE_PORTAL_CONFIGURATION": "",
+        // Tax at checkout: the test-mode product's tax code and the owner's
+        // recorded obligations, once decided. Empty blocks every sale.
+        "STRIPE_PRODUCT_TAX_CODE": "",
+        "TAX_COLLECTION_REQUIRED_STATES": "",
+        "TAX_NO_OBLIGATION_STATES": "",
+        "FAMILY_DEPOSIT_CHECKOUT": "",
+        // Replace with a role address on @agnusdei.ai (for example a shared
+        // operations mailbox) and COMMIT it, so a deploy from any checkout
+        // keeps it. Never commit a personal address. Left as the placeholder,
+        // staging can email nobody, operator alerts included, and /v1/health's
+        // info.placeholder_address says so.
+        "OPERATOR_ALERT_EMAIL": "owner@example.invalid",
+        "EMAIL_RECIPIENT_ALLOWLIST": "owner@example.invalid",
+        // Turns on POST /operator/test-clock-checkout. Never set at the top
+        // level; the route also refuses a live Stripe key.
+        "STRIPE_TEST_CLOCK_CHECKOUT": "enabled",
+        // Refuses production's signing key (/v1/health's signing_key fails
+        // and nothing is signed) and turns on the daily 14-day purge.
+        "BEDE_ENVIRONMENT": "staging"
+      },
+      // Staging carries the crons so reminders, delivery retries and the
+      // reconciliation can be exercised; the allowlist means they can only
+      // ever write to the owner.
+      "triggers": { "crons": ["0 14 * * *", "*/15 * * * *"] },
+      // Its own counters: a different namespace id from production's.
+      "ratelimits": [
+        { "name": "EMAIL_SEND_LIMITER", "namespace_id": "20261218", "simple": { "limit": 5, "period": 60 } }
+      ],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "bede-licenses-staging",
+          // `wrangler d1 create bede-licenses-staging` prints the id.
+          "database_id": "REPLACE-WITH-STAGING-D1-ID",
+          "migrations_dir": "migrations"
+        }
+      ]
+    }
+  }
 }

@@ -34,7 +34,7 @@ from core.middleware import (
     ExfiltrationGuard, InstanceIdHeaderMiddleware, LicenseGateMiddleware, LoggingCORSMiddleware,
     RateLimitMiddleware, SecurityHeadersMiddleware,
 )
-from routers import admin, auth, catalog, classical_practice, consent, diagnostic, educator_passkeys, essay_studio, educators, feedback, inquiries, k2_practice, logic_practice, map_practice, mfa, narration, orators_studio, pilot_assessments, pilot_campuses, pilot_diagnostic, pilot_journey, pilot_owner, pilot_tutor, pilot_tutor_history, pod, practice, recitation, recovery, sandbox, transcripts, tutor, voice
+from routers import admin, adult_signin, auth, catalog, classical_practice, consent, diagnostic, educator_passkeys, essay_studio, educators, feedback, inquiries, k2_practice, logic_practice, map_practice, mfa, music_practice, narration, orators_studio, play_back, pilot_assessments, pilot_campuses, pilot_diagnostic, pilot_journey, pilot_owner, pilot_tutor, pilot_tutor_history, pod, practice, recitation, recovery, sandbox, transcripts, tutor, voice
 
 logging.basicConfig(
     level=logging.INFO,
@@ -335,24 +335,25 @@ async def _periodic_license_refresh():
         await _refresh_license_once()
 
 
-_LOCAL_HEALTH_CHECK_INTERVAL_SECONDS = 10 * 60  # every 10 minutes
 
 
 async def _discover_local_model_at_startup() -> None:
-    """Once at startup: if the local adapter is configured but LOCAL_LLM_MODEL
-    is not set, ask the local server which model it serves now, so the
-    finding (or the configuration error) is in the log before a child's
-    first turn rather than during it. docs/DECISIONS.md entry 43: one served
-    model is used and logged; several, none, or an unreachable server is an
-    error naming LOCAL_LLM_MODEL, logged and recorded as AI_BACKEND_FAILURE.
-    It only lists models (GET /models): nothing is downloaded, replaced or
-    deleted."""
+    """Once at startup, when the local adapter is configured: settle the
+    model to send before a child's first turn rather than during it.
+    Without LOCAL_LLM_MODEL the local server is asked which model it serves
+    (docs/DECISIONS.md entry 43: one served model is used and logged;
+    several, none, or an unreachable server is an error naming
+    LOCAL_LLM_MODEL, logged and recorded as AI_BACKEND_FAILURE). On an
+    Ollama server the model is then checked for enough context for Bede's
+    prompt, and a derived model with a 32K context is created when it has
+    less (services/adapters/ollama_context.py). Nothing is downloaded,
+    replaced or deleted."""
     from services.adapters.openai_compatible_adapter import (
         LocalModelNotConfiguredError, backend_failure_detail,
     )
     from services.adapters.router import resolve_local_only
 
-    if not settings.local_llm_base_url or settings.local_llm_model.strip():
+    if not settings.local_llm_base_url:
         return
     try:
         client = resolve_local_only(settings)
@@ -369,47 +370,27 @@ async def _discover_local_model_at_startup() -> None:
 
 async def _periodic_local_health_check():
     """
-    Proactively catches a dead/never-started local (self-hosted vLLM/Ollama)
-    model server, instead of only discovering it when a child's real turn
-    fails — see CLAUDE.md's "AI backend failure alerting" section for the
-    reactive half of this (AuditEvent.AI_BACKEND_FAILURE, fired from every
-    real streaming call site on a stall or exception). That reactive path
-    still catches a single-provider deployment going down, but only after a
-    child sits through several slow, failing turns first; this task is
-    purely about detecting it faster, ideally before any child ever hits it.
+    Keeps services/model_readiness.py's answer current: whether a lesson
+    could reach its model right now. GET /health and /admin/status report
+    it, so "the containers are running" can no longer read as "ready" while
+    the model is stopped, unreachable or not serving the configured model.
 
-    services.adapters.router.check_local_adapter_reachable() does the actual
-    work and the scoping: only pings when `local` is BOTH configured and
-    currently the live primary (honoring any DB override) — a cloud
-    provider's uptime is already caught fast by real traffic plus
-    FailoverClient's own circuit breaker, so pinging one here would just
-    spend tokens proving what a real turn already proves. Returns None
-    (nothing to check) rather than True/False in that case, which is why
-    the check below is `is False`, not `not result`.
+    It checks at once, then every minute while the model answers and on a
+    short, growing interval (5 s up to 30 s) while it does not, so recovery
+    shows within seconds and nothing has to be restarted. It only reads the
+    model server's /models list: it never restarts, pulls or reconfigures
+    anything. A cloud provider is not checked here, for the reason
+    check_local_adapter_reachable gives (every real turn already proves it).
 
-    Reuses the exact same AuditEvent.AI_BACKEND_FAILURE / pooled-anomaly
-    path a real failed turn already feeds (core/audit.py's
-    _GLOBAL_ANOMALY_EVENTS) — same threshold, same alert email — rather
-    than inventing a second, parallel signal a parent would have to learn
-    to recognize separately. `detail`'s `cause=health_check` distinguishes
-    a proactive catch from a real-turn failure in the audit log, nothing
-    more.
+    The alert path is unchanged in kind: AuditEvent.AI_BACKEND_FAILURE with
+    `cause=health_check adapter=local`, now with the reason code, written
+    when the model stops answering and at most every 10 minutes while it
+    stays down (the old check's cadence), feeding the same pooled anomaly
+    rule (core/audit.py's _GLOBAL_ANOMALY_EVENTS) a failed real turn feeds.
     """
-    from services.adapters.router import check_local_adapter_reachable
+    from services import model_readiness
 
-    while True:
-        await asyncio.sleep(_LOCAL_HEALTH_CHECK_INTERVAL_SECONDS)
-        try:
-            result = await check_local_adapter_reachable()
-            if result is False:
-                log.warning("Periodic health check: local AI adapter is unreachable")
-                await log_event(
-                    AuditEvent.AI_BACKEND_FAILURE,
-                    success=False,
-                    detail="cause=health_check adapter=local",
-                )
-        except Exception:
-            log.warning("Periodic local-adapter health check failed — will retry next interval", exc_info=True)
+    await model_readiness.run()
 
 
 def _report_task_end(name: str, task: "asyncio.Task", one_shot: bool = False) -> None:
@@ -700,6 +681,7 @@ app.add_middleware(GZipMiddleware, minimum_size=500)
 app.include_router(auth.router)
 app.include_router(educator_passkeys.router)
 app.include_router(mfa.router)
+app.include_router(adult_signin.router)
 app.include_router(recovery.router)
 app.include_router(tutor.router)
 app.include_router(narration.router)
@@ -716,6 +698,8 @@ app.include_router(diagnostic.router)
 app.include_router(map_practice.router)
 app.include_router(k2_practice.router)
 app.include_router(logic_practice.router)
+app.include_router(music_practice.router)
+app.include_router(play_back.router)
 app.include_router(classical_practice.router)
 app.include_router(essay_studio.demo_router)  # before `router`: /essay-studio/demo is not a student
 app.include_router(essay_studio.router)
@@ -777,5 +761,23 @@ async def health(response: Response):
         # is the only place it gets written down.
         log.warning("Health check FAILED — database unreachable: %s: %s", type(exc).__name__, exc)
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-        return {"status": "degraded", "database": "unreachable"}
-    return {"status": "ok", "database": "ok"}
+        return {"status": "degraded", "database": "unreachable",
+                "model": _model_readiness_public(), "ready": False}
+    model = _model_readiness_public()
+    return {"status": "ok", "database": "ok", "model": model,
+            "ready": _model_can_teach(model["state"])}
+
+
+def _model_can_teach(state: str) -> bool:
+    from services import model_readiness
+    return state in model_readiness.READY_STATES
+
+
+def _model_readiness_public() -> dict:
+    """The model half of readiness (services/model_readiness.py). Kept out of
+    the HTTP status on purpose: a stopped model server is not fixed by
+    restarting Bede, so a 503 here would only add a restart loop (Docker's
+    healthcheck, Render's) to an outage. Callers that mean "can a lesson run"
+    read `ready`; `status` still means "this instance can serve requests"."""
+    from services import model_readiness
+    return model_readiness.current().public()

@@ -1,5 +1,5 @@
 {
-  "_note": "Words spelled alike and said differently: Bede's voice regression set (owner direction 2026-12-02; widened to every heteronym a lesson is likely to meet, owner direction 2026-12-06). Each case is one sentence, the word whose reading depends on its context, the reading Bede must speak (`reading`, the espeak-ng en-gb phonemes of that word, which is what Kokoro is fed), what espeak-ng itself produced for that word in the whole sentence when this was measured (`espeak_whole_sentence`, kokoro-onnx 0.6.1, espeakng-loader 0.2.4; the first 11 cases on 2026-12-02, the rest on 2026-12-06), and where the sentence came from (`source`): written with the rules, written after them to check them (8 rules were corrected from what that set found), or Bede's own prayer, poetry and Shakespeare texts; the cases whose source is `lexicon (owner report 2026-12-10)` were measured on 2026-12-10 for words voice-service/lexicon.json corrects (bully, bullied, Mateo...), and one, bulled, that espeak already reads right, so the two stay distinct. Every case must come out with `reading`: where espeak already reads it right a rule may leave the word alone or settle it to the same reading, and where espeak reads it wrong a rule must settle it. Read by homeschool-api/tests/test_voice_pronunciation.py and by the real-audio check scripts/voice/check_pronunciation.py.",
+  "_note": "Words spelled alike and said differently: Bede's voice regression set (owner direction 2026-12-02; widened to every heteronym a lesson is likely to meet, owner direction 2026-12-06). Each case is one sentence, the word whose reading depends on its context, the reading Bede must speak (`reading`, the espeak-ng en-gb phonemes of that word, which is what Kokoro is fed), what espeak-ng itself produced for that word in the whole sentence when this was measured (`espeak_whole_sentence`, kokoro-onnx 0.6.1, espeakng-loader 0.2.4; the first 11 cases on 2026-12-02, the rest on 2026-12-06; the lead, tear, refuse, row, content and similar cases added 2026-12-11 were measured with espeak-ng en-gb alone, since kokoro-onnx was not available), and where the sentence came from (`source`): written with the rules, written after them to check them (8 rules were corrected from what that set found), or Bede's own prayer, poetry and Shakespeare texts; the cases whose source is `lexicon (owner report 2026-12-10)` were measured on 2026-12-10 for words voice-service/lexicon.json corrects (bully, bullied, Mateo...), and one, bulled, that espeak already reads right, so the two stay distinct. Every case must come out with `reading`: where espeak already reads it right a rule may leave the word alone or settle it to the same reading, and where espeak reads it wrong a rule must settle it. Read by homeschool-api/tests/test_voice_pronunciation.py and by the real-audio check scripts/voice/check_pronunciation.py.",
   "cases": [
     {
       "id": "live-show",
@@ -2408,6 +2408,406 @@
       "reading": "ˈɛvɹi",
       "espeak_whole_sentence": "ˈɛvɹɪ",
       "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "lead-the-pencil-lead-is-made",
+      "text": "The pencil lead is made of graphite.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-the-lead-in-a-pencil",
+      "text": "The lead in a pencil is really graphite.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-the-lead-in-your-pencil",
+      "text": "The lead in your pencil broke.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-a-lead-sinker-pulls-the",
+      "text": "A lead sinker pulls the line down.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-sharpen-your-pencil-so-the",
+      "text": "Sharpen your pencil so the lead is sharp.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-the-pencil-has-a-lead",
+      "text": "The pencil has a lead tip.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-be-careful-lead-can-make",
+      "text": "Be careful, lead can make people sick.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-old-toys-had-lead-in",
+      "text": "Old toys had lead in the paint.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-plumbers-once-used-lead-to",
+      "text": "Plumbers once used lead to join pipes.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-the-window-was-set-in",
+      "text": "The window was set in lead.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-graphite-not-lead-is-in",
+      "text": "Graphite, not lead, is in a pencil.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-lead-poisoning-hurts-children",
+      "text": "Lead poisoning hurts children.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-lead-pipes-can-poison-water",
+      "text": "Lead pipes can poison water.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "leads-pencil-leads-are-thin",
+      "text": "Pencil leads are thin.",
+      "word": "leads",
+      "reading": "lˈɛdz",
+      "espeak_whole_sentence": "lˈiːdz",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "leads-mechanical-pencils-use-thin-leads",
+      "text": "Mechanical pencils use thin leads.",
+      "word": "leads",
+      "reading": "lˈɛdz",
+      "espeak_whole_sentence": "lˈiːdz",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-lead-us-in-prayer",
+      "text": "Lead us in prayer.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-let-us-lead-the-way",
+      "text": "Let us lead the way.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-she-wants-to-lead-the",
+      "text": "She wants to lead the class.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-he-will-lead-them-home",
+      "text": "He will lead them home.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-the-lead-actor-bowed",
+      "text": "The lead actor bowed.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-he-took-the-lead-in",
+      "text": "He took the lead in the race.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-the-lead-singer-began",
+      "text": "The lead singer began.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-lead-the-children-to-paint",
+      "text": "Lead the children to paint the pipes.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-he-used-to-lead-the",
+      "text": "He used to lead the choir.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-lead-a-class-on-graphite",
+      "text": "Lead a class on graphite and pencils.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-the-lead-in-the-race",
+      "text": "The lead in the race was two seconds.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-the-lead-guitar-in-a",
+      "text": "The lead guitar in a heavy metal band was loud.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-the-runner-in-the-lead",
+      "text": "The runner in the lead is tired.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-the-lead-is-two-points",
+      "text": "The lead is two points.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "leads-the-dog-leads-the-sheep",
+      "text": "The dog leads the sheep.",
+      "word": "leads",
+      "reading": "lˈiːdz",
+      "espeak_whole_sentence": "lˈiːdz",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "leads-which-road-leads-to-town",
+      "text": "Which road leads to town?",
+      "word": "leads",
+      "reading": "lˈiːdz",
+      "espeak_whole_sentence": "lˈiːdz",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "read-the-book-i-read-was",
+      "text": "The book I read was long.",
+      "word": "read",
+      "reading": "ɹˈɛd",
+      "espeak_whole_sentence": "ɹˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "wound-i-wound-it-up-tight",
+      "text": "I wound it up tight.",
+      "word": "wound",
+      "reading": "wˈaʊnd",
+      "espeak_whole_sentence": "wˈuːnd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "bow-the-ship-s-bow-cut",
+      "text": "The ship's bow cut the waves.",
+      "word": "bow",
+      "reading": "bˈaʊ",
+      "espeak_whole_sentence": "bˈəʊ",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "bow-he-made-a-deep-bow",
+      "text": "He made a deep bow.",
+      "word": "bow",
+      "reading": "bˈaʊ",
+      "espeak_whole_sentence": "bˈəʊ",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "live-long-live-the-king",
+      "text": "Long live the king.",
+      "word": "live",
+      "reading": "lˈɪv",
+      "espeak_whole_sentence": "lˈaɪv",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "dove-the-duck-dove-for-fish",
+      "text": "The duck dove for fish.",
+      "word": "dove",
+      "reading": "dˈəʊv",
+      "espeak_whole_sentence": "dˈʌv",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "dove-she-dove",
+      "text": "She dove.",
+      "word": "dove",
+      "reading": "dˈəʊv",
+      "espeak_whole_sentence": "dˈʌv",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "bass-the-bass-swam-under-the",
+      "text": "The bass swam under the dock.",
+      "word": "bass",
+      "reading": "bˈas",
+      "espeak_whole_sentence": "bˈeɪs",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "object-did-anyone-object",
+      "text": "Did anyone object?",
+      "word": "object",
+      "reading": "ɒbdʒˈɛkt",
+      "espeak_whole_sentence": "ˈɒbdʒɛkt",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "object-some-people-object-to-homework",
+      "text": "Some people object to homework.",
+      "word": "object",
+      "reading": "ɒbdʒˈɛkt",
+      "espeak_whole_sentence": "ˈɒbdʒɛkt",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "refuse-garbage-and-refuse",
+      "text": "Garbage and refuse.",
+      "word": "refuse",
+      "reading": "ɹˈɛfjuːs",
+      "espeak_whole_sentence": "ɹɪfjˈuːz",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "row-they-had-a-loud-row",
+      "text": "They had a loud row.",
+      "word": "row",
+      "reading": "ɹˈaʊ",
+      "espeak_whole_sentence": "ɹˈəʊ",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "row-the-neighbors-had-a-row",
+      "text": "The neighbors had a row.",
+      "word": "row",
+      "reading": "ɹˈaʊ",
+      "espeak_whole_sentence": "ɹˈəʊ",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "content-i-am-quite-content",
+      "text": "I am quite content.",
+      "word": "content",
+      "reading": "kəntˈɛnt",
+      "espeak_whole_sentence": "kˈɒntɛnt",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "content-he-felt-happy-and-content",
+      "text": "He felt happy and content.",
+      "word": "content",
+      "reading": "kəntˈɛnt",
+      "espeak_whole_sentence": "kˈɒntɛnt",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "tear-tear-it-in-half",
+      "text": "Tear it in half.",
+      "word": "tear",
+      "reading": "tˈeə",
+      "espeak_whole_sentence": "tˈiəɹ",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "tear-a-tear-fell-down-her",
+      "text": "A tear fell down her cheek.",
+      "word": "tear",
+      "reading": "tˈiə",
+      "espeak_whole_sentence": "tˈiə",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "tear-do-not-tear-the-paper",
+      "text": "Do not tear the paper.",
+      "word": "tear",
+      "reading": "tˈeə",
+      "espeak_whole_sentence": "tˈeə",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
+    },
+    {
+      "id": "lead-this-toy-paint-is-lead",
+      "text": "This toy paint is lead free.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "owner report 2026-12-11 (metal \"lead\" said /leed/), and the same-family audit it led to"
     }
   ]
 }

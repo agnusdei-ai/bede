@@ -79,8 +79,11 @@ and at medium with 2,000 for the follow-up. Report the folder `bede-local-model-
 the Mac model and memory.
 
 Pass: a `-bede-ctx32k` model with a context of 32768 or more; no cut prompt in any case (the Saints case
-included); the first turn completes with at least one Bede tool call. Time to first answer text is
-reported, not a pass condition: the 30 s figure is the reference above, and a time over it is recorded as
+included); every first turn passes the report's Opener column: text, a greeting by the learner's name
+and a closing question, with no error. Tool calls are reported, not required: Bede's tools answer
+something the child has done (RELEASE_RECORD_1.0.md, Run 1 first-turn tool calls, assessed 2026-12-19).
+This line applies from the next candidate; results already recorded stand as measured. Time to first
+answer text is reported, not a pass condition: the 30 s figure is the reference above, and a time over it is recorded as
 over it (performance work is deferred to 1.0.x, owner 2026-12-14). Also record any empty reply
 ("NO TEXT"), timeout or error: each is a defect. This reading is settled here, before the run.
 

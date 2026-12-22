@@ -1961,7 +1961,7 @@ coaching or guide time, sends **one reminder** inside the final week, and when
 day 30 passes with no payment the product **ceases to tutor entirely**. Nothing
 auto-charges, because there is nothing on file to charge.
 
-**Amended by entry 70 (2026-12-22, open):** the owner ruled that the trial
+**Amended by entry 70 (2026-12-21 Central time, open):** the owner ruled that the trial
 will take a card at sign-up, send two reminders, and convert to a paid
 membership unless the family cancels, with a 30-day money-back guarantee after
 the first charge. None of it is built; until it is, this entry describes the
@@ -4421,7 +4421,7 @@ entry 67's flat $1,999/year:
   how the deposit and its tax are credited, the refund, cancellation,
   rescheduling and renewal terms, when a membership starts, and who has
   already had the founding price (trials and complimentary licences).
-- **Amended by entry 70 (2026-12-22, open):** a trial that takes a card and
+- **Amended by entry 70 (2026-12-21 Central time, open):** a trial that takes a card and
   converts, two reminders, and a 30-day money-back guarantee; not built.
 - **Not changed.** Quarterly billing stays after 1.0. The 1.0 software
   candidate (`d1cdcb97`) is unaffected; this is licence-server and checkout
@@ -4431,11 +4431,13 @@ entry 67's flat $1,999/year:
 
 ## 70. `[COMMERCIAL]` The trial takes a card and converts, with two reminders and a 30-day money-back guarantee
 
-**Status:** open · needs: the owner to settle the items under "Still open"
-below; recording this entry does not authorize building or turning on any of
+**Status:** open · needs: the owner decisions listed under "Still open for the
+owner"; recording this entry does not authorize building or turning on any of
 it.
 
-**Ruled (2026-12-22, owner).** This amends entry 36 and adds to entry 69.
+**Ruled (2026-12-21, about 18:00 Central time, owner).** These are decisions,
+not proposals; what is open is how they are carried out. This amends entry 36
+and adds to entry 69.
 
 - **A card at sign-up, nothing charged for 30 days.** A family starts the
   30-day trial with a card on file. Nothing is charged during the trial.
@@ -4452,38 +4454,66 @@ it.
   for a full refund within 30 days of that first charge: the 30-day
   money-back guarantee. The refund is the full amount paid, including the tax,
   and any deposit once the deposit terms below are settled.
+- **This money-back guarantee is a different promise from the mastery
+  guarantee** described in the FAQ and `services/outcomes_evidence.py`.
+  Neither amends the other.
 
-**Still open, before any of this is built or offered:**
+**Still open for the owner, before any of this is built or offered:**
 
-- **The exact expiry instant.** The trial's expiry timestamp and its time
-  zone, which are also the conversion moment and the cancellation cut-off.
-  Today a trial licence carries a signed expiry date with no time of day.
+- **The trial's end, as a family sees it:** its exact moment and time zone,
+  which is also the conversion moment and the cancellation cut-off, and when
+  lessons stop. Today a trial licence carries a signed expiry date with no
+  time of day.
 - **When a family's founding place is counted** among the first 100: at trial
   sign-up, at the deposit, or at the first successful annual charge.
   Whichever it is, entry 69's approved restriction stands: the founding price
   requires a successful deposit before January 15, 2027, Central time, with
   onboarding from January 22, 2027.
-- **How the deposit fits a trial that converts:** whether a deposit is taken
-  during or instead of the trial, and how the guarantee refunds it. The
-  guarantee is not offered on a deposit until this is settled.
+- **How the deposit fits a trial that converts:** whether and when a payment
+  is taken during the trial, and how the guarantee refunds a deposit. A 30-day
+  trial started on or after December 16, 2026 ends after the January 15, 2027
+  deposit deadline, so a family that waits for conversion cannot meet it.
+  The guarantee is not offered on a deposit until this is settled.
+- **The conditions for keeping the founding price,** for example after
+  cancelling and returning or after a lapsed payment.
+- **If a reminder cannot be sent before the trial ends:** whether the charge
+  is blocked, delayed or goes ahead.
+- **What a refund does:** whether access ends at once, at the end of the
+  period, or is paused, and whether the family keeps its founding place.
+- **Holidays and send time:** how a holiday that falls on a weekend is
+  treated, and the Central time of day the reminders go out.
+- **What a renewing founding membership includes after year one,** given that
+  support is included for up to one year.
 - **The wording of the disclosures** at card collection and in each reminder,
-  how cancellation is offered from each, and how a refund is requested and
-  paid.
+  how cancellation is offered from each, and how a refund is requested.
 - **Compliance with the automatic renewal laws that apply is unresolved.**
-  This entry does not make professional sign-off a required step; the owner
-  decides how it is resolved.
+  This entry does not make professional sign-off a required step, and does
+  not claim compliance; the owner decides how it is resolved.
 
-**What this does not do.** It does not authorize building or activating card
-collection at sign-up, automatic conversion, the second reminder, or refunds;
-each is a separate change the owner authorizes, and checkout stays shut until
-then. Today's trial takes no card, sends one reminder and converts nothing.
+**For engineering to recommend, once the owner decides the above:** the
+authoritative expiry timestamp and how the family's computer and the licence
+server agree on it offline; atomic counting of founding places, with
+reservation expiry and duplicate protection; payment and tax crediting for a
+deposit; a separate recurring price or a continuing discount for the founding
+renewal; reminder delivery tracking, retries and operator alerts; refund
+execution, tax reversal and repeat-safe processing; the holiday calendar and
+its tests.
 
-**Copy and documents that now disagree, tracked for correction rather than
+**What this does not do.** It changes no product behavior. It does not
+authorize building or activating card collection at sign-up, automatic
+conversion, the second reminder, or refunds; each is a separate change the
+owner authorizes, all new purchasing behavior stays disabled until the whole
+flow is tested, and checkout stays shut until then. Today's trial takes no
+card, sends one reminder and converts nothing. The 1.0 candidate
+(`d1cdcb97`) is unaffected.
+
+**Copy and code that now disagree, tracked for correction rather than
 approved:**
 
 - `site/faq/index.html`'s `#guarantee` answer ("can cancel their learning plan
-  at the end of a full month") contradicts the guarantee. It stays as it is
-  until the trial and guarantee are built, then changes in the same release.
+  at the end of a full month") does not describe this money-back guarantee.
+  It stays as it is until the trial and guarantee are built; changing it is a
+  separate `site/` change with the owner's sign-off, in the same release.
 - The licence server's pricing and its runbook still carry the form #1119's
   licence-server work encoded, a $1,999 introductory first year followed by
   $2,599 a year, through a once-only coupon (`license-server/src/pricing.json`,
@@ -4494,3 +4524,11 @@ approved:**
   at $1,999 rather than $2,599. It supersedes entry 67's flat $1,999 a year
   (and entry 10's figures through it). The licence server change that applies
   it is separate.
+- `license-server/src/conversion.ts` encodes the earlier order (a notice,
+  then 24 hours, then a card), which a card at sign-up replaces.
+- The trial emails in `license-server/src/email/resend.ts` say no card is on
+  file.
+- The founding-price check (`introductoryAlreadyUsed` in
+  `license-server/src/routes/storefront.ts`) counts any past Stripe
+  subscription, so once trials take a card, a family whose trial was
+  cancelled would be refused the founding price.

@@ -1961,6 +1961,11 @@ coaching or guide time, sends **one reminder** inside the final week, and when
 day 30 passes with no payment the product **ceases to tutor entirely**. Nothing
 auto-charges, because there is nothing on file to charge.
 
+**Amended by entry 70 (2026-12-22):** the trial now takes a card at sign-up,
+sends two reminders, and converts to a paid membership unless the family
+cancels; a 30-day money-back guarantee follows the first charge. The rest of
+this entry is the record of the earlier decision.
+
 **Most of this needed no code, which is why it was checked before any was
 written.** A trial licence carries a signed, baked-in 30-day `expires`;
 `core/licensing.py`'s `is_expired` is `expires < date.today()`; `main.py`'s
@@ -4418,3 +4423,38 @@ entry 67's flat $1,999/year:
 - **Not changed.** Quarterly billing stays after 1.0. The 1.0 software
   candidate (`d1cdcb97`) is unaffected; this is licence-server and checkout
   work.
+
+---
+
+## 70. `[COMMERCIAL]` The trial takes a card and converts, with two reminders and a 30-day money-back guarantee
+
+**Status:** closed
+
+**Decided (2026-12-22, owner).** This amends entry 36 and adds to entry 69.
+
+- **A card at sign-up, nothing charged for 30 days.** A family starts the
+  30-day trial with a card on file. Nothing is charged during the trial.
+- **Two reminders before the trial ends:** one a week before the trial
+  expires, and one a business day before. A business day is Monday to Friday
+  in Central time (America/Chicago), skipping US federal holidays.
+- **If the family does not cancel by the end of the trial, the membership
+  starts and the first year is charged** at the family's price from entry 69
+  ($1,999 a year for the first 100 families while they renew, $2,599 a year
+  after them), plus tax.
+- **A 30-day money-back guarantee follows the first charge.** A family that
+  cancels within 30 days of that charge gets the full amount back, including
+  any deposit and the tax.
+- **Settled separately, before checkout opens:**
+  - how the deposit in entry 69 fits a trial that converts, and which comes
+    first;
+  - the wording of the disclosures shown when the card is collected and in
+    each reminder, and how cancellation is offered from each;
+  - how a refund is requested and how quickly it is paid;
+  - whether these disclosures and the automatic charge meet the automatic
+    renewal laws that apply, which is for counsel.
+- **What this changes in the product.** Entry 36's no-card trial and its
+  single reminder are replaced, so the licence server needs a card-collecting
+  trial, a second reminder on the business-day rule, conversion at the end of
+  the trial, and the refund promise recorded as adopted. None of that is built
+  yet, and checkout stays shut until it is.
+

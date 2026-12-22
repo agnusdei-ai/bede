@@ -1405,3 +1405,210 @@
 .bede-theme :is([data-faq-copy], [data-faq-print]) {
   min-height: 44px;
 }
+
+/* ------------------------------------------------------------------
+ * Navy and gold (2026-12): the AgnusDei.ai identity for Bede.
+ * Navy (--bede-ink) carries the structure: header rule, dark bands, footer,
+ * headings. Gold (--bede-gold, --bede-gold-light) is the accent: primary
+ * buttons, rules, price figures, link underlines. Cream stays the reading
+ * ground; green is left only where it is decorative. Existing tokens only
+ * (cohesive-theme.css maps site.css's --ink/--gilt to these inside
+ * .bede-theme). Pairings, against the ground each is painted on:
+ *   navy on gold-light 7.50:1; gold-light on navy 7.50:1;
+ *   navy on the price highlight (gold-light 45% over paper-warm) 8.98:1;
+ *   gold edge or rule on paper 4.36:1, on paper-warm 3.92:1.
+ * Navy on --bede-gold is only 2.64:1 and gold text on paper 4.36:1, so
+ * neither is used for text: hover inverts to gold-light on navy instead.
+ * ------------------------------------------------------------------ */
+
+/* Header: a navy top edge and a gold rule under the bar. */
+.bede-theme .classical-header {
+  border-top: 4px solid var(--bede-ink);
+  border-bottom: 2px solid var(--bede-gold);
+}
+.bede-theme .classical-nav a:not(.nav-demo):hover,
+.bede-theme .classical-nav a[aria-current="page"]:not(.nav-demo) {
+  color: var(--bede-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--bede-gold);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.35em;
+}
+
+/* Primary buttons: gold-light fill, navy text, a gold edge (4.36:1 on paper).
+ * Hover inverts to gold-light on navy; active returns to the gold fill with a
+ * navy edge. */
+.bede-theme .classical-button:not(.outline):not(.ink),
+.bede-theme .classical-demo-launch.classical-button,
+.bede-theme .classical-hero .classical-button:not(.outline),
+.bede-theme .home-button,
+.bede-theme .classical-nav .nav-demo,
+.bede-theme .classical-header .classical-nav .bede-demo-nav-link,
+.bede-theme .lic .cta,
+.bede-theme .lic button:not(.secondary),
+.bede-theme .survey-actions button:not(#survey-back) {
+  border: 1px solid var(--bede-gold);
+  background: var(--bede-gold-light);
+  color: var(--bede-ink);
+}
+.bede-theme .classical-button:not(.outline):not(.ink):hover,
+.bede-theme .classical-demo-launch.classical-button:hover,
+.bede-theme .classical-hero .classical-button:not(.outline):hover,
+.bede-theme .home-button:hover,
+.bede-theme .classical-nav .nav-demo:hover,
+.bede-theme .classical-header .classical-nav .bede-demo-nav-link:hover,
+.bede-theme .lic .cta:hover,
+.bede-theme .lic button:not(.secondary):hover,
+.bede-theme .survey-actions button:not(#survey-back):hover {
+  border-color: var(--bede-ink);
+  background: var(--bede-ink);
+  color: var(--bede-gold-light);
+}
+.bede-theme .classical-button:not(.outline):not(.ink):active,
+.bede-theme .home-button:active,
+.bede-theme .classical-nav .nav-demo:active,
+.bede-theme .classical-header .classical-nav .bede-demo-nav-link:active,
+.bede-theme .lic .cta:active,
+.bede-theme .lic button:not(.secondary):active,
+.bede-theme .survey-actions button:not(#survey-back):active {
+  background: var(--bede-gold-light);
+  border-color: var(--bede-ink);
+  color: var(--bede-ink);
+}
+
+/* The hero's second action stays an outline in navy, with a gold edge on hover. */
+.bede-theme .home-actions a.classical-button:not(.home-button),
+.bede-theme .classical-button.outline {
+  border: 1px solid var(--bede-ink);
+  background: transparent;
+  color: var(--bede-ink);
+}
+.bede-theme .home-actions a.classical-button:not(.home-button):hover,
+.bede-theme .classical-button.outline:hover {
+  border-color: var(--bede-gold);
+  background: var(--bede-paper-warm);
+  color: var(--bede-ink);
+  box-shadow: inset 0 -2px 0 var(--bede-gold);
+}
+.bede-theme .classical-button.ink:hover {
+  border-color: var(--bede-gold);
+  background: var(--bede-ink);
+  color: var(--bede-paper);
+}
+
+/* Text links: navy with a gold underline; hover thickens the gold instead of
+ * turning green. */
+.bede-theme :where(a) {
+  text-decoration-color: var(--bede-gold);
+}
+.bede-theme :where(a:hover),
+.bede-theme .home-link:hover {
+  color: var(--bede-ink);
+  text-decoration-color: var(--bede-gold);
+  text-decoration-thickness: 2px;
+}
+.bede-theme .lic .text-link { text-decoration-color: var(--bede-gold); }
+
+/* Headings are navy; the main section headings carry a short gold rule. */
+.bede-theme :is(.home-section, .classical-section, .bede-offers-brief) h2,
+.bede-theme .page-head h1,
+.bede-theme .lic h1 {
+  color: var(--bede-ink);
+}
+.bede-theme :is(.home-section, .classical-section, .bede-offers-brief, .classical-callout) h2::after,
+.bede-theme .page-head h1::after,
+.bede-theme .lic h1::after {
+  content: "";
+  display: block;
+  width: 3rem;
+  height: 2px;
+  margin-top: 0.7rem;
+  background: var(--bede-gold);
+}
+
+/* Section labels on cream: navy-soft text with a gold mark. The labels are
+ * small, so the gold is the mark rather than the words. */
+.bede-theme :is(.eyebrow, .classical-kicker):not(:is(.classical-hero, .classical-device-band, .band-closing, .curriculum.band-curriculum, .founder, footer) *) {
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--bede-gold);
+  color: var(--bede-ink-soft);
+}
+
+/* Rules and dividers turn gold. */
+.bede-theme .home-steps li,
+.bede-theme .home-section .home-meet__demo {
+  border-top-color: var(--bede-gold);
+}
+.bede-theme .home-outcomes__list > div {
+  border-top-color: var(--bede-gold);
+}
+.bede-theme :is(.home-lesson, .bede-offers-brief, .bede-family-trial, .streamlined-curriculum-intro) {
+  border-block-color: var(--bede-gold);
+}
+.bede-theme .lic-card,
+.bede-theme .lic > h2,
+.bede-theme .lic-paths {
+  border-color: var(--bede-gold);
+}
+.bede-theme .lic-paths a[aria-current="page"] { border-bottom-color: var(--bede-gold); }
+.bede-theme .lic-price { border-left-color: var(--bede-gold); }
+.bede-theme .lic-card.lead { border-color: var(--bede-gold); border-top: 3px solid var(--bede-gold); }
+
+/* Price figures: navy on a gold highlight. */
+.bede-theme .bede-prices strong,
+.bede-theme .lic .amount {
+  background: linear-gradient(transparent 55%, color-mix(in srgb, var(--bede-gold-light) 45%, transparent) 55%);
+  color: var(--bede-ink);
+}
+
+/* Emphasis that was green is navy. */
+.bede-theme .home-section .home-lesson__sub,
+.bede-theme .classical-hero h1 em,
+.bede-theme .classical-stages .application-prompt,
+.bede-theme .pill,
+.bede-theme .lic .eyebrow {
+  color: var(--bede-ink-soft);
+}
+.bede-theme .school-scope-notice,
+.bede-theme .classical-offers .school-scope-notice {
+  background: var(--bede-paper-warm);
+  border-left-color: var(--bede-gold);
+}
+
+/* Dark bands and footer: navy with a gold-light edge and accents (the darker
+ * gold is 2.64:1 on navy, too faint to read as an edge). */
+.bede-theme .classical-device-band,
+.bede-theme .band-closing,
+.bede-theme footer {
+  background: var(--bede-ink);
+  border-top: 3px solid var(--bede-gold-light);
+}
+.bede-theme .classical-device-band h2 { color: var(--bede-paper); }
+.bede-theme .classical-device-band :is(.eyebrow, .classical-kicker),
+.bede-theme .band-closing .eyebrow,
+.bede-theme .classical-device-band blockquote {
+  color: var(--bede-gold-light);
+  border-left-color: var(--bede-gold-light);
+}
+.bede-theme footer .footer-links a:hover {
+  color: var(--bede-gold-light);
+  text-decoration-color: var(--bede-gold-light);
+}
+.bede-theme footer .footer-copyright { border-top-color: var(--bede-gold-light); }
+.bede-theme :is(footer, .classical-device-band) :focus-visible {
+  outline-color: var(--bede-gold-light);
+  box-shadow: none;
+}
+.bede-theme .classical-device-band h2::after { background: var(--bede-gold-light); }
+.bede-theme .survey-actions #survey-back:hover {
+  border-color: var(--bede-gold);
+  background: var(--bede-paper-warm);
+  color: var(--bede-ink);
+}
+
+/* Small text that was muted grey on paper-warm (4.30:1) reads in navy-soft
+ * instead (6.64:1). */
+.bede-theme .home-lesson__shot figcaption,
+.bede-theme .lic-card.lead .fine {
+  color: var(--bede-ink-soft);
+}

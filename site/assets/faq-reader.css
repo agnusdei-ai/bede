@@ -9,8 +9,9 @@ body.bede-theme main .faq {
 body.bede-theme main .faq .faq-group {
   margin: 1.75rem 0 0.35rem;
   padding: 0 0 0.45rem;
-  color: var(--bede-gold, #8d7045);
-  border-bottom: 1px solid var(--bede-rule, #d9d1c2);
+  /* Navy-soft words over a gold rule: gold text was 3.92:1 on paper-warm. */
+  color: var(--bede-ink-soft, #45545e);
+  border-bottom: 1px solid var(--bede-gold, #8d7045);
   font-family: var(--bede-font-interface, system-ui, sans-serif);
   font-size: 0.72rem;
   font-weight: 650;

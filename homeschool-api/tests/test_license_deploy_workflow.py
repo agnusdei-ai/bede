@@ -8,17 +8,21 @@ it manual and contained is asserted here against what GitHub will read:
 
   * `workflow_dispatch` is the only trigger, with a required commit SHA;
   * every job that holds the Cloudflare token runs in the
-    `licensing-production` environment, whose required reviewer gates it;
+    `licensing-production` environment, whose required reviewer and
+    main-only deployment-branch policy gate it;
+  * credentialed jobs check out without persisted credentials and verify HEAD;
   * no `${{ }}` expression is pasted into a `run:` script, inputs included;
   * every Linux job runs on the pinned Ubuntu, and every action is pinned by a
     full SHA this repository already uses;
-  * the preflight refuses unless checkout stays shut;
-  * the token appears only as an `env:` value, never in a script, a `with:`,
-    a summary or a job-level environment.
+  * the preflight refuses unless checkout stays shut (including keep_vars and
+    secrets that would shadow the checkout vars), and fails without a
+    rollback target, which is wired into the deploy job;
+  * the smoke checks look for what they claim to;
+  * the token appears only as an `env:` value.
 
-Each assertion was verified by breaking the property it guards (recorded in
-the pull request). docs/LICENSE_SERVER_SETUP.md, "Deploying with the manual
-workflow".
+Every assertion reads the real workflow. Each was verified by breaking the
+property it guards in the real file (recorded in the pull request).
+docs/LICENSE_SERVER_SETUP.md, "Deploying with the manual workflow".
 """
 from __future__ import annotations
 
@@ -37,40 +41,43 @@ PINNED_UBUNTU = "ubuntu-24.04"
 TOKEN = "CLOUDFLARE_API_TOKEN"
 # Jobs that can write to Cloudflare or read the Worker's configuration.
 CREDENTIALED_JOBS = ("preflight", "deploy", "rollback")
+CHECKOUT = "actions/checkout@"
 
 
-def _load(text: str | None = None) -> dict:
-    doc = yaml.safe_load(WORKFLOW.read_text() if text is None else text)
+def _load() -> dict:
+    doc = yaml.safe_load(WORKFLOW.read_text())
     doc["_on"] = doc.get("on", doc.get(True))  # PyYAML parses bare `on` as True
     return doc
 
 
-def _jobs(doc: dict | None = None) -> dict:
-    return (doc or _load())["jobs"]
+def _jobs() -> dict:
+    return _load()["jobs"]
 
 
-def _steps(job: str, doc: dict | None = None) -> list[dict]:
-    return _jobs(doc)[job]["steps"]
+def _steps(job: str) -> list[dict]:
+    return _jobs()[job]["steps"]
+
+
+def _step(job: str, name: str) -> dict:
+    found = [s for s in _steps(job) if s.get("name") == name]
+    assert found, f"{job} has no step named {name!r}"
+    return found[0]
+
+
+def _names(job: str) -> list[str]:
+    return [s.get("name", s.get("uses", "")) for s in _steps(job)]
 
 
 # ── triggers ────────────────────────────────────────────────────────────────
 
-def _triggers(doc: dict) -> set[str]:
-    on = doc["_on"]
-    return {on} if isinstance(on, str) else set(on)
-
-
 def test_workflow_dispatch_is_the_only_trigger():
-    assert _triggers(_load()) == {"workflow_dispatch"}, (
+    on = _load()["_on"]
+    triggers = {on} if isinstance(on, str) else set(on)
+    assert triggers == {"workflow_dispatch"}, (
         "The licence-server deploy is manual-only. A push, schedule, "
         "workflow_run or any other trigger makes it unattended, which needs a "
         "separate, explicit owner decision first."
     )
-
-
-def test_the_trigger_guard_catches_a_second_trigger():
-    text = WORKFLOW.read_text().replace("on:\n  workflow_dispatch:", "on:\n  push:\n    branches: [main]\n  workflow_dispatch:", 1)
-    assert _triggers(_load(text)) != {"workflow_dispatch"}
 
 
 def test_the_inputs_are_a_required_sha_an_action_and_an_optional_version():
@@ -82,16 +89,19 @@ def test_the_inputs_are_a_required_sha_an_action_and_an_optional_version():
 
 
 def test_the_sha_is_shape_checked_and_must_be_on_main():
-    steps = _steps("inputs")
-    shape = next(s for s in steps if s.get("name") == "Check the inputs")
+    shape = _step("inputs", "Check the inputs")
     assert "^[0-9a-f]{40}$" in shape["run"]
-    assert 'refs/heads/main' in shape["run"]
+    assert "refs/heads/main" in shape["run"]
     assert shape["env"]["COMMIT_SHA"] == "${{ inputs.commit_sha }}"
-    reach = next(s for s in steps if s.get("name") == "Require the commit to be on main")
+    reach = _step("inputs", "Require the commit to be on main")
     assert 'git merge-base --is-ancestor "$COMMIT_SHA" origin/main' in reach["run"]
-    # Every other job waits for these checks.
     for job in ("verify", "rollback"):
         assert _jobs()[job]["needs"] == "inputs"
+
+
+def test_the_file_says_the_environment_not_the_file_is_the_main_only_control():
+    text = WORKFLOW.read_text()
+    assert "MAIN ONLY IS ENFORCED BY THE ENVIRONMENT, NOT BY THIS FILE" in text
 
 
 # ── the environment gate ────────────────────────────────────────────────────
@@ -123,35 +133,40 @@ def test_the_deploy_waits_for_the_preflight_and_the_preflight_for_the_tests():
     assert "environment" not in jobs["inputs"]
 
 
+@pytest.mark.parametrize("job", ("verify",) + CREDENTIALED_JOBS)
+def test_jobs_check_out_the_exact_sha_without_persisted_credentials_and_verify_head(job):
+    steps = _steps(job)
+    checkouts = [s for s in steps if str(s.get("uses", "")).startswith(CHECKOUT)]
+    assert len(checkouts) == 1, job
+    with_ = checkouts[0]["with"]
+    assert with_["persist-credentials"] is False, job
+    assert with_["ref"] == "${{ inputs.commit_sha }}", job
+    head = _step(job, "Verify HEAD is the requested commit")
+    assert 'test "$(git rev-parse HEAD)" = "$COMMIT_SHA"' in head["run"], job
+    assert head["env"]["COMMIT_SHA"] == "${{ inputs.commit_sha }}"
+    # The HEAD check comes straight after the checkout, before anything runs.
+    assert steps.index(head) == steps.index(checkouts[0]) + 1, job
+
+
+def test_the_inputs_job_checkout_does_not_persist_credentials():
+    checkout = next(s for s in _steps("inputs") if str(s.get("uses", "")).startswith(CHECKOUT))
+    assert checkout["with"]["persist-credentials"] is False
+
+
 # ── no expression in a shell script ─────────────────────────────────────────
 
-def _run_scripts(doc: dict) -> list[tuple[str, str]]:
-    return [
-        (f"{job}/{step.get('name', step.get('uses', '?'))}", step["run"])
-        for job, body in doc["jobs"].items()
-        for step in body.get("steps", [])
-        if "run" in step
-    ]
-
-
-def _interpolated(doc: dict) -> list[str]:
-    return [where for where, script in _run_scripts(doc) if "${{" in script]
-
-
 def test_no_expression_is_interpolated_into_a_run_script():
-    offenders = _interpolated(_load())
+    offenders = [
+        f"{job}/{step.get('name', '?')}"
+        for job, body in _jobs().items()
+        for step in body["steps"]
+        if "run" in step and "${{" in step["run"]
+    ]
     assert not offenders, (
         "An expression is pasted into a shell script. Actions substitutes it "
         "into the script text before bash parses it; pass it through `env:` "
         f"and use \"$VAR\" instead: {offenders}"
     )
-
-
-def test_the_interpolation_guard_catches_an_input_in_run():
-    text = WORKFLOW.read_text().replace(
-        'test "$head" = "$COMMIT_SHA"', 'test "$head" = "${{ inputs.commit_sha }}"', 1
-    )
-    assert _interpolated(_load(text))
 
 
 # ── runner and action pins ──────────────────────────────────────────────────
@@ -178,68 +193,126 @@ def test_the_token_is_read_only_and_no_debug_logging_is_set():
     assert doc["permissions"] == {"contents": "read"}
     for job in doc["jobs"].values():
         assert "permissions" not in job or job["permissions"] == {"contents": "read"}
-    assert "ACTIONS_STEP_DEBUG" not in WORKFLOW.read_text()
-    assert "ACTIONS_RUNNER_DEBUG" not in WORKFLOW.read_text()
+    text = WORKFLOW.read_text()
+    assert "ACTIONS_STEP_DEBUG" not in text
+    assert "ACTIONS_RUNNER_DEBUG" not in text
 
 
 # ── checkout stays shut ─────────────────────────────────────────────────────
 
-def _checkout_shut_step(doc: dict) -> dict | None:
-    return next((s for s in _steps("preflight", doc) if s.get("name") == "Refuse unless checkout stays shut"), None)
+CHECKOUT_SHUT = "Refuse unless checkout stays shut"
 
 
 def test_the_preflight_refuses_unless_checkout_stays_shut():
-    step = _checkout_shut_step(_load())
-    assert step is not None, "the preflight lost its checkout-shut check"
-    script = step["run"]
+    script = _step("preflight", CHECKOUT_SHUT)["run"]
     # The comparisons themselves, not just the names: a name survives in the
     # success message after its check is deleted (found by breaking it).
     for needle in (
         '(vars.STRIPE_CHECKOUT_LOOKUP_KEYS ?? "").trim() !== ""',
         '(vars.FAMILY_DEPOSIT_CHECKOUT ?? "").trim() !== ""',
+        '"STRIPE_TEST_CLOCK_CHECKOUT" in vars',
+        "cfg.keep_vars === true",
         "/export const DEPOSIT_PURCHASE_OPEN = false;/.test(pricingTs)",
         "offer_restrictions?.eligibility_rules_decided !== false",
         "if (problems.length)",
         "process.exit(1)",
     ):
         assert needle in script, needle
-    names = [s.get("name") for s in _steps("preflight")]
+    names = _names("preflight")
     # Before anything touches Cloudflare.
-    assert names.index("Refuse unless checkout stays shut") < names.index("Dry-run build")
+    assert names.index(CHECKOUT_SHUT) < names.index("Dry-run build")
 
 
-def test_the_checkout_shut_guard_catches_its_removal():
-    doc = _load()
-    doc["jobs"]["preflight"]["steps"] = [
-        s for s in doc["jobs"]["preflight"]["steps"] if s.get("name") != "Refuse unless checkout stays shut"
-    ]
-    assert _checkout_shut_step(doc) is None
+def test_the_preflight_refuses_secrets_that_would_shadow_the_checkout_vars():
+    script = _step("preflight", "Check the Worker's secrets (names only)")["run"]
+    assert 'const forbidden = ["STRIPE_CHECKOUT_LOOKUP_KEYS", "FAMILY_DEPOSIT_CHECKOUT", "STRIPE_TEST_CLOCK_CHECKOUT"];' in script
+    assert "if (shadowing.length)" in script
+    assert 'const required = ["ED25519_PRIVATE_KEY", "RESEND_API_KEY", "RESEND_FROM_ADDRESS"];' in script
+    assert "wrangler secret list --format json" in script
 
 
 def test_the_deploy_passes_no_var_override():
     """`wrangler deploy` sets the vars from wrangler.jsonc, which is what the
     preflight checked. A --var would set one the check never saw."""
-    for _, script in _run_scripts(_load()):
-        assert "--var" not in script
+    for job in _jobs().values():
+        for step in job["steps"]:
+            assert "--var" not in step.get("run", "")
 
 
 def test_migrations_are_applied_before_the_worker_is_deployed():
-    runs = [s.get("run", "") for s in _steps("deploy")]
-    apply = next(i for i, r in enumerate(runs) if "d1 migrations apply bede-licenses --remote" in r)
-    deploy = next(i for i, r in enumerate(runs) if r.strip().startswith("npx wrangler deploy") and "--dry-run" not in r)
-    smoke = next(i for i, s in enumerate(_steps("deploy")) if s.get("name") == "Smoke check the live site")
-    assert apply < deploy < smoke
+    names = _names("deploy")
+    assert _step("deploy", "Apply migrations")["run"] == "npx wrangler d1 migrations apply bede-licenses --remote"
+    assert _step("deploy", "Deploy the Worker")["run"].startswith("npx wrangler deploy ")
+    assert (
+        names.index("Apply migrations")
+        < names.index("Deploy the Worker")
+        < names.index("Confirm the new version is serving")
+        < names.index("Smoke check the live site")
+    )
+
+
+# ── rollback target ─────────────────────────────────────────────────────────
+
+def test_the_preflight_fails_without_a_rollback_target():
+    step = _step("preflight", "Record the current version (the rollback target)")
+    assert step["id"] == "current"
+    script = step["run"]
+    assert "Refusing to deploy without a rollback target" in script
+    fallback = re.search(r'\.json"\)" \|\| \{(.*?)\n\s*\}', script, re.S)
+    assert fallback and "exit 1" in fallback.group(1), "an unreadable version must fail the job"
+    assert "Rollback target: could not be read" not in script
+    assert 'echo "version_id=$version_id" >> "$GITHUB_OUTPUT"' in script
+
+
+def test_the_rollback_target_is_wired_from_preflight_into_deploy():
+    jobs = _jobs()
+    assert jobs["preflight"]["outputs"]["rollback_version_id"] == "${{ steps.current.outputs.version_id }}"
+    expected = "${{ needs.preflight.outputs.rollback_version_id }}"
+    for name in ("Confirm the new version is serving", "Smoke check the live site"):
+        assert _step("deploy", name)["env"]["ROLLBACK_TARGET"] == expected, name
+    confirm = _step("deploy", "Confirm the new version is serving")["run"]
+    assert 'if [ "$serving" = "$ROLLBACK_TARGET" ]; then' in confirm
+
+
+def test_the_rollback_checks_the_version_and_reports_checkout_shut():
+    names = _names("rollback")
+    check = _step("rollback", "Require the version to belong to this Worker")["run"]
+    assert "wrangler versions list --json" in check and "process.exit(1)" in check
+    assert names.index("Require the version to belong to this Worker") < names.index("Roll back the Worker")
+    smoke = _step("rollback", "Smoke check the live site")["run"]
+    assert '[ "$checkout" = "503" ]' in smoke
+    assert "checkout_open" in smoke
+    assert "Checkout-shut result" in smoke
+
+
+# ── smoke checks ────────────────────────────────────────────────────────────
+
+def test_the_deploy_smoke_check_checks_what_it_claims():
+    smoke = _step("deploy", "Smoke check the live site")["run"]
+    for needle in (
+        '[ "$code" = "200" ]',
+        'grep -q "Founding families" "$page"',
+        'grep -q "Paid membership is not open yet" "$page"',
+        '[ "$checkout" = "503" ]',
+        '"$base/checkout/family-annual"',
+        '"$base/v1/health"',
+        'for (const k of ["database", "delivery_ledger", "signing_key", "schema_0008", "schema_0009", "schema_0010"]) if (c[k] !== true)',
+        '"stripe_prices" in c || "offer_restrictions_enforced" in c',
+        'deposit_checkout !== "off"',
+        'if [ "$ok" != "1" ]; then',
+    ):
+        assert needle in smoke, needle
 
 
 # ── the token appears only as an env: value ─────────────────────────────────
 
-def _token_misuses(doc: dict) -> list[str]:
+def test_the_token_appears_only_as_an_env_value():
     problems: list[str] = []
-    for name, job in doc["jobs"].items():
+    for name, job in _jobs().items():
         for key in ("env", "with", "outputs"):
             if TOKEN in yaml.safe_dump(job.get(key) or {}):
                 problems.append(f"{name}: job-level {key}")
-        for step in job.get("steps", []):
+        for step in job["steps"]:
             where = f"{name}/{step.get('name', step.get('uses', '?'))}"
             for key, value in step.items():
                 if key == "env":
@@ -249,23 +322,7 @@ def _token_misuses(doc: dict) -> list[str]:
                     continue
                 if TOKEN in str(value) or "secrets." in str(value):
                     problems.append(f"{where}: {key}")
-    if "secrets." in yaml.safe_dump({k: v for k, v in doc.items() if k != "jobs"}):
-        problems.append("top level")
-    return problems
-
-
-def test_the_token_appears_only_as_an_env_value():
-    problems = _token_misuses(_load())
     assert not problems, f"The Cloudflare token appears outside a step's env: {problems}"
-
-
-def test_the_token_guard_catches_a_token_on_a_command_line():
-    text = WORKFLOW.read_text().replace(
-        'run: npx wrangler d1 migrations apply bede-licenses --remote',
-        'run: CLOUDFLARE_API_TOKEN="${{ secrets.CLOUDFLARE_API_TOKEN }}" npx wrangler d1 migrations apply bede-licenses --remote',
-        1,
-    )
-    assert _token_misuses(_load(text))
 
 
 def test_the_workflow_uses_no_secret_but_the_cloudflare_token():

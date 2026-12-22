@@ -815,37 +815,59 @@ You give it a full 40-character commit SHA on `main` and choose `deploy` or
 
 1. checks the commit is on `main`, and runs the licence server's tests and
    both type checks at that exact commit, with no credential;
-2. preflight: refuses unless checkout stays shut (`STRIPE_CHECKOUT_LOOKUP_KEYS`
-   and `FAMILY_DEPOSIT_CHECKOUT` empty in `wrangler.jsonc`,
-   `DEPOSIT_PURCHASE_OPEN` false, founding eligibility still undecided), runs
-   `wrangler deploy --dry-run`, checks the Worker's secret **names**
-   (`ED25519_PRIVATE_KEY`, `RESEND_API_KEY`, `RESEND_FROM_ADDRESS` must exist;
-   no value is ever read), and writes the version serving now (the rollback
-   target) and the unapplied migrations into the run summary;
+2. preflight refuses unless checkout stays shut: `STRIPE_CHECKOUT_LOOKUP_KEYS`
+   and `FAMILY_DEPOSIT_CHECKOUT` empty in `wrangler.jsonc`, no top-level
+   `STRIPE_TEST_CLOCK_CHECKOUT`, `keep_vars` not set (so the deploy replaces
+   every var with the file's), `DEPOSIT_PURCHASE_OPEN` false, and founding
+   eligibility still undecided. It runs `wrangler deploy --dry-run` and checks
+   the Worker's secret **names**: `ED25519_PRIVATE_KEY`, `RESEND_API_KEY` and
+   `RESEND_FROM_ADDRESS` must exist, and no secret may be named
+   `STRIPE_CHECKOUT_LOOKUP_KEYS`, `FAMILY_DEPOSIT_CHECKOUT` or
+   `STRIPE_TEST_CLOCK_CHECKOUT`, since a secret survives every deploy and would
+   override the var. No value is ever read. It records the version serving now
+   as the rollback target, and **fails** if it cannot read one (production is
+   serving, so one must exist). It lists the unapplied migrations;
 3. after your approval: `wrangler d1 migrations apply bede-licenses --remote`,
-   then `wrangler deploy`, then a smoke check of `https://licensing.agnusdei.ai/`
-   (200, the founding price, "Paid membership is not open yet",
+   then `wrangler deploy`, then a check that the serving version is no longer
+   the rollback target, then a smoke check of `https://licensing.agnusdei.ai/`
+   (200, "Founding families", "Paid membership is not open yet",
    `/checkout/family-annual` answering 503, and `/v1/health` reporting the
-   0008-0010 tables and no open checkout). A failed smoke check fails the run
-   and prints the rollback to run.
+   database, the delivery ledger, the signing key and the 0008-0010 tables as
+   present and no open checkout). Health's overall `ok` is recorded as a
+   warning only. A failed smoke check fails the run and prints the rollback to
+   run.
 
 The first deploy through it applies migrations 0008, 0009 and 0010 (production
 had 0001-0007 applied when this was written), before the new code serves.
 
-A rollback runs `wrangler rollback <version id>` and a smaller smoke check (the
-page answers, checkout answers 503). **Migrations are not reversed**: they only
-add tables and columns, which older code does not read.
+**Rolling back.** Use the rollback target a deploy run's preflight summary
+recorded. The workflow checks that the version id belongs to this Worker, but
+it cannot check that version's own settings before rolling back, so **the
+reviewer approving the rollback job must confirm the id against that preflight
+summary.** After `wrangler rollback <version id>`, the job reports the
+checkout-shut result against the live site (the page answers, checkout answers
+503, health reports no open checkout) and fails if checkout is open.
+
+**Migrations are not reversed.** They only add tables and columns. That is not
+the same as harmless: code from before migration 0008 (the holds feature) does
+not read `hold_reason`, so after rolling back to such a version a licence held
+for a refund or dispute acts as active until the newer code is deployed again.
 
 **Prerequisites, not yet set up.** The workflow does nothing until the owner
-creates both of these; neither exists today:
+creates all of these; none exists today:
 
 - **A scoped Cloudflare API token**, limited to the Agnus Dei account, with an
   expiry date, and only these permissions: Account, Workers Scripts, Edit;
   Account, D1, Edit; Zone `agnusdei.ai`, Workers Routes, Edit.
 - **A GitHub environment named `licensing-production`** with the owner as its
-  required reviewer (and, ideally, deployments limited to `main`), holding the
-  secret `CLOUDFLARE_API_TOKEN` (that token) and the variable
-  `CLOUDFLARE_ACCOUNT_ID` (the Agnus Dei account id).
+  required reviewer, holding the secret `CLOUDFLARE_API_TOKEN` (that token) and
+  the variable `CLOUDFLARE_ACCOUNT_ID` (the Agnus Dei account id).
+- **REQUIRED: that environment's "Deployment branches and tags" set to
+  "Selected branches", `main` only.** This, not the `refs/heads/main` check in
+  the workflow file, is the control that keeps other branches out. A dispatch
+  from another branch runs that branch's copy of the workflow, which can delete
+  any check written in it, and still reaches the environment unless the
+  environment itself refuses the branch.
 
 That token is the only credential the workflow ever sees. The licence server's
 own secrets (Stripe, Resend, the Ed25519 signing key, the operator token) stay

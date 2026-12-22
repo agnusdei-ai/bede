@@ -4421,6 +4421,8 @@ entry 67's flat $1,999/year:
   how the deposit and its tax are credited, the refund, cancellation,
   rescheduling and renewal terms, when a membership starts, and who has
   already had the founding price (trials and complimentary licences).
+- **Amended by entry 70 (2026-12-22, open):** a trial that takes a card and
+  converts, two reminders, and a 30-day money-back guarantee; not built.
 - **Not changed.** Quarterly billing stays after 1.0. The 1.0 software
   candidate (`d1cdcb97`) is unaffected; this is licence-server and checkout
   work.
@@ -4448,8 +4450,8 @@ it.
 - **Two different outcomes, kept apart.** Cancelling before the trial expires
   means no membership charge is ever made. A family that is charged may ask
   for a full refund within 30 days of that first charge: the 30-day
-  money-back guarantee. The refund is the full amount paid, including the tax
-  and any deposit.
+  money-back guarantee. The refund is the full amount paid, including the tax,
+  and any deposit once the deposit terms below are settled.
 
 **Still open, before any of this is built or offered:**
 
@@ -4482,10 +4484,13 @@ approved:**
 - `site/faq/index.html`'s `#guarantee` answer ("can cancel their learning plan
   at the end of a full month") contradicts the guarantee. It stays as it is
   until the trial and guarantee are built, then changes in the same release.
-- The licence server's pricing and its runbook still describe entry 69's
-  earlier form, a $1,999 introductory first year followed by $2,599 a year,
-  through a once-only coupon (`license-server/src/pricing.json`,
+- The licence server's pricing and its runbook still carry the form #1119's
+  licence-server work encoded, a $1,999 introductory first year followed by
+  $2,599 a year, through a once-only coupon (`license-server/src/pricing.json`,
   `docs/LICENSE_SERVER_SETUP.md`, the License Server section of `CLAUDE.md`,
   `docs/marketing/README.md`). Entry 69 as merged (#1118) replaced that with a
-  founding price of $1,999 a year kept while the family renews. The licence
-  server change that applies it is separate.
+  founding price of $1,999 a year kept while the family renews. That is a
+  substantive pricing change, not a clarification: a founding family renews
+  at $1,999 rather than $2,599. It supersedes entry 67's flat $1,999 a year
+  (and entry 10's figures through it). The licence server change that applies
+  it is separate.

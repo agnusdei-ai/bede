@@ -177,7 +177,7 @@ jobs:
           python -m py_compile packaging/tests/test_valor_prepilot_browser.py
           bash -n dist/bede-operator/simulation/Run-Bede-Installer-Test.command
           bash -n dist/bede-operator/snapshot.sh
-          bash -n dist/bede-operator/start.sh dist/bede-operator/record-local-ai.sh dist/bede-operator/Install-Bede.command
+          bash -n dist/bede-operator/start.sh dist/bede-operator/model-readiness.sh dist/bede-operator/record-local-ai.sh dist/bede-operator/Install-Bede.command
           python - <<'PY'
           from pathlib import Path
           import yaml
@@ -203,7 +203,7 @@ jobs:
           assert provenance['learner_delivery'] == 'NOT_REQUESTED'
           assert provenance['physical_mac'] == 'NOT_RUN'
           assert provenance['pilot_go'] == 'HOLD'
-          for name in ('images.tar','Open-Bede-Prepilot.html','Install-Bede.command','Install-Bede.ps1','Verify-Bede.command','compose.lan.yaml','TWO_MAC_TEACHER_PILOT.md','.env.example','Caddyfile','WIZARD_IMAGE','snapshot.sh','bede_snapshot.py','PROTECTING_YOUR_BEDE.md'):
+          for name in ('images.tar','Open-Bede-Prepilot.html','Install-Bede.command','Install-Bede.ps1','Verify-Bede.command','model-readiness.sh','compose.lan.yaml','TWO_MAC_TEACHER_PILOT.md','.env.example','Caddyfile','WIZARD_IMAGE','snapshot.sh','bede_snapshot.py','PROTECTING_YOUR_BEDE.md'):
               assert (d/name).exists(), name
           PY
           python - <<'PY'
@@ -288,6 +288,7 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           bash -n packaging/bundle/start.sh
+          bash -n packaging/bundle/model-readiness.sh
           bash -n packaging/bundle/Install-Bede.command
           bash -n packaging/bundle/Verify-Bede.command
       - name: Windows PowerShell launcher syntax

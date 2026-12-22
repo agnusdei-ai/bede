@@ -13,8 +13,13 @@ docs/LOCAL_MODEL_UPDATES.md.
 A release is a folder:
 
     manifest.json   what the release is (below)
-    manifest.sig    base64 Ed25519 signature over the exact bytes of manifest.json
+    manifest.sig    base64 of two signatures, Ed25519 then ML-DSA-65, each over
+                    SIGNED_PREFIX + the exact bytes of manifest.json
     <files>         the model files the manifest names, each pinned by SHA-256
+
+Both signatures must verify. Ed25519 is the long-proven one; ML-DSA-65
+(FIPS 204) is the one meant to survive a quantum computer. Forging a release
+takes breaking both, and there is no setting that accepts only one.
 
 This module only reads and checks; scripts/model_update.py does the
 fetching and hands the checked files to Ollama. Nothing here touches the
@@ -29,20 +34,29 @@ import re
 from dataclasses import dataclass
 from datetime import date
 from pathlib import PurePosixPath
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
-from Crypto.PublicKey import ECC
-from Crypto.Signature import eddsa
+from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PublicKey
+from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
-# Public half of the owner's model-release signing key. Empty until the owner
-# makes the key on their own computer (scripts/model_release/sign_release.py
-# --new-key) and pastes the public half here. While it is empty every release
+# Public halves of the owner's model-release signing key: two PEM blocks,
+# Ed25519 then ML-DSA-65. Empty until the owner makes the key on their own
+# computer (scripts/model_release/sign_release.py --new-key) and pastes both
+# blocks here. While it is empty every release
 # is refused: an updater that accepts unsigned models is worse than none.
 RELEASE_PUBLIC_KEY_PEM = ""
 
 FORMAT = 1
 MANIFEST = "manifest.json"
 SIGNATURE = "manifest.sig"
+# Signed ahead of the manifest, so a signature made for anything else can
+# never pass as one for a model release.
+SIGNED_PREFIX = b"bede-model-release-v1\0"
+ED25519_SIG_BYTES = 64
+MLDSA65_SIG_BYTES = 3309
+MAX_SIGNATURE_FILE_BYTES = 8192  # the pair is about 4,500 characters in base64
 # Bede's first turn needs about 19K tokens (services/adapters/ollama_context.py);
 # a release that would run with less is refused rather than installed broken.
 MIN_CONTEXT = 32768
@@ -86,14 +100,36 @@ class Release:
         return [f for f in self.files if f.path.endswith(".gguf")]
 
 
+def split_pem(pem: str) -> List[bytes]:
+    """The PEM blocks in a key file, in order."""
+    return [m.group(0).encode() for m in re.finditer(r"-----BEGIN ([A-Z ]+)-----.*?-----END \1-----", pem, re.S)]
+
+
+def _public_keys(pem: str) -> Tuple[Ed25519PublicKey, MLDSA65PublicKey]:
+    """Exactly one Ed25519 key then one ML-DSA-65 key; anything else is an
+    error, so a half-pasted key can never mean a half-checked release."""
+    classical, post_quantum = (load_pem_public_key(block) for block in split_pem(pem))
+    if not isinstance(classical, Ed25519PublicKey) or not isinstance(post_quantum, MLDSA65PublicKey):
+        raise ValueError("expected an Ed25519 key followed by an ML-DSA-65 key")
+    return classical, post_quantum
+
+
 def verify_signature(manifest: bytes, signature_b64: bytes, public_key_pem: Optional[str] = None) -> None:
     pem = RELEASE_PUBLIC_KEY_PEM if public_key_pem is None else public_key_pem
     if not pem.strip():
         raise ReleaseRefused("No release key is set up in this copy of Bede, so no model update can be trusted.")
     try:
+        classical, post_quantum = _public_keys(pem)
+    except (ValueError, TypeError, UnsupportedAlgorithm) as exc:
+        raise ReleaseRefused("The release key in this copy of Bede is incomplete or unusable.") from exc
+    signed = SIGNED_PREFIX + manifest
+    try:
         sig = base64.b64decode(signature_b64.strip(), validate=True)
-        eddsa.new(ECC.import_key(pem), "rfc8032").verify(manifest, sig)
-    except (ValueError, TypeError) as exc:
+        if len(sig) != ED25519_SIG_BYTES + MLDSA65_SIG_BYTES:
+            raise ValueError("wrong signature length")
+        classical.verify(sig[:ED25519_SIG_BYTES], signed)
+        post_quantum.verify(sig[ED25519_SIG_BYTES:], signed)
+    except (InvalidSignature, UnsupportedAlgorithm, ValueError, TypeError) as exc:
         raise ReleaseRefused("The release is not signed with Bede's release key.") from exc
 
 

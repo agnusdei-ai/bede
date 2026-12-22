@@ -15,6 +15,9 @@ sse-starlette>=2.1.0
 python-multipart>=0.0.12
 # Encryption at rest (AES-256-GCM, no cffi dependency)
 pycryptodome>=3.21.0
+# ML-DSA-65, the post-quantum half of the model-release signature
+# (services/model_release.py). Floor is the version it was checked on.
+cryptography>=50.0.1
 # Managed PostgreSQL async driver + ORM
 asyncpg>=0.30.0
 sqlalchemy[asyncio]>=2.0.36
@@ -45,7 +48,7 @@ httpx>=0.28.1
 # Pure-Python PDF text extraction (no native/compiled deps, safe for the
 # read-only/cap_drop container) — used by services/document_extraction.py to
 # read narration transcripts exported from a smart pen/notebook app.
-pypdf>=6.21.4
+pypdf>=7.2.0
 # Practice Coach renders each uploaded PDF page to an image (upload_safety.py),
 # so scanned layers, typed text and drawn marks all survive. pdfium is the PDF
 # engine Chrome ships; prebuilt wheels with no Python dependencies.

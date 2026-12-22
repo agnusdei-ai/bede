@@ -222,9 +222,21 @@ def test_get_handler_returns_none_for_an_unregistered_capability():
 
 # ── server.py — end-to-end over a real Unix socket ─────────────────────────
 
+# A Unix socket path is limited to about 104 bytes on macOS (108 on Linux).
+# pytest's tmp_path on a Mac sits under /private/var/folders/.../pytest-of-<user>/
+# pytest-N/<test name>/, which is already longer, so the server could not
+# bind ("AF_UNIX path too long"). Use a short directory of our own instead.
+_SOCKET_PATH_LIMIT = 100
+
+
 @pytest.fixture
-def socket_path(tmp_path):
-    return str(tmp_path / "sub" / "locuto.sock")
+def socket_path():
+    base = "/tmp" if os.path.isdir("/tmp") else tempfile.gettempdir()
+    with tempfile.TemporaryDirectory(prefix="lc", dir=base) as short:
+        path = os.path.join(short, "sub", "locuto.sock")
+        # The policy-hash test also binds path + ".2".
+        assert len(os.path.realpath(path)) + 2 <= _SOCKET_PATH_LIMIT, path
+        yield path
 
 
 @pytest.fixture(autouse=True)

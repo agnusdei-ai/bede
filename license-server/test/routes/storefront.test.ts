@@ -98,7 +98,8 @@ describe("GET / — the storefront page", () => {
    * are split by markup (`$199<span class="per">/month</span>`), so the
    * expected string is built from the capture group where there is one. */
   function publishedFigure(label: string, pattern: RegExp, build: (m: RegExpMatchArray) => string): string {
-    const matches = [...PRICING_REFERENCE.matchAll(pattern)];
+    const visible = PRICING_REFERENCE.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    const matches = [...visible.matchAll(pattern)];
     const found = new Set(matches.map(build));
     expect(found.size, `${label}: expected exactly one in the pricing reference, saw ${[...found]}`).toBe(1);
     return [...found][0] as string;
@@ -107,19 +108,28 @@ describe("GET / — the storefront page", () => {
   const identity = (m: RegExpMatchArray) => m[0];
 
   it("shows the pricing reference's figures whether or not checkout is open", () => {
-    for (const canPay of [true, false]) {
-    // Compared as visible text: the page sets "/month" in its own span.
-    const page = storefrontPage({ checkoutAvailable: canPay }).replace(/<[^>]+>/g, "").toLowerCase();
-    for (const [label, pattern, build] of [
-      // The regular year, published as "$2,599/year" and shown here as
-      // "$2,599 a year". The reference's monthly figure and saving are not
-      // shown: entry 69 withdrew the monthly offer.
-      ["annual price", /\$[\d,]+\/year/g, (m: RegExpMatchArray) => m[0].replace("/year", " a year")],
-      ["child cap", /Up to \w+ children/g, identity],
-    ] as const) {
-      expect(page).toContain(publishedFigure(label, pattern, build).toLowerCase());
+    // The reference states both yearly prices as sentences; the storefront
+    // must state the same two, word for word, and neither may carry the
+    // withdrawn monthly Family figure or a first-year saving (entries 69, 70).
+    const reference = PRICING_REFERENCE.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    const founding = publishedFigure("founding price", /Founding families: \$[\d,]+ a year, kept while you renew\./g, identity);
+    const regular = publishedFigure("price after the first 100", /After the first 100: \$[\d,]+ a year\./g, identity);
+    expect(founding).toBe(`Founding families: ${dollars(FIRST_YEAR_CENTS)} a year, kept while you renew.`);
+    expect(regular).toBe(`After the first 100: ${dollars(ANNUAL_PRICE_CENTS)} a year.`);
+    for (const text of [reference]) {
+      expect(text).not.toMatch(/save \$/i);
+      expect(text).not.toMatch(/the first year/i);
+      // The co-op tier's own "/family/month" is a different offer; the
+      // Family Membership has no monthly price anywhere.
+      expect(text.replace(/\/family\/month/g, "")).not.toMatch(/\/month|a month/i);
     }
-    expect(page).toContain("no card required");
+    for (const canPay of [true, false]) {
+      const page = storefrontPage({ checkoutAvailable: canPay }).replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+      expect(page).toContain(founding);
+      expect(page).toContain(regular);
+      expect(page.toLowerCase()).toContain(publishedFigure("child cap", /Up to \w+ children/g, identity).toLowerCase());
+      expect(page).not.toMatch(/save \$|\/month|a month|monthly/i);
+      expect(page).toContain("no card required");
     }
   });
 

@@ -84,11 +84,15 @@ describe("src/pricing.json", () => {
   });
 
   it("agrees with the pricing reference's figures", () => {
-    const text = REFERENCE.replace(/<[^>]+>/g, "");
-    expect(text).toContain(`${dollars(familyPlan("monthly").amount_cents)}/month`);
-    expect(text).toContain(`${dollars(firstYearCents(familyPlan("annual")))} the first year`);
-    expect(text).toContain(`${dollars(familyPlan("annual").amount_cents)}/year`);
-    expect(text).toContain(`save ${dollars(annualSavingCents())}`);
+    // Entries 69 and 70: the reference states the founding and regular
+    // yearly prices, and no monthly Family price or first-year saving.
+    // (family_monthly still exists in pricing.json; removing it is a
+    // separate licence-server change.)
+    const text = REFERENCE.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    expect(text).toContain(`Founding families: ${dollars(firstYearCents(familyPlan("annual")))} a year, kept while you renew.`);
+    expect(text).toContain(`After the first 100: ${dollars(familyPlan("annual").amount_cents)} a year.`);
+    expect(text).not.toContain(`${dollars(familyPlan("monthly").amount_cents)}/month`);
+    expect(text).not.toMatch(/save \$/i);
   });
 
   it("School is $3,500 per location per month and $25 per learner per month, by inquiry only", () => {

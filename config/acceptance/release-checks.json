@@ -64,7 +64,7 @@
           "license-server-tests"
         ]
       },
-      "passes_when": "the job succeeds; simulated purchases only, never a real one"
+      "passes_when": "the job succeeds; test purchases only, never a real one"
     },
     {
       "id": "code-scanning",

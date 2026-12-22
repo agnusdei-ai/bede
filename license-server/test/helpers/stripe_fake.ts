@@ -6,6 +6,7 @@
  */
 
 import { afterEach } from "vitest";
+import type Stripe from "stripe";
 import { setStripeFactoryForTests } from "../../src/stripe_client";
 
 export interface FakeSubscription {
@@ -49,7 +50,89 @@ export interface FakePrice {
   lookup_key: string;
   unit_amount: number;
   currency: string;
-  recurring: { interval: string; interval_count: number };
+  recurring: { interval: string; interval_count: number } | null;
+  /** Defaults to "exclusive" (before tax). */
+  tax_behavior?: string;
+  /** The product's tax code, returned when the product is expanded. */
+  tax_code?: string | null;
+}
+
+/** The price list the storefront and health tests start from: the standard
+ * annual price, before tax, on a product with the sample tax code. The fake
+ * has no coupons API at all: nothing in checkout may ask for one (entry 70). */
+export const SAMPLE_TAX_CODE = "txcd_10000000";
+
+/** The founding plan's own recurring yearly price. */
+export function foundingFakePrice(overrides: Partial<FakePrice> = {}): FakePrice {
+  return annualFakePrice({ id: "price_live_founding", lookup_key: "bede_family_founding_annual", unit_amount: 199_900, ...overrides });
+}
+export function annualFakePrice(overrides: Partial<FakePrice> = {}): FakePrice {
+  return {
+    id: "price_live_annual",
+    lookup_key: "bede_family_annual",
+    unit_amount: 259_900,
+    currency: "usd",
+    recurring: { interval: "year", interval_count: 1 },
+    tax_behavior: "exclusive",
+    tax_code: SAMPLE_TAX_CODE,
+    ...overrides,
+  };
+}
+
+/** Answers tax.calculations.create for an address: return a calculation, or
+ * throw to model Stripe failing. */
+export type TaxAnswerer = (params: TaxCalculationParams) => Stripe.Tax.Calculation;
+export type TaxCalculationParams = Stripe.Tax.CalculationCreateParams;
+
+/** A calculation in the exact shape the pinned SDK types declare. */
+export function fakeCalculation(input: {
+  amount: number;
+  tax: number;
+  state: string;
+  reasons: string[];
+  inclusive?: boolean;
+  /** The state Stripe reports it taxed, when it differs from the address
+   * given (a ZIP code in another state). null: Stripe names no state. */
+  taxedState?: string | null;
+}): Stripe.Tax.Calculation {
+  const taxed = input.taxedState === undefined ? input.state : input.taxedState;
+  const breakdown: Stripe.Tax.Calculation.TaxBreakdown[] = input.reasons.map((reason, i) => ({
+    amount: i === 0 ? input.tax : 0,
+    inclusive: input.inclusive ?? false,
+    tax_rate_details: {
+      country: "US",
+      flat_amount: null,
+      percentage_decimal: input.tax > 0 && i === 0 ? ((input.tax / input.amount) * 100).toFixed(4) : "0.0",
+      rate_type: "percentage",
+      state: taxed,
+      tax_type: "sales_tax",
+    },
+    taxability_reason: reason as Stripe.Tax.Calculation.TaxBreakdown.TaxabilityReason,
+    taxable_amount: input.amount,
+  }));
+  const calc: Stripe.Tax.Calculation = {
+    id: `taxcalc_${input.state}`,
+    object: "tax.calculation",
+    amount_total: input.amount + input.tax,
+    currency: "usd",
+    customer: null,
+    customer_details: {
+      address: { city: "Sample City", country: "US", line1: "1 Sample Street", line2: null, postal_code: "00000", state: input.state },
+      address_source: "billing",
+      ip_address: null,
+      tax_ids: [],
+      taxability_override: "none",
+    },
+    expires_at: null,
+    livemode: false,
+    ship_from_details: null,
+    shipping_cost: null,
+    tax_amount_exclusive: input.inclusive ? 0 : input.tax,
+    tax_amount_inclusive: input.inclusive ? input.tax : 0,
+    tax_breakdown: breakdown,
+    tax_date: 1_766_000_000,
+  };
+  return calc;
 }
 
 export class StripeFake {
@@ -58,6 +141,17 @@ export class StripeFake {
   readonly calls: string[] = [];
   readonly sessions: Array<Record<string, unknown>> = [];
   readonly portals: Array<Record<string, unknown>> = [];
+  readonly customers: Array<Record<string, unknown>> = [];
+  readonly taxCalculations: TaxCalculationParams[] = [];
+  /** Customers already on the Stripe account, for customers.list by email. */
+  existingCustomers: Array<{ id: string; email: string }> = [];
+  /** Default: taxed at a flat sample 5% with "standard_rated". */
+  taxAnswer: TaxAnswerer = (params) => {
+    const amount = params.line_items[0]!.amount;
+    const state = String(params.customer_details?.address?.state ?? "");
+    return fakeCalculation({ amount, tax: Math.round(amount * 0.05), state, reasons: ["standard_rated"] });
+  };
+  taxSettingsStatus = "active";
   /** Throws from search() on the given page number (0-based). */
   failSearchOnPage: number | null = null;
   pageSize = 100;
@@ -97,9 +191,44 @@ export class StripeFake {
         },
       },
       prices: {
-        list: async (params: { lookup_keys: string[] }) => {
+        list: async (params: { lookup_keys: string[]; expand?: string[] }) => {
           this.calls.push(`prices.list ${params.lookup_keys.join(",")}`);
-          return { data: this.prices.filter((p) => params.lookup_keys.includes(p.lookup_key)) };
+          const expanded = (params.expand ?? []).includes("data.product");
+          return {
+            data: this.prices
+              .filter((p) => params.lookup_keys.includes(p.lookup_key))
+              .map(({ tax_code, ...p }) => ({
+                ...p,
+                tax_behavior: p.tax_behavior ?? "exclusive",
+                product: expanded ? { id: "prod_family", object: "product", tax_code: tax_code ?? null } : "prod_family",
+              })),
+          };
+        },
+      },
+      customers: {
+        list: async (params: { email?: string }) => {
+          this.calls.push(`customers.list`);
+          return { data: this.existingCustomers.filter((c) => c.email === params.email), has_more: false };
+        },
+        create: async (params: Record<string, unknown>) => {
+          this.calls.push("customers.create");
+          this.customers.push(params);
+          return { id: `cus_new_${this.customers.length}`, object: "customer" };
+        },
+      },
+      tax: {
+        calculations: {
+          create: async (params: TaxCalculationParams) => {
+            this.calls.push(`tax.calculations.create ${String(params.customer_details?.address?.state ?? "")}`);
+            this.taxCalculations.push(params);
+            return this.taxAnswer(params);
+          },
+        },
+        settings: {
+          retrieve: async () => {
+            this.calls.push("tax.settings.retrieve");
+            return { object: "tax.settings", status: this.taxSettingsStatus };
+          },
         },
       },
       checkout: {

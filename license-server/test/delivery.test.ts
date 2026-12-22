@@ -287,6 +287,9 @@ describe("GET /v1/health", () => {
         last_stripe_reconciliation: "never",
         stripe_price_mismatches: [],
         portal_configuration: "unset",
+        product_tax_code: "unset",
+        tax_obligations: { required: 0, none: 0, unresolved: 51 },
+        deposit_checkout: "off",
       },
     });
   });

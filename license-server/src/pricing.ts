@@ -7,6 +7,10 @@
  * each open checkout's live Stripe price with the amount, currency and
  * cadence written here. Change a price in pricing.json and every one of those
  * follows; the tests compare the file with docs/marketing/membership-pricing.html.
+ *
+ * Family Membership is yearly only (entry 69: no monthly offer). The founding
+ * price and the standard price are two plans with two Stripe prices; neither
+ * uses a coupon (entry 70).
  */
 
 import data from "./pricing.json";
@@ -32,9 +36,104 @@ export interface Plan {
   readonly lookup_key: string | null;
   /** Whether the storefront can ever sell this plan by checkout. */
   readonly checkout: boolean;
+  /** True for the founding price: the first 100 qualifying households keep it
+   * while they renew continuously (entry 70), through its own recurring
+   * Stripe price. False for the price every other household pays. Family
+   * plans only. */
+  readonly founding?: boolean;
+  /** The optional deposit. Its purchase path stays closed (see
+   * DEPOSIT_PURCHASE_OPEN). */
+  readonly deposit?: Deposit;
+  /** Approved restrictions on the founding price (entries 69 and 70).
+   * Recorded, not enforced: how places are counted and enforced, and the
+   * deadline's exact boundary, are open. */
+  readonly offer_restrictions?: OfferRestrictions;
+}
+
+export interface OfferRestrictions {
+  readonly first_qualifying_families: number;
+  /** A successful deposit before this date, Central time (the exact
+   * boundary is open: entry 70). */
+  readonly deposit_before: string;
+  readonly onboarding_begins: string;
+  readonly approved: boolean;
+  readonly enforced: boolean;
+  /** Who qualifies for the founding price (trials, complimentary licences)
+   * is not decided; false keeps checkout closed. */
+  readonly eligibility_rules_decided: boolean;
+  readonly open: readonly string[];
+}
+
+export interface Deposit {
+  readonly amount_cents: number;
+  /** The founding price minus amount_cents, checked when the file loads. */
+  readonly balance_cents: number;
+  readonly currency: string;
+  /** A one-time Stripe price, before tax. */
+  readonly lookup_key: string;
+  /** Recorded owner decision, in words. Not a schedule: nothing charges on it. */
+  readonly balance_due: string;
+}
+
+/** Every amount is whole positive cents, a deposit sits only on the founding
+ * plan, and the deposit plus the balance is exactly the founding price.
+ * Throws at load, so a file that disagrees cannot be deployed. */
+export function checkPriceList(plans: readonly Plan[]): void {
+  for (const plan of plans) {
+    for (const [name, value] of [["amount_cents", plan.amount_cents], ["deposit", plan.deposit?.amount_cents], ["balance", plan.deposit?.balance_cents]] as const) {
+      if (value !== undefined && !(Number.isInteger(value) && value > 0)) throw new Error(`pricing.json: ${plan.id} ${name} must be whole positive cents`);
+    }
+    if (plan.deposit) {
+      if (plan.founding !== true) throw new Error(`pricing.json: ${plan.id} has a deposit but is not the founding plan`);
+      if (plan.deposit.amount_cents + plan.deposit.balance_cents !== plan.amount_cents) {
+        throw new Error(`pricing.json: ${plan.id} deposit plus balance must equal the founding price`);
+      }
+      if (plan.deposit.currency !== plan.currency) throw new Error(`pricing.json: ${plan.id} deposit currency differs`);
+    }
+  }
+  const family = plans.filter((p) => p.audience === "family");
+  if (family.length > 0) {
+    if (family.some((p) => p.cadence !== "annual")) throw new Error("pricing.json: every Family plan is yearly (entry 69: no monthly offer)");
+    if (family.filter((p) => p.founding === true).length !== 1) throw new Error("pricing.json: exactly one Family plan is the founding price");
+    if (family.filter((p) => p.founding !== true).length !== 1) throw new Error("pricing.json: exactly one Family plan is the standard price");
+  }
 }
 
 export const PLANS: readonly Plan[] = Object.freeze((data as { plans: Plan[] }).plans.map((p) => Object.freeze({ ...p })));
+checkPriceList(PLANS);
+
+/** The deposit purchase path is closed. How the balance is requested or
+ * charged, how the deposit and its tax are credited, and refund and
+ * rescheduling are not decided (docs/LICENSE_SERVER_SETUP.md, "Deposit").
+ * The balance's due date is recorded, and it is never a permission to charge
+ * a saved payment method: nothing here charges off-session or on a schedule.
+ * Opening the path is a code change made after those decisions. */
+export const DEPOSIT_PURCHASE_OPEN = false;
+
+/** Approved offer restrictions that the code does not enforce yet. While a
+ * Family plan has any, checkout refuses it and /v1/health fails: an approved
+ * limit nothing enforces would sell past it. The standard plan answers with
+ * the founding plan's: its price applies after the first 100, so which plan a
+ * household pays cannot be known until the first 100 are counted. */
+export function unenforcedRestrictions(plan: Plan): string[] {
+  if (restrictionsAssumedEnforced) return [];
+  const r = plan.audience === "family" ? foundingPlan().offer_restrictions : plan.offer_restrictions;
+  if (!r) return [];
+  return [
+    ...(r.approved && !r.enforced ? ["first_qualifying_families", "deposit_before"] : []),
+    // The founding-price eligibility gate predates entry 70 and needs an
+    // owner-approved redesign (see introductoryAlreadyUsed in
+    // routes/storefront.ts); undecided, it keeps checkout shut.
+    ...(r.eligibility_rules_decided ? [] : ["founding_eligibility"]),
+  ];
+}
+
+let restrictionsAssumedEnforced = false;
+/** Test seam: lets tests exercise the purchase flow as if enforcement
+ * existed. Never called outside tests. */
+export function assumeOfferRestrictionsEnforcedForTests(value: boolean): void {
+  restrictionsAssumedEnforced = value;
+}
 
 /** The metadata key checkout writes the plan id under. */
 export const PLAN_METADATA_KEY = "bede_plan";
@@ -52,10 +151,17 @@ export function planByLookupKey(key: string | null | undefined): Plan | null {
   return PLANS.find((p) => p.lookup_key === key) ?? null;
 }
 
-/** The family plan for a cadence. */
-export function familyPlan(cadence: BillingCadence): Plan {
-  const plan = PLANS.find((p) => p.audience === "family" && p.cadence === cadence);
-  if (!plan) throw new Error(`pricing.json has no family ${cadence} plan`);
+/** The founding Family plan: $1,999 a year, kept while renewing. */
+export function foundingPlan(plans: readonly Plan[] = PLANS): Plan {
+  const plan = plans.find((p) => p.audience === "family" && p.founding === true);
+  if (!plan) throw new Error("pricing.json has no founding Family plan");
+  return plan;
+}
+
+/** The standard Family plan: every household after the first 100. */
+export function standardPlan(plans: readonly Plan[] = PLANS): Plan {
+  const plan = plans.find((p) => p.audience === "family" && p.founding !== true);
+  if (!plan) throw new Error("pricing.json has no standard Family plan");
   return plan;
 }
 
@@ -71,11 +177,6 @@ export function dollars(cents: number): string {
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: whole ? 0 : 2,
   })}`;
-}
-
-/** What a year costs on the monthly plan, less the annual price. */
-export function annualSavingCents(): number {
-  return familyPlan("monthly").amount_cents * 12 - familyPlan("annual").amount_cents;
 }
 
 /** The lookup keys this deployment opens for checkout: STRIPE_CHECKOUT_LOOKUP_KEYS

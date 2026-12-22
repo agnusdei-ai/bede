@@ -33,9 +33,12 @@ def _dollars(cents: int) -> str:
     return f"${cents // 100:,}" if cents % 100 == 0 else f"${cents / 100:,.2f}"
 
 
-ANNUAL = _dollars(_plan("family_annual")["amount_cents"])
+# The annual plan's first year (docs/DECISIONS.md entry 69): $1,999, then the
+# regular amount_cents. The retired chooser fixture showed the first-year figure.
+FIRST_YEAR_CENTS = _plan("family_annual").get("first_year_cents", _plan("family_annual")["amount_cents"])
+ANNUAL = _dollars(FIRST_YEAR_CENTS)
 MONTHLY = _dollars(_plan("family_monthly")["amount_cents"])
-SAVING = _dollars(_plan("family_monthly")["amount_cents"] * 12 - _plan("family_annual")["amount_cents"])
+SAVING = _dollars(_plan("family_monthly")["amount_cents"] * 12 - FIRST_YEAR_CENTS)
 
 
 def _section() -> str:
@@ -103,7 +106,7 @@ def test_no_other_dollar_figure_appears():
 
 
 def test_the_annual_price_is_the_storefronts():
-    assert ANNUAL == "$1,999" and f'data-annual="{_plan("family_annual")["amount_cents"] // 100}"' in OFFER
+    assert ANNUAL == "$1,999" and f'data-annual="{FIRST_YEAR_CENTS // 100}"' in OFFER
 
 
 def test_six_children_matches_the_seats_signed_into_the_licence():

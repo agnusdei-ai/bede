@@ -56,7 +56,14 @@ export type BillingAction =
   | "license_reinstated"
   /** The hourly reconciliation could not sync or check a subscription, so
    * what the customer is entitled to could not be confirmed. */
-  | "subscription_check_failed";
+  | "subscription_check_failed"
+  /** Checkout worked out tax at a billing address: taxed, an established
+   * zero with its reasons, or a sale that blocked and why. */
+  | "checkout_tax_decided"
+  /** The tax Stripe charged differs from the tax shown before payment. */
+  | "checkout_tax_mismatch"
+  /** A renewal invoice's tax does not pass the checkout rules. */
+  | "renewal_tax_flagged";
 
 /** On whose authority. Closed for the reason in the module note. */
 export type ActorKind =

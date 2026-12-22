@@ -207,8 +207,9 @@ const LOCAL_STYLE = `
     font: 600 1rem/1.25 system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center; text-decoration: none; cursor: pointer; }
   .lic .cta:hover, .lic button:hover { background: var(--bede-accent-ink, #1c2438); border-color: var(--bede-accent-ink, #1c2438); color: var(--bede-gold-light, #dfc98e); }
   .lic .cta:focus-visible, .lic button:focus-visible, .lic a:focus-visible { outline: 3px solid #735321; outline-offset: 3px; }
-  .lic button.secondary { background: transparent; border-color: var(--bede-ink, #263746); color: var(--bede-ink, #263746); }
-  .lic button.secondary:hover { background: var(--bede-paper-warm, #f2ecdf); color: var(--bede-ink, #263746); }
+  .lic button.secondary { background: transparent; border-color: var(--bede-ink, #1b2b3b); color: var(--bede-ink, #1b2b3b); }
+  .lic button.secondary:hover { background: var(--bede-paper-warm, #f2ecdf); color: var(--bede-ink, #1b2b3b); }
+  .lic-card.lead .cta, .lic-card.lead button:not(.secondary) { border-color: var(--bede-accent-ink, #1c2438); }
   .lic .cta[disabled], .lic button[disabled] { opacity: .6; cursor: wait; }
   .lic a { color: var(--bede-ink, #1b2b3b); text-underline-offset: .25em; }
   .lic .text-link { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; color: var(--bede-ink, #1b2b3b);

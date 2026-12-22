@@ -202,10 +202,10 @@ const LOCAL_STYLE = `
     background: #fff; color: inherit; }
   .lic input:focus-visible, .lic select:focus-visible { outline: 3px solid #735321; outline-offset: 2px; }
   .lic .cta, .lic button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px;
-    max-width: 100%; margin-top: 1.1rem; padding: .75rem 1.5rem; border: 1px solid var(--bede-gold, #8d7045);
-    border-radius: 6px; background: var(--bede-gold-light, #dfc98e); color: var(--bede-ink, #263746);
+    max-width: 100%; margin-top: 1.1rem; padding: .75rem 1.5rem; border: 1px solid var(--bede-accent-gold, #b8860b);
+    border-radius: 6px; background: var(--bede-accent-gold, #b8860b); color: var(--bede-accent-ink, #1c2438);
     font: 600 1rem/1.25 system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center; text-decoration: none; cursor: pointer; }
-  .lic .cta:hover, .lic button:hover { background: var(--bede-ink, #263746); border-color: var(--bede-ink, #263746); color: var(--bede-gold-light, #dfc98e); }
+  .lic .cta:hover, .lic button:hover { background: var(--bede-accent-ink, #1c2438); border-color: var(--bede-accent-ink, #1c2438); color: var(--bede-gold-light, #dfc98e); }
   .lic .cta:focus-visible, .lic button:focus-visible, .lic a:focus-visible { outline: 3px solid #735321; outline-offset: 3px; }
   .lic button.secondary { background: transparent; border-color: var(--bede-ink, #263746); color: var(--bede-ink, #263746); }
   .lic button.secondary:hover { background: var(--bede-paper-warm, #f2ecdf); color: var(--bede-ink, #263746); }

@@ -53,7 +53,26 @@ verification letter. Then connect Helcim payouts to the account.
   but the Public Information Report is still required each year.
 - Sales tax returns on the schedule the Comptroller assigns with the permit.
 
+## 5. Leased Macs: end of lease
+
+Schools will either buy or lease the hardware (owner, 2026-12-22). A leased
+Mac must come back with no educator or learner data that can be recovered.
+
+1. The school returns the leased Mac.
+2. After Bede is uninstalled, a Bede erase utility runs. It ships with Bede's
+   software, not with the installer, and repackages what macOS already does
+   rather than reinventing it. **Not built yet.**
+3. macOS Erase All Content and Settings (or the MDM `EraseDevice` command)
+   destroys the internal disk's encryption keys, so the data cannot be read
+   back (cryptographic erase).
+4. The school gets an erasure record: device serial, date and method.
+   **Not built yet.**
+
+Why not a DoD 5220.22-M overwrite: it was written for spinning disks, and on a
+Mac's SSD repeated overwrites can miss remapped cells. NIST SP 800-88 Rev. 2
+(September 2025), which DoD guidance now points to, counts cryptographic erase
+as Purge. Apple silicon and T2 Macs support Erase All Content and Settings.
+
 ## Open questions
 
 - How many LLC members are there? This sets the default IRS tax treatment.
-- Will schools buy Bede hardware outright, lease it, or both?

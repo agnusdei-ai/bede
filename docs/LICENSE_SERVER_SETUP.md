@@ -800,6 +800,58 @@ path into it, no processor choice. The storefront test checks those figures
 against `docs/marketing/membership-pricing.html` and
 [`DECISIONS.md`](DECISIONS.md) entry 69.
 
+### Deploying with the manual workflow
+
+`.github/workflows/license-server-deploy.yml` runs the steps above from
+GitHub Actions instead of a laptop. **It only ever runs when a person starts
+it** (Actions, "License server deploy (manual)", Run workflow, from `main`).
+Manual-only is the interim policy, not the unattended deployment discussed
+earlier: deploying on every merge or on a schedule would need a separate,
+explicit owner decision, and `homeschool-api/tests/test_license_deploy_workflow.py`
+fails if the workflow gains any other trigger.
+
+You give it a full 40-character commit SHA on `main` and choose `deploy` or
+`rollback`. A deploy then:
+
+1. checks the commit is on `main`, and runs the licence server's tests and
+   both type checks at that exact commit, with no credential;
+2. preflight: refuses unless checkout stays shut (`STRIPE_CHECKOUT_LOOKUP_KEYS`
+   and `FAMILY_DEPOSIT_CHECKOUT` empty in `wrangler.jsonc`,
+   `DEPOSIT_PURCHASE_OPEN` false, founding eligibility still undecided), runs
+   `wrangler deploy --dry-run`, checks the Worker's secret **names**
+   (`ED25519_PRIVATE_KEY`, `RESEND_API_KEY`, `RESEND_FROM_ADDRESS` must exist;
+   no value is ever read), and writes the version serving now (the rollback
+   target) and the unapplied migrations into the run summary;
+3. after your approval: `wrangler d1 migrations apply bede-licenses --remote`,
+   then `wrangler deploy`, then a smoke check of `https://licensing.agnusdei.ai/`
+   (200, the founding price, "Paid membership is not open yet",
+   `/checkout/family-annual` answering 503, and `/v1/health` reporting the
+   0008-0010 tables and no open checkout). A failed smoke check fails the run
+   and prints the rollback to run.
+
+The first deploy through it applies migrations 0008, 0009 and 0010 (production
+had 0001-0007 applied when this was written), before the new code serves.
+
+A rollback runs `wrangler rollback <version id>` and a smaller smoke check (the
+page answers, checkout answers 503). **Migrations are not reversed**: they only
+add tables and columns, which older code does not read.
+
+**Prerequisites, not yet set up.** The workflow does nothing until the owner
+creates both of these; neither exists today:
+
+- **A scoped Cloudflare API token**, limited to the Agnus Dei account, with an
+  expiry date, and only these permissions: Account, Workers Scripts, Edit;
+  Account, D1, Edit; Zone `agnusdei.ai`, Workers Routes, Edit.
+- **A GitHub environment named `licensing-production`** with the owner as its
+  required reviewer (and, ideally, deployments limited to `main`), holding the
+  secret `CLOUDFLARE_API_TOKEN` (that token) and the variable
+  `CLOUDFLARE_ACCOUNT_ID` (the Agnus Dei account id).
+
+That token is the only credential the workflow ever sees. The licence server's
+own secrets (Stripe, Resend, the Ed25519 signing key, the operator token) stay
+in Cloudflare, set with `wrangler secret put` as in section 4, and are never
+given to the workflow.
+
 ### Check the edge guards after a deploy
 
 `wrangler deploy` prints `env.EMAIL_SEND_LIMITER (5 requests/60s) Rate Limit`

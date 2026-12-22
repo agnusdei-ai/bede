@@ -856,14 +856,16 @@ the same as harmless: code from before migration 0008 (the holds feature) does
 not read `hold_reason`, so after rolling back to such a version a licence held
 for a refund or dispute acts as active until the newer code is deployed again.
 
-**Prerequisites, not yet set up.** The workflow does nothing until the owner
-creates all of these; none exists today:
+**Prerequisites.** The workflow needs all of these, set by the owner in
+Cloudflare and GitHub. Check them there before the first run. The names must
+match exactly: GitHub creates a missing environment by itself, with no
+protection on it:
 
 - **A scoped Cloudflare API token**, limited to the Agnus Dei account, with an
   expiry date, and only these permissions: Account, Workers Scripts, Edit;
   Account, D1, Edit; Zone `agnusdei.ai`, Workers Routes, Edit.
-- **A GitHub environment named `licensing-production`** with the owner as its
-  required reviewer, holding the secret `CLOUDFLARE_API_TOKEN` (that token) and
+- **A GitHub environment named `bede-licensing-production`** with the owner as its
+  required reviewer, holding the secret `CLOUDFLARE_LIC_API_TOKEN` (that token) and
   the variable `CLOUDFLARE_ACCOUNT_ID` (the Agnus Dei account id).
 - **REQUIRED: that environment's "Deployment branches and tags" set to
   "Selected branches", `main` only.** This, not the `refs/heads/main` check in

@@ -8,7 +8,7 @@ it manual and contained is asserted here against what GitHub will read:
 
   * `workflow_dispatch` is the only trigger, with a required commit SHA;
   * every job that holds the Cloudflare token runs in the
-    `licensing-production` environment, whose required reviewer and
+    `bede-licensing-production` environment, whose required reviewer and
     main-only deployment-branch policy gate it;
   * credentialed jobs check out without persisted credentials and verify HEAD;
   * no `${{ }}` expression is pasted into a `run:` script, inputs included;
@@ -36,9 +36,10 @@ REPO = Path(__file__).resolve().parents[2]
 WORKFLOWS = REPO / ".github" / "workflows"
 WORKFLOW = WORKFLOWS / "license-server-deploy.yml"
 
-ENVIRONMENT = "licensing-production"
+ENVIRONMENT = "bede-licensing-production"
 PINNED_UBUNTU = "ubuntu-24.04"
-TOKEN = "CLOUDFLARE_API_TOKEN"
+TOKEN = "CLOUDFLARE_API_TOKEN"  # the variable wrangler reads
+SECRET = "CLOUDFLARE_LIC_API_TOKEN"  # the GitHub environment secret that fills it
 # Jobs that can write to Cloudflare or read the Worker's configuration.
 CREDENTIALED_JOBS = ("preflight", "deploy", "rollback")
 CHECKOUT = "actions/checkout@"
@@ -356,7 +357,7 @@ def test_the_token_appears_only_as_an_env_value():
             for key, value in step.items():
                 if key == "env":
                     for var, expr in (value or {}).items():
-                        if "secrets." in str(expr) and not (var == TOKEN and expr == "${{ secrets.CLOUDFLARE_API_TOKEN }}"):
+                        if "secrets." in str(expr) and not (var == TOKEN and expr == "${{ secrets." + SECRET + " }}"):
                             problems.append(f"{where}: {var} carries a secret")
                     continue
                 if TOKEN in str(value) or "secrets." in str(value):
@@ -366,4 +367,4 @@ def test_the_token_appears_only_as_an_env_value():
 
 def test_the_workflow_uses_no_secret_but_the_cloudflare_token():
     text = WORKFLOW.read_text()
-    assert set(re.findall(r"secrets\.([A-Z0-9_]+)", text)) == {TOKEN}
+    assert set(re.findall(r"secrets\.([A-Z0-9_]+)", text)) == {SECRET}

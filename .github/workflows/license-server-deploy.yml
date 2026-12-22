@@ -3,7 +3,7 @@
 #
 # This workflow has exactly one trigger, `workflow_dispatch`, and it must keep
 # it that way: a person chooses a commit and presses the button, and the
-# `licensing-production` environment's required reviewer approves before any
+# `bede-licensing-production` environment's required reviewer approves before any
 # job that can write to Cloudflare starts. Manual-only is the interim policy.
 # Unattended production deploys (on push, on a schedule, or chained from
 # another workflow) need a separate, explicit owner decision first, and are
@@ -11,7 +11,7 @@
 #
 # MAIN ONLY IS ENFORCED BY THE ENVIRONMENT, NOT BY THIS FILE. A dispatch from
 # another branch runs that branch's copy of this YAML, which can delete any
-# check written here. The control is the `licensing-production` environment's
+# check written here. The control is the `bede-licensing-production` environment's
 # deployment-branch policy ("Selected branches", `main` only), a REQUIRED
 # prerequisite. The `refs/heads/main` check below only gives a clear message.
 #
@@ -26,7 +26,7 @@
 #   rollback   the Cloudflare token: `wrangler rollback`, then the same
 #              checkout-shut checks against the live site.
 #
-# The only credential here is CLOUDFLARE_API_TOKEN, passed to wrangler steps
+# The only credential here is CLOUDFLARE_LIC_API_TOKEN, passed to wrangler steps
 # through `env:` and never on a command line or into a summary. The licence
 # server's own secrets (Stripe, Resend, the Ed25519 signing key, the operator
 # token) live in Cloudflare and are never given to this workflow.
@@ -154,7 +154,7 @@ jobs:
     needs: verify
     if: inputs.action == 'deploy'
     runs-on: ubuntu-24.04
-    environment: licensing-production
+    environment: bede-licensing-production
     outputs:
       rollback_version_id: ${{ steps.current.outputs.version_id }}
     steps:
@@ -210,7 +210,7 @@ jobs:
       - name: Dry-run build
         working-directory: license-server
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/dry-run"
       - name: Check the Worker's secrets (names only)
@@ -218,7 +218,7 @@ jobs:
         # overrides the var, so it would reopen checkout behind the check above.
         working-directory: license-server
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
@@ -241,7 +241,7 @@ jobs:
         id: current
         working-directory: license-server
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
@@ -275,7 +275,7 @@ jobs:
       - name: List unapplied migrations
         working-directory: license-server
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
@@ -293,7 +293,7 @@ jobs:
     needs: preflight
     if: inputs.action == 'deploy'
     runs-on: ubuntu-24.04
-    environment: licensing-production
+    environment: bede-licensing-production
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -316,20 +316,20 @@ jobs:
         # tables. Migrations only add, and a rollback does not reverse them.
         working-directory: license-server
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler d1 migrations apply bede-licenses --remote
       - name: Deploy the Worker
         working-directory: license-server
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           COMMIT_SHA: ${{ inputs.commit_sha }}
         run: npx wrangler deploy --message "manual deploy of $COMMIT_SHA"
       - name: Confirm the new version is serving
         working-directory: license-server
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           ROLLBACK_TARGET: ${{ needs.preflight.outputs.rollback_version_id }}
         run: |
@@ -419,7 +419,7 @@ jobs:
     runs-on: ubuntu-24.04
     # The reviewer approving this job confirms rollback_version_id against the
     # rollback target a deploy run's preflight summary recorded.
-    environment: licensing-production
+    environment: bede-licensing-production
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -440,7 +440,7 @@ jobs:
       - name: Require the version to belong to this Worker
         working-directory: license-server
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           ROLLBACK_VERSION_ID: ${{ inputs.rollback_version_id }}
         run: |
@@ -461,7 +461,7 @@ jobs:
         # add tables and columns and are NOT reversed.
         working-directory: license-server
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           ROLLBACK_VERSION_ID: ${{ inputs.rollback_version_id }}
         run: npx wrangler rollback "$ROLLBACK_VERSION_ID" --message "manual rollback" --yes

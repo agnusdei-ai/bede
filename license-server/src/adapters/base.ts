@@ -16,6 +16,7 @@
  */
 
 import type { Env } from "../types";
+import type { ChargedTax, RenewalInvoice } from "../billing/tax_check";
 
 /** The canonical event vocabulary. A webhook names WHICH subscription or
  * charge changed; what the licence becomes is read back from the provider
@@ -29,7 +30,9 @@ export type PaymentEventType =
    * revocation (src/billing/refund_policy.ts). */
   | "charge_refunded"
   /** A dispute (chargeback) was opened on a charge. Places a hold. */
-  | "charge_disputed";
+  | "charge_disputed"
+  /** A renewal invoice was drafted; its tax is checked (src/billing/tax_check.ts). */
+  | "renewal_invoice_drafted";
 
 export type PaymentProvider = "stripe";
 
@@ -48,6 +51,12 @@ export interface PaymentEvent {
   readonly refund_full?: boolean;
   /** charge_disputed: the dispute id. */
   readonly external_dispute_id?: string | null;
+  /** subscription_changed from a completed checkout or a first invoice: the
+   * tax charged beside the tax recorded before payment. */
+  readonly tax_check?: ChargedTax | null;
+  /** renewal_invoice_drafted: the renewal to check; null when the invoice is
+   * not a Bede renewal (nothing to do). */
+  readonly renewal?: RenewalInvoice | null;
 }
 
 /** Provider registration surface. One adapter per payment provider; exactly

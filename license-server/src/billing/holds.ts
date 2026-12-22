@@ -254,7 +254,7 @@ export async function holdIfCustomerFlagged(
          order by case reason when 'dispute' then 0 else 1 end, created_at desc limit 1`,
       )
       .bind(customerId)
-      .first<{ reason: "refund" | "dispute"; operation_id: string }>();
+      .first<{ reason: "refund" | "dispute" | "tax_mismatch"; operation_id: string }>();
     if (!flag) return { held: false, revoked: false };
     const nowIso = new Date().toISOString();
     const placed = await env.DB
@@ -274,7 +274,8 @@ export async function holdIfCustomerFlagged(
       operationId: flag.operation_id,
     });
     let revoked = false;
-    if (policy[flag.reason] === "revoke") {
+    // A tax mismatch (src/billing/tax_check.ts) is held, never revoked.
+    if (flag.reason !== "tax_mismatch" && policy[flag.reason] === "revoke") {
       const changed = await env.DB
         .prepare(`update licenses set status = 'revoked', revoked_by = ? where id = ? and status = 'active'`)
         .bind(flag.reason, licenseId)
@@ -291,7 +292,7 @@ export async function holdIfCustomerFlagged(
         });
       }
     }
-    const word = flag.reason === "refund" ? "refund" : "dispute";
+    const word = flag.reason === "refund" ? "refund" : flag.reason === "tax_mismatch" ? "tax mismatch" : "dispute";
     await sendOperatorAlert(env, {
       subject: `Bede licence server: a licence issued after a ${word} was held`,
       lines: [

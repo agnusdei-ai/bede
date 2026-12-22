@@ -38,6 +38,8 @@ const HANDLED_EVENT_TYPES = new Set<string>([
   // place a HOLD, never an automatic revocation.
   "charge.refunded",
   "charge.dispute.created",
+  // A renewal invoice drafted: its tax is checked before it is finalized.
+  "invoice.created",
 ]);
 
 /** The oldest Stripe API version whose webhook payloads this adapter reads
@@ -122,17 +124,83 @@ function changed(event: Stripe.Event, subscriptionId: string, customerId: string
   };
 }
 
+function invoiceSubscriptionMetadata(invoice: Stripe.Invoice): Record<string, string> {
+  return invoice.parent?.type === "subscription_details" ? invoice.parent.subscription_details?.metadata ?? {} : {};
+}
+
+function invoiceTaxes(invoice: Stripe.Invoice): Array<{ amount: number; inclusive: boolean; reason: string; state: string | null }> {
+  return (invoice.total_taxes ?? []).map((t) => {
+    // The pinned SDK types give a line only its tax rate id; a state is read
+    // when Stripe reports one, and otherwise the invoice's address is used.
+    const details = t.tax_rate_details as unknown as { state?: unknown } | null;
+    return {
+      amount: t.amount,
+      inclusive: t.tax_behavior === "inclusive",
+      reason: String(t.taxability_reason ?? ""),
+      state: typeof details?.state === "string" && details.state.length > 0 ? details.state : null,
+    };
+  });
+}
+
 function normalizeEvent(event: Stripe.Event): PaymentEvent {
   switch (event.type) {
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded": {
       const session = event.data.object as Stripe.Checkout.Session;
+      // The tax charged is compared once, on the first paid invoice: with
+      // billing_address_collection "auto" the session may carry no state.
       return changed(event, subscriptionIdOf(session.subscription) ?? "", customerIdOf(session.customer));
     }
     case "invoice.paid":
     case "invoice.payment_failed": {
       const invoice = event.data.object as Stripe.Invoice;
-      return changed(event, invoiceSubscriptionId(invoice), customerIdOf(invoice.customer));
+      const subscriptionId = invoiceSubscriptionId(invoice);
+      const customerId = customerIdOf(invoice.customer);
+      const base = changed(event, subscriptionId, customerId);
+      if (event.type !== "invoice.paid" || invoice.billing_reason !== "subscription_create") return base;
+      const metadata = invoiceSubscriptionMetadata(invoice);
+      return {
+        ...base,
+        tax_check: {
+          source: "first_invoice",
+          invoiceId: invoice.id ?? "",
+          customerId,
+          subscriptionId,
+          chargedCents: invoice.total_taxes === null || invoice.total_taxes === undefined ? null : invoiceTaxes(invoice).reduce((n, t) => n + t.amount, 0),
+          chargedState: invoice.customer_address?.state ?? null,
+          recordedCents: metadata["bede_tax_cents"] ?? null,
+          recordedDestination: metadata["bede_tax_destination"] ?? null,
+        },
+      };
+    }
+    case "invoice.created": {
+      const invoice = event.data.object as Stripe.Invoice;
+      const subscriptionId = invoiceSubscriptionId(invoice);
+      const metadata = invoiceSubscriptionMetadata(invoice);
+      // Only a subscription sold with tax at checkout (its bede_tax_* record)
+      // is judged; one sold before keeps its own terms.
+      const isBedeRenewal =
+        invoice.billing_reason === "subscription_cycle" &&
+        typeof metadata["bede_plan"] === "string" &&
+        typeof metadata["bede_tax_destination"] === "string";
+      return {
+        external_event_id: event.id,
+        type: "renewal_invoice_drafted",
+        provider: "stripe",
+        external_customer_id: customerIdOf(invoice.customer),
+        external_subscription_id: subscriptionId,
+        renewal: isBedeRenewal
+          ? {
+              invoiceId: invoice.id ?? "",
+              subscriptionId,
+              subtotalCents: invoice.subtotal,
+              automaticTaxStatus: invoice.automatic_tax?.status ?? null,
+              addressState: invoice.customer_address?.state ?? null,
+              addressCountry: invoice.customer_address?.country ?? null,
+              taxes: invoiceTaxes(invoice),
+            }
+          : null,
+      };
     }
     case "customer.subscription.created":
     case "customer.subscription.updated":

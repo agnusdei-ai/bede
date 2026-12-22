@@ -17,6 +17,7 @@
 import type { Env } from "../types";
 import { AdapterVerificationError, StripeApiVersionError, StripeModeMismatchError, stripeAdapter } from "../adapters/stripe";
 import type { PaymentEvent } from "../adapters/base";
+import { checkChargedTax, checkRenewalTax } from "../billing/tax_check";
 import { syncSubscription, type SyncResult } from "../sync";
 import { applyHold, type HoldDeps } from "../billing/holds";
 
@@ -70,6 +71,11 @@ export async function handleStripeWebhook(req: Request, env: Env, deps: WebhookD
   }
   if (event === null) return Response.json({ received: true, handled: false });
 
+  // An invoice drafted that is not a Bede renewal: nothing to check.
+  if (event.type === "renewal_invoice_drafted" && !event.renewal) {
+    return Response.json({ received: true, handled: false });
+  }
+
   // A checkout with no subscription is a one-off payment, not a Bede purchase.
   if (event.type === "subscription_changed" && event.external_subscription_id.length === 0) {
     return Response.json({ received: true, handled: true, synced: false });
@@ -83,7 +89,13 @@ export async function handleStripeWebhook(req: Request, env: Env, deps: WebhookD
     if (event.type === "subscription_changed") {
       const sync = deps.sync ?? ((e: Env, id: string) => syncSubscription(e, id, { actor: "provider_webhook" }));
       const result = await sync(env, event.external_subscription_id);
-      return Response.json({ received: true, handled: true, outcome: result.outcome });
+      // After the sync, so a licence it issued is held on a mismatch.
+      const taxCheck = event.tax_check ? await checkChargedTax(env, event.tax_check) : undefined;
+      return Response.json({ received: true, handled: true, outcome: result.outcome, ...(taxCheck ? { tax_check: taxCheck } : {}) });
+    }
+    if (event.type === "renewal_invoice_drafted") {
+      const renewal = await checkRenewalTax(env, event.renewal!);
+      return Response.json({ received: true, handled: true, renewal_tax: renewal.ok ? "ok" : renewal.reason });
     }
     const held = await applyHold(env, event, undefined, deps.hold);
     return Response.json({

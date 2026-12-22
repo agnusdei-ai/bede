@@ -291,6 +291,10 @@ not a ladder of tiers. Priced per family with no per-child multiplier:
 yearly saves $389. Monthly stays $199. The tables in this entry keep the
 original figures as the record of what was decided then.
 
+**Amended by entry 69 (2026-12-21):** monthly is withdrawn. The Family
+Membership is $1,999 a year for the first 100 families while they renew, and
+$2,599 a year for every family after them.
+
 Every membership carries the same five things — Bede Tutor, Locuto messaging,
 the Family Portal, parent tools and oversight, and verified access. Bede
 Classical Core is included; publisher curriculum editions are sold separately.
@@ -1310,7 +1314,7 @@ these words when they build, not that either has built.
 
 * **Monthly billing.** The contract describes an annual prepaid term only, with
   an explicit `effective_at` and `expires_at`. Entry 10 sells a Family
-  Membership monthly or annually. Now entry 26, and open — the contract asserts
+  Membership monthly or annually. Now entry 26, and open (entry 26 since closed by entry 69) — the contract asserts
   this gap is recorded as an open decision in both repositories, and that was
   not true of this register until entry 26 existed.
 * **Two spelling collisions, and the second is the sharper one.** The signed
@@ -1335,9 +1339,12 @@ and 27.
 
 ## 26. `[COMMERCIAL]` Whether monthly billing is in the first commercial phase
 
-**Status:** open · needs: a `contract_version` agreed with `agnusdei-ai/locuto`
-carrying a term model that renews on a cadence. The product question below is
-**ruled**; this is the half Bede cannot make alone.
+**Status:** closed
+
+**Decided (2026-12-21, owner, entry 69).** Monthly billing is not offered in
+the first commercial phase. This supersedes the 2026-10-11 ruling below, which
+is kept as the record of what was decided then; the `contract_version` it
+waited on is no longer needed for launch.
 
 **Ruled (2026-10-11, owner directive).** Paid plans are available on a
 **monthly or annual** basis. Monthly is in. Of the two shapes this entry
@@ -1954,6 +1961,13 @@ coaching or guide time, sends **one reminder** inside the final week, and when
 day 30 passes with no payment the product **ceases to tutor entirely**. Nothing
 auto-charges, because there is nothing on file to charge.
 
+**Amended by entry 70 (2026-12-21 Central time):** the owner ruled that the
+trial will take a card at sign-up, last exactly 30 × 24 hours, send two
+reminders, and convert to a paid membership unless the family cancels, with a
+30-day money-back guarantee after the first charge. This supersedes the
+no-card trial, its single reminder and "nothing auto-charges" below. None of
+it is built; until it is, this entry describes the product as it runs.
+
 **Most of this needed no code, which is why it was checked before any was
 written.** A trial licence carries a signed, baked-in 30-day `expires`;
 `core/licensing.py`'s `is_expired` is `expires < date.today()`; `main.py`'s
@@ -2397,7 +2411,7 @@ This is the owner's effective v1.0 ruling. It updates the **policy** of the exis
 | Decision ID | Subject and owner source | Policy status / v1.0 disposition | Acceptance criteria / linked work | Implementation evidence / residual risk / superseded history / closeout |
 | --- | --- | --- | --- | --- |
 | 29, 35, 36 | **Trial** — **30 days** (owner ruling 2026-10-26, reconfirmed 2026-11-04; the 2026-11-01 directive's "seven days, intended 168 elapsed hours" is withdrawn), guide excluded; disclosed recurring terms, card provision only after required 24-hour pre-card notice, separate explicit recurring-payment authorization; cancellation prevents conversion and scheduled first charge without truncating or extending original trial. | **adopted / release-blocking for enabled conversion; otherwise excluded_and_disabled** | Verify the 30-day term, notice chronology, consent and cancellation via server-side tests; disable conversion and billing routes until qualified. [#599](https://github.com/agnusdei-ai/bede/issues/599). | **Not verified.** The term stays 30 days. Supersedes only the prior no-card/no-autocharge behavior of entries 35–36 for future v1.0 trial/conversion, **without treating the old implementation as updated**. Entry 29's distinction between signed trial and commercial entitlement remains. Decision policy settled; implementation remains open. |
-| 10, 26, 35 | **Pricing and checkout** — monthly and annual paid cadences; never invent prices, currency, Stripe IDs. | **adopted / deferred** for operational checkout until configuration and entitlement contract validated | No purchase activation without verified price and cadence configuration; no checkout availability claim when disabled. [#599](https://github.com/agnusdei-ai/bede/issues/599). | Existing catalog and earlier annual-only self-serve entry 35 retained as history; monthly contract issue in entry 26 still open technically. No billing qualification evidenced. |
+| 10, 26, 35, 69 | **Pricing and checkout** — yearly only (entry 69: $1,999 a year for the first 100 families while they renew, $2,599 a year after, no monthly offer); never invent prices, currency, Stripe IDs. | **adopted / deferred** for operational checkout until configuration and entitlement contract validated | No purchase activation without verified price and cadence configuration; no checkout availability claim when disabled. [#599](https://github.com/agnusdei-ai/bede/issues/599). | Existing catalog and earlier annual-only self-serve entry 35 retained as history; entry 26 is closed by entry 69, so no monthly contract is needed. No billing qualification evidenced. |
 | 35, 36, 37, 38 | **Cancellation and post-expiry** — self-service cancellation, no required agent interaction; distinguish receipt from verified cancellation; refunds and Community eligibility remain unruled. | **adopted** cancellation / **excluded_and_disabled** unqualified paid conversion and Community behavior | Verify direct cancellation authorization, cancellation effect and trial expiry preservation before enabling billing. | No verified integration evidence; do not infer refunds, grace period, or Community access. Old no-card/no-conversion rule superseded only in policy. |
 | 20, 39 | **Child data and Practice Coach** — child-level learning content stays local. Only explicitly disclosed first-party installation inventory may reach owner console; remote ages only age-band counts, no individual ages, DOB, learner identifiers or learning content; restrict to specifically authorized personnel; linked inventory is not anonymous. | **adopted / release-blocking for any enabled conflicting external content path** | Trace model, upload, telemetry, logs and background jobs; deny external child-content transmission. [#753](https://github.com/agnusdei-ai/bede/pull/753), [#763](https://github.com/agnusdei-ai/bede/issues/763), [#599](https://github.com/agnusdei-ai/bede/issues/599). | Entry 39 previously allowed parent-consented cloud upload; **that option is superseded for v1.0** by local-only child-content policy. Coach may default ON only where verified local processing works; otherwise disable affected route at API and UI. Unverified. |
 | 27, 39 | **Adult authority** — notice acknowledgement is not parental verification; attestation is not authorization; school representatives require documented delegation; campus key/email domain insufficient; preserve review, withdrawal, deletion and recovery. | **adopted / release-blocking for learner-data activation** | Integrate [#752](https://github.com/agnusdei-ai/bede/pull/752) and [#760](https://github.com/agnusdei-ai/bede/pull/760); test denial before persistence, direct requests, withdrawal and notice changes. | PR-head tests are not integrated proof; school authorization and real learner activation remain separate. |
@@ -4275,6 +4289,12 @@ The API image was the bulk of the download (about 2.3 GB compressed). PyTorch an
 
 **Status:** closed
 
+**Amended by entry 69 (2026-12-21):** the Family Membership is yearly only:
+$1,999 a year, kept while they renew, for the first 100 families who apply and
+onboard (support included for up to one year), and $2,599 a year from the
+first year for every family after them, with a $999.00 deposit option. There
+is no monthly offer.
+
 **Decided (2026-12-16, owner).** "The family page needs to show both monthly
 and annual." The Family Membership is **$199/month, or $1,999/year**, so paying
 yearly saves $389 ($199 x 12 = $2,388), about 16%. This amends entry 10's
@@ -4363,3 +4383,183 @@ License signing is unchanged and stays as this entry scopes it.
 `docs/LICENSE_HYBRID_SIGNATURE_DESIGN.md` is a draft for review, not a
 decision. Bede is still not "post-quantum" or "PQXDH-compliant": those words
 stay wrong against this entry.
+
+## 69. `[COMMERCIAL]` The 1.0 Family offer: a founding price for the first 100 families, a regular price, a deposit, and tax at checkout
+
+**Status:** closed
+
+**Decided (2026-12-21, owner).** The 1.0 Family Membership is a yearly
+subscription for one household (up to six children, as today), replacing
+entry 67's flat $1,999/year:
+
+- **Founding families: $1,999 a year, kept while they renew.** The first 100
+  families who apply and onboard pay $1,999 a year for as long as their
+  membership renews. The founding price includes up to one
+  year of support.
+- **Every family after the first 100: $2,599 a year** (259900 cents), from the
+  first year on.
+- **A $999.00 deposit** may start a founding membership, with the remaining
+  **$1,000** credited toward the first year. The balance is due seven days
+  before the confirmed onboarding date. That is the due date only. It does not
+  authorize charging a saved payment method automatically.
+- Prices are shown and stored before tax. Existing subscriptions are not
+  re-priced.
+- **No monthly offer.** The monthly plan in entry 67 is withdrawn and is not
+  shown anywhere.
+- **Approved restrictions on the founding price:** a successful deposit before
+  January 15, 2027, Central time (America/Chicago), with onboarding from
+  January 22, 2027. Still to settle before checkout opens: how the first 100
+  are counted and who qualifies, and how the limit and deadline are enforced.
+- **Tax at checkout is in 1.0, under a named freeze exception to entry 50.**
+  The owner granted it on 2026-12-21, and pull requests in this set say
+  `Freeze exception: checkout tax`. Checkout is to calculate tax from the
+  buyer's address and refuse a sale whose tax cannot be established, and it is
+  to be checked in Stripe test mode on staging across all 51 jurisdictions
+  before production checkout opens.
+- **The tax classification is the owner's decision**, recorded with its
+  evidence; no professional sign-off is required.
+- **Settled separately, before checkout opens:** how the balance is requested,
+  how the deposit and its tax are credited, the refund, cancellation,
+  rescheduling and renewal terms, when a membership starts, and who has
+  already had the founding price (trials and complimentary licences).
+- **Amended by entry 70 (2026-12-21 Central time):** a founding place is
+  reserved by a successful $999 deposit before the deadline, not by applying
+  or by trial sign-up; a household may end its free trial early to make that
+  reservation; a balance unpaid by its due date refunds the deposit in full
+  automatically and releases the founding place; founding renewals use a
+  dedicated recurring $1,999 price; support continues with each paid renewal. Entry 70 also sets the trial,
+  reminders and money-back guarantee. Not built.
+- **Not changed.** Quarterly billing stays after 1.0. The 1.0 software
+  candidate (`d1cdcb97`) is unaffected; this is licence-server and checkout
+  work.
+
+---
+
+## 70. `[COMMERCIAL]` The trial takes a card and converts, with two reminders and a 30-day money-back guarantee
+
+**Status:** closed
+
+**Decided (2026-12-21 Central time, owner).** The owner first ruled the trial,
+reminders and guarantee at about 18:00 Central, then approved the policy
+package below the same evening. These are owner decisions, not proposals.
+This amends entry 36 and entry 69.
+
+- **The trial.** A household starts the free 30-day trial with a card on
+  file. It lasts exactly 30 × 24 hours from successful activation, and its
+  exact end is displayed in Central time. No
+  payment is taken during the trial. The licence server decides when the
+  entitlement ends; the application's existing documented offline and grace
+  behavior is unchanged.
+- **Conversion.** If the household has not cancelled when the trial ends, it
+  is charged its annual price, plus tax. The standard price is $2,599 a year;
+  a qualifying founding household's price is $1,999 a year, paid through the
+  deposit and balance below. Whatever price an automatic conversion will
+  charge is disclosed before the household authorizes it.
+- **Founding places.** A successful $999 deposit before the approved deadline
+  reserves one of the first 100 qualifying household places. Trial sign-up
+  alone reserves nothing. A household may explicitly choose to end its trial
+  early and enter the paid founding reservation. The deposit is credited
+  toward the $1,999 annual membership, leaving $1,000 due seven days before
+  confirmed onboarding.
+- **An unpaid balance refunds the deposit automatically.** If a household
+  that paid the $999 deposit has not paid the $1,000 balance by its due date,
+  set by the onboarding process, the deposit is refunded in full
+  automatically and its founding place, if it holds one of the first 100, is
+  released for another household. (Owner ruling, 2026-12-21 Central time.)
+- **Founding renewals.** A qualifying household keeps $1,999 a year while it
+  renews continuously, through a dedicated recurring founding price (subject
+  to engineering verification), not the once-only $600 coupon.
+- **Reminders.** One goes seven days before the trial ends. The final one goes
+  at 9am Central on the last eligible business day that still gives at least
+  one business day's notice. Business days are Monday to Friday in Central
+  time (the owner's earlier answer), excluding observed US federal holidays. A reminder is a notice, not a
+  cancellation deadline: the household may cancel at any time until the trial
+  ends.
+- **A failed reminder delays the charge.** Sending is retried, and the full
+  notice interval runs from the successful send. "Sent" means sent
+  successfully, which does not guarantee it reached the inbox.
+- **Two outcomes, kept apart.** Cancelling before the trial ends produces no
+  membership charge (the owner's review instruction of the same evening; how
+  this applies to a household that has paid a deposit is flagged below). Separately, a request within 30 days of the
+  first membership charge refunds the full amount paid toward that membership,
+  including applicable tax and any credited deposit: the 30-day money-back
+  guarantee. Access ends when the refund completes, and a founding place is
+  released, with no automatic right to reclaim it.
+- **Support.** The support included in the membership continues with each
+  paid renewal, with no separate support charge after year one.
+- **Two guarantees.** This money-back guarantee is a different promise from the
+  mastery guarantee in the FAQ and `services/outcomes_evidence.py`. Neither
+  amends the other.
+
+**Superseded.** Entry 36's no-card trial, single reminder and "nothing
+auto-charges"; the notice-then-24-hours-then-card order in
+`license-server/src/conversion.ts` (decision-36 era conversion design); entry
+69's "first 100 families who apply and onboard" (a place is now reserved by
+the deposit) and its "up to one year of support" for renewing founding
+households; and, as policy, the once-only introductory discount #1119
+encoded. This entry does not change #1119's code: the once-only coupon stays
+in place, tracked below as an implementation mismatch, until a separately
+authorized change replaces it. Entry 69
+(merged in #1118) had already made the founding price $1,999 a year kept while
+renewing, a substantive pricing change superseding entry 67's flat $1,999 a
+year and entry 10's figures through it.
+
+**Not specified by the owner, flagged rather than filled in:**
+
+- **The founding deadline's boundary.** The offer stands as entry 69 states
+  it: a successful deposit "before January 15, 2027", Central time. Whether
+  that means before 00:00 Central on January 15 or some other boundary needs
+  an explicit owner decision; this entry does not extend or interpret it.
+- **When a membership starts** for a converting household and for a founding
+  household (at the charge, at onboarding, or otherwise).
+- **Cancelling after a deposit only:** what happens to a deposit when a
+  household asks to cancel before the balance is due (an unpaid balance at
+  its due date is settled above).
+- **A deposit while the trial continues.** The owner's ruling on an unpaid
+  balance speaks of "a $999 deposit made during the trial", while the approved
+  package says no payment is taken during the trial and the deposit is made by
+  choosing to end the trial early. Which applies is for the owner to confirm.
+- **How a refund is requested** (the channel).
+- **What "credited" means for tax** when the deposit counts toward the
+  membership.
+- **The wording of the disclosures** at card collection, in each reminder and
+  at the founding reservation, and how cancellation is offered from each.
+- **Compliance with the automatic renewal laws that apply is unresolved.**
+  This entry claims no compliance and makes no professional sign-off a
+  required step; the owner decides how it is resolved.
+
+**For engineering to recommend and verify:** the dedicated founding price in
+Stripe; atomic counting of founding places with duplicate protection; how the
+deposit and its tax are credited at conversion; reminder delivery tracking,
+retries and operator alerts; refund execution, tax reversal and repeat-safe
+processing; the observed-holiday calendar and its tests; how the family's
+computer follows the licence server's expiry under the existing offline
+behavior.
+
+**What this does not do.** It changes no product behavior and authorizes no
+merge, implementation, deployment, Stripe change or checkout activation. Card
+collection, conversion, the reminder schedule, refunds and the founding
+reservation are each a separate change the owner authorizes, and checkout
+stays shut until the owner opens it. Today's trial takes no card, sends one
+reminder and converts nothing. The 1.0 candidate (`d1cdcb97`) is unaffected.
+
+**Copy and code that now disagree, tracked for correction rather than
+approved:**
+
+- `site/faq/index.html`'s `#guarantee` answer ("can cancel their learning plan
+  at the end of a full month") does not describe this money-back guarantee.
+  It stays as it is until the trial and guarantee are built; changing it is a
+  separate `site/` change with the owner's sign-off, in the same release.
+- The licence server's pricing and its runbook still carry the once-only
+  introductory discount (`license-server/src/pricing.json`,
+  `docs/LICENSE_SERVER_SETUP.md`, the License Server section of `CLAUDE.md`,
+  `docs/marketing/README.md`).
+- `license-server/src/conversion.ts` encodes the superseded
+  notice-then-24-hours-then-card order.
+- The trial emails in `license-server/src/email/resend.ts` say no card is on
+  file.
+- The founding-price check (`introductoryAlreadyUsed` in
+  `license-server/src/routes/storefront.ts`) counts any past Stripe
+  subscription, so a household whose card trial was cancelled would be
+  refused the founding price; under this entry a place is reserved by the
+  deposit instead.

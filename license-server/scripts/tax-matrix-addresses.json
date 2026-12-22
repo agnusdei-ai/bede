@@ -1,0 +1,311 @@
+{
+  "_about": "Sample billing addresses for scripts/tax-matrix-staging.mjs: one per state and D.C., a state capital and one of its ZIP codes, with a sample street. Addresses only; nothing here says what tax is owed.",
+  "addresses": [
+    {
+      "state": "AL",
+      "line1": "1 Sample Street",
+      "city": "Montgomery",
+      "postal_code": "36104"
+    },
+    {
+      "state": "AK",
+      "line1": "1 Sample Street",
+      "city": "Juneau",
+      "postal_code": "99801"
+    },
+    {
+      "state": "AZ",
+      "line1": "1 Sample Street",
+      "city": "Phoenix",
+      "postal_code": "85001"
+    },
+    {
+      "state": "AR",
+      "line1": "1 Sample Street",
+      "city": "Little Rock",
+      "postal_code": "72201"
+    },
+    {
+      "state": "CA",
+      "line1": "1 Sample Street",
+      "city": "Sacramento",
+      "postal_code": "95814"
+    },
+    {
+      "state": "CO",
+      "line1": "1 Sample Street",
+      "city": "Denver",
+      "postal_code": "80202"
+    },
+    {
+      "state": "CT",
+      "line1": "1 Sample Street",
+      "city": "Hartford",
+      "postal_code": "06103"
+    },
+    {
+      "state": "DE",
+      "line1": "1 Sample Street",
+      "city": "Dover",
+      "postal_code": "19901"
+    },
+    {
+      "state": "DC",
+      "line1": "1 Sample Street",
+      "city": "Washington",
+      "postal_code": "20001"
+    },
+    {
+      "state": "FL",
+      "line1": "1 Sample Street",
+      "city": "Tallahassee",
+      "postal_code": "32301"
+    },
+    {
+      "state": "GA",
+      "line1": "1 Sample Street",
+      "city": "Atlanta",
+      "postal_code": "30303"
+    },
+    {
+      "state": "HI",
+      "line1": "1 Sample Street",
+      "city": "Honolulu",
+      "postal_code": "96813"
+    },
+    {
+      "state": "ID",
+      "line1": "1 Sample Street",
+      "city": "Boise",
+      "postal_code": "83702"
+    },
+    {
+      "state": "IL",
+      "line1": "1 Sample Street",
+      "city": "Springfield",
+      "postal_code": "62701"
+    },
+    {
+      "state": "IN",
+      "line1": "1 Sample Street",
+      "city": "Indianapolis",
+      "postal_code": "46204"
+    },
+    {
+      "state": "IA",
+      "line1": "1 Sample Street",
+      "city": "Des Moines",
+      "postal_code": "50309"
+    },
+    {
+      "state": "KS",
+      "line1": "1 Sample Street",
+      "city": "Topeka",
+      "postal_code": "66603"
+    },
+    {
+      "state": "KY",
+      "line1": "1 Sample Street",
+      "city": "Frankfort",
+      "postal_code": "40601"
+    },
+    {
+      "state": "LA",
+      "line1": "1 Sample Street",
+      "city": "Baton Rouge",
+      "postal_code": "70802"
+    },
+    {
+      "state": "ME",
+      "line1": "1 Sample Street",
+      "city": "Augusta",
+      "postal_code": "04330"
+    },
+    {
+      "state": "MD",
+      "line1": "1 Sample Street",
+      "city": "Annapolis",
+      "postal_code": "21401"
+    },
+    {
+      "state": "MA",
+      "line1": "1 Sample Street",
+      "city": "Boston",
+      "postal_code": "02108"
+    },
+    {
+      "state": "MI",
+      "line1": "1 Sample Street",
+      "city": "Lansing",
+      "postal_code": "48933"
+    },
+    {
+      "state": "MN",
+      "line1": "1 Sample Street",
+      "city": "Saint Paul",
+      "postal_code": "55102"
+    },
+    {
+      "state": "MS",
+      "line1": "1 Sample Street",
+      "city": "Jackson",
+      "postal_code": "39201"
+    },
+    {
+      "state": "MO",
+      "line1": "1 Sample Street",
+      "city": "Jefferson City",
+      "postal_code": "65101"
+    },
+    {
+      "state": "MT",
+      "line1": "1 Sample Street",
+      "city": "Helena",
+      "postal_code": "59601"
+    },
+    {
+      "state": "NE",
+      "line1": "1 Sample Street",
+      "city": "Lincoln",
+      "postal_code": "68508"
+    },
+    {
+      "state": "NV",
+      "line1": "1 Sample Street",
+      "city": "Carson City",
+      "postal_code": "89701"
+    },
+    {
+      "state": "NH",
+      "line1": "1 Sample Street",
+      "city": "Concord",
+      "postal_code": "03301"
+    },
+    {
+      "state": "NJ",
+      "line1": "1 Sample Street",
+      "city": "Trenton",
+      "postal_code": "08608"
+    },
+    {
+      "state": "NM",
+      "line1": "1 Sample Street",
+      "city": "Santa Fe",
+      "postal_code": "87501"
+    },
+    {
+      "state": "NY",
+      "line1": "1 Sample Street",
+      "city": "Albany",
+      "postal_code": "12207"
+    },
+    {
+      "state": "NC",
+      "line1": "1 Sample Street",
+      "city": "Raleigh",
+      "postal_code": "27601"
+    },
+    {
+      "state": "ND",
+      "line1": "1 Sample Street",
+      "city": "Bismarck",
+      "postal_code": "58501"
+    },
+    {
+      "state": "OH",
+      "line1": "1 Sample Street",
+      "city": "Columbus",
+      "postal_code": "43215"
+    },
+    {
+      "state": "OK",
+      "line1": "1 Sample Street",
+      "city": "Oklahoma City",
+      "postal_code": "73102"
+    },
+    {
+      "state": "OR",
+      "line1": "1 Sample Street",
+      "city": "Salem",
+      "postal_code": "97301"
+    },
+    {
+      "state": "PA",
+      "line1": "1 Sample Street",
+      "city": "Harrisburg",
+      "postal_code": "17101"
+    },
+    {
+      "state": "RI",
+      "line1": "1 Sample Street",
+      "city": "Providence",
+      "postal_code": "02903"
+    },
+    {
+      "state": "SC",
+      "line1": "1 Sample Street",
+      "city": "Columbia",
+      "postal_code": "29201"
+    },
+    {
+      "state": "SD",
+      "line1": "1 Sample Street",
+      "city": "Pierre",
+      "postal_code": "57501"
+    },
+    {
+      "state": "TN",
+      "line1": "1 Sample Street",
+      "city": "Nashville",
+      "postal_code": "37219"
+    },
+    {
+      "state": "TX",
+      "line1": "1 Sample Street",
+      "city": "Austin",
+      "postal_code": "78701"
+    },
+    {
+      "state": "UT",
+      "line1": "1 Sample Street",
+      "city": "Salt Lake City",
+      "postal_code": "84111"
+    },
+    {
+      "state": "VT",
+      "line1": "1 Sample Street",
+      "city": "Montpelier",
+      "postal_code": "05602"
+    },
+    {
+      "state": "VA",
+      "line1": "1 Sample Street",
+      "city": "Richmond",
+      "postal_code": "23219"
+    },
+    {
+      "state": "WA",
+      "line1": "1 Sample Street",
+      "city": "Olympia",
+      "postal_code": "98501"
+    },
+    {
+      "state": "WV",
+      "line1": "1 Sample Street",
+      "city": "Charleston",
+      "postal_code": "25301"
+    },
+    {
+      "state": "WI",
+      "line1": "1 Sample Street",
+      "city": "Madison",
+      "postal_code": "53703"
+    },
+    {
+      "state": "WY",
+      "line1": "1 Sample Street",
+      "city": "Cheyenne",
+      "postal_code": "82001"
+    }
+  ]
+}

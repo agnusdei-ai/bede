@@ -39,6 +39,14 @@
     "PUBLIC_BASE_URL": "https://licensing.agnusdei.ai",
     "STRIPE_CHECKOUT_LOOKUP_KEYS": "",
     "STRIPE_PORTAL_CONFIGURATION": "",
+    // Tax at checkout (docs/LICENSE_SERVER_SETUP.md, "Tax at checkout"). All
+    // empty: no tax code means no sale, and a state in neither obligation
+    // list is unresolved, so a "not collecting" zero there blocks.
+    "STRIPE_PRODUCT_TAX_CODE": "",
+    "TAX_COLLECTION_REQUIRED_STATES": "",
+    "TAX_NO_OBLIGATION_STATES": "",
+    // The deposit checkout stays closed whatever this says (src/pricing.ts).
+    "FAMILY_DEPOSIT_CHECKOUT": "",
     "OPERATOR_ALERT_EMAIL": "",
     "EMAIL_RECIPIENT_ALLOWLIST": "",
     "BEDE_ENVIRONMENT": "production"
@@ -97,6 +105,12 @@
         "STRIPE_CHECKOUT_LOOKUP_KEYS": "",
         // The test-mode Customer Portal configuration (bpc_...).
         "STRIPE_PORTAL_CONFIGURATION": "",
+        // Tax at checkout: the test-mode product's tax code and the owner's
+        // recorded obligations, once decided. Empty blocks every sale.
+        "STRIPE_PRODUCT_TAX_CODE": "",
+        "TAX_COLLECTION_REQUIRED_STATES": "",
+        "TAX_NO_OBLIGATION_STATES": "",
+        "FAMILY_DEPOSIT_CHECKOUT": "",
         // Replace with a role address on @agnusdei.ai (for example a shared
         // operations mailbox) and COMMIT it, so a deploy from any checkout
         // keeps it. Never commit a personal address. Left as the placeholder,

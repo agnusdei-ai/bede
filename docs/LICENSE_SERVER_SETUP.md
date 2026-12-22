@@ -18,6 +18,42 @@ six children; [`DECISIONS.md`](DECISIONS.md) entries 69 and 70) and a free 30-da
 no-card trial, self-serve; there is no monthly Family offer; Co-op and Network
 keep selling through the manual runbook in [`SELLING_BEDE.md`](SELLING_BEDE.md).
 
+## Inspect the deployed production version
+
+`license-server/wrangler.jsonc` identifies `licensing.agnusdei.ai` as the
+custom domain of the Cloudflare Worker `bede-license-server`, not a Pages
+project. To inspect it without deploying, an existing unattended runner can
+inject these values at runtime:
+
+- `BEDE_CF_ACCOUNT_ID`: the Cloudflare account ID containing the Worker.
+- `BEDE_CF_INSPECTION_TOKEN`: an existing Cloudflare API token with **read-only**
+  access to Worker custom-domain and deployment metadata in that account.
+
+The repository's GitHub Actions convention injects credentials from GitHub
+Actions secrets into environment variables; no inspection workflow or secret
+is provisioned here. An operator must verify that a suitably scoped read-only
+token and the account ID are available before arranging injection. Do not use
+a deployment token or any other write-capable credential. Do not put either
+value in a committed file, command argument, log, or evidence artifact.
+
+With those variables already injected, run from the repository root:
+
+```bash
+python3 scripts/inspect_license_deployment.py
+```
+
+The script makes only Cloudflare API GET requests, refuses redirects, verifies
+the enabled production domain belongs to the expected Worker, and reports
+the deployment Cloudflare identifies as actively serving traffic. Its
+allowlisted JSON contains the Worker, domain, deployment ID, deployment time
+and status. The deployments API does not expose a structured source commit;
+`source_sha` is null and provenance is `unavailable`, not inferred from the
+repository or a deployment message. This status is not a health check, release
+approval, or proof of a particular source revision. Missing configuration,
+insufficient permissions, an unexpected domain, or an API error returns only
+`credential_or_configuration_unavailable` and a nonzero exit status. No
+production inspection has been run by adding this script.
+
 **Do the sections in order.** The keypair handover (next section) is first
 because everything downstream signs with it, and it is the one step that
 gets more expensive the longer it waits.

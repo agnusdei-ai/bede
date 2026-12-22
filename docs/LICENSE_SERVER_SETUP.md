@@ -844,9 +844,12 @@ had 0001-0007 applied when this was written), before the new code serves.
 recorded. The workflow checks that the version id belongs to this Worker, but
 it cannot check that version's own settings before rolling back, so **the
 reviewer approving the rollback job must confirm the id against that preflight
-summary.** After `wrangler rollback <version id>`, the job reports the
-checkout-shut result against the live site (the page answers, checkout answers
-503, health reports no open checkout) and fails if checkout is open.
+summary.** After `wrangler rollback <version id>`, the job checks the live
+site: the page answers, checkout answers 503, and health reports no open
+checkout. If any of those fails, or the health answer cannot be read, the job
+fails and reports "Rollback health verification failed. Recovery unverified."
+An unreadable health answer does not show the service is unhealthy, but it
+cannot show the rollback recovered either, so it never reads as success.
 
 **Migrations are not reversed.** They only add tables and columns. That is not
 the same as harmless: code from before migration 0008 (the holds feature) does

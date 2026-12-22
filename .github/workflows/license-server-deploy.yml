@@ -483,9 +483,12 @@ jobs:
             [ "$checkout" = "503" ] || failures="$failures checkout_status=$checkout"
             curl -s -o "$health" --max-time 20 "$base/v1/health" || true
             if ! node -e '
+              // An unreadable answer does not show the service is unhealthy,
+              // and it cannot show the rollback recovered either, so it fails.
               let h;
-              try { h = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); } catch { process.exit(0); }
-              const c = h.checks || {};
+              try { h = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); } catch { console.log("unreadable"); process.exit(1); }
+              if (!h || typeof h !== "object" || typeof h.checks !== "object" || h.checks === null) { console.log("unreadable"); process.exit(1); }
+              const c = h.checks;
               if ("stripe_prices" in c || "offer_restrictions_enforced" in c) { console.log("checkout_open"); process.exit(1); }
             ' "$health" > "$RUNNER_TEMP/health-problems.txt" 2>&1; then
               failures="$failures health:$(tr '\n' ' ' < "$RUNNER_TEMP/health-problems.txt")"
@@ -499,10 +502,14 @@ jobs:
             echo
             echo "Migrations were not reversed. Code from before migration 0008 ignores hold_reason, so a held licence acts as active on it."
             echo
-            if [ -z "$failures" ]; then echo "Checkout-shut result: checkout answers 503 and health reports no open checkout."; else echo "**Checkout-shut result: FAILED:**$failures"; fi
+            if [ -z "$failures" ]; then
+              echo "Rollback health verification passed: the storefront answers, checkout answers 503 and health reports no open checkout."
+            else
+              echo "**Rollback health verification failed. Recovery unverified:**$failures"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
           if [ -n "$failures" ]; then
-            echo "::error::Checkout-shut check after rollback failed:$failures"
+            echo "::error::Rollback health verification failed. Recovery unverified:$failures"
             exit 1
           fi
-          echo "Checkout-shut result: checkout answers 503 and health reports no open checkout."
+          echo "Rollback health verification passed: the storefront answers, checkout answers 503 and health reports no open checkout."

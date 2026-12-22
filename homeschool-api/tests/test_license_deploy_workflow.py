@@ -282,7 +282,46 @@ def test_the_rollback_checks_the_version_and_reports_checkout_shut():
     smoke = _step("rollback", "Smoke check the live site")["run"]
     assert '[ "$checkout" = "503" ]' in smoke
     assert "checkout_open" in smoke
-    assert "Checkout-shut result" in smoke
+    assert "Rollback health verification failed. Recovery unverified" in smoke
+    assert "rollback succeeded" not in smoke.lower()
+
+
+def _rollback_health_check() -> str:
+    smoke = _step("rollback", "Smoke check the live site")["run"]
+    found = re.search(r"if ! node -e '(.*?)' \"\$health\"", smoke, re.S)
+    assert found, "the rollback health check moved; update this test"
+    return found.group(1)
+
+
+@pytest.mark.parametrize(
+    ("body", "verdict"),
+    [
+        ("", "unreadable"),
+        ("<html>502 Bad Gateway</html>", "unreadable"),
+        ("null", "unreadable"),
+        ('{"ok": true}', "unreadable"),
+        ('{"ok": true, "checks": {"stripe_prices": true}}', "checkout_open"),
+        ('{"ok": true, "checks": {"database": true}}', None),
+    ],
+)
+def test_the_rollback_health_check_fails_when_it_cannot_read_health(tmp_path, body, verdict):
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    health = tmp_path / "health.json"
+    health.write_text(body)
+    result = subprocess.run(
+        [node, "-e", _rollback_health_check(), str(health)],
+        capture_output=True, text=True, timeout=30,
+    )
+    if verdict is None:
+        assert result.returncode == 0, result.stdout + result.stderr
+    else:
+        assert result.returncode == 1
+        assert result.stdout.strip() == verdict
 
 
 # ── smoke checks ────────────────────────────────────────────────────────────

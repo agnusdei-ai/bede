@@ -607,6 +607,26 @@ Postgres only. Family guide: `docs/PROTECTING_YOUR_BEDE.md`.
 `tests/test_snapshot.py` uses a stand-in Docker: it does not prove the Postgres
 commands work.
 
+## Erasing a leased Mac (`packaging/bundle/lease-return-erase.sh`, `docs/LEASED_MAC_ERASURE.md`)
+
+Schools buy or lease the hardware (owner, 2026-12-22). After Bede is removed
+with the installer's Remove, `Erase This Mac for Lease Return.command` (shipped
+in the operator bundle by `build_operator_bundle.py`, deliberately not in
+`BedeInstaller.app`) refuses unless the Mac has Apple silicon or a T2 chip and
+macOS 12 or later, no `bede-operator` folder remains under Application Support,
+and (when Docker runs) no `bede*` compose project remains. It then writes an
+erasure record (`.txt`, `.json`, `.sha256`, no learner data) to a folder under
+`/Volumes/` only, asks for the serial number typed back, and opens Apple's
+Erase Assistant (or, `--mode mdm`, tells IT to send EraseDevice). It erases
+nothing itself and never handles a password: the erase is macOS's
+cryptographic erase (NIST SP 800-88 Rev. 2 Purge), chosen over a DoD 5220.22-M
+overwrite, which does not reach every cell of an SSD. The record says the erase
+was started; the Hello screen is the proof it finished.
+`packaging/tests/test_lease_return_erase.py` runs the real script with stand-in
+macOS commands (in `macos-installer-ui.yml`, under the Mac's bash 3.2); the
+serial, record-folder and Bede-installed guards were each verified by breaking
+them. Not yet run on a real Mac.
+
 ## Required Environment Variables
 
 All from `.env` (gitignored — never commit) — see `.env.example` for the

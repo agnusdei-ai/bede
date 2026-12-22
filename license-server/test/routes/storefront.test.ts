@@ -12,12 +12,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   ANNUAL_PRICE_CENTS,
-  ANNUAL_SAVING_CENTS,
   BALANCE_CENTS,
   DEPOSIT_CENTS,
   FIRST_YEAR_CENTS,
   FOOTER,
-  MONTHLY_PRICE_CENTS,
   dollars,
   NAV,
   SITE,
@@ -113,11 +111,10 @@ describe("GET / — the storefront page", () => {
     // Compared as visible text: the page sets "/month" in its own span.
     const page = storefrontPage({ checkoutAvailable: canPay }).replace(/<[^>]+>/g, "").toLowerCase();
     for (const [label, pattern, build] of [
-      ["annual price", /\$[\d,]+\/year/g, identity],
-      // Anchored on exactly ">/month<" so the Co-op card's own
-      // "/family/month" is a different figure, not a second match of this one.
-      ["monthly price", /\$([\d,]+)<span class="per">\/month<\/span>/g, (m: RegExpMatchArray) => `$${m[1]}/month`],
-      ["annual saving", /save \$\d+/g, identity],
+      // The regular year, published as "$2,599/year" and shown here as
+      // "$2,599 a year". The reference's monthly figure and saving are not
+      // shown: entry 69 withdrew the monthly offer.
+      ["annual price", /\$[\d,]+\/year/g, (m: RegExpMatchArray) => m[0].replace("/year", " a year")],
       ["child cap", /Up to \w+ children/g, identity],
     ] as const) {
       expect(page).toContain(publishedFigure(label, pattern, build).toLowerCase());
@@ -126,21 +123,18 @@ describe("GET / — the storefront page", () => {
     }
   });
 
-  it("shows $1,999 the first year, then $2,599 a year, before tax, against $199 a month (entry 69)", () => {
+  it("shows the founding price and the price after the first 100, before tax, and no monthly offer (entries 69, 70)", () => {
     expect(FIRST_YEAR_CENTS).toBe(199_900);
     expect(ANNUAL_PRICE_CENTS).toBe(259_900);
-    expect(MONTHLY_PRICE_CENTS).toBe(19_900);
-    expect(ANNUAL_SAVING_CENTS).toBe(MONTHLY_PRICE_CENTS * 12 - FIRST_YEAR_CENTS);
-    expect(dollars(ANNUAL_SAVING_CENTS)).toBe("$389");
-    expect(ANNUAL_SAVING_CENTS).toBeGreaterThan(0);
     for (const canPay of [true, false]) {
       const page = storefrontPage({ checkoutAvailable: canPay });
-      expect(page).toContain("$1,999<span class=\"per\"> first year</span>");
-      expect(page).toContain("Then $2,599<span class=\"per\">/year</span>");
-      expect(page).toContain("$199<span class=\"per\">/month</span>");
-      expect(page).toContain("Save $389 in the first year");
-      expect(page).not.toContain("Save $389 a year");
-      expect(page).toContain("$2,388 over a year");
+      const text = page.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+      expect(text).toContain("Founding families: $1,999 a year, kept while you renew.");
+      expect(text).toContain("After the first 100: $2,599 a year.");
+      expect(page).not.toMatch(/\/month|a month|monthly/i);
+      expect(page).not.toContain("$199");
+      expect(page).not.toMatch(/Save \$/);
+      expect(page).not.toContain("first year");
       expect(page).toContain("Prices are before tax");
     }
   });

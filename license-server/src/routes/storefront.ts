@@ -153,44 +153,70 @@ export const FOOTER = [
 const LOCAL_STYLE = `
   body { margin: 0; background: var(--bede-paper, #fbf8f1); color: var(--bede-ink, #1b2b3b);
     font-family: Georgia, Cambria, "Times New Roman", serif; line-height: 1.7; }
-  .lic { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem 3.5rem; }
-  .lic-paths { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 2rem; }
-  .lic-paths a { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: .95rem;
-    padding: .45rem .9rem; border: 1px solid var(--bede-rule, #d9d0c0); border-radius: 999px;
-    color: var(--bede-ink, #1b2b3b); text-decoration: none; }
-  .lic-paths a[aria-current="page"] { background: var(--bede-ink, #1b2b3b); border-color: var(--bede-ink, #1b2b3b);
-    color: var(--bede-paper, #fbf8f1); }
-  .lic .eyebrow { font: 600 .72rem/1.8 system-ui, -apple-system, "Segoe UI", sans-serif;
-    letter-spacing: .14em; text-transform: uppercase; color: var(--bede-gold, #92703b); margin: 0; }
-  .lic h1 { font-size: clamp(1.8rem, 4vw, 2.4rem); line-height: 1.2; margin: .3rem 0 .6rem; }
-  .lic h2 { font-size: 1.25rem; line-height: 1.3; margin: 0 0 .4rem; }
-  .lic .lede { font-size: 1.1rem; color: var(--bede-ink-soft, #394957); margin: 0 0 1.75rem; }
-  .lic-card { background: #fff; border: 1px solid var(--bede-rule, #d9d0c0); border-radius: 12px;
-    padding: 1.5rem; margin: 0 0 1.25rem; box-shadow: var(--bede-shadow, none); }
-  .lic-card.quiet { background: var(--bede-paper-warm, #f2ecdf); box-shadow: none; }
+  .lic { width: min(100% - 2rem, 44rem); margin: 0 auto; padding: 3rem 0 4.5rem; }
+  .lic-paths { display: flex; flex-wrap: wrap; gap: 0 1.75rem; margin: 0 0 2.5rem;
+    border-bottom: 1px solid var(--bede-rule, #d9d0c0); }
+  .lic-paths a { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -1px;
+    border-bottom: 2px solid transparent; color: var(--bede-ink-soft, #394957); text-decoration: none;
+    font: 550 .95rem/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .lic-paths a:hover { color: var(--bede-ink, #1b2b3b); }
+  .lic-paths a[aria-current="page"] { border-bottom-color: var(--bede-ink, #1b2b3b); color: var(--bede-ink, #1b2b3b); }
+  .lic .eyebrow { font: 600 .8rem/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+    letter-spacing: 0; text-transform: none; color: var(--bede-forest-deep, #304333); margin: 0; }
+  .lic h1 { font-size: clamp(2rem, 4.4vw, 2.7rem); font-weight: 400; line-height: 1.12;
+    letter-spacing: -.015em; margin: .35rem 0 .9rem; }
+  .lic h2 { font-size: 1.35rem; font-weight: 400; line-height: 1.3; margin: 0 0 .5rem; }
+  .lic .lede { font-size: 1.15rem; color: var(--bede-ink-soft, #394957); margin: 0 0 2.25rem; }
+  .lic-card { margin: 0; padding: 2rem 0; border-top: 1px solid var(--bede-rule, #d9d0c0); }
+  .lic-card.lead { padding: 1.75rem; margin-bottom: 2.5rem; border: 1px solid var(--bede-rule, #d9d0c0);
+    border-radius: 10px; background: var(--bede-paper-warm, #f2ecdf); }
+  .lic-card.lead + .lic-card { margin-top: 1rem; }
   .lic .amount { font-size: 2rem; margin: .2rem 0 0; }
-  .lic-prices { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; margin: 1rem 0 .25rem; }
-  .lic-price { border: 1px solid var(--bede-rule, #d9d0c0); border-radius: 10px; padding: .9rem 1rem; }
+  .lic-prices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: 1.25rem 2rem; margin: 1.25rem 0 .5rem; }
+  .lic-price { padding: .25rem 0 0 1rem; border-left: 2px solid var(--bede-ink, #1b2b3b); }
+  .lic-price + .lic-price { border-left-color: var(--bede-rule, #d9d0c0); }
   .lic-price p { margin: 0; }
+  .lic-price-line { margin: 0 0 .6rem; font-size: 1.1rem; }
+  .lic-price-line strong.amount { font-size: 1.3rem; font-weight: 600; margin: 0; }
   .lic .per, .lic .fine { color: var(--bede-muted, #536067); }
   .lic .fine { font-size: .95rem; margin: .75rem 0 0; }
   .lic ul, .lic ol { margin: .5rem 0 0; padding-left: 1.25rem; }
-  .lic li { margin: .3rem 0; }
-  .lic label { display: block; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: .95rem; margin: 0 0 .35rem; }
-  .lic input[type="email"] { width: 100%; padding: .75rem .9rem; border: 1px solid var(--bede-rule, #d9d0c0);
-    border-radius: 8px; font: inherit; background: var(--bede-paper, #fbf8f1); color: inherit; }
-  .lic .cta { display: inline-block; margin-top: .9rem; padding: .8rem 1.4rem; border: 1px solid var(--bede-ink, #1b2b3b);
-    border-radius: 999px; background: var(--bede-ink, #1b2b3b); color: var(--bede-paper, #fbf8f1);
-    font: 600 1rem/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; text-decoration: none; cursor: pointer; }
-  .lic .cta:hover { background: var(--bede-forest-deep, #304333); border-color: var(--bede-forest-deep, #304333); }
-  .lic .cta[disabled] { opacity: .6; cursor: wait; }
-  .lic .text-link { color: var(--bede-forest-deep, #304333); font-weight: 600; }
+  .lic li { margin: .35rem 0; }
+  .lic label { display: block; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: .95rem;
+    margin: .9rem 0 .35rem; color: var(--bede-ink, #1b2b3b); }
+  .lic form label:first-child { margin-top: 0; }
+  .lic input:not([type="checkbox"]):not([type="radio"]), .lic select { box-sizing: border-box; width: 100%;
+    min-height: 48px; padding: .7rem .9rem; border: 1px solid #b9ae99; border-radius: 6px; font: inherit;
+    background: #fff; color: inherit; }
+  .lic input:focus-visible, .lic select:focus-visible { outline: 3px solid #735321; outline-offset: 2px; }
+  .lic .cta, .lic button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px;
+    max-width: 100%; margin-top: 1.1rem; padding: .75rem 1.5rem; border: 1px solid var(--bede-ink, #1b2b3b);
+    border-radius: 6px; background: var(--bede-ink, #1b2b3b); color: var(--bede-paper, #fbf8f1);
+    font: 600 1rem/1.25 system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center; text-decoration: none; cursor: pointer; }
+  .lic .cta:hover, .lic button:hover { background: var(--bede-forest-deep, #304333); border-color: var(--bede-forest-deep, #304333); }
+  .lic .cta:focus-visible, .lic button:focus-visible, .lic a:focus-visible { outline: 3px solid #735321; outline-offset: 3px; }
+  .lic button.secondary { background: transparent; color: var(--bede-ink, #1b2b3b); }
+  .lic button.secondary:hover { background: var(--bede-paper-warm, #f2ecdf); }
+  .lic .cta[disabled], .lic button[disabled] { opacity: .6; cursor: wait; }
+  .lic a { color: var(--bede-ink, #1b2b3b); text-underline-offset: .25em; }
+  .lic .text-link { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; color: var(--bede-ink, #1b2b3b);
+    font: 600 .98rem/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; text-decoration-color: var(--bede-gold, #92703b); }
+  .lic p .text-link, .lic .fine .text-link { display: inline; min-height: 0; }
   .lic .banner { background: var(--bede-paper-warm, #f2ecdf); border-left: 4px solid var(--bede-gold, #92703b);
     padding: .9rem 1rem; margin: 0 0 1.5rem; display: none; }
   .lic .banner.on { display: block; }
-  .lic .result { display: none; margin-top: .9rem; padding: .75rem .9rem; border-radius: 8px; background: var(--bede-paper-warm, #f2ecdf); }
+  .lic .result { display: none; margin-top: .9rem; padding: .75rem .9rem; border-radius: 6px; background: #fff; }
   .lic .result.on { display: block; }
   .lic .result.err { color: var(--bede-alert, #7e4137); }
+  .lic dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3rem 1rem; margin: 1rem 0; }
+  .lic dt { color: var(--bede-muted, #536067); } .lic dd { margin: 0; }
+  .lic .note { margin: 1.75rem 0; padding: .9rem 1.1rem; border-left: 3px solid var(--bede-gold, #92703b);
+    background: var(--bede-paper-warm, #f2ecdf); }
+  .lic .ref { font-family: ui-monospace, monospace; font-size: .9em; word-break: break-all; }
+  .lic h1 + p, .lic h2 + p { margin-top: 0; }
+  .lic > h2 { margin-top: 2.5rem; padding-top: 2rem; border-top: 1px solid var(--bede-rule, #d9d0c0); }
+  .lic > h1 + p + h2, .lic > h1 + h2 { border-top: 0; padding-top: 0; margin-top: 1.5rem; }
   .classical-brand img { width: 54px; height: 54px; }
 `;
 
@@ -311,23 +337,16 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
   const canDeposit = (options.depositAvailable ?? DEPOSIT_PURCHASE_OPEN) && canPay;
   const firstYear = dollars(FIRST_YEAR_CENTS);
   const annual = dollars(ANNUAL_PRICE_CENTS);
-  const monthly = dollars(MONTHLY_PRICE_CENTS);
-  const saving = dollars(ANNUAL_SAVING_CENTS);
   const membership = `
   <section class="lic-card" aria-labelledby="family-heading">
     <h2 id="family-heading">Family Membership</h2>
     <p>One price for the household, for up to six children.</p>
     <div class="lic-prices">
       <div class="lic-price">
-        <p class="eyebrow">Annual</p>
-        <p class="amount">${firstYear}<span class="per"> first year</span></p>
-        <p class="per">Then ${annual}<span class="per">/year</span></p>
-        <p class="per">Save ${saving} in the first year</p>
+        <p class="lic-price-line">Founding families: <strong class="amount">${firstYear} a year</strong>, kept while you renew.</p>
       </div>
       <div class="lic-price">
-        <p class="eyebrow">Monthly</p>
-        <p class="amount">${monthly}<span class="per">/month</span></p>
-        <p class="per">${dollars(MONTHLY_PRICE_CENTS * 12)} over a year</p>
+        <p class="lic-price-line">After the first 100: <strong class="amount">${annual} a year</strong>.</p>
       </div>
     </div>
     <p class="fine" id="before-tax">Prices are before tax. Tax is worked out from your billing address, and you see it before you pay.</p>
@@ -335,7 +354,7 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
       ? `<p class="fine" id="deposit-option">You can start with a ${dollars(DEPOSIT_CENTS)} deposit. The ${dollars(BALANCE_CENTS)} balance is due seven days before your onboarding date.</p>`
       : ""}
     ${canPay
-      ? `<a class="cta" id="subscribe" href="/checkout/family-annual">Subscribe for ${firstYear} the first year</a>
+      ? `<a class="cta" id="subscribe" href="/checkout/family-annual">Subscribe</a>
     <p class="fine">Secure checkout by Stripe.</p>`
       : `<p class="fine" id="membership-not-open">Paid membership is not open yet. Start with the free trial above.</p>`}
   </section>`;
@@ -348,7 +367,7 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
   <h1>Start your ${TRIAL_DAYS}-day free trial</h1>
   <p class="lede">For one household with up to ${TRIAL_CHILDREN} children. Free for ${TRIAL_DAYS} days, no card required. Your license key arrives by email.</p>
 
-  <section class="lic-card" aria-labelledby="trial-heading">
+  <section class="lic-card lead" aria-labelledby="trial-heading">
     <h2 id="trial-heading">Get your trial key</h2>
     <form id="trial-form" novalidate>
       <label for="trial-email">Email address for your license key</label>
@@ -359,7 +378,7 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
     <p class="fine">${afterTrial}</p>
   </section>
 ${membership}
-  <section class="lic-card quiet" aria-labelledby="how-heading">
+  <section class="lic-card" aria-labelledby="how-heading">
     <h2 id="how-heading">How it works</h2>
     <ol>
       <li>Enter your email above. Your license key arrives within a few minutes.</li>
@@ -369,7 +388,7 @@ ${membership}
     <p class="fine">Bede runs on your own computer at home.</p>
   </section>
 
-  <section class="lic-card quiet" aria-labelledby="coop-heading">
+  <section class="lic-card" aria-labelledby="coop-heading">
     <h2 id="coop-heading">Running a co-op?</h2>
     <p>A household trial covers one family. Co-ops arrange a separate offer with us.</p>
     <a class="text-link" href="${SITE}/inquire/?audience=coop">Send a co-op inquiry <span aria-hidden="true">&rarr;</span></a>
@@ -393,13 +412,13 @@ export function schoolsPage(): string {
   <h1>School licenses are arranged with us directly</h1>
   <p class="lede">Schools do not use the household trial. Each campus needs its own license. Pricing is sent in reply to your inquiry.</p>
 
-  <section class="lic-card" aria-labelledby="ask-heading">
+  <section class="lic-card lead" aria-labelledby="ask-heading">
     <h2 id="ask-heading">Request school pricing</h2>
     <p>Tell us your school name, number of campuses, learner estimates and setup needs. We reply by email.</p>
     <a class="cta" id="school-inquiry" href="${SITE}/inquire/?audience=charter_school">Request school pricing</a>
   </section>
 
-  <section class="lic-card quiet" aria-labelledby="pilot-heading">
+  <section class="lic-card" aria-labelledby="pilot-heading">
     <h2 id="pilot-heading">What the school pilot covers today</h2>
     <ul>
       <li>Teachers lead every demonstration and use example records, never real students' work.</li>

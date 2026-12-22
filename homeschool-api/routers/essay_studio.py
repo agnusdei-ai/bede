@@ -555,6 +555,7 @@ async def start(
         "prompt": _redact_credentials(body.prompt.strip()) or "", "stage": "task",
         "plan": [], "text": "", "typed_chars": 0, "pasted_chars": 0,
     }, now, now)
+    _link_sign_in(record.detail, auth)
     await _write(db, student_name, auth, record, new=True)
     return _full(record, locale, ctx)
 
@@ -605,6 +606,31 @@ class SaveRequest(BaseModel):
     model_read: Optional[bool] = None
     typed_chars: int = Field(default=0, ge=0, le=es.MAX_TEXT_CHARS * 4)
     pasted_chars: int = Field(default=0, ge=0, le=es.MAX_TEXT_CHARS * 4)
+
+
+def _link_sign_in(d: dict, auth: dict) -> None:
+    """Record that this draft was worked on in this sign-in (docs/DECISIONS.md
+    entry 56), for the grown-ups' summary. The reference is computed from the
+    authenticated token on the server, never taken from the request, and only
+    while the trace is collecting for a family sign-in. The newest
+    MAX_DRAFT_SIGN_INS links are kept; older ones are dropped and counted, so
+    the summary can say a draft's links are incomplete rather than imply they
+    are all there. Kept in the draft's encrypted detail, never shown to the
+    student, and changing nothing about how long a draft is kept."""
+    from core.session_ref import trace_ref
+    from services.session_summary import MAX_DRAFT_SIGN_INS
+
+    ref = trace_ref(auth)
+    if ref is None:
+        return
+    links = [r for r in (d.get("sign_ins") or []) if isinstance(r, str)]
+    if ref in links:
+        return
+    links.append(ref)
+    if len(links) > MAX_DRAFT_SIGN_INS:
+        d["sign_ins_dropped"] = int(d.get("sign_ins_dropped") or 0) + len(links) - MAX_DRAFT_SIGN_INS
+        links = links[-MAX_DRAFT_SIGN_INS:]
+    d["sign_ins"] = links
 
 
 def _conflict(record: _Record):
@@ -658,6 +684,7 @@ async def save(
         d["plan"] = [str(p)[: es.MAX_FIELD_CHARS] for p in body.plan if str(p).strip()][: es.MAX_PLAN_POINTS]
     d["typed_chars"] = d.get("typed_chars", 0) + body.typed_chars
     d["pasted_chars"] = d.get("pasted_chars", 0) + body.pasted_chars
+    _link_sign_in(d, auth)
     record.detail = d
     record.version += 1
     if _persistence() == "saved":

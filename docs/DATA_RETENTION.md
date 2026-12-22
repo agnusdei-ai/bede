@@ -298,6 +298,12 @@ written here: a draft lives only in the server's memory for the sign-in that
 wrote it, at most 6 hours. When the student asks for coaching, the draft is sent
 to the lesson's own AI provider, with credential-shaped text redacted.
 
+
+While the mastery trace is collecting, a draft's encrypted detail also holds the sign-in references it was
+worked on in (keyed hashes, never a token; the newest 20, with a count of any dropped), so the grown-ups'
+summary can link it to a sign-in. They follow the draft's own retention, change nothing about how long a draft
+is kept, and are never shown to the student.
+
 ## Essay Studio readings and settings (`essay_proposals`, `essay_support_settings`)
 
 When a student finishes an Essay Studio piece, Bede proposes a reading for the

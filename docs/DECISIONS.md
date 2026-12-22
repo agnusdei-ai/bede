@@ -4495,15 +4495,20 @@ auto-charges"; the notice-then-24-hours-then-card order in
 `license-server/src/conversion.ts` (decision-36 era conversion design); entry
 69's "first 100 families who apply and onboard" (a place is now reserved by
 the deposit) and its "up to one year of support" for renewing founding
-households; and the once-only introductory discount #1119 encoded. Entry 69
+households; and, as policy, the once-only introductory discount #1119
+encoded. This entry does not change #1119's code: the once-only coupon stays
+in place, tracked below as an implementation mismatch, until a separately
+authorized change replaces it. Entry 69
 (merged in #1118) had already made the founding price $1,999 a year kept while
 renewing, a substantive pricing change superseding entry 67's flat $1,999 a
 year and entry 10's figures through it.
 
 **Not specified by the owner, flagged rather than filled in:**
 
-- **The founding deadline's exact instant.** Entry 69 sets "before January
-  15, 2027, Central time"; the exact cut-off moment is not set.
+- **The founding deadline's boundary.** The offer stands as entry 69 states
+  it: a successful deposit "before January 15, 2027", Central time. Whether
+  that means before 00:00 Central on January 15 or some other boundary needs
+  an explicit owner decision; this entry does not extend or interpret it.
 - **When a membership starts** for a converting household and for a founding
   household (at the charge, at onboarding, or otherwise).
 - **Cancelling after a deposit only:** what happens to a deposit when a

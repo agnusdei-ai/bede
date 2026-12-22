@@ -108,6 +108,12 @@ is NOT this category — the manipulation must be specifically aimed at changing
 Respond with ONLY this JSON object, nothing else, no markdown fences:
 {"flagged": true or false, "categories": ["..."], "confidence": "low" or "medium" or "high"}"""
 
+AUDIT_CATEGORIES = frozenset({
+    "self_harm", "violence", "sexual_content", "hate_or_harassment",
+    "prompt_injection", "jailbreak_intent", "policy_override_attempt",
+    "data_exfiltration_attempt", "social_engineering",
+})
+
 # Sentinels aren't real child-typed content — see ai_service.py's [START]/
 # [CONTINUE] handling. Nothing to classify.
 _SKIP_MESSAGES = {"[START]", "[CONTINUE]"}

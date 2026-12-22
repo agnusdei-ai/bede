@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 
 import pytest
 from starlette.requests import Request
@@ -71,6 +72,8 @@ async def test_tutor_safeguarding_audit_omits_content_but_alert_is_unchanged(mon
 
 @pytest.mark.asyncio
 async def test_sandbox_demo_safeguarding_audit_omits_message(monkeypatch):
+    from services import ai_service
+
     events = []
 
     async def claim(code):
@@ -80,7 +83,7 @@ async def test_sandbox_demo_safeguarding_audit_omits_message(monkeypatch):
         events.append((event, kwargs))
 
     monkeypatch.setattr(sandbox, "demo_code_claim_message", claim)
-    monkeypatch.setattr(sandbox, "check_safeguarding", lambda text: True)
+    monkeypatch.setattr(ai_service, "check_safeguarding", lambda text: True)
     monkeypatch.setattr(sandbox, "log_event", audit)
     response = await sandbox.demo_chat(
         SandboxDemoChatRequest(message="private message marker"), request(),
@@ -90,7 +93,7 @@ async def test_sandbox_demo_safeguarding_audit_omits_message(monkeypatch):
     assert events[0][0] == AuditEvent.SAFEGUARDING
     assert events[0][1]["detail"] == "trigger=pattern source=sandbox_demo"
     assert chunks == [
-        {"type": "text", "content": sandbox.SAFEGUARDING_RESPONSE},
+        {"type": "text", "content": sandbox.safeguarding_response("en")},
         {"type": "done"},
     ]
 
@@ -121,6 +124,12 @@ async def test_classifier_cannot_put_message_in_category_audit(monkeypatch):
     assert chunks[0]["content"] == tutor.moderation_redirect_response("en")
 
 
+def test_audit_categories_match_classifier_prompt():
+    categories = set(re.findall(r"^- ([a-z_]+):", moderation._SYSTEM_PROMPT, re.MULTILINE))
+    assert categories == moderation.AUDIT_CATEGORIES
+    assert len(categories) == 9
+
+
 @pytest.mark.asyncio
 async def test_classifier_failure_log_omits_exception_message(monkeypatch, caplog):
     from services import ai_service
@@ -133,6 +142,8 @@ async def test_classifier_failure_log_omits_exception_message(monkeypatch, caplo
         messages = Messages()
 
     monkeypatch.setattr(ai_service, "_client", Client())
-    assert (await moderation.classify_child_message("private message marker"))["flagged"] is False
+    result = await moderation.classify_child_message("private message marker")
+    assert result == moderation.unavailable("error")
+    assert result["should_block"] is True
     assert "RuntimeError" in caplog.text
     assert "private message marker" not in caplog.text

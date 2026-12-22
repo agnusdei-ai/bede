@@ -48,7 +48,7 @@ httpx>=0.28.1
 # Pure-Python PDF text extraction (no native/compiled deps, safe for the
 # read-only/cap_drop container) — used by services/document_extraction.py to
 # read narration transcripts exported from a smart pen/notebook app.
-pypdf>=6.21.4
+pypdf>=7.2.0
 # Practice Coach renders each uploaded PDF page to an image (upload_safety.py),
 # so scanned layers, typed text and drawn marks all survive. pdfium is the PDF
 # engine Chrome ships; prebuilt wheels with no Python dependencies.

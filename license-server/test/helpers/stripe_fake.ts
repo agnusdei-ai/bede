@@ -57,9 +57,15 @@ export interface FakePrice {
   tax_code?: string | null;
 }
 
-/** The price list the storefront and health tests start from: the regular
- * annual price, before tax, on a product with the sample tax code. */
+/** The price list the storefront and health tests start from: the standard
+ * annual price, before tax, on a product with the sample tax code. The fake
+ * has no coupons API at all: nothing in checkout may ask for one (entry 70). */
 export const SAMPLE_TAX_CODE = "txcd_10000000";
+
+/** The founding plan's own recurring yearly price. */
+export function foundingFakePrice(overrides: Partial<FakePrice> = {}): FakePrice {
+  return annualFakePrice({ id: "price_live_founding", lookup_key: "bede_family_founding_annual", unit_amount: 199_900, ...overrides });
+}
 export function annualFakePrice(overrides: Partial<FakePrice> = {}): FakePrice {
   return {
     id: "price_live_annual",
@@ -71,18 +77,6 @@ export function annualFakePrice(overrides: Partial<FakePrice> = {}): FakePrice {
     tax_code: SAMPLE_TAX_CODE,
     ...overrides,
   };
-}
-
-/** A Stripe coupon as coupons.retrieve returns it (the fields read). */
-export interface FakeCoupon {
-  id: string;
-  amount_off: number | null;
-  currency: string | null;
-  duration: "once" | "repeating" | "forever";
-  valid: boolean;
-  applies_to?: { products: string[] } | null;
-  max_redemptions?: number | null;
-  redeem_by?: number | null;
 }
 
 /** Answers tax.calculations.create for an address: return a calculation, or
@@ -149,7 +143,6 @@ export class StripeFake {
   readonly portals: Array<Record<string, unknown>> = [];
   readonly customers: Array<Record<string, unknown>> = [];
   readonly taxCalculations: TaxCalculationParams[] = [];
-  coupons: FakeCoupon[] = [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "once", valid: true, applies_to: { products: ["prod_family"] }, max_redemptions: null, redeem_by: null }];
   /** Customers already on the Stripe account, for customers.list by email. */
   existingCustomers: Array<{ id: string; email: string }> = [];
   /** Default: taxed at a flat sample 5% with "standard_rated". */
@@ -210,16 +203,6 @@ export class StripeFake {
                 product: expanded ? { id: "prod_family", object: "product", tax_code: tax_code ?? null } : "prod_family",
               })),
           };
-        },
-      },
-      coupons: {
-        retrieve: async (id: string, params?: { expand?: string[] }) => {
-          this.calls.push(`coupons.retrieve ${id}`);
-          const c = this.coupons.find((x) => x.id === id);
-          if (!c) throw Object.assign(new Error("No such coupon"), { statusCode: 404, code: "resource_missing" });
-          // applies_to is returned only when expanded, as Stripe does.
-          const expanded = (params?.expand ?? []).includes("applies_to");
-          return { ...c, applies_to: expanded ? c.applies_to ?? null : undefined, max_redemptions: c.max_redemptions ?? null, redeem_by: c.redeem_by ?? null, object: "coupon" };
         },
       },
       customers: {

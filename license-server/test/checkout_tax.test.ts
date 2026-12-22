@@ -23,11 +23,11 @@ import { handleFamilyAnnualCheckout, handleFamilyDepositCheckout } from "../src/
 import { handleStripeWebhook } from "../src/routes/webhooks";
 import { createSlidingWindowLimiter } from "../src/ratelimit";
 import { answerFromCalculation, classifyTaxCalculation as classifyRaw, obligationFor, US_JURISDICTIONS, type BlockReason, type TaxStatus } from "../src/tax";
-import { DEPOSIT_PURCHASE_OPEN, assumeOfferRestrictionsEnforcedForTests, familyPlan, firstYearCents, unenforcedRestrictions } from "../src/pricing";
+import { DEPOSIT_PURCHASE_OPEN, assumeOfferRestrictionsEnforcedForTests, foundingPlan, standardPlan, unenforcedRestrictions } from "../src/pricing";
 import { entitlementForPlanId } from "../src/license/entitlements";
 import type { Env } from "../src/types";
 import { createTestD1 } from "./helpers/d1sqlite";
-import { SAMPLE_TAX_CODE, StripeFake, annualFakePrice, fakeCalculation, fakeSubscription } from "./helpers/stripe_fake";
+import { SAMPLE_TAX_CODE, StripeFake, annualFakePrice, fakeCalculation, fakeSubscription, foundingFakePrice } from "./helpers/stripe_fake";
 import { VECTOR } from "./vectors/cross-language";
 
 const { sendSpy } = vi.hoisted(() => ({ sendSpy: vi.fn(async (_input: { to: string }) => ({ id: "msg_1" })) }));
@@ -36,7 +36,10 @@ vi.mock("../src/email/resend", async (importOriginal) => {
   return { ...actual, createResendClient: vi.fn(() => ({ send: sendSpy })) };
 });
 
-const FIRST_YEAR = firstYearCents(familyPlan("annual"));
+/** These tests open the founding plan, so the deposit and the (pre-entry-70)
+ * eligibility gate apply. Which plan a real checkout sells is undecided: see
+ * "which Family plan checkout sells" below. */
+const FOUNDING = foundingPlan().amount_cents;
 const classifyTaxCalculation = (
   env: Parameters<typeof classifyRaw>[0],
   address: Parameters<typeof classifyRaw>[1],
@@ -51,7 +54,7 @@ beforeEach(() => {
   assumeOfferRestrictionsEnforcedForTests(true);
   sendSpy.mockClear();
   stripe = new StripeFake().install();
-  stripe.prices = [annualFakePrice()];
+  stripe.prices = [foundingFakePrice(), annualFakePrice()];
 });
 afterEach(() => assumeOfferRestrictionsEnforcedForTests(false));
 
@@ -59,7 +62,7 @@ function checkoutEnv(overrides: Partial<Env> = {}): Env {
   return {
     DB: createTestD1(),
     STRIPE_SECRET_KEY: "sk_test_x",
-    STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_annual",
+    STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_founding_annual",
     STRIPE_PRODUCT_TAX_CODE: SAMPLE_TAX_CODE,
     ...overrides,
   } as Env;
@@ -114,7 +117,7 @@ describe("all 50 states and D.C. through the real checkout and tax path (mock St
     for (const [i, state] of US_JURISDICTIONS.entries()) {
       const scenario = scenarioOf(i);
       stripe = new StripeFake().install();
-      stripe.prices = [annualFakePrice()];
+      stripe.prices = [foundingFakePrice(), annualFakePrice()];
       stripe.taxAnswer = (params) => {
         const amount = params.line_items[0]!.amount;
         if (scenario === "calculation_fails") throw Object.assign(new Error("mock tax failure"), { statusCode: 500 });
@@ -172,11 +175,11 @@ describe("all 50 states and D.C. through the real checkout and tax path (mock St
 describe("a zero is never taken as 'nothing owed' on its own", () => {
   const env = { TAX_NO_OBLIGATION_STATES: "OR", TAX_COLLECTION_REQUIRED_STATES: "TX" };
   const decide = (state: string, tax: number, reasons: string[], extra: { inclusive?: boolean; taxedState?: string | null } = {}) =>
-    classifyTaxCalculation(env, { state, country: "US" }, FIRST_YEAR, fakeCalculation({ amount: FIRST_YEAR, tax, state, reasons, ...extra }));
+    classifyTaxCalculation(env, { state, country: "US" }, FOUNDING, fakeCalculation({ amount: FOUNDING, tax, state, reasons, ...extra }));
 
   it("(a) proceeds: a reason that settles it, or not collecting where the obligation is recorded as none", () => {
     for (const reason of ["not_subject_to_tax", "product_exempt", "product_exempt_holiday", "zero_rated"]) {
-      expect(decide("NY", 0, [reason])).toMatchObject({ status: "established_zero", taxCents: 0, totalCents: FIRST_YEAR, reasons: [reason] });
+      expect(decide("NY", 0, [reason])).toMatchObject({ status: "established_zero", taxCents: 0, totalCents: FOUNDING, reasons: [reason] });
     }
     expect(decide("OR", 0, ["not_collecting"])).toMatchObject({ status: "established_zero", obligation: "none" });
   });
@@ -191,7 +194,7 @@ describe("a zero is never taken as 'nothing owed' on its own", () => {
     // Named in both lists is a contradiction, so it is unresolved too.
     const both = { TAX_NO_OBLIGATION_STATES: "NY", TAX_COLLECTION_REQUIRED_STATES: "NY" };
     expect(obligationFor(both, "NY")).toBe("unresolved");
-    expect(classifyTaxCalculation(both, { state: "NY", country: "US" }, FIRST_YEAR, fakeCalculation({ amount: FIRST_YEAR, tax: 0, state: "NY", reasons: ["not_collecting"] })).status).toBe("blocked");
+    expect(classifyTaxCalculation(both, { state: "NY", country: "US" }, FOUNDING, fakeCalculation({ amount: FOUNDING, tax: 0, state: "NY", reasons: ["not_collecting"] })).status).toBe("blocked");
     // Unset lists: every state is unresolved.
     expect(US_JURISDICTIONS.every((s) => obligationFor({}, s) === "unresolved")).toBe(true);
   });
@@ -222,7 +225,7 @@ describe("a zero is never taken as 'nothing owed' on its own", () => {
     expect(decide("NY", 500, ["something_new"])).toMatchObject({ status: "blocked", blockReason: "reason_unrecognised" });
     expect(decide("NY", 500, ["standard_rated"], { inclusive: true })).toMatchObject({ status: "blocked", blockReason: "tax_inclusive" });
     for (const [state, country] of [["PR", "US"], ["ON", "CA"], ["TX", "MX"]]) {
-      expect(classifyTaxCalculation(env, { state: state!, country: country! }, FIRST_YEAR, fakeCalculation({ amount: FIRST_YEAR, tax: 0, state: state!, reasons: ["not_subject_to_tax"] })).blockReason).toBe("destination_not_configured");
+      expect(classifyTaxCalculation(env, { state: state!, country: country! }, FOUNDING, fakeCalculation({ amount: FOUNDING, tax: 0, state: state!, reasons: ["not_subject_to_tax"] })).blockReason).toBe("destination_not_configured");
     }
   });
 
@@ -231,7 +234,7 @@ describe("a zero is never taken as 'nothing owed' on its own", () => {
     const env = checkoutEnv();
     const response = await handleFamilyAnnualCheckout(post("NH"), env, createSlidingWindowLimiter());
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ tax_status: "established_zero", tax_cents: 0, total_cents: FIRST_YEAR, tax_reasons: ["not_subject_to_tax"] });
+    expect(await response.json()).toMatchObject({ tax_status: "established_zero", tax_cents: 0, total_cents: FOUNDING, tax_reasons: ["not_subject_to_tax"] });
     expect(stripe.sessions[0]).toMatchObject({ metadata: { bede_tax_status: "established_zero", bede_tax_reasons: "not_subject_to_tax" } });
     expect((await ledger(env))[0]!.provider_detail).toContain("reasons=not_subject_to_tax");
   });
@@ -281,10 +284,10 @@ describe("the deposit purchase path is closed", () => {
     expect(stripe.calls).toEqual([]);
   });
 
-  it("the deposit and the balance add up to the first year; a deposit names no plan that issues a licence", () => {
-    const deposit = familyPlan("annual").deposit!;
-    expect(deposit.amount_cents + deposit.balance_cents).toBe(FIRST_YEAR);
-    expect(FIRST_YEAR - deposit.amount_cents).toBe(deposit.balance_cents);
+  it("the deposit and the balance add up to the founding price; a deposit names no plan that issues a licence", () => {
+    const deposit = foundingPlan().deposit!;
+    expect(deposit.amount_cents + deposit.balance_cents).toBe(FOUNDING);
+    expect(FOUNDING - deposit.amount_cents).toBe(deposit.balance_cents);
     expect(entitlementForPlanId("family_deposit")).toBeNull();
   });
 
@@ -486,23 +489,29 @@ describe("the tax charged is compared with the tax shown, once, on the first pai
 });
 
 describe("approved offer restrictions that nothing enforces keep checkout shut", () => {
-  it("undecided first-year eligibility (trials, complimentary licences) keeps it shut even once the restrictions are enforced", async () => {
+  it("undecided founding eligibility (trials, complimentary licences) keeps it shut even once the restrictions are enforced", async () => {
     assumeOfferRestrictionsEnforcedForTests(false);
-    const plan = familyPlan("annual");
+    // As a non-Family plan, so the plan's own restrictions are read.
+    const plan = { ...foundingPlan(), audience: "school" as const };
     const enforcedOnly = { ...plan, offer_restrictions: { ...plan.offer_restrictions!, enforced: true } };
-    expect(unenforcedRestrictions(enforcedOnly)).toEqual(["first_year_eligibility"]);
+    expect(unenforcedRestrictions(enforcedOnly)).toEqual(["founding_eligibility"]);
     const allDecided = { ...plan, offer_restrictions: { ...plan.offer_restrictions!, enforced: true, eligibility_rules_decided: true } };
     expect(unenforcedRestrictions(allDecided)).toEqual([]);
   });
 
-  it("the first 100 families and the deposit deadline are approved and unenforced, so checkout refuses before any Stripe call", async () => {
+  it("the first 100 families and the deposit deadline are approved and unenforced, so checkout refuses either Family plan before any Stripe call", async () => {
     assumeOfferRestrictionsEnforcedForTests(false);
-    expect(unenforcedRestrictions(familyPlan("annual"))).toEqual(["first_qualifying_families", "deposit_before", "first_year_eligibility"]);
-    for (const req of [post("TX"), new Request("https://license.example.com/checkout/family-annual")]) {
-      const response = await handleFamilyAnnualCheckout(req, checkoutEnv(), createSlidingWindowLimiter());
-      expect(response.status).toBe(503);
-      expect(await response.json()).toEqual({ error: "offer_restrictions_not_enforced" });
+    const codes = ["first_qualifying_families", "deposit_before", "founding_eligibility"];
+    expect(unenforcedRestrictions(foundingPlan())).toEqual(codes);
+    expect(unenforcedRestrictions(standardPlan())).toEqual(codes);
+    for (const keys of ["bede_family_founding_annual", "bede_family_annual"]) {
+      for (const req of [post("TX"), new Request("https://license.example.com/checkout/family-annual")]) {
+        const response = await handleFamilyAnnualCheckout(req, checkoutEnv({ STRIPE_CHECKOUT_LOOKUP_KEYS: keys }), createSlidingWindowLimiter());
+        expect(response.status, keys).toBe(503);
+        expect(await response.json()).toEqual({ error: "offer_restrictions_not_enforced" });
+      }
     }
+    expect(stripe.calls).toEqual([]);
     expect(stripe.calls).toEqual([]);
   });
 });
@@ -589,7 +598,34 @@ describe("renewal invoices are checked with the same rules (mock invoice.created
   });
 });
 
-describe("the introductory first year is once per household", () => {
+describe("which Family plan checkout sells is not chosen in code", () => {
+  it("sells the one Family plan a deployment opens, at that plan's own price and with no coupon", async () => {
+    for (const [keys, plan] of [["bede_family_founding_annual", foundingPlan()], ["bede_family_annual", standardPlan()]] as const) {
+      stripe = new StripeFake().install();
+      stripe.prices = [foundingFakePrice(), annualFakePrice()];
+      const response = await handleFamilyAnnualCheckout(post("TX"), checkoutEnv({ STRIPE_CHECKOUT_LOOKUP_KEYS: keys }), createSlidingWindowLimiter());
+      expect(response.status, keys).toBe(200);
+      expect(await response.json()).toMatchObject({ subtotal_cents: plan.amount_cents });
+      expect(stripe.sessions[0], keys).toMatchObject({
+        line_items: [{ price: plan.founding ? "price_live_founding" : "price_live_annual", quantity: 1 }],
+        subscription_data: { metadata: { bede_plan: plan.id } },
+      });
+      expect(stripe.sessions[0], keys).not.toHaveProperty("discounts");
+      expect(stripe.calls.some((c) => c.startsWith("coupons")), keys).toBe(false);
+    }
+  });
+
+  it("refuses as not configured when a deployment opens both Family plans, or neither", async () => {
+    for (const keys of ["bede_family_founding_annual,bede_family_annual", ""]) {
+      const response = await handleFamilyAnnualCheckout(post("TX"), checkoutEnv({ STRIPE_CHECKOUT_LOOKUP_KEYS: keys }), createSlidingWindowLimiter());
+      expect(response.status, keys).toBe(503);
+      expect(await response.json()).toEqual({ error: "checkout_not_configured" });
+    }
+    expect(stripe.calls).toEqual([]);
+  });
+});
+
+describe("the pre-entry-70 eligibility gate still applies to the founding plan", () => {
   async function seedLicence(env: Env, email: string, tier: "core" | "trial") {
     await env.DB.prepare("insert into customers (id, email, created_at) values (?, ?, ?)").bind("cust_1", email, "2026-01-01T00:00:00Z").run();
     await env.DB

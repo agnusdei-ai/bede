@@ -14,7 +14,7 @@ import {
   ANNUAL_PRICE_CENTS,
   BALANCE_CENTS,
   DEPOSIT_CENTS,
-  FIRST_YEAR_CENTS,
+  FOUNDING_PRICE_CENTS,
   FOOTER,
   dollars,
   NAV,
@@ -33,14 +33,16 @@ import {
 } from "../../src/routes/storefront";
 import { createSlidingWindowLimiter } from "../../src/ratelimit";
 import { TRIAL_DAYS } from "../../src/license/issue";
-import { assumeOfferRestrictionsEnforcedForTests, familyPlan } from "../../src/pricing";
+import { assumeOfferRestrictionsEnforcedForTests, foundingPlan, standardPlan } from "../../src/pricing";
 import type { Env } from "../../src/types";
-import { SAMPLE_TAX_CODE, StripeFake, annualFakePrice } from "../helpers/stripe_fake";
+import { SAMPLE_TAX_CODE, StripeFake, annualFakePrice, foundingFakePrice } from "../helpers/stripe_fake";
 
 function makeEnv(overrides: Partial<Env> = {}): Env {
   return {
     STRIPE_SECRET_KEY: "sk_test_x",
-    STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_annual",
+    // The founding plan, opened alone. Which plan a real deployment opens is
+    // not decided (entry 70); the code sells whichever single one is open.
+    STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_founding_annual",
     STRIPE_PRODUCT_TAX_CODE: SAMPLE_TAX_CODE,
     ...overrides,
   } as Env;
@@ -63,7 +65,7 @@ beforeEach(() => {
   // that it does not exist yet turn this off.
   assumeOfferRestrictionsEnforcedForTests(true);
   stripe = new StripeFake().install();
-  stripe.prices = [annualFakePrice()];
+  stripe.prices = [foundingFakePrice(), annualFakePrice()];
 });
 afterEach(() => assumeOfferRestrictionsEnforcedForTests(false));
 
@@ -114,7 +116,7 @@ describe("GET / — the storefront page", () => {
     const reference = PRICING_REFERENCE.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
     const founding = publishedFigure("founding price", /Founding families: \$[\d,]+ a year, kept while you renew\./g, identity);
     const regular = publishedFigure("price after the first 100", /After the first 100: \$[\d,]+ a year\./g, identity);
-    expect(founding).toBe(`Founding families: ${dollars(FIRST_YEAR_CENTS)} a year, kept while you renew.`);
+    expect(founding).toBe(`Founding families: ${dollars(FOUNDING_PRICE_CENTS)} a year, kept while you renew.`);
     expect(regular).toBe(`After the first 100: ${dollars(ANNUAL_PRICE_CENTS)} a year.`);
     for (const text of [reference]) {
       expect(text).not.toMatch(/save \$/i);
@@ -134,7 +136,7 @@ describe("GET / — the storefront page", () => {
   });
 
   it("shows the founding price and the price after the first 100, before tax, and no monthly offer (entries 69, 70)", () => {
-    expect(FIRST_YEAR_CENTS).toBe(199_900);
+    expect(FOUNDING_PRICE_CENTS).toBe(199_900);
     expect(ANNUAL_PRICE_CENTS).toBe(259_900);
     for (const canPay of [true, false]) {
       const page = storefrontPage({ checkoutAvailable: canPay });
@@ -315,36 +317,18 @@ describe("/checkout/family-annual", () => {
   });
 
   for (const [what, change] of [
-    ["amount", { unit_amount: 199_900 }],
+    ["amount", { unit_amount: 259_900 }],
     ["currency", { currency: "eur" }],
     ["interval", { recurring: { interval: "month", interval_count: 1 } }],
     ["tax behaviour", { tax_behavior: "inclusive" }],
     ["product tax code", { tax_code: "txcd_99999999" }],
   ] as const) {
     it(`refuses (503) a price whose ${what} differs from pricing.json, and creates no session`, async () => {
-      stripe.prices = [annualFakePrice(change)];
+      stripe.prices = [foundingFakePrice(change), annualFakePrice()];
       const response = await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), createSlidingWindowLimiter());
       expect(response.status).toBe(503);
       expect(stripe.sessions).toEqual([]);
       expect(stripe.taxCalculations).toEqual([]);
-    });
-  }
-
-  for (const [what, coupons] of [
-    ["missing", []],
-    ["the wrong amount", [{ id: "bede_family_first_year", amount_off: 50_000, currency: "usd", duration: "once", valid: true }]],
-    ["repeating", [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "forever", valid: true }]],
-    ["no longer valid", [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "once", valid: false, applies_to: { products: ["prod_family"] } }]],
-    ["not restricted to a product", [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "once", valid: true, applies_to: null }]],
-    ["restricted to another product", [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "once", valid: true, applies_to: { products: ["prod_other"] } }]],
-    ["limited to 100 redemptions", [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "once", valid: true, applies_to: { products: ["prod_family"] }, max_redemptions: 100 }]],
-    ["given a deadline", [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "once", valid: true, applies_to: { products: ["prod_family"] }, redeem_by: 1_800_000_000 }]],
-  ] as const) {
-    it(`refuses (503) when the introductory coupon is ${what}, and creates no session`, async () => {
-      stripe.coupons = structuredClone(coupons) as unknown as typeof stripe.coupons;
-      const response = await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), createSlidingWindowLimiter());
-      expect(response.status).toBe(503);
-      expect(stripe.sessions).toEqual([]);
     });
   }
 
@@ -384,7 +368,7 @@ describe("/checkout/family-annual", () => {
     expect(await response.json()).toEqual({ error: "checkout_session_failed" });
   });
 
-  it("works out tax at the address, then creates a taxed subscription session on the regular price with the first-year coupon, tagged with its plan", async () => {
+  it("works out tax at the address, then creates a taxed subscription session on the plan's own price with no coupon, tagged with its plan", async () => {
     const response = await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), createSlidingWindowLimiter());
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
@@ -395,7 +379,8 @@ describe("/checkout/family-annual", () => {
       tax_status: "taxed",
       destination: "US-TX",
     });
-    expect(stripe.calls).toContain("prices.list bede_family_annual");
+    expect(stripe.calls).toContain("prices.list bede_family_founding_annual");
+    expect(stripe.calls.some((c) => c.startsWith("coupons"))).toBe(false);
     expect(stripe.taxCalculations[0]).toMatchObject({
       currency: "usd",
       line_items: [{ amount: 199_900, tax_code: SAMPLE_TAX_CODE, tax_behavior: "exclusive" }],
@@ -409,12 +394,23 @@ describe("/checkout/family-annual", () => {
       customer_update: { address: "never" },
       billing_address_collection: "auto",
       automatic_tax: { enabled: true },
-      line_items: [{ price: "price_live_annual", quantity: 1 }],
-      discounts: [{ coupon: "bede_family_first_year" }],
-      subscription_data: { metadata: { bede_plan: "family_annual", bede_tax_status: "taxed", bede_tax_destination: "US-TX" } },
+      line_items: [{ price: "price_live_founding", quantity: 1 }],
+      subscription_data: { metadata: { bede_plan: "family_founding_annual", bede_tax_status: "taxed", bede_tax_destination: "US-TX" } },
       success_url: "https://license.example.com/?welcome=1",
       cancel_url: "https://license.example.com/",
     });
+    expect(stripe.sessions[0]).not.toHaveProperty("discounts");
+  });
+
+  it("the address form and the total page use the founding-price wording, never a first-year price", () => {
+    const flat = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(flat(addressFormPage(foundingPlan()))).toContain("Founding families: $1,999 a year, kept while you renew. Prices are before tax.");
+    expect(flat(addressFormPage(standardPlan()))).toContain("After the first 100 families: $2,599 a year. Prices are before tax.");
+    const decision = { status: "taxed", destination: "US-TX", taxCents: 0, totalCents: 0, reasons: [], obligation: "required", blockReason: null } as const;
+    expect(flat(totalPage(standardPlan(), decision, "https://x/"))).toContain("renews at $2,599 a year plus any tax due then.");
+    for (const page of [addressFormPage(foundingPlan()), addressFormPage(standardPlan()), totalPage(foundingPlan(), decision, "https://x/"), totalPage(standardPlan(), decision, "https://x/")]) {
+      expect(page).not.toMatch(/first year|then \$2,599/i);
+    }
   });
 
   it("shows a browser the tax line and the total, with a link to Stripe, before anything is paid", async () => {
@@ -424,7 +420,8 @@ describe("/checkout/family-annual", () => {
     expect(page).toContain('<span id="subtotal">$1,999</span>');
     expect(page).toContain('Tax (TX): <span id="tax-line">$99.95</span>');
     expect(page).toContain('Total today: <span id="total">$2,098.95</span>');
-    expect(page).toContain("renews at $2,599 a year plus any tax due then");
+    expect(page).toContain("renews at $1,999 a year plus any tax due then, while you keep renewing");
+    expect(page).not.toMatch(/first year/i);
     expect(page).toContain('href="https://checkout.stripe.com/c/pay/cs_test_fake"');
   });
 
@@ -464,13 +461,15 @@ const PAGES: readonly (readonly [string, string])[] = [
   ["checkout busy", checkoutUnavailablePage("busy")],
   ["checkout failed", checkoutUnavailablePage("failed")],
   ["families, deposit shown", storefrontPage({ checkoutAvailable: true, depositAvailable: true })],
-  ["billing address form", addressFormPage(familyPlanForCopy())],
+  ["billing address form, founding", addressFormPage(foundingPlan())],
+  ["billing address form, standard", addressFormPage(standardPlan())],
+  ["total, standard", totalPage(standardPlan(), { status: "taxed", destination: "US-TX", taxCents: 12_345, totalCents: 272_245, reasons: ["standard_rated"], obligation: "required", blockReason: null }, "https://checkout.stripe.com/x")],
   ["total, taxed", totalPage(familyPlanForCopy(), { status: "taxed", destination: "US-TX", taxCents: 12_345, totalCents: 212_245, reasons: ["standard_rated"], obligation: "required", blockReason: null }, "https://checkout.stripe.com/x")],
   ["total, established zero", totalPage(familyPlanForCopy(), { status: "established_zero", destination: "US-OR", taxCents: 0, totalCents: 199_900, reasons: ["not_subject_to_tax"], obligation: "unresolved", blockReason: null }, "https://checkout.stripe.com/x")],
 ];
 
 function familyPlanForCopy() {
-  return familyPlan("annual");
+  return foundingPlan();
 }
 
 describe("copy rules (owner direction 2026-12-16: plain, not AI-verbose)", () => {

@@ -79,7 +79,7 @@ describe("the hourly sync", () => {
     stripe.put(fakeSubscription({ id: "sub_other", plan: null }));
     const run = await reconcileStripe(env, NOW);
     expect(run.checked).toBe(0);
-    expect(bedeSubscriptionQuery()).toBe('metadata["bede_plan"]:"family_monthly" OR metadata["bede_plan"]:"family_annual"');
+    expect(bedeSubscriptionQuery()).toBe('metadata["bede_plan"]:"family_founding_annual" OR metadata["bede_plan"]:"family_annual"');
   });
 
   it("is partial when a page fails part way, and alerts", async () => {

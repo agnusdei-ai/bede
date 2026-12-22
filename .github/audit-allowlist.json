@@ -2,6 +2,13 @@
   "_comment": "Python (pip-audit) vulnerability findings this repo has deliberately decided NOT to fix by upgrading, with the reason recorded here rather than only in a workflow comment. Read by .github/workflows/test.yml's pip-audit step, which turns each \"python\" entry into a --ignore-vuln flag, and by scripts/npm_audit_gate.py for the \"npm\" list (npm audit has no --ignore flag, so the filtering is done on the parsed JSON instead). This file exists because test.yml and frontend-tests.yml's own header comments already referenced it as the established escape hatch ('record why it is unreachable in .github/audit-allowlist.json') before it was ever actually built -- CLAUDE.md's own standing rule is to carry a stated decision through to the code that enforces it, not just describe it. Every entry needs an id, package, fix_version (from pip-audit's own output), reason, and added date. A red pip-audit gate for anything NOT listed here still means upgrade the pin -- this file is for genuinely irreconcilable constraints, never a shortcut around one that could just be fixed.",
   "python": [
     {
+      "id": "GHSA-rr9w-vmjp-9cg9",
+      "package": "pillow",
+      "fix_version": "no fix published",
+      "reason": "CVE-2026-137940 requires Pillow ImageMath integer division or modulo of INT32_MIN by -1. As of 2026-12-22, PyPI's latest Pillow is 13.0.0 and the advisory lists no patched release. Bede does not import or call ImageMath or _imagingmath. Its upload path in services/practice/upload_safety.py restricts Pillow decoding to PNG/JPEG/WebP/AVIF/qualified HEIF (not TIFF), converts integer images to L, and uses resizing, RGB/L conversion, autocontrast and sharpening, not ImageMath arithmetic; PDF pages are rendered by pdfium. tests/test_pip_audit_gate.py guards the application's lack of ImageMath entry points and verifies other Pillow advisories still fail. This is an unreachability exception for this advisory only, not a claim that Pillow is patched. Retire it when a patched Pillow release is available, or reassess before introducing ImageMath.",
+      "added": "2026-12-22"
+    },
+    {
       "id": "GHSA-xmj3-9gf7-h52w",
       "package": "setuptools",
       "fix_version": "84.1.0",

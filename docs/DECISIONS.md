@@ -4425,8 +4425,9 @@ entry 67's flat $1,999/year:
 - **Amended by entry 70 (2026-12-21 Central time):** a founding place is
   reserved by a successful $999 deposit before the deadline, not by applying
   or by trial sign-up; a household may end its free trial early to make that
-  reservation; founding renewals use a dedicated recurring $1,999 price;
-  support continues with each paid renewal. Entry 70 also sets the trial,
+  reservation; a balance unpaid by its due date refunds the deposit in full
+  automatically and releases the founding place; founding renewals use a
+  dedicated recurring $1,999 price; support continues with each paid renewal. Entry 70 also sets the trial,
   reminders and money-back guarantee. Not built.
 - **Not changed.** Quarterly billing stays after 1.0. The 1.0 software
   candidate (`d1cdcb97`) is unaffected; this is licence-server and checkout

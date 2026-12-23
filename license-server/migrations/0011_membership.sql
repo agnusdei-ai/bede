@@ -10,7 +10,7 @@ create table if not exists membership_orders (
   operation text primary key, household text not null, customer text unique not null,
   plan text not null, price text not null, currency text not null,
   subtotal integer not null, total integer not null, session text unique not null,
-  subscription text unique, expires integer not null
+  subscription text unique, expires integer not null, residence_token text
 );
 create index if not exists orders_household on membership_orders(household,plan);
 create table if not exists membership_recovery (

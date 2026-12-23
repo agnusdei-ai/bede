@@ -236,10 +236,11 @@ export class StripeFake {
       },
       checkout: {
         sessions: {
+          expire: async (id: string) => { this.calls.push("checkout.sessions.expire " + id); },
           create: async (params: Record<string, unknown>) => {
             this.calls.push("checkout.sessions.create");
             this.sessions.push(params);
-            return { id: "cs_test_fake", expires_at: Math.floor(Date.now()/1000)+3600, url: "https://checkout.stripe.com/c/pay/cs_test_fake" };
+            return { id: "cs_test_fake_" + this.sessions.length, expires_at: Math.floor(Date.now()/1000)+3600, url: "https://checkout.stripe.com/c/pay/cs_test_fake" };
           },
         },
       },

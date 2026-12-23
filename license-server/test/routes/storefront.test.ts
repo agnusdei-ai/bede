@@ -223,6 +223,8 @@ describe("GET / — the storefront page", () => {
 
   it("welcomes a successful checkout back at /?welcome=1, and only where checkout is open", () => {
     expect(storefrontPage()).toContain('id="welcome"');
+    expect(storefrontPage()).toContain("We are checking your payment");
+    expect(storefrontPage()).not.toContain("Thank you. Your membership is active.");
     const closed = storefrontPage({ checkoutAvailable: false });
     expect(closed).not.toContain('id="welcome"');
     expect(closed).not.toContain("membership is active");

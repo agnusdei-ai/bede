@@ -307,7 +307,7 @@ describe("membership settlement and reversals through signed notifications", () 
       refunds: { retrieve: async () => refund, list: async () => ({ data: [refund], has_more: false }) },
     }) as never);
     await env.DB.prepare(`insert into membership_orders values
-      ('op','h','cus_sub_1','family_annual','price_1','usd',259900,259900,'cs',null,2100000000)`).run();
+      ('op','h','cus_sub_1','family_annual','price_1','usd',259900,259900,'cs',null,2100000000,null)`).run();
     const send = (id: string, type: string) => handleStripeWebhook(
       signed(stripeEvent(id, type, { object: "refund", id: "re", charge: "ch" })), env);
     return { env, sub, invoice, charge, refund, payment, session, cancel, send };

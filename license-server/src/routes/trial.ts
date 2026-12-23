@@ -6,8 +6,8 @@
  *        minted and stored, but the mail provider did not accept the message.
  *        The server retries on a backoff and a second request re-tries too;
  *        nothing is lost (src/delivery.ts)
- *   200 {"status":"already_active","expires":"YYYY-MM-DD"} — one ACTIVE trial
- *        per email; nothing re-sent (the operator API's resend re-delivers,
+ *   200 {"status":"already_active","expires":"YYYY-MM-DD"} — one trial
+ *        per verified household; nothing re-sent (the operator API's resend re-delivers,
  *        so a third party can't be email-bombed by re-posting their address)
  *   400 {"error":"invalid_request"} — bad JSON / not a plausible email
  *   429 — per-IP window tripped (RATE_LIMITS.trial, the strictest bucket)
@@ -93,8 +93,9 @@ async function trialCore(req: Request, env: Env): Promise<Response> {
   const todayIso = utcDate(0);
   const nowIso = new Date().toISOString();
 
-  // One active trial per email — checked against the SIGNED expiry each
-  // prior trial carries (the authority the instance honors offline).
+  const paid = await db.prepare("select 1 from membership_orders where household=? and subscription is not null limit 1")
+    .bind(owner.household).first();
+  if (paid) return Response.json({ status: "trial_used" }, { status: 409 });
   const priorTrials = await db
     .prepare(
       `select l.id as id, l.license_key as license_key
@@ -141,9 +142,12 @@ async function trialCore(req: Request, env: Env): Promise<Response> {
   await db.prepare(`insert into membership_trials(household,license_id,residence_token)
     select ?,?,? where ?=1 or not exists (
       select 1 from membership_trials where residence_token=? and household<>?
+      union all select 1 from membership_orders where residence_token=? and household<>?
+      and (subscription is not null or expires>unixepoch())
     ) on conflict do nothing`)
     .bind(owner.household, crypto.randomUUID(), owner.residenceToken || null,
-      Number(owner.independentReview === true), owner.residenceToken || null, owner.household).run();
+      Number(owner.independentReview === true), owner.residenceToken || null, owner.household,
+      owner.residenceToken || null, owner.household).run();
   const reservation = await db.prepare("select license_id from membership_trials where household=?")
     .bind(owner.household).first<{ license_id: string }>();
   if (!reservation) return Response.json({ status: "household_review" }, { status: 409 });

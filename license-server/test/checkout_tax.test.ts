@@ -726,3 +726,28 @@ describe("unresolved tax at family checkout", () => {
     expect(sendSpy).not.toHaveBeenCalled();
   });
 });
+
+describe("verified founding orders", () => {
+  it("allows only one pending session across two requests for the same household", async () => {
+    const env = checkoutEnv();
+    const run = () => handleFamilyAnnualCheckout(post("TX"), env, createSlidingWindowLimiter());
+    const responses = await Promise.all([run(), run()]);
+    expect(responses.map(r => r.status).sort()).toEqual([200, 409]);
+    expect(stripe.calls.filter(c => c.startsWith("checkout.sessions.expire"))).toHaveLength(1);
+    expect(await env.DB.prepare("select count(*) as n from membership_orders").first()).toEqual({ n: 1 });
+  });
+
+  it("requests independent review before selling a second founding offer at a shared address", async () => {
+    let independentReview = false;
+    const env = checkoutEnv({ HOUSEHOLDS: { resolve: async () => ({
+      household: "second", adultVerified: true, activated: true, canPurchase: true,
+      residenceToken: "same-residence", independentReview,
+    }) } });
+    await env.DB.prepare("insert into membership_trials values ('first','trial-id','same-residence')").run();
+    const run = () => handleFamilyAnnualCheckout(post("TX"), env, createSlidingWindowLimiter());
+    expect(await (await run()).json()).toEqual({ error: "household_review" });
+    expect(stripe.sessions).toHaveLength(0);
+    independentReview = true;
+    expect((await run()).status).toBe(200);
+  });
+});

@@ -378,7 +378,7 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
     ? "When the trial ends, lessons stop until you subscribe or apply a license."
     : "When the trial ends, lessons stop until a license is applied.";
   const body = `
-  ${canPay ? `<div id="welcome" class="banner" role="status">Thank you. Your membership is active. Your license key and the download link are on their way to the email you used at checkout.</div>` : ""}
+  ${canPay ? `<div id="welcome" class="banner" role="status">Thank you. We are checking your payment. We will email you when your membership is active. Please do not pay again.</div>` : ""}
   <p class="eyebrow">Bede for homeschool families and co-ops</p>
   <h1>Start your ${TRIAL_DAYS}-day free trial</h1>
   <p class="lede">For one household with up to ${TRIAL_CHILDREN} children. Free for ${TRIAL_DAYS} days, no card required. Your license key arrives by email.</p>
@@ -740,6 +740,13 @@ export async function handleCheckout(
   const origin = new URL(req.url).origin;
   const owner = await householdFor(req, env, parsed.email);
   if (owner?.canPurchase !== true) return Response.json({ error: "verification_required" }, { status: 403 });
+  if (plan.founding && owner.residenceToken && owner.independentReview !== true) {
+    const match = await env.DB.prepare(`select 1 from membership_trials where residence_token=? and household<>?
+      union all select 1 from membership_orders where residence_token=? and household<>?
+      and (subscription is not null or expires>unixepoch()) limit 1`)
+      .bind(owner.residenceToken, owner.household, owner.residenceToken, owner.household).first();
+    if (match) return Response.json({ error: "household_review" }, { status: 409 });
+  }
   const amount = plan.amount_cents;
   const operationId = newOperationId();
   let decision: TaxDecision;
@@ -814,13 +821,19 @@ export async function handleCheckout(
     // Only return a usable URL after saving the authorized quote. Concurrent
     // requests cannot expose two pending sessions for the same household.
     const saved = await env.DB.prepare(
-      `insert into membership_orders(operation, household, customer, plan, price, currency, subtotal, total, session, expires)
-       select ?,?,?,?,?,?,?,?,?,? where not exists (
-         select 1 from membership_orders where household=? and
-         ((subscription is null and expires>unixepoch()) or (?=1 and subscription is not null))
+      `insert into membership_orders(operation, household, customer, plan, price, currency, subtotal, total, session, expires, residence_token)
+       select ?,?,?,?,?,?,?,?,?,?,? where not exists (
+         select 1 from membership_orders o where
+           (household=? or (?=1 and residence_token=?)) and
+           ((subscription is null and expires>unixepoch()) or
+            (subscription is not null and (?=1 or not exists (
+              select 1 from ended_subscriptions where payment_provider='stripe' and external_subscription_id=o.subscription
+            ))))
        )`
     ).bind(operationId, owner.household, customer.id, plan.id, priceId, plan.currency,
-      amount, decision.totalCents, session.id, session.expires_at, owner.household, Number(plan.founding === true)).run();
+      amount, decision.totalCents, session.id, session.expires_at, owner.residenceToken || null, owner.household,
+      Number(plan.founding === true && owner.independentReview !== true), owner.residenceToken || null,
+      Number(plan.founding === true)).run();
     if (!saved.meta.changes) {
       await stripe.checkout.sessions.expire(session.id);
       return Response.json({ error: "existing_membership_or_checkout" }, { status: 409 });

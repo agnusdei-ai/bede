@@ -395,7 +395,7 @@ describe("membership settlement and reversals through signed notifications", () 
   it("keeps host grants separate from single-use browser sign-in through checkout and logout", async () => {
     const { env } = await fixture();
     const origin = "https://bede-license-server-staging.example.workers.dev";
-    const sandbox = { ...env, PUBLIC_BASE_URL: origin, BEDE_ENVIRONMENT: "staging", STRIPE_PORTAL_CONFIGURATION: "bpc_sandbox" };
+    const sandbox = { ...env, STRIPE_SECRET_KEY: "rk_test_fixture", PUBLIC_BASE_URL: origin, BEDE_ENVIRONMENT: "staging", STRIPE_PORTAL_CONFIGURATION: "bpc_sandbox" };
     const db = env.DB;
     await db.prepare(readFileSync(new URL("../../scripts/staging-access.sql", import.meta.url), "utf8")).run();
     const grant = async (kind: string, device: string | null) => {
@@ -420,6 +420,13 @@ describe("membership settlement and reversals through signed notifications", () 
     }), sandbox);
     expect((await activate()).status).toBe(409);
     expect((await visit("/membership?welcome=1")).status).toBe(409);
+    const unrelated = signed(stripeEvent("evt_other", "customer.subscription.updated",
+      { object: "subscription", id: "sub_other", customer: "cus_other" }));
+    const skipped = await stagingWorker.fetch(new Request(origin + "/v1/webhooks/stripe", {
+      method: "POST", body: await unrelated.text(), headers: unrelated.headers,
+    }), sandbox);
+    expect(await skipped.json()).toEqual({ received: true, handled: false });
+    expect(await db.prepare("select 1 from webhook_events").first()).toBeNull();
     const notice = signed(checkout("evt_staging"));
     const received = await stagingWorker.fetch(new Request(origin + "/v1/webhooks/stripe", {
       method: "POST", body: await notice.text(), headers: notice.headers,

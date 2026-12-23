@@ -2,6 +2,7 @@
 // A short-lived invitation simulates an already verified fictional owner.
 // No trial eligibility, purchase authority, or real identity verification.
 import worker from "./index";
+import { isReservedRecipient } from "./email/resend";
 import { stripeKeyMode } from "./stripe_client";
 import { serve } from "./http_guards";
 import { licensingLayout, pageHeaders } from "./routes/storefront";
@@ -72,10 +73,22 @@ async function signIn(req: Request, env: Env) {
   return used.meta.changes === 1 ? cookie(token, 900) : new Response(null, { status: 403 });
 }
 
+// Only an explicitly provisioned, single operator-controlled address.
+// A missing sender, credential or recipient leaves every send disabled.
+export function stagingMail(env: Env) {
+  const address = env.STAGING_ADULT_INBOX ?? "";
+  const enabled = address.length <= 254 && /^[a-z0-9._+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(address)
+    && !isReservedRecipient(address) && env.RESEND_API_KEY?.trim() && env.RESEND_FROM_ADDRESS?.trim();
+  const inbox = enabled ? address : "owner@example.invalid";
+  return { EMAIL_RECIPIENT_ALLOWLIST: inbox, OPERATOR_ALERT_EMAIL: inbox,
+    RESEND_API_KEY: enabled ? env.RESEND_API_KEY : "" };
+}
+
 export default {
   async fetch(req: Request, env: Env, ctx?: ExecutionContext) {
     const url = new URL(req.url);
     if (env.BEDE_ENVIRONMENT !== "staging" || stripeKeyMode(env.STRIPE_SECRET_KEY) !== "test" ||
+        !env.STRIPE_SECRET_KEY.startsWith("rk_test_") ||
         url.protocol !== "https:" || url.origin !== env.PUBLIC_BASE_URL ||
         !url.hostname.startsWith("bede-license-server-staging.") || !url.hostname.endsWith(".workers.dev"))
       return new Response(null, { status: 404 });
@@ -84,9 +97,8 @@ export default {
     if (url.pathname === "/membership/sign-in" || url.pathname === "/membership/sign-out")
       return serve(req, env, signIn);
     if (!["/membership", "/membership/billing", "/v1/membership/activate", "/v1/webhooks/stripe",
-      "/v1/validate", "/v1/health", "/checkout/family-annual", "/cancel"].includes(url.pathname) &&
-        !url.pathname.startsWith("/cancel/")) return new Response(null, { status: 404 });
+      "/v1/validate", "/v1/health", "/checkout/family-annual"].includes(url.pathname)) return new Response(null, { status: 404 });
     return worker.fetch(req, { ...env, SANDBOX_SESSIONS: true, HOUSEHOLDS: identity(env.DB), STRIPE_CHECKOUT_LOOKUP_KEYS: "",
-      EMAIL_RECIPIENT_ALLOWLIST: "owner@example.invalid", RESEND_API_KEY: "" }, ctx);
+      ...stagingMail(env) }, ctx);
   },
 } satisfies ExportedHandler<Env>;

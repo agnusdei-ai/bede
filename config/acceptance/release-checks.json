@@ -1,0 +1,388 @@
+{
+  "schema": 1,
+  "label": "Bede release acceptance checks",
+  "_note": "Repeatable product checks only. Every release starts with all of them NOT RUN. See docs/release/ACCEPTANCE_TESTING.md.",
+  "checks": [
+    {
+      "id": "backend-tests",
+      "title": "Backend tests",
+      "how": "ci",
+      "applies_to": [
+        "release"
+      ],
+      "evidence": {
+        "workflow": "test.yml",
+        "jobs": [
+          "api-tests"
+        ]
+      },
+      "passes_when": "the job succeeds on the candidate"
+    },
+    {
+      "id": "dependency-audit",
+      "title": "No unallowed dependency advisory",
+      "how": "ci",
+      "applies_to": [
+        "release"
+      ],
+      "evidence": {
+        "workflow": "test.yml",
+        "jobs": [
+          "dependency-audit"
+        ]
+      },
+      "passes_when": "the job succeeds; an advisory can be published later, so rerun it just before release"
+    },
+    {
+      "id": "app-tests",
+      "title": "App and demo tests and dependency audit",
+      "how": "ci",
+      "applies_to": [
+        "release"
+      ],
+      "evidence": {
+        "workflow": "frontend-tests.yml",
+        "jobs": [
+          "homeschool-tutor-tests",
+          "demo-tests",
+          "frontend-dependency-audit"
+        ]
+      },
+      "passes_when": "every job succeeds"
+    },
+    {
+      "id": "license-server-tests",
+      "title": "License server tests",
+      "how": "ci",
+      "applies_to": [
+        "release",
+        "family"
+      ],
+      "evidence": {
+        "workflow": "frontend-tests.yml",
+        "jobs": [
+          "license-server-tests"
+        ]
+      },
+      "passes_when": "the job succeeds; test purchases only, never a real one"
+    },
+    {
+      "id": "code-scanning",
+      "title": "Code scanning",
+      "how": "ci",
+      "applies_to": [
+        "release"
+      ],
+      "evidence": {
+        "workflow": "codeql.yml",
+        "jobs": [
+          "Analyze (python)",
+          "Analyze (javascript-typescript)"
+        ]
+      },
+      "passes_when": "both languages succeed"
+    },
+    {
+      "id": "full-stack",
+      "title": "Setup wizard, full stack boot, license gate and database restore",
+      "how": "ci",
+      "applies_to": [
+        "release",
+        "family",
+        "school"
+      ],
+      "evidence": {
+        "workflow": "production-regression.yml",
+        "jobs": [
+          "wizard-end-to-end",
+          "full-stack-boot",
+          "compose-config-validation"
+        ]
+      },
+      "passes_when": "every job succeeds"
+    },
+    {
+      "id": "browser-journeys",
+      "title": "Parent and child journeys in the main browsers",
+      "how": "ci",
+      "applies_to": [
+        "release",
+        "family",
+        "school"
+      ],
+      "evidence": {
+        "workflow": "cross-platform-browser-journeys.yml",
+        "jobs": [
+          "Browser journeys ("
+        ],
+        "artifact": "bede-browser-journeys-ubuntu-24.04-desktop-{sha}"
+      },
+      "passes_when": "every browser and device profile succeeds"
+    },
+    {
+      "id": "sample-qualification",
+      "title": "School pilot journeys on sample campuses",
+      "how": "ci",
+      "applies_to": [
+        "school"
+      ],
+      "evidence": {
+        "workflow": "qualification.yml",
+        "jobs": [
+          "Sample qualification"
+        ],
+        "artifact": "qualification-{sha}"
+      },
+      "passes_when": "the job succeeds"
+    },
+    {
+      "id": "mac-build",
+      "title": "Mac installer built",
+      "how": "ci",
+      "applies_to": [
+        "release"
+      ],
+      "evidence": {
+        "workflow": "build-bede-operator.yml",
+        "jobs": [
+          "Bede Mac pilot app",
+          "package (arm64"
+        ]
+      },
+      "passes_when": "both jobs succeed; the installer is not signed by Apple at this stage"
+    },
+    {
+      "id": "apple-signed",
+      "title": "Mac app signed and notarized by Apple",
+      "how": "ci",
+      "applies_to": [
+        "release",
+        "family"
+      ],
+      "evidence": {
+        "workflow": "macos-trusted-distribution.yml",
+        "jobs": [
+          "Developer ID sign and notarize Mac candidate"
+        ],
+        "artifact": "bede-trusted-mac-arm64-{sha}"
+      },
+      "passes_when": "the job succeeds"
+    },
+    {
+      "id": "build-identity",
+      "title": "The downloaded installer is the candidate's own build",
+      "how": "mac",
+      "applies_to": [
+        "release"
+      ],
+      "run": "bash scripts/mac/verify-candidate-build.sh artifact --candidate SHA --run RUN --arch arm64",
+      "passes_when": "every line passes",
+      "identity": "identity-artifact.txt"
+    },
+    {
+      "id": "installed-identity",
+      "title": "What is running is the candidate's own build",
+      "how": "mac",
+      "applies_to": [
+        "release"
+      ],
+      "run": "bash scripts/mac/verify-candidate-build.sh installed --candidate SHA",
+      "passes_when": "every line passes",
+      "identity": "identity-installed.txt"
+    },
+    {
+      "id": "update-keeps-data",
+      "title": "Updating from the previous build keeps every record",
+      "how": "mac",
+      "applies_to": [
+        "release",
+        "family",
+        "school"
+      ],
+      "run": "update a test install from the previous build and compare table counts and record digests",
+      "passes_when": "counts and digests are identical and Bede is healthy"
+    },
+    {
+      "id": "lessons",
+      "title": "Lessons, grade 4 and grades 9-12",
+      "how": "mac",
+      "applies_to": [
+        "release",
+        "family",
+        "school"
+      ],
+      "run": "one lesson turn per grade on the test install",
+      "passes_when": "every turn finishes with an answer"
+    },
+    {
+      "id": "opening-turn",
+      "title": "Bede opens a lesson properly",
+      "how": "mac",
+      "applies_to": [
+        "release"
+      ],
+      "run": "bash homeschool-api/scripts/local_model_check/run_on_mac.sh",
+      "passes_when": "in all four cases: no cut prompt, a greeting by name and a closing question; tool calls are reported, not required"
+    },
+    {
+      "id": "children-at-once",
+      "title": "Children learning at once on the qualification Mac",
+      "how": "mac",
+      "applies_to": [
+        "release",
+        "family",
+        "school"
+      ],
+      "run": "several learners take turns at the same time on the test install",
+      "passes_when": "the number Setup promises is served with no lost turn; time to first answer is reported"
+    },
+    {
+      "id": "recovery",
+      "title": "Bede recovers when its server hangs",
+      "how": "mac",
+      "applies_to": [
+        "release",
+        "family",
+        "school"
+      ],
+      "run": "freeze the API three times",
+      "passes_when": "it restarts itself twice, then stops retrying and Install again restores it"
+    },
+    {
+      "id": "family-run",
+      "title": "Scripted family run",
+      "how": "mac",
+      "applies_to": [
+        "release",
+        "family"
+      ],
+      "run": "bash scripts/mac/collect-g3-evidence.sh --session --candidate SHA --dmg DMG --license-file KEY --context homeschool --voice none --approve-downloads --go",
+      "passes_when": "every step passes and a restart keeps the data"
+    },
+    {
+      "id": "license-keys",
+      "title": "License keys: apply, refuse a bad key, learner limit, fallback, gate",
+      "how": "mac",
+      "applies_to": [
+        "release",
+        "family",
+        "school"
+      ],
+      "run": "the licensing scenarios on the test install",
+      "passes_when": "every scenario passes and the original license is restored"
+    },
+    {
+      "id": "campus-key-refused",
+      "title": "A campus key is refused on a household install",
+      "how": "mac",
+      "applies_to": [
+        "school",
+        "family"
+      ],
+      "run": "paste a campus key into a household install",
+      "passes_when": "refused with the license unchanged"
+    },
+    {
+      "id": "expired-key-refused",
+      "title": "An expired key is refused when pasted",
+      "how": "mac",
+      "applies_to": [
+        "release",
+        "family"
+      ],
+      "run": "paste a key whose date has passed",
+      "passes_when": "refused with the license unchanged"
+    },
+    {
+      "id": "license-lapses",
+      "title": "A running install locks when its license lapses",
+      "how": "mac",
+      "applies_to": [
+        "release",
+        "family",
+        "school"
+      ],
+      "run": "leave an install running past its key's last day",
+      "passes_when": "lessons lock within a day, and a renewed key unlocks them with no restart"
+    },
+    {
+      "id": "nothing-leaves",
+      "title": "No lesson content leaves the computer in local mode",
+      "how": "mac",
+      "applies_to": [
+        "release",
+        "family",
+        "school"
+      ],
+      "run": "capture network traffic during a lesson, a voice turn, an upload and a quiz",
+      "passes_when": "only the documented connections appear, and none carries lesson content"
+    },
+    {
+      "id": "backup-restore",
+      "title": "A backup restores onto a clean install",
+      "how": "mac",
+      "applies_to": [
+        "release",
+        "family",
+        "school"
+      ],
+      "run": "make a backup, restore it into a clean install, compare the records",
+      "passes_when": "every record matches"
+    },
+    {
+      "id": "app-window-install",
+      "title": "Install from the app window, with Gatekeeper and Keychain",
+      "how": "person",
+      "applies_to": [
+        "release",
+        "family"
+      ],
+      "run": "open the DMG and install as a family would",
+      "passes_when": "installed with no Terminal command"
+    },
+    {
+      "id": "adult-sign-in",
+      "title": "Adult sets up sign-in on a fresh install",
+      "how": "person",
+      "applies_to": [
+        "release",
+        "family",
+        "school"
+      ],
+      "run": "enroll a passkey, sign out, sign back in",
+      "passes_when": "works with no password at any point"
+    },
+    {
+      "id": "voice-heard",
+      "title": "Bede's voice sounds right",
+      "how": "person",
+      "applies_to": [
+        "release"
+      ],
+      "run": "listen to one English and one Spanish line",
+      "passes_when": "clear, and no word a child would mishear"
+    },
+    {
+      "id": "real-restart",
+      "title": "Bede comes back after the Mac restarts",
+      "how": "person",
+      "applies_to": [
+        "release",
+        "family",
+        "school"
+      ],
+      "run": "restart the Mac and sign in",
+      "passes_when": "healthy with nobody starting anything"
+    },
+    {
+      "id": "lesson-scenarios",
+      "title": "Lesson scenarios 1-10",
+      "how": "person",
+      "applies_to": [
+        "release"
+      ],
+      "run": "docs/release/MAC_ACCEPTANCE_1.0.md, Run 2, on a tablet or phone",
+      "passes_when": "all ten behave as written"
+    }
+  ]
+}

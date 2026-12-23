@@ -103,8 +103,8 @@
         // Lookup keys of TEST-mode prices. /v1/health checks each against
         // src/pricing.json, and its stripe_key_mode shows which key is set.
         "STRIPE_CHECKOUT_LOOKUP_KEYS": "",
-        // The test-mode Customer Portal configuration (bpc_...).
-        "STRIPE_PORTAL_CONFIGURATION": "",
+        // Agnus Dei Technologies sandbox Customer Portal configuration.
+        "STRIPE_PORTAL_CONFIGURATION": "bpc_1Upg9WAiFPL5rrWa9rviFOSg",
         // Tax at checkout: the test-mode product's tax code and the owner's
         // recorded obligations, once decided. Empty blocks every sale.
         "STRIPE_PRODUCT_TAX_CODE": "",

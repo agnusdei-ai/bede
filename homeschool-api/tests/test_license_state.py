@@ -196,3 +196,87 @@ async def test_apply_license_endpoint_persists_and_lifts_gate(keypair, demo_db, 
         from core.database import LicenseConfig
         row = await db.get(LicenseConfig, "license")
         assert row is not None and row.license_text == bigger
+
+
+@pytest.mark.asyncio
+async def test_household_records_survive_expiry_reopen_and_reactivation(keypair, tmp_path, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from core import student_keys
+    from core.security import create_access_token
+    from core.config import settings
+    from core.database import Base, StudentConfig, get_db
+    from core.encryption import encrypt_json, initialize_encryption, student_aad
+    from routers import consent
+
+    url = f"sqlite+aiosqlite:///{tmp_path / 'records.db'}"
+    engine = create_async_engine(url)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    async with async_sessionmaker(engine)() as db:
+        await initialize_encryption(settings.master_secret, db)
+        for name in ("Aster", "Birch"):
+            key = await student_keys.get_or_create(db, name)
+            aad = student_aad("student_configs", "config_enc", name)
+            db.add(StudentConfig(student_name=name, config_enc=encrypt_json({"goal": name}, aad, key)))
+        await db.commit()
+    student_keys.clear_cache()
+    await engine.dispose()
+
+    engine = create_async_engine(url)
+
+    async def sessions():
+        async with async_sessionmaker(engine)() as db:
+            yield db
+
+    app = FastAPI()
+    app.include_router(consent.router)
+    app.add_middleware(LicenseGateMiddleware)
+    app.dependency_overrides[get_db] = sessions
+    audit = AsyncMock()
+    monkeypatch.setattr(consent, "log_event", audit)
+    expired = _sign(keypair, tier="trial", expires=date.today() - timedelta(days=1))
+    paid = _sign(keypair, expires=date.today() + timedelta(days=365))
+    path = "/pod/records/review"
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async def read():
+            return await client.post(path, json={"student_name": "Aster"})
+
+        license_state.refresh(expired, None, required=True)
+        assert (await read()).status_code in (401, 403)
+        audit.assert_not_awaited()
+        for role in ("child", "demo_code", "parent"):
+            token = create_access_token({"sub": role, "role": role})
+            client.headers["Authorization"] = f"Bearer {token}"
+            if role != "parent":
+                assert (await read()).status_code in (401, 403)
+                audit.assert_not_awaited()
+        assert (await client.delete("/pod/configs/Aster")).status_code == 403
+        assert (await client.post("/lessons")).status_code == 403
+        assert (await client.post(path + "/extra")).status_code == 403
+        result = await read()
+        assert result.status_code == 200
+        assert "no-store" in result.headers["cache-control"]
+        assert "Birch" not in result.text
+        assert result.json()["tables"]["student_config"][0]["config_enc"] == {"goal": "Aster"}
+        audit.assert_awaited_once()
+        for flag, value in (("bede_location_id", "campus"), ("educator_pilot_enabled", True)):
+            with monkeypatch.context() as m:
+                m.setattr(settings, flag, value)
+                assert (await read()).status_code == 403
+        for invalid in ("", "invalid"):
+            license_state.refresh(invalid, None, required=True)
+            assert (await read()).status_code == 403
+        stale = license_state.server_report_from_payload(
+            {"status": "active"}, paid,
+            reported_at=license_state._now() - timedelta(days=license_state.SERVER_GRACE_DAYS + 1),
+        )
+        for report in (None, stale, license_state.server_report_from_payload({"status": "revoked"}, paid), None):
+            state = license_state.refresh(expired, paid, required=True, server_report=report)
+            assert state.ok == (report is None)
+            assert (await read()).json() == result.json()
+    await engine.dispose()

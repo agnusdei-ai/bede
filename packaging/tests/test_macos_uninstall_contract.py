@@ -71,15 +71,31 @@ class RemovalContract(unittest.TestCase):
         self.assertFalse(base.exists())
         self.assertTrue(other.exists())
         self.assertOutsidePreserved()
+        self.assertIn("--volumes", self.log.read_text())
         self.assertIn("bede_campus_campus_test", self.log.read_text())
 
-    def test_homeschool_removal_scoped(self):
-        base, _ = self.install("homeschool")
-        r = self.invoke("homeschool")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertFalse(base.exists())
-        self.assertIn("bede_homeschool_local", self.log.read_text())
+    def test_family_removal_keeps_reinstall_material(self):
+        base, operator = self.install("homeschool")
+        kit = base / "backup-kit"
+        kit.write_text("fictional")
+        for _ in range(2):
+            r = self.invoke("homeschool", "")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(kit.read_text(), "fictional")
+            self.assertEqual((operator / ".env").read_text(), "pilot")
+            self.assertTrue((operator / "RELEASE").exists())
+        calls = self.log.read_text()
+        self.assertIn("bede_homeschool_local", calls)
+        self.assertIn("down --remove-orphans", calls)
+        self.assertNotIn("--volumes", calls)
+        self.assertNotIn("image rm", calls)
         self.assertOutsidePreserved()
+
+    def test_family_removal_does_not_accept_erase_flags(self):
+        base, _ = self.install("homeschool")
+        self.assertNotEqual(self.invoke("homeschool", "", "--erase-data").returncode, 0)
+        self.assertFalse(self.log.exists())
+        self.assertTrue(base.exists())
 
     def test_reject_invalid_context_and_ids(self):
         for args in [("campus", "../escape"), ("campus", "UPPER"), ("campus", "x"), ("school", "campus_test"), ("homeschool", "campus_test")]:

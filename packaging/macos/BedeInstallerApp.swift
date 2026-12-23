@@ -350,7 +350,8 @@ final class InstallerController: ObservableObject {
         }
         removalError = nil
         removing = true
-        message = "Removing Bede services and their saved data..."
+        let family = context == .homeschool
+        message = family ? "Removing Bede services and keeping local data..." : "Removing Bede services and their saved data..."
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/bin/bash")
         task.arguments = [script.path, context == .campus ? "campus" : "homeschool", context == .campus ? campusID : ""]
@@ -368,7 +369,7 @@ final class InstallerController: ObservableObject {
                 self.finished = []
                 self.current = .requirements
                 if ended.terminationStatus == 0 {
-                    self.message = "Bede was removed from this Mac. You can install it again."
+                    self.message = family ? "Services removed. Keep Docker data and the Bede folder for reinstall." : "Bede was removed from this Mac. You can install it again."
                 } else {
                     self.message = "Bede could not be completely removed."
                     self.removalError = diagnostic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -834,7 +835,10 @@ struct InstallerView: View {
 
     @ViewBuilder private var mainButtons: some View {
         if installer.installed && !installer.running && !installer.removing {
-            Button("Remove Bede", role: .destructive) { confirmRemoval = true }
+            Button("Remove Bede", role: .destructive) {
+                installer.refreshBackupStatus()
+                confirmRemoval = true
+            }
                 .disabled(installer.snapshotting)
         }
         if installer.removing {
@@ -927,11 +931,13 @@ struct InstallerView: View {
         } message: {
             Text("\(installer.oldInstallers.count) older Bede installer file(s) found in Downloads, Desktop, or Applications. Only matching Bede installer apps and DMGs will be retired; this running app and Bede's installed data are preserved.\n\n" + installer.oldInstallers.prefix(8).map(\.path).joined(separator: "\n"))
         }
-        .alert("Permanently remove Bede?", isPresented: $confirmRemoval) {
+        .alert(installer.context == .homeschool ? "Remove Bede services?" : "Permanently remove Bede?", isPresented: $confirmRemoval) {
             Button("Cancel", role: .cancel) { }
-            Button("Remove Bede and its data", role: .destructive) { installer.removeInstallation() }
+            Button(installer.context == .homeschool ? "Remove services and keep records" : "Remove Bede and its data", role: .destructive) { installer.removeInstallation() }
         } message: {
-            Text("This permanently removes the selected Bede installation, its local learning records, containers, and certificates associated with this installation. Other Docker apps and your separately stored installer and license are preserved. To keep the records, cancel and choose Back up Bede first.")
+            Text(installer.context == .homeschool
+                ? (installer.backupStatus.isEmpty ? "No backup could be verified." : installer.backupStatus) + "\n\nLocal records, settings and certificates stay on this Mac. Deleting Docker data or the Bede folder can destroy records. Choose Back up Bede first for a separate copy. Billing status is unavailable here. Removal does not cancel renewal. Manage billing separately through your billing portal."
+                : "This permanently removes the selected Bede installation, its local learning records, containers, and certificates associated with this installation. Other Docker apps and your separately stored installer and license are preserved. To keep the records, cancel and choose Back up Bede first.")
         }
     }
 }

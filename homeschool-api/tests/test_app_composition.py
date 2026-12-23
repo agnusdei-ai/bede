@@ -454,6 +454,7 @@ GUARDS = {
     ('POST', '/consent/{student_name}/pause'): 'require_parent',
     ('POST', '/consent/{student_name}/resume'): 'require_parent',
     ('GET', '/pod/students/{student_name}/review'): 'require_parent',
+    ('POST', '/pod/records/review'): 'require_parent',
 }
 
 

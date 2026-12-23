@@ -1,3 +1,4 @@
+import LocalRecords from './LocalRecords'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BadgeCheck, ChevronDown, ChevronUp, Loader2, ScrollText, TriangleAlert } from 'lucide-react'
@@ -118,6 +119,7 @@ export default function LicenseSettings({ token }: { token: string }) {
 
       {expanded && (
         <div className="px-5 pb-5 space-y-4">
+          {status.household_records && <LocalRecords key={token} token={token} />}
           {status.problem && (
             <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">{status.problem}</p>
           )}

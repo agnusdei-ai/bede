@@ -283,3 +283,24 @@ async def export_student_data(
         **audit_from_request(request),
     )
     return payload
+
+
+class RecordReview(BaseModel):
+    student_name: str = Field(min_length=1, max_length=256)
+
+
+@router.post("/pod/records/review")
+async def review_household_records(
+    selection: RecordReview,
+    request: Request,
+    parent: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+):
+    """Read only. Keep learner names out of request URLs and proxy access logs."""
+    from fastapi.responses import JSONResponse
+    from core import license_state
+
+    if not license_state.household_records_available(license_state.current()):
+        raise HTTPException(status_code=403, detail="Household records unavailable")
+    payload = await export_student_data(selection.student_name, request, parent, db)
+    return JSONResponse(payload, headers={"Cache-Control": "private, no-store"})

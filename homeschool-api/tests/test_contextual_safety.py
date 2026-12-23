@@ -244,3 +244,19 @@ async def test_provider_error_is_unavailable_and_does_not_expose_exception(monke
 
     assert result.categories == (safety.SafetyCategory.UNAVAILABLE,)
     assert "sensitive provider detail" not in repr(result)
+
+
+async def test_the_classifier_passes_the_constitution_gate_a_real_client_carries(monkeypatch):
+    """Every local client Bede builds is wrapped by the constitution gate,
+    which refuses a call whose system prompt lacks the constitution unless it
+    is a named exemption. Without its exemption this classifier would read as
+    unavailable on every call."""
+    from core.constitution_gate import gate_messages
+
+    client = gate_messages(_MockClient(_response(["legitimate"])))
+    monkeypatch.setattr(safety, "resolve_local_only", lambda: client)
+
+    result = await safety.classify_contextual_safety("What is a fraction?", [], "child")
+
+    assert result.available
+    assert result.categories == (safety.SafetyCategory.LEGITIMATE,)

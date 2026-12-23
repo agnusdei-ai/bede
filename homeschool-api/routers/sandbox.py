@@ -247,7 +247,7 @@ async def demo_chat(
                 AuditEvent.SAFEGUARDING,
                 role="demo_code",
                 success=True,
-                detail="trigger=pattern source=sandbox_demo",
+                detail=f"trigger={'pattern' if gate.by_regex else 'moderation'} source=sandbox_demo",
                 **audit_from_request(request),
             )
             yield json.dumps({'type': 'text', 'content': safeguarding_response(locale)})

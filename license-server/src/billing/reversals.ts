@@ -1,3 +1,4 @@
+import { renewalStopped } from "./subscription";
 import type { PaymentEvent } from "../adapters/base";
 import { sendOperatorAlert } from "../alerts";
 import { newOperationId, record } from "../audit/billing_events";
@@ -52,6 +53,7 @@ export async function reconcileReversal(env: Env, event: PaymentEvent) {
       charge.currency !== invoice.currency) return review("inconsistent billing identity");
   const license = await env.DB.prepare(`select id from licenses where payment_provider='stripe'
     and external_subscription_id=? and external_customer_id=?`).bind(subId, customer).first<{ id: string }>();
+  if (env.SANDBOX_SESSIONS && !license) return { held: 0, notBede: true };
   if (!license && !entitlementForPlanId(sub.metadata.bede_plan)) return { held: 0, notBede: true };
   if (ref(sub.latest_invoice) !== invoiceId) return review("prior term", subId, invoiceId);
   const dispute = event.type === "charge_disputed" || charge.disputed;
@@ -87,7 +89,7 @@ export async function reconcileReversal(env: Env, event: PaymentEvent) {
     .bind(subId, customer).first<{ id: string }>();
   if (revoked) await record(env.DB, { action: "license_revoked", actorKind: "provider_webhook",
     operationId, licenseId: revoked.id, subscriptionId: subId, outcome: "confirmed", providerDetail: "full refund" });
-  if (!sub.cancel_at_period_end && !["canceled","incomplete_expired"].includes(sub.status)) {
+  if (!renewalStopped(sub) && !["canceled","incomplete_expired"].includes(sub.status)) {
     const stopped = await stripe.subscriptions.cancel(subId, { invoice_now: false, prorate: false });
     if (stopped.id !== subId || stopped.status !== "canceled") throw Error("Renewal stop not confirmed");
   }

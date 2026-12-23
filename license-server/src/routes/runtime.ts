@@ -36,6 +36,7 @@
  * merely polling.
  */
 
+import { recoveryEnd } from "../billing/membership";
 import type { Env } from "../types";
 import type { RateLimitConfig, SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
@@ -87,8 +88,9 @@ async function licenseForKey(db: D1Database, licenseKey: string): Promise<Licens
     )
     .bind(licenseKey)
     .first<LicenseRow & { due: number | null }>();
-  if (row?.due && row.status === "active" && Date.parse(row.valid_until ?? "") === row.due * 1000) {
-    const end = (row.due + 7 * 86400) * 1000;
+  if (!row) return null;
+  const end = recoveryEnd(row);
+  if (end !== null) {
     return { ...row, valid_until: new Date(end).toISOString(), status: Date.now() < end ? "active" : "revoked" };
   }
   return row;

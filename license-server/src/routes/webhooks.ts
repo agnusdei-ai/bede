@@ -70,6 +70,18 @@ export async function handleStripeWebhook(req: Request, env: Env, deps: WebhookD
   }
   if (event === null) return Response.json({ received: true, handled: false });
 
+  // The isolated membership exercise must ignore the rest of the sandbox.
+  // Filter only after signature and mode verification, before any claim or sync.
+  if (env.SANDBOX_SESSIONS) {
+    if (env.BEDE_ENVIRONMENT !== "staging" || event.type !== "subscription_changed" ||
+        !event.external_customer_id || !event.external_subscription_id ||
+        !await env.DB.prepare(`select 1 from membership_orders where customer=? and plan='family_annual'
+          and ((subscription is null and expires>unixepoch()) or subscription=?)`)
+          .bind(event.external_customer_id, event.external_subscription_id).first()) {
+      return Response.json({ received: true, handled: false });
+    }
+  }
+
   // An invoice drafted that is not a Bede renewal: nothing to check.
   if (event.type === "renewal_invoice_drafted" && !event.renewal) {
     return Response.json({ received: true, handled: false });

@@ -21,6 +21,7 @@ import {
   RecipientNotAllowedError,
   createResendClient,
   licenseDeliveryEmail,
+  membershipConfirmation,
   sendFailureReason,
   trialDeliveryEmail,
 } from "./email/resend";
@@ -264,6 +265,9 @@ export function templateFor(
       expiresDate: trialExpiresDate(row.license_key) ?? "unknown",
       licenseKey: row.license_key,
     });
+  }
+  if (env.SANDBOX_SESSIONS && env.BEDE_ENVIRONMENT === "staging") {
+    return membershipConfirmation(storefrontUrl(env) + "/membership");
   }
   return licenseDeliveryEmail({
     planName: row.plan_name ?? "Annual Family Membership",

@@ -3,6 +3,8 @@
  * time (never in the repo), plus the D1 binding from wrangler.jsonc.
  */
 export interface Env {
+  readonly STAGING_ADULT_INBOX?: string;
+  readonly SANDBOX_SESSIONS?: boolean;
   readonly HOUSEHOLDS?: import("./household").HouseholdIdentity;
   /** D1 binding — the license server's own database (see migrations/). */
   readonly DB: D1Database;

@@ -471,6 +471,14 @@ def test_orators_studio():
     }, "orators_studio")
 
 
+def test_instrument_practice():
+    from routers import k2_practice
+    _check(ROUTE_SECTIONS["instrument_practice"], {
+        "Tries before the answer is shown": k2_practice.YOUR_TURN_TRIES,
+        "Recorded phrases per sign-in": k2_practice.MAX_RECORDED_ANSWERS,
+    }, "instrument_practice")
+
+
 def test_dibels():
     from services import assessment_interop as ai
     _check(ROUTE_SECTIONS["dibels"], {

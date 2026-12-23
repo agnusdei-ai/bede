@@ -3427,6 +3427,15 @@ answer anywhere, because a listening question is not a measure of what a child
 knows and Bede never scores talent; only a finished round writes one
 work-record line. `site/` is not part of it.
 
+That exception also covers Instrument
+Practice (kindergarten to grade 12; the demo mirror for kindergarten to grade 8,
+work record only), played on a keyboard whose keys sound tones the app makes in
+the browser. It records the work ledger only: no mastery estimate, no accuracy
+figure, and no judgment of timing, rhythm, speed or tempo, which the owner's
+talent refusal rules out. It never uses the microphone, records audio or
+detects the pitch of a real instrument (privacy and accuracy). `site/` is not
+part of it.
+
 ## 51. `[PRODUCT]` The moderation check fails closed
 
 **Status:** closed

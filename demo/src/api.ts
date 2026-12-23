@@ -2,6 +2,7 @@ import type { DiagramSpec } from './Diagram'
 import type { ClassicalAnswerResult, ClassicalLanguage, ClassicalLesson, ClassicalPracticeTransport } from './classicalPracticeTypes'
 import type { LogicAnswerResult, LogicLesson, LogicPracticeTransport } from './logicPracticeTypes'
 import type { MusicAnswerResult, MusicLesson, MusicPracticeTransport } from './musicPracticeTypes'
+import type { InstrumentAnswerResult, InstrumentLesson, InstrumentPracticeTransport } from './instrumentPracticeTypes'
 import type { EarAnswerResult, EarLesson, EarTrainingTransport } from './earTrainingTypes'
 // Client for the demo — talks to a real homeschool-api backend instead of
 // Anthropic directly, so the operator's key never reaches the browser. This
@@ -301,6 +302,21 @@ export function demoMusicTransport(token: string): MusicPracticeTransport {
   }
 }
 
+// Instrument Practice (kindergarten to grade 8) in the public demo: the
+// household round, built from the server's fixed tables and checked by the
+// server. The keys sound tones the browser makes itself. Each right "Your
+// turn" phrase goes to this demo session's work record only, never anything
+// else; grades 9-12 are declined, as every engine does.
+async function demoInstrumentFetch<T>(token: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${apiBase()}/instrument-practice/demo${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  if (!res.ok) throw new Error('That practice step could not finish.')
+  return res.json()
+}
+
 // Ear Training (grades 3-8) in the public demo: the household round. The tones
 // are made by the visitor's own browser (toneEngine.ts); the server only sends
 // note names and checks the tapped choice. No answer is recorded anywhere, and a
@@ -313,6 +329,14 @@ async function demoEarFetch<T>(token: string, path: string, body?: unknown): Pro
   })
   if (!res.ok) throw new Error('That practice step could not finish.')
   return res.json()
+}
+
+export function demoInstrumentTransport(token: string): InstrumentPracticeTransport {
+  return {
+    load: () => demoInstrumentFetch<InstrumentLesson>(token, '/lesson'),
+    answer: (lessonId, phase, index, keys) =>
+      demoInstrumentFetch<InstrumentAnswerResult>(token, `/lessons/${encodeURIComponent(lessonId)}/answers`, { phase, index, keys }),
+  }
 }
 
 export function demoEarTransport(token: string): EarTrainingTransport {

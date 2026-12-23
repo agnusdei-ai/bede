@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import type { InstrumentFigure } from '../services/instrumentPracticeTypes'
 import type { MusicFigure, NoteValue, RhythmItem } from '../services/musicPracticeTypes'
 
 /**
@@ -153,4 +154,85 @@ export default function MusicStaff({ figure }: { figure: Extract<MusicFigure, { 
   return figure.type === 'rhythm'
     ? <RhythmLine time={figure.time} items={figure.items} />
     : <Staff clef={figure.clef} position={figure.position} />
+}
+
+// ── Instrument Practice: a phrase of notes on one staff ──────────────────────
+
+/** Where each sharp or flat of a key signature sits, as steps above the
+ * clef's bottom line, in the order they are written. */
+const SIGNATURE_STEPS: Record<'treble' | 'bass', Record<'sharps' | 'flats', number[]>> = {
+  treble: { sharps: [8, 5, 9, 6], flats: [4, 7, 3, 6] },
+  bass: { sharps: [6, 3, 7, 4], flats: [2, 5, 1, 4] },
+}
+const SIGN_GLYPH = { '#': '\u266F', b: '\u266D', n: '\u266E' } as const
+const NOTE_GAP = 34
+const MUSIC_FONT = "'Noto Music', 'Bravura', 'Apple Symbols', 'Segoe UI Symbol', serif"
+
+/**
+ * A phrase: one clef, an optional key signature, and notes left to right,
+ * each at a staff position with an optional sign beside it. Every note is
+ * drawn the same length on purpose: the round asks which keys, never how
+ * long. The accessible name says how many notes and which clef, never a
+ * letter, a sign or a key.
+ */
+export function PhraseStaff({ figure }: { figure: Extract<InstrumentFigure, { type: 'phrase' }> }) {
+  const { t } = useTranslation()
+  const bottomLine = 80
+  const clefName = t(`musicPractice.clef.${figure.clef}`)
+  const signSteps = figure.signature ? SIGNATURE_STEPS[figure.clef][figure.signature.kind].slice(0, figure.signature.count) : []
+  const signStart = 52
+  const notesStart = signStart + signSteps.length * 11 + 14
+  const width = notesStart + figure.notes.length * NOTE_GAP + 12
+  const label = figure.signature
+    ? t('instrumentPractice.figure.phraseSigned', {
+      count: figure.notes.length, clef: clefName.toLowerCase(),
+      signs: t(`instrumentPractice.figure.${figure.signature.kind}`, { count: figure.signature.count }),
+    })
+    : t('instrumentPractice.figure.phrase', { count: figure.notes.length, clef: clefName.toLowerCase() })
+  return (
+    <figure className="flex w-full flex-col items-center gap-1">
+      <svg
+        role="img" aria-label={label} viewBox={`0 0 ${width} 130`}
+        className="h-auto w-full" style={{ maxWidth: `${Math.max(width, 160) * 1.7}px` }}
+        data-testid="phrase-staff"
+      >
+        {[0, 2, 4, 6, 8].map((p) => (
+          <line key={p} x1={6} y1={stepY(bottomLine, p) + 6} x2={width - 6} y2={stepY(bottomLine, p) + 6} stroke={INK} strokeWidth={1.2} />
+        ))}
+        <text
+          x={12} y={figure.clef === 'treble' ? 82 : 72} fontSize={figure.clef === 'treble' ? 52 : 40} fill={INK}
+          fontFamily={MUSIC_FONT} aria-hidden="true"
+        >
+          {figure.clef === 'treble' ? '\u{1D11E}' : '\u{1D122}'}
+        </text>
+        {signSteps.map((step, i) => (
+          <text
+            key={i} x={signStart + i * 11} y={stepY(bottomLine, step) + 12} fontSize={22} fill={INK}
+            fontFamily={MUSIC_FONT} aria-hidden="true" data-signature=""
+          >
+            {SIGN_GLYPH[figure.signature?.kind === 'flats' ? 'b' : '#']}
+          </text>
+        ))}
+        {figure.notes.map((note, i) => {
+          const x = notesStart + i * NOTE_GAP + NOTE_GAP / 2
+          const y = stepY(bottomLine, note.position) + 6
+          const ledgers = [-4, -2, 10, 12].filter((q) => (q < 0 ? note.position <= q : note.position >= q))
+          return (
+            <g key={i} data-note="">
+              {ledgers.map((q) => (
+                <line key={q} x1={x - 11} y1={stepY(bottomLine, q) + 6} x2={x + 11} y2={stepY(bottomLine, q) + 6} stroke={INK} strokeWidth={1.4} />
+              ))}
+              {note.sign && (
+                <text x={x - 20} y={y + 6} fontSize={20} fill={INK} fontFamily={MUSIC_FONT} aria-hidden="true" data-sign={note.sign}>
+                  {SIGN_GLYPH[note.sign]}
+                </text>
+              )}
+              <NoteShape x={x} y={y} value="quarter" stemUp={note.position < 6} />
+            </g>
+          )
+        })}
+      </svg>
+      <figcaption className="text-sm font-medium text-gray-600">{clefName}</figcaption>
+    </figure>
+  )
 }

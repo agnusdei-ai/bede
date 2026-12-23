@@ -3,11 +3,12 @@
 // progress. The public demo supplies its own temporary, unrecorded transports
 // instead.
 import {
-  answerEarTask, answerLogicTask, answerMapTask, answerMusicTask, answerPhonicsTask, answerSpellingTask, fetchHandwritingLesson,
-  fetchEarLesson, fetchLogicLesson, fetchMapLesson, fetchMusicLesson, fetchPhonicsLesson, fetchSpellingLesson, finishEarRound, finishHandwritingRound,
+  answerEarTask, answerInstrumentTask, answerLogicTask, answerMapTask, answerMusicTask, answerPhonicsTask, answerSpellingTask, fetchHandwritingLesson,
+  fetchEarLesson, fetchInstrumentLesson, fetchLogicLesson, fetchMapLesson, fetchMusicLesson, fetchPhonicsLesson, fetchSpellingLesson, finishEarRound, finishHandwritingRound,
 } from './api'
 import type { LogicPracticeTransport } from './logicPracticeTypes'
 import type { MusicPracticeTransport } from './musicPracticeTypes'
+import type { InstrumentPracticeTransport } from './instrumentPracticeTypes'
 import type { EarTrainingTransport } from './earTrainingTypes'
 import type { HandwritingPracticeTransport } from './k2HandwritingTypes'
 import type { PhonicsPracticeTransport } from './k2PhonicsTypes'
@@ -51,6 +52,14 @@ export function musicTransport(token: string, studentName: string): MusicPractic
   return {
     load: () => fetchMusicLesson(token, studentName),
     answer: (lessonId, phase, index, choice) => answerMusicTask(token, studentName, lessonId, phase, index, choice),
+  }
+}
+
+/** Instrument Practice: a lesson in, the keys played out. */
+export function instrumentTransport(token: string, studentName: string): InstrumentPracticeTransport {
+  return {
+    load: () => fetchInstrumentLesson(token, studentName),
+    answer: (lessonId, phase, index, keys) => answerInstrumentTask(token, studentName, lessonId, phase, index, keys),
   }
 }
 

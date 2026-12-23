@@ -21,9 +21,11 @@ describe('demo Music Practice mirrors the household app', () => {
       .replace('./routine/RoutineShell', './RoutineShell'))
     for (const name of ['MusicFigure.tsx', 'MusicStaff.tsx']) {
       expect(source(demo, name), name).toBe(source(app, `components/${name}`)
-        .replace('../services/musicPracticeTypes', './musicPracticeTypes'))
+        .replace('../services/musicPracticeTypes', './musicPracticeTypes')
+        .replace('../services/instrumentPracticeTypes', './instrumentPracticeTypes'))
     }
-    expect(source(demo, 'MusicKeyboard.tsx')).toBe(source(app, 'components/MusicKeyboard.tsx'))
+    expect(source(demo, 'MusicKeyboard.tsx')).toBe(source(app, 'components/MusicKeyboard.tsx')
+      .replace('../services/instrumentPracticeTypes', './instrumentPracticeTypes'))
     expect(source(demo, 'musicPracticeTypes.ts')).toBe(source(app, 'services/musicPracticeTypes.ts'))
   })
 

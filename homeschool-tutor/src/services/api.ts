@@ -6,6 +6,7 @@ import type { MapCell, MapLesson, MapAnswerResult } from './mapPracticeTypes'
 import type { PhonicsLesson, PhonicsAnswerResult } from './k2PhonicsTypes'
 import type { LogicLesson, LogicAnswerResult } from './logicPracticeTypes'
 import type { MusicLesson, MusicAnswerResult } from './musicPracticeTypes'
+import type { InstrumentLesson, InstrumentAnswerResult } from './instrumentPracticeTypes'
 import type { EarAnswerResult, EarLesson } from './earTrainingTypes'
 import type { SpellingLesson, SpellingAnswerResult } from './k2SpellingTypes'
 import type { HandwritingDoneResult, HandwritingLesson } from './k2HandwritingTypes'
@@ -2780,6 +2781,32 @@ export const answerMusicTask = (
 ) => musicFetch<MusicAnswerResult>(
   token, `/${encodeURIComponent(studentName)}/lessons/${encodeURIComponent(lessonId)}/answers`,
   { method: 'POST', body: JSON.stringify({ phase, index, choice }) },
+)
+
+// ── Instrument Practice, kindergarten to grade 12 (homeschool-api/routers/instrument_practice.py) ──
+
+async function instrumentFetch<T>(token: string, path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}/instrument-practice${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init?.headers || {}) },
+  })
+  if (!res.ok) throw new Error(`instrument practice ${res.status}`)
+  return res.json()
+}
+
+/** An Instrument Practice lesson. The level comes from the student's saved
+ * grade, never from this call. */
+export const fetchInstrumentLesson = (token: string, studentName: string) =>
+  instrumentFetch<InstrumentLesson>(token, `/${encodeURIComponent(studentName)}/lesson`)
+
+/** The keys one phrase was played with, in order. Nothing else is ever sent:
+ * no time, no length of a press. */
+export const answerInstrumentTask = (
+  token: string, studentName: string, lessonId: string,
+  phase: 'together' | 'your_turn', index: number, keys: string[],
+) => instrumentFetch<InstrumentAnswerResult>(
+  token, `/${encodeURIComponent(studentName)}/lessons/${encodeURIComponent(lessonId)}/answers`,
+  { method: 'POST', body: JSON.stringify({ phase, index, keys }) },
 )
 
 // ── Logic practice, grades 3-12 (homeschool-api/routers/logic_practice.py) ──

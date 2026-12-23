@@ -1493,6 +1493,30 @@ Music. The questions are standard introductory ear training and have not yet
 been reviewed by a music teacher, and the tones have not yet been listened to
 on a real device.
 
+**Instrument Practice** 🎹. In an Art & Music lesson, from kindergarten,
+Bede may offer a short keyboard round at most once a session. A keyboard
+appears on the screen and its keys make a soft tone of their own, made by the
+app itself in your child's browser (it is not Bede's voice, and it never plays
+while Bede is talking). Your child watches one short phrase being shown and
+played, plays one together with the next key lit, then plays three on their
+own. In kindergarten to 2nd grade the phrase is three keys from C to G shown as
+note names. From 3rd grade it is read from the staff, in the treble or bass
+clef; in the high-school grades it adds a key signature and signs such as
+sharps and flats, and only for a grade whose fine arts course teaches notation.
+Bede's own code checks only *which keys, in what order*. It never judges timing,
+speed or rhythm (every note is the same length), because that would measure
+fingers and tablet touch delay and not what your child knows, and it never
+listens to a real piano or recorder: there is no microphone, nothing is
+recorded and no pitch is detected. A wrong key simply plays its own tone and is
+named, with no scolding. If your child's device can't make sound, or sound is
+off, the same phrase is answered by tapping the key names in order. The only
+thing kept is one line in the work record (on Progress) for each phrase
+played through; there is no score, percentage or Music knowledge estimate from
+it. For kindergarten to 2nd grade it follows the child's practice setting
+(offer practice: off stops it). The tune openings in it are public-domain
+melodies written note by note and have not yet been checked against a printed
+score, and the Spanish wording has not been checked by a music teacher.
+
 Each piece suits any age, and how Bede
 talks about it grows with them, the same way it already paces every other
 subject to your child's stage: a K-2 child gets simple, physical questions

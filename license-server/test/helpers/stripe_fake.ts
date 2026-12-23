@@ -10,12 +10,13 @@ import type Stripe from "stripe";
 import { setStripeFactoryForTests } from "../../src/stripe_client";
 
 export interface FakeSubscription {
+  created: number;
   id: string;
   status: string;
   metadata: Record<string, string>;
   customer: { id: string; object: "customer"; email: string | null };
   items: { data: Array<{ current_period_end: number }> };
-  latest_invoice: { id: string; object: "invoice"; status: string; amount_due: number } | null;
+  latest_invoice: { id: string; object: "invoice"; status: string; amount_due: number; amount_paid: number } | null;
 }
 
 export function fakeSubscription(input: {
@@ -31,6 +32,7 @@ export function fakeSubscription(input: {
 }): FakeSubscription {
   const invoice = input.invoice ?? "paid";
   return {
+    created: 1,
     id: input.id,
     status: input.status ?? "active",
     metadata: input.plan === null ? {} : { bede_plan: input.plan ?? "family_annual" },
@@ -40,7 +42,8 @@ export function fakeSubscription(input: {
       id: `in_${input.id}`,
       object: "invoice",
       status: invoice === "open" ? "open" : invoice === "free" ? "draft" : "paid",
-      amount_due: invoice === "open" ? 199_900 : 0,
+      amount_due: invoice === "free" ? 0 : 199_900,
+      amount_paid: invoice === "paid" ? 199_900 : 0,
     },
   };
 }
@@ -236,7 +239,7 @@ export class StripeFake {
           create: async (params: Record<string, unknown>) => {
             this.calls.push("checkout.sessions.create");
             this.sessions.push(params);
-            return { url: "https://checkout.stripe.com/c/pay/cs_test_fake" };
+            return { id: "cs_test_fake", expires_at: Math.floor(Date.now()/1000)+3600, url: "https://checkout.stripe.com/c/pay/cs_test_fake" };
           },
         },
       },

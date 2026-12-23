@@ -1,3 +1,4 @@
+import { householdFor } from "../household";
 /**
  * The licensing pages, reached from agnusdei.ai's two paths:
  *
@@ -329,6 +330,9 @@ function trialScript(canPay: boolean): string {
       if (answered.status === 200 && s === "trial_issued") show(M.issued + until, true);
       else if (answered.status === 200 && s === "trial_created_email_delayed") show(M.delayed + until, true);
       else if (answered.status === 200 && s === "already_active") show(M.alreadyActive + until, true);
+      else if (answered.status === 403) show("Sign in and verify your household to activate Bede.", false);
+      else if (s === "trial_used") show("Your trial has ended. Sign in to manage your membership.", false);
+      else if (s === "household_review") show("Contact support to verify your household separately.", false);
       else if (answered.status === 429) show(M.busy, false);
       else if (answered.status === 400) show(M.badEmail, false);
       else show(M.serverError, false);
@@ -734,6 +738,8 @@ export async function handleCheckout(
   }
 
   const origin = new URL(req.url).origin;
+  const owner = await householdFor(req, env, parsed.email);
+  if (owner?.canPurchase !== true) return Response.json({ error: "verification_required" }, { status: 403 });
   const amount = plan.amount_cents;
   const operationId = newOperationId();
   let decision: TaxDecision;
@@ -804,6 +810,20 @@ export async function handleCheckout(
     if (!session.url) {
       if (wantsHtml(req)) return refusalPage("failed", 502);
       return Response.json({ error: "checkout_session_failed" }, { status: 502 });
+    }
+    // Only return a usable URL after saving the authorized quote. Concurrent
+    // requests cannot expose two pending sessions for the same household.
+    const saved = await env.DB.prepare(
+      `insert into membership_orders(operation, household, customer, plan, price, currency, subtotal, total, session, expires)
+       select ?,?,?,?,?,?,?,?,?,? where not exists (
+         select 1 from membership_orders where household=? and
+         ((subscription is null and expires>unixepoch()) or (?=1 and subscription is not null))
+       )`
+    ).bind(operationId, owner.household, customer.id, plan.id, priceId, plan.currency,
+      amount, decision.totalCents, session.id, session.expires_at, owner.household, Number(plan.founding === true)).run();
+    if (!saved.meta.changes) {
+      await stripe.checkout.sessions.expire(session.id);
+      return Response.json({ error: "existing_membership_or_checkout" }, { status: 409 });
     }
     sessionUrl = session.url;
     sessionId = session.id ?? null;

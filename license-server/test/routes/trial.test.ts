@@ -1,6 +1,7 @@
+import { householdFixture } from "../helpers/household";
 /**
  * POST /v1/trial — the no-card abuse surface. One ACTIVE trial per email
- * (normalized — case/whitespace cannot double-issue); the signed 7-day
+ * (normalized — case/whitespace cannot double-issue); the signed 30-day
  * expiry IS the trial's authority (nothing server-side extends it); the
  * strictest per-IP bucket of the three endpoints; the email renders the
  * key. Expired trials are exercised with a directly minted key whose
@@ -29,6 +30,7 @@ vi.mock("../../src/email/resend", async (importOriginal) => {
 
 function makeEnv(): Env {
   return {
+    HOUSEHOLDS: householdFixture,
     DB: createTestD1(),
     ED25519_PRIVATE_KEY: VECTOR.private_key_pem,
     RESEND_API_KEY: "re_test",
@@ -39,7 +41,7 @@ function makeEnv(): Env {
 function trialRequest(body: unknown, ip = "203.0.113.7"): Request {
   return new Request("https://license.example.com/v1/trial", {
     method: "POST",
-    headers: { "content-type": "application/json", "cf-connecting-ip": ip },
+    headers: { cookie: "__Host-bede=fixture", "content-type": "application/json", "cf-connecting-ip": ip },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
@@ -56,7 +58,7 @@ beforeEach(() => {
 });
 
 describe("POST /v1/trial", () => {
-  it("issues a trial: signed 7-day expiry baked into the payload, row recorded, key emailed", async () => {
+  it("issues a trial: signed 30-day expiry baked into the payload, row recorded, key emailed", async () => {
     const env = makeEnv();
     const response = await handleTrial(trialRequest({ email: "family@example.com" }), env, createSlidingWindowLimiter());
     expect(response.status).toBe(200);
@@ -170,7 +172,7 @@ describe("POST /v1/trial", () => {
     expect(sendSpy).not.toHaveBeenCalled();
   });
 
-  it("an EXPIRED trial no longer blocks a new one", async () => {
+  it("an expired legacy trial still consumes eligibility", async () => {
     const env = makeEnv();
 
     // Mint the first trial 40 days ago: its signed expiry is 10 days past.
@@ -195,9 +197,9 @@ describe("POST /v1/trial", () => {
       .run();
 
     const response = await handleTrial(trialRequest({ email: "family@example.com" }), env, createSlidingWindowLimiter());
-    expect(response.status).toBe(200);
-    expect(await trialCount(env, "family@example.com")).toBe(2);
-    expect(sendSpy).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(409);
+    expect(await trialCount(env, "family@example.com")).toBe(1);
+    expect(sendSpy).toHaveBeenCalledTimes(0);
   });
 
   it("trips its per-IP limit (10/hour) — the strictest bucket, the no-card abuse surface", async () => {
@@ -214,5 +216,31 @@ describe("POST /v1/trial", () => {
     expect(blocked.headers.get("retry-after")).not.toBeNull();
     expect(await blocked.json()).toEqual({ error: "rate_limited", detail: "Too many requests — please wait before trying again" });
     expect(await trialCount(env, "family@example.com")).toBe(0);
+  });
+});
+
+describe("verified household trial eligibility", () => {
+  it("refuses an unverified request even with a claimed household", async () => {
+    const env = { ...makeEnv(), HOUSEHOLDS: undefined };
+    const res = await handleTrial(trialRequest({ email: "a@example.com", household: "forged" }), env, createSlidingWindowLimiter());
+    expect(res.status).toBe(403);
+    expect(await trialCount(env, "a@example.com")).toBe(0);
+  });
+
+  it("serializes two verified emails and reviews a different household at the same residence", async () => {
+    let household = "first";
+    let independentReview = false;
+    const env = { ...makeEnv(), HOUSEHOLDS: { resolve: async () => ({
+      household, activated: true, adultVerified: true, canPurchase: true,
+      residenceToken: "opaque-shared-residence", independentReview,
+    }) } };
+    const run = (email: string) => handleTrial(trialRequest({ email }), env, createSlidingWindowLimiter());
+    await Promise.all([run("a@example.com"), run("b@example.com")]);
+    expect(await trialCount(env, "a@example.com") + await trialCount(env, "b@example.com")).toBe(1);
+    household = "second";
+    expect((await run("c@example.com")).status).toBe(409);
+    independentReview = true;
+    expect((await run("c@example.com")).status).toBe(200);
+    expect(await trialCount(env, "c@example.com")).toBe(1);
   });
 });

@@ -45,8 +45,8 @@ export type BillingAction =
   | "cancellation_requested"
   | "renewal_cancelled"
   | "cancellation_link_issued"
-  /** A refund arrived from the provider (a hold follows, never an automatic
-   * revocation while that decision is pending). */
+  | "renewal_reviewed"
+  /** A refund arrived from the provider. */
   | "refund_received"
   /** A dispute (chargeback) was opened. */
   | "dispute_opened"

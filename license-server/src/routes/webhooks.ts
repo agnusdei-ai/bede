@@ -7,7 +7,7 @@
  *      delivery of the same event answers 200 and does nothing.
  *   3. SYNC: a subscription event names a subscription, and the licence is
  *      set from that subscription's state in Stripe (src/sync.ts). A refund
- *      or dispute places a hold (src/billing/holds.ts).
+ *      or dispute is reconciled against the affected invoice.
  *
  * A failure in step 3 releases the claim and answers 500, so Stripe retries;
  * the hourly reconciliation syncs every Bede subscription regardless, so a
@@ -19,7 +19,7 @@ import { AdapterVerificationError, StripeApiVersionError, StripeModeMismatchErro
 import type { PaymentEvent } from "../adapters/base";
 import { checkChargedTax, checkRenewalTax } from "../billing/tax_check";
 import { syncSubscription, type SyncResult } from "../sync";
-import { applyHold, type HoldDeps } from "../billing/holds";
+import { reconcileReversal } from "../billing/reversals";
 
 /** Record the event id; true when this delivery is the first. */
 export async function claimEvent(db: D1Database, event: PaymentEvent, receivedAtIso: string): Promise<boolean> {
@@ -44,7 +44,6 @@ export async function releaseClaim(db: D1Database, event: PaymentEvent): Promise
 
 /** Test seams only. Production passes nothing and Stripe is asked directly. */
 export interface WebhookDeps {
-  readonly hold?: HoldDeps;
   readonly sync?: (env: Env, subscriptionId: string) => Promise<SyncResult>;
 }
 
@@ -97,13 +96,8 @@ export async function handleStripeWebhook(req: Request, env: Env, deps: WebhookD
       const renewal = await checkRenewalTax(env, event.renewal!);
       return Response.json({ received: true, handled: true, renewal_tax: renewal.ok ? "ok" : renewal.reason });
     }
-    const held = await applyHold(env, event, undefined, deps.hold);
-    return Response.json({
-      received: true,
-      handled: true,
-      held: held.held,
-      ...(held.notBede ? { not_bede: true } : {}),
-    });
+    const result = await reconcileReversal(env, event);
+    return Response.json({ received: true, handled: true, ...result });
   } catch (err) {
     try {
       await releaseClaim(env.DB, event);

@@ -46,6 +46,7 @@ export interface HealthReport {
     schema_0009: boolean;
     /** Migration 0010: ended_subscriptions and key_resends. */
     schema_0010: boolean;
+    schema_0011: boolean;
     signing_key: boolean;
     email_key: boolean;
     email_sender: boolean;
@@ -190,6 +191,7 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
     schema_0008: false,
     schema_0009: false,
     schema_0010: false,
+    schema_0011: false,
     signing_key: false,
     email_key: false,
     email_sender: false,
@@ -235,6 +237,14 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
     checks.schema_0010 = true;
   } catch {
     checks.schema_0010 = false;
+  }
+  try {
+    await env.DB.prepare(`select t.household, o.operation, r.due, v.reason, c.starts
+      from membership_trials t, membership_orders o, membership_recovery r,
+      membership_reviews v, membership_cutover c limit 0`).first();
+    checks.schema_0011 = true;
+  } catch {
+    checks.schema_0011 = false;
   }
   try {
     checks.signing_key =

@@ -83,12 +83,13 @@ describe("a live subscription", () => {
     expect(keyEmails()).toBe(1);
   });
 
-  it("follows a new period end, and trialing counts as live", async () => {
+  it("only paid active terms can follow a trialing subscription", async () => {
     const env = makeEnv();
     stripe.put(fakeSubscription({ id: "sub_1", status: "trialing", periodEnd: 1_900_000_000 }));
     await syncSubscription(env, "sub_1", { actor: "provider_webhook" });
+    expect(await licence(env)).toBeNull();
     stripe.put(fakeSubscription({ id: "sub_1", periodEnd: 1_930_000_000 }));
-    expect((await syncSubscription(env, "sub_1", { actor: "provider_webhook" })).outcome).toBe("updated");
+    expect((await syncSubscription(env, "sub_1", { actor: "provider_webhook" })).outcome).toBe("issued");
     expect((await licence(env))!.valid_until).toBe(new Date(1_930_000_000_000).toISOString());
   });
 
@@ -227,5 +228,56 @@ describe("the mode check", () => {
     await expect(syncSubscription(env, "sub_1", { actor: "provider_webhook" })).rejects.toThrow(/test Stripe key is refused/);
     expect(stripe.keysSeen).toEqual([]);
     expect(await count(env, "licenses")).toBe(0);
+  });
+});
+
+describe("renewal recovery clock", () => {
+  it("gates online lessons at day seven and requires notice and fault clearance at day thirty", async () => {
+    const { handleValidate } = await import("../src/routes/runtime");
+    const { createSlidingWindowLimiter } = await import("../src/ratelimit");
+    const env = makeEnv({ OPERATOR_TOKEN: "fixture" });
+    const due = Math.floor(Date.now()/1000);
+    const input = { id: "sub_1", plan: "family_founding_annual" };
+    stripe.put(fakeSubscription({ ...input, periodEnd: due }));
+    const sync = () => syncSubscription(env, input.id, { actor: "system_cron" });
+    await sync();
+    const key = await env.DB.prepare("select license_key from licenses").first<{ license_key: string }>();
+    const validate = async () => (await handleValidate(new Request("https://test.invalid/v1/validate", {
+      method: "POST", body: JSON.stringify({ license_key: key!.license_key, install_id: "host" }),
+    }), env, createSlidingWindowLimiter())).json();
+    const failed = fakeSubscription({ ...input, status: "unpaid", invoice: "open" });
+    Object.assign(failed.items.data[0]!, { current_period_start: due });
+    Object.assign(failed.latest_invoice!, { billing_reason: "subscription_cycle", attempted: true,
+      collection_method: "charge_automatically", customer: failed.customer.id,
+      parent: { subscription_details: { subscription: input.id } }, lines: { data: [{ period: { start: due } }] } });
+    stripe.put(failed);
+    const now = vi.spyOn(Date, "now");
+    const advance = (seconds: number) => now.mockReturnValue((due + seconds) * 1000);
+    const { handleOperator } = await import("../src/routes/operator");
+    const review = (faultClear: boolean, token = "fixture", invoice = failed.latest_invoice!.id) =>
+      handleOperator(new Request("https://test.invalid/operator/subscriptions/sub_1/recovery", {
+        method: "POST", headers: { authorization: "Bearer " + token },
+        body: JSON.stringify({ invoice, noticeSent: due + 10, faultClear }),
+      }), env, createSlidingWindowLimiter());
+    const released = () => env.DB.prepare("select released from membership_recovery").first();
+    try {
+      advance(7 * 86400 - 1);
+      await sync();
+      expect(await validate()).toMatchObject({ status: "active" });
+      advance(7 * 86400);
+      await sync();
+      expect(await validate()).toMatchObject({ status: "revoked" });
+      advance(30 * 86400);
+      await sync();
+      expect(await released()).toEqual({ released: 0 });
+      expect((await review(true, "wrong")).status).toBe(401);
+      expect((await review(true, "fixture", "other")).status).toBe(409);
+      expect((await review(false)).status).toBe(200);
+      await sync();
+      expect(await released()).toEqual({ released: 0 });
+      expect((await review(true)).status).toBe(200);
+      await sync();
+      expect(await released()).toEqual({ released: 1 });
+    } finally { now.mockRestore(); }
   });
 });

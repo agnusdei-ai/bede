@@ -1,3 +1,4 @@
+import { householdFixture } from "./helpers/household";
 /**
  * The delivery ledger (src/delivery.ts): a license key that does not reach the
  * mail provider is recorded, retried, visible to the operator, and recoverable
@@ -27,6 +28,7 @@ vi.mock("../src/email/resend", async (importOriginal) => {
 
 function makeEnv(extra: Partial<Env> = {}): Env {
   return {
+    HOUSEHOLDS: householdFixture,
     DB: createTestD1(),
     ED25519_PRIVATE_KEY: VECTOR.private_key_pem,
     RESEND_API_KEY: "re_test",
@@ -40,7 +42,7 @@ function trialRequest(email: string): Request {
   ipCounter += 1;
   return new Request("https://license.example.com/v1/trial", {
     method: "POST",
-    headers: { "content-type": "application/json", "cf-connecting-ip": `203.0.113.${(ipCounter % 250) + 1}` },
+    headers: { cookie: "__Host-bede=fixture", "content-type": "application/json", "cf-connecting-ip": `203.0.113.${(ipCounter % 250) + 1}` },
     body: JSON.stringify({ email }),
   });
 }
@@ -276,6 +278,7 @@ describe("GET /v1/health", () => {
         schema_0008: true,
         schema_0009: true,
         schema_0010: true,
+        schema_0011: true,
         signing_key: true,
         email_key: true,
         email_sender: true,

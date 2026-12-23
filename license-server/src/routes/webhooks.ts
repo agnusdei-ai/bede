@@ -75,8 +75,8 @@ export async function handleStripeWebhook(req: Request, env: Env, deps: WebhookD
   if (env.SANDBOX_SESSIONS) {
     if (env.BEDE_ENVIRONMENT !== "staging" || event.type !== "subscription_changed" ||
         !event.external_customer_id || !event.external_subscription_id ||
-        !await env.DB.prepare(`select 1 from membership_orders where customer=? and plan='family_annual'
-          and ((subscription is null and expires>unixepoch()) or subscription=?)`)
+        !await env.DB.prepare(`select 1 from reserved_membership_orders where customer=? and plan='family_annual'
+          and (subscription is null or subscription=?)`)
           .bind(event.external_customer_id, event.external_subscription_id).first()) {
       return Response.json({ received: true, handled: false });
     }

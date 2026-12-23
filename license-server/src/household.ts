@@ -17,6 +17,9 @@ export interface HouseholdIdentity {
     household: string;
     adultVerified: boolean;
     activated: boolean;
+    /** Immutable first successful activation, UTC ISO with milliseconds.
+     * Supplied only by the verified identity service, never by the browser. */
+    activatedAt?: string;
     canPurchase: boolean;
     residenceToken?: string;
     independentReview?: boolean;

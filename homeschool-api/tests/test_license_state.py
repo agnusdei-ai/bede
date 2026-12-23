@@ -7,7 +7,7 @@ test_config.py's license fixtures.
 import base64
 import json
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from Crypto.PublicKey import ECC
@@ -21,11 +21,11 @@ def _b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
 
-def _sign(key, *, licensee="Fam", tier="core", seats=10, expires=None):
+def _sign(key, *, licensee="Fam", tier="core", seats=10, expires=None, issued=None):
     payload = {
         "id": str(uuid.uuid4()), "licensee": licensee, "tier": tier,
-        "seats": seats, "issued": date.today().isoformat(),
-        "expires": expires.isoformat() if expires else None,
+        "seats": seats, "issued": issued or date.today().isoformat(),
+        "expires": expires if isinstance(expires, str) else (expires.isoformat() if expires else None),
     }
     payload_bytes = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
     signature = eddsa.new(key, "rfc8032").sign(payload_bytes)
@@ -132,6 +132,34 @@ def _gated_app() -> FastAPI:
         return {"ok": True}
 
     return app
+
+
+def test_timed_trial_expires_without_restart_and_stays_expired(keypair, monkeypatch):
+    start = datetime(2026, 3, 1, 18, 30, 0, 123000, tzinfo=timezone.utc)
+    end = start + timedelta(hours=720)
+    key = _sign(keypair, tier="trial", issued="2026-03-01T18:30:00.123Z",
+                expires="2026-03-31T18:30:00.123Z")
+    now = start - timedelta(milliseconds=1)
+    monkeypatch.setattr(licensing, "_now_utc", lambda: now)
+    assert not license_state.refresh(key, None, required=True).ok
+    now = start
+    assert license_state.refresh(key, None, required=True).ok
+    client = TestClient(_gated_app())
+    now = end - timedelta(milliseconds=1)
+    assert client.get("/tutor/chat").status_code == 200
+    now = end
+    assert client.get("/tutor/chat").status_code == 403
+    assert client.get("/admin/license").status_code == 200
+    assert license_state.effective_info() is None
+    now += timedelta(milliseconds=1)
+    assert not license_state.refresh(key, None, required=True).ok
+
+
+@pytest.mark.parametrize("expiry", ["2026-03-31T18:30:00.124Z", "2026-03-31", None])
+def test_reject_inconsistent_trial_instants(keypair, expiry):
+    with pytest.raises(licensing.InvalidLicenseError):
+        licensing.verify_license(_sign(keypair, tier="trial", issued="2026-03-01T18:30:00.123Z",
+                                       expires=expiry))
 
 
 def test_gate_blocks_tutoring_but_not_the_fix_it_surface(keypair):

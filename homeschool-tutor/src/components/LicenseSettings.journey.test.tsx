@@ -39,6 +39,12 @@ async function openCard() {
 }
 
 describe('pilot license error and recovery journeys', () => {
+  it('renders the signed cutoff in Central time', async () => {
+    api.fetchLicenseStatus.mockResolvedValue({ ...expired, expires_at: '2026-03-31T18:30:00.000Z' })
+    await openCard()
+    expect(screen.getByText(/Trial ended.*1:30:00 PM CDT/)).toBeTruthy()
+  })
+
   it('shows expired entitlement status instead of claiming the pilot is active', async () => {
     await openCard()
     expect(screen.getByText(/Expired 2026-10-01/)).toBeTruthy()

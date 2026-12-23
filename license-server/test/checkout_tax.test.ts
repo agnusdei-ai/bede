@@ -728,6 +728,38 @@ describe("unresolved tax at family checkout", () => {
 });
 
 describe("verified founding orders", () => {
+  async function elapsedOrder() {
+    const env = checkoutEnv();
+    const run = () => handleFamilyAnnualCheckout(post("TX"), env, createSlidingWindowLimiter());
+    expect((await run()).status).toBe(200);
+    await env.DB.prepare("update membership_orders set expires=unixepoch()-1").run();
+    const order = await env.DB.prepare("select customer,session,operation from membership_orders")
+      .first<{ customer: string; session: string; operation: string }>();
+    const expired = { id: order!.session, customer: order!.customer, metadata: { bede_operation: order!.operation },
+      mode: "subscription", livemode: false, status: "expired", payment_status: "unpaid", subscription: null };
+    return { env, run, expired };
+  }
+
+  it.each([
+    { status: "complete", payment_status: "paid" }, { status: "complete" }, { status: "open" },
+    { subscription: "sub_pending" }, { customer: "other" }, { metadata: {} }, { id: "other" },
+    { mode: "payment" }, { livemode: true }, { payment_status: "paid" }, null,
+  ])("blocks a second purchase after local expiry with readback %j", async override => {
+    const { run, expired } = await elapsedOrder();
+    stripe.checkoutReadback = override && { ...expired, ...override };
+    expect((await run()).status).toBe(override ? 409 : 503);
+    expect(stripe.sessions).toHaveLength(1);
+    expect(stripe.customers).toHaveLength(1);
+  });
+
+  it("releases an expired unpaid checkout only once under concurrent retries", async () => {
+    const { env, run, expired } = await elapsedOrder();
+    stripe.checkoutReadback = expired;
+    expect((await Promise.all([run(), run()])).map(r => r.status).sort()).toEqual([200, 409]);
+    expect(await env.DB.prepare("select count(*) as n from reserved_membership_orders").first()).toEqual({ n: 1 });
+    expect(await env.DB.prepare("select count(*) as n from membership_orders").first()).toEqual({ n: 2 });
+  });
+
   it("allows only one pending session across two requests for the same household", async () => {
     const env = checkoutEnv();
     const run = () => handleFamilyAnnualCheckout(post("TX"), env, createSlidingWindowLimiter());

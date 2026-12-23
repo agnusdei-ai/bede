@@ -134,7 +134,11 @@ export default function LicenseSettings({ token }: { token: string }) {
                   : <> · {status.seats} student{status.seats === 1 ? '' : 's'}</>}
               </p>
               <p className="text-xs text-gray-500">
-                {status.expires
+                {status.tier === 'trial' && status.expires_at
+                  ? `Trial ${status.is_expired ? 'ended' : 'ends'} ${new Date(status.expires_at).toLocaleString('en-US', {
+                    timeZone: 'America/Chicago', timeZoneName: 'short',
+                  })}.`
+                  : status.expires
                   ? status.is_expired
                     ? `Expired ${status.expires}.`
                     : `Renews by ${status.expires} (${status.days_remaining} days left).`

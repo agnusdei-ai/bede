@@ -1,3 +1,4 @@
+import { renewalStopped } from "./subscription";
 import type Stripe from "stripe";
 import type { Env } from "../types";
 import { expectedStripeLivemode, stripeClient } from "../stripe_client";
@@ -24,7 +25,7 @@ interface Order {
 export async function verifyOrder(env: Env, sub: Stripe.Subscription, invoice: Stripe.Invoice) {
   const operation = sub.metadata.bede_operation;
   const cutover = await env.DB.prepare("select starts from membership_cutover").first<{ starts: number }>();
-  if (cutover && sub.created > 0 && sub.created < cutover.starts) return true;
+  if (!env.SANDBOX_SESSIONS && cutover && sub.created > 0 && sub.created < cutover.starts) return true;
   if (!operation || sub.status !== "active") return false;
   const order = await env.DB.prepare("select * from membership_orders where operation=?")
     .bind(operation).first<Order>();
@@ -87,7 +88,7 @@ export function failedRenewal(sub: Stripe.Subscription): Renewal | undefined {
   const i = sub.latest_invoice;
   if (!i || typeof i === "string" || i.billing_reason !== "subscription_cycle" ||
       i.collection_method !== "charge_automatically" || i.amount_due <= 0 || !i.attempted ||
-      !["open", "uncollectible"].includes(i.status ?? "") || sub.cancel_at_period_end ||
+      !["open", "uncollectible"].includes(i.status ?? "") || renewalStopped(sub) ||
       ref(i.customer) !== ref(sub.customer) || ref(i.parent?.subscription_details?.subscription) !== sub.id)
     return;
   const due = i.lines?.data[0]?.period.start;

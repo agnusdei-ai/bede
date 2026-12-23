@@ -6,8 +6,11 @@
  * claim so Stripe retries.
  */
 
-import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
+import stagingWorker from "../../src/staging";
+import { createHash, randomBytes, createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import worker from "../../src/index";
 import { handleStripeWebhook } from "../../src/routes/webhooks";
 import type { Env } from "../../src/types";
 import { createTestD1 } from "../helpers/d1sqlite";
@@ -298,6 +301,8 @@ describe("membership settlement and reversals through signed notifications", () 
     const cancel = vi.fn(async (id: string) => ({ id, status: "canceled" }));
     setStripeFactoryForTests(() => ({
       subscriptions: { retrieve: async () => sub, cancel },
+      billingPortal: { sessions: { create: async (input: { customer: string; configuration: string }) =>
+        ({ ...input, livemode: false, url: "https://billing.stripe.com/p/session/test_fixture" }) } },
       checkout: { sessions: { retrieve: async () => session } },
       invoicePayments: { list: async () => ({ data: [{ invoice: invoice.id,
         payment: { payment_intent: "pi" }, amount_paid: 259900 }] }) },
@@ -312,6 +317,128 @@ describe("membership settlement and reversals through signed notifications", () 
       signed(stripeEvent(id, type, { object: "refund", id: "re", charge: "ch" })), env);
     return { env, sub, invoice, charge, refund, payment, session, cancel, send };
   }
+
+  it("requires settlement and host authorization, then preserves access when portal renewal stops", async () => {
+    const { env, sub } = await fixture();
+    const origin = "https://license.example.com";
+    let household = "h";
+    let installId = "device-a";
+    const configuration = "bpc_demo";
+    const staging: Env = { ...env, BEDE_ENVIRONMENT: "staging", PUBLIC_BASE_URL: origin,
+      STRIPE_PORTAL_CONFIGURATION: configuration,
+      HOUSEHOLDS: {
+        resolve: async () => null,
+        billingOwner: async cookie => cookie === "verified" ?
+          { household, role: "household_owner", adultVerified: true } : null,
+        authorizedHost: async token => token === "a".repeat(32) ?
+          { household, installId, authorized: true } : null,
+      },
+    };
+    const request = (path: string, method = "GET", headers: Record<string, string> = {}) =>
+      worker.fetch(new Request(origin + path, { method, headers }), staging);
+    const owner = { cookie: "__Host-bede=verified" };
+    const manage = () => request("/membership", "GET", owner);
+    const activate = () => request("/v1/membership/activate", "POST", { authorization: "Bearer " + "a".repeat(32) });
+    const billing = () => request("/membership/billing", "POST", { ...owner, origin });
+    expect((await request("/membership?welcome=1", "GET", owner)).status).toBe(409);
+    expect((await activate()).status).toBe(409);
+    expect(await count(staging, "activations")).toBe(0);
+    const settle = async (payload: string) => expect((await worker.fetch(signed(payload), staging)).status).toBe(200);
+    await settle(invoicePaid("paid"));
+    await settle(checkout("completed"));
+    await settle(invoicePaid("paid"));
+    expect(await count(staging, "licenses")).toBe(1);
+    expect((await request("/membership")).status).toBe(403);
+    expect((await request("/membership/billing", "POST", { ...owner, origin: "https://elsewhere.example" })).status).toBe(403);
+    expect((await request("/v1/membership/activate", "POST", owner)).status).toBe(403);
+    household = "different";
+    expect((await billing()).status).toBe(409);
+    expect((await activate()).status).toBe(409);
+    household = "h";
+    const result = await activate();
+    expect(result.status).toBe(200);
+    const granted = await result.json() as { license_key: string; valid_until: string; status: string };
+    expect(granted.status).toBe("active");
+    expect(granted.license_key).toBeTruthy();
+    expect(await (await activate()).json()).toEqual(granted);
+    expect(await count(staging, "activations")).toBe(1);
+    const initial = await manage();
+    expect(initial.headers.get("cache-control")).toContain("no-store");
+    const html = await initial.text();
+    expect(html).toContain("Renewal is on");
+    expect(html).not.toContain(granted.license_key);
+    const redirect = await billing();
+    expect(redirect.status).toBe(303);
+    expect(redirect.headers.get("location")).toMatch(/^https:\/\/billing\.stripe\.com\//);
+    Object.assign(sub, { cancel_at_period_end: false, cancel_at: sub.items.data[0]!.current_period_end });
+    expect(await (await manage()).text()).toContain("Renewal is off");
+    expect(await (await activate()).json()).toEqual(granted);
+    installId = "device-b";
+    expect((await activate()).status).toBe(200);
+    installId = "device-c";
+    expect((await activate()).status).toBe(409);
+    expect(await count(staging, "activations")).toBe(2);
+    Object.assign(sub, { cancel_at: null, cancel_at_period_end: true });
+    expect(await (await manage()).text()).toContain("Renewal is off");
+    Object.assign(sub, { cancel_at: sub.items.data[0]!.current_period_end + 86400, cancel_at_period_end: false });
+    expect(await (await manage()).text()).toContain("Cancellation scheduled");
+    Object.assign(sub, { customer: "another-customer" });
+    expect((await billing()).status).toBe(503);
+    await staging.DB.prepare("update licenses set status='revoked'").run();
+    expect((await activate()).status).toBe(409);
+    for (const overrides of [{ BEDE_ENVIRONMENT: "production" }, { STRIPE_SECRET_KEY: "sk_live_refused" }]) {
+      const response = await worker.fetch(new Request(origin + "/membership", { headers: owner }), { ...staging, ...overrides });
+      expect(response.status).toBe(404);
+    }
+  });
+
+  it("keeps host grants separate from single-use browser sign-in through checkout and logout", async () => {
+    const { env } = await fixture();
+    const origin = "https://bede-license-server-staging.example.workers.dev";
+    const sandbox = { ...env, PUBLIC_BASE_URL: origin, BEDE_ENVIRONMENT: "staging", STRIPE_PORTAL_CONFIGURATION: "bpc_sandbox" };
+    const db = env.DB;
+    await db.prepare(readFileSync(new URL("../../scripts/staging-access.sql", import.meta.url), "utf8")).run();
+    const grant = async (kind: string, device: string | null) => {
+      const token = randomBytes(32).toString("hex");
+      await db.prepare("insert into sandbox_access values (?,?, 'h', ?, unixepoch()+600)")
+        .bind(createHash("sha256").update(token).digest("hex"), kind, device).run();
+      return token;
+    };
+    const invitation = await grant("invite", null);
+    const credential = await grant("host", "host-a");
+    const signIn = (invite: string) => stagingWorker.fetch(new Request(origin + "/membership/sign-in", {
+      method: "POST", headers: { origin, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ invite }).toString(),
+    }), sandbox);
+    expect((await signIn(credential)).status).toBe(403);
+    const login = await signIn(invitation);
+    const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
+    const visit = (path: string, method = "GET") => stagingWorker.fetch(
+      new Request(origin + path, { method, headers: { cookie, origin } }), sandbox);
+    const activate = () => stagingWorker.fetch(new Request(origin + "/v1/membership/activate", {
+      method: "POST", headers: { authorization: "Bearer " + credential },
+    }), sandbox);
+    expect((await activate()).status).toBe(409);
+    expect((await visit("/membership?welcome=1")).status).toBe(409);
+    const notice = signed(checkout("evt_staging"));
+    const received = await stagingWorker.fetch(new Request(origin + "/v1/webhooks/stripe", {
+      method: "POST", body: await notice.text(), headers: notice.headers,
+    }), sandbox);
+    expect(received.status).toBe(200);
+    const result = await activate();
+    expect(result.status).toBe(200);
+    const data = await result.json() as { license_key: string };
+    expect(data.license_key).toBeTruthy();
+    const page = await (await visit("/membership")).text();
+    expect(page).not.toContain(data.license_key);
+    expect(page).toContain("Assigned computers: 1 of 2");
+    expect((await visit("/membership/billing", "POST")).status).toBe(303);
+    expect((await visit("/membership/sign-out", "POST")).status).toBe(303);
+    expect((await visit("/membership")).status).toBe(403);
+    expect((await activate()).status).toBe(200);
+    await db.prepare("update sandbox_access set expires=0 where kind='host'").run();
+    expect((await activate()).status).toBe(403);
+  });
 
   it.each(["price", "currency", "customer", "intent", "amount", "order", "zero", "trialing", "consent"])(
     "rejects incorrect %s before issuing", async (field) => {

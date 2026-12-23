@@ -193,13 +193,23 @@ export interface BillingProvider {
   cancelAtPeriodEnd(subscriptionId: string): Promise<SubscriptionSnapshot | null>;
 }
 
+/** The hosted portal can set only cancel_at. A custom date beyond the
+ * current period does not rule out another renewal. */
+export function renewalStopped(sub: Stripe.Subscription): boolean {
+  if (sub.cancel_at_period_end === true) return true;
+  const item = sub.items?.data?.[0];
+  const end = sub.status === "trialing" ? sub.trial_end : item?.current_period_end;
+  return !!end && sub.items.data.length === 1 && !sub.items.has_more &&
+    typeof sub.cancel_at === "number" && sub.cancel_at === end;
+}
+
 function toSnapshot(sub: Stripe.Subscription): SubscriptionSnapshot {
   const item = sub.items?.data?.[0];
   const price = item?.price;
   return {
     id: sub.id,
     status: sub.status,
-    cancel_at_period_end: sub.cancel_at_period_end === true,
+    cancel_at_period_end: renewalStopped(sub),
     // Stripe moved the period boundary onto the subscription ITEM; read the
     // item first and fall back to the subscription, so this keeps working
     // across that change rather than silently reading undefined.

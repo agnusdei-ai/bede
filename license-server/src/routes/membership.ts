@@ -1,6 +1,7 @@
 import type { Env } from "../types";
 import { stripeClient, stripeKeyAllowed } from "../stripe_client";
-import { ref } from "../billing/membership";
+import { record as recordBillingEvent } from "../audit/billing_events";
+import { recoveryEnd, ref } from "../billing/membership";
 import { renewalStopped } from "../billing/subscription";
 import { clientIp, rateLimitedResponse, type SlidingWindowLimiter } from "../ratelimit";
 import { licensingLayout, pageHeaders } from "./storefront";
@@ -17,7 +18,7 @@ function page(content: string, status = 200, sessionControls = "") {
   <section class="lic-card"><h2>Leaving Bede</h2>
   <p>Stopping renewal does not refund a payment or delete records. Removing Bede does not stop billing.</p>
   <p>Back up your records before changing computers. Restoring membership does not restore lessons.</p>
-  <a href="/cancel">Other ways to cancel</a></section>${sessionControls}`;
+  </section>${sessionControls}`;
   const headers = pageHeaders();
   headers["content-security-policy"] = headers["content-security-policy"]!
     .replace("form-action 'self'", "form-action 'self' https://billing.stripe.com")
@@ -27,7 +28,7 @@ function page(content: string, status = 200, sessionControls = "") {
 }
 
 type Purchase = {
-  customer: string; subscription: string; operation: string; plan: string;
+  license_id: string; due: number | null; customer: string; subscription: string; operation: string; plan: string;
   status: string; valid_until: string; license_key: string; max_activations: number; used: number;
 };
 
@@ -35,10 +36,11 @@ async function purchases(env: Env, household: string) {
   // A completed redirect, email match, pending order or provider customer alone
   // cannot open billing or assign a host. Only a reconciled order qualifies.
   return (await env.DB.prepare(`select o.customer,o.subscription,o.operation,o.plan,
-    l.status,l.valid_until,l.license_key,l.max_activations,
+    l.id as license_id,r.due,l.status,l.valid_until,l.license_key,l.max_activations,
     (select count(*) from activations a where a.license_id=l.id) as used
     from membership_orders o join licenses l on l.external_subscription_id=o.subscription
     and l.external_customer_id=o.customer and l.payment_provider='stripe'
+    left join membership_recovery r on r.subscription=o.subscription
     where o.household=? and l.tier='core' and o.plan in ('family_annual','family_founding_annual')
     and not exists (select 1 from ended_subscriptions e where e.payment_provider='stripe'
       and e.external_subscription_id=o.subscription) limit 2`).bind(household).all<Purchase>()).results;
@@ -53,7 +55,7 @@ async function activate(req: Request, env: Env, limiter: SlidingWindowLimiter) {
   const orders = await purchases(env, host.household);
   const order = orders[0];
   if (!order || orders.length !== 1 || order.status !== "active" ||
-      !(Date.parse(order.valid_until) > Date.now())) return error(409, "membership_unavailable");
+      !((recoveryEnd(order) ?? Date.parse(order.valid_until)) > Date.now())) return error(409, "membership_unavailable");
   const response = await handleActivate(new Request(req.url, {
     method: "POST", headers: { "cf-connecting-ip": clientIp(req), "content-type": "application/json" },
     body: JSON.stringify({ license_key: order.license_key, install_id: host.installId }),
@@ -65,19 +67,49 @@ async function activate(req: Request, env: Env, limiter: SlidingWindowLimiter) {
   return Response.json({ ...state, license_key: order.license_key }, { headers: privateHeaders });
 }
 
+const requestForm = `<form method="post" action="/membership/request-cancellation">
+  <p>If Stripe is unavailable, record a request for review. This does not immediately stop renewal.</p>
+  <button type="submit">Request cancellation of renewal</button></form>`;
+
+// This path never contacts Stripe. Bind the request to the owner's sole
+// reconciled purchase and keep one pending request across retries.
+async function requestCancellation(env: Env, row: Purchase, logout: string) {
+  const id = crypto.randomUUID();
+  const created = await env.DB.prepare(`insert into cancellation_requests
+    (id,received_at,account_email,license_id,status)
+    select ?,?,c.email,l.id,'received' from licenses l join customers c on c.id=l.customer_id
+    where l.id=? and not exists (select 1 from cancellation_requests
+      where license_id=l.id and status='received')`)
+    .bind(id, new Date().toISOString(), row.license_id).run();
+  if (created.meta.changes === 1) {
+    await recordBillingEvent(env.DB, { action: "cancellation_requested", actorKind: "sandbox_household_owner",
+      licenseId: row.license_id, subscriptionId: row.subscription, outcome: "pending", requestId: id });
+  }
+  const receipt = await env.DB.prepare(`select id, received_at from cancellation_requests
+    where license_id=? and status='received' order by received_at limit 1`)
+    .bind(row.license_id).first<{ id: string; received_at: string }>();
+  if (!receipt || !/^[a-f0-9-]{36}$/i.test(receipt.id)) throw Error("Missing request receipt");
+  return page(`<p>Cancellation request received on ${new Date(receipt.received_at).toUTCString()}.
+    Reference: ${receipt.id}. Renewal cancellation is pending review and has not been confirmed.</p>
+    <a href="/membership">Return to membership</a>`, 202, logout);
+}
+
 export async function handleMembership(req: Request, env: Env, limiter: SlidingWindowLimiter) {
   const url = new URL(req.url);
   if (env.BEDE_ENVIRONMENT !== "staging" || !stripeKeyAllowed(env) ||
       url.protocol !== "https:" || url.origin !== env.PUBLIC_BASE_URL) return error(404, "unavailable");
   if (!limiter.check(clientIp(req), limit)) return rateLimitedResponse(limiter, clientIp(req), limit);
   const portal = url.pathname === "/membership/billing";
+  const cancel = url.pathname === "/membership/request-cancellation";
+  if (cancel && !env.SANDBOX_SESSIONS) return error(404, "unavailable");
   const host = url.pathname === "/v1/membership/activate";
-  if (req.method !== (portal || host ? "POST" : "GET")) return error(405, "method_not_allowed");
+  if (req.method !== (portal || host || cancel ? "POST" : "GET")) return error(405, "method_not_allowed");
   const logout = env.SANDBOX_SESSIONS ?
     '<form method="post" action="/membership/sign-out"><button type="submit">Sign out</button></form>' : "";
+  let fallback = "";
   try {
     if (host) return await activate(req, env, limiter);
-    if (portal && req.headers.get("origin") !== url.origin &&
+    if ((portal || cancel) && req.headers.get("origin") !== url.origin &&
         !(req.headers.get("origin") === "null" && req.headers.get("sec-fetch-site") === "same-origin"))
       return error(403, "wrong_origin");
     const cookie = req.headers.get("cookie")?.match(/(?:^|;\s*)__Host-bede=([^;]+)/)?.[1];
@@ -88,6 +120,8 @@ export async function handleMembership(req: Request, env: Env, limiter: SlidingW
     const row = rows[0];
     if (!row || rows.length !== 1) return page(
       "<p>We cannot confirm a single membership. If you just paid, refresh before trying another purchase.</p>", 409, logout);
+    if (cancel) return await requestCancellation(env, row, logout);
+    if (env.SANDBOX_SESSIONS) fallback = requestForm;
     const stripe = stripeClient(env);
     const sub = await stripe.subscriptions.retrieve(row.subscription);
     if (sub.livemode !== false || sub.id !== row.subscription || ref(sub.customer) !== row.customer ||
@@ -105,19 +139,22 @@ export async function handleMembership(req: Request, env: Env, limiter: SlidingW
           target.username || target.password) throw Error("Portal mismatch");
       return new Response(null, { status: 303, headers: { ...privateHeaders, location: target.href } });
     }
-    const active = row.status === "active" && Date.parse(row.valid_until) > Date.now();
+    const recovery = recoveryEnd(row);
+    const end = recovery ?? Date.parse(row.valid_until);
+    const active = row.status === "active" && end > Date.now();
     const renewal = sub.status === "canceled" ? "Subscription ended" :
       sub.status !== "active" ? "Review your payment status" :
       renewalStopped(sub) ? "Renewal is off" : sub.cancel_at ? "Cancellation scheduled" : "Renewal is on";
-    const through = active ? new Date(row.valid_until).toUTCString() : null;
+    const through = active ? new Date(end).toUTCString() : null;
+    const label = recovery === null ? "Paid access through " : "Temporary renewal recovery access until ";
     return page(`<p><strong>${renewal}</strong></p>
-      <p>${through ? "Paid access through " + through : "Paid access is not confirmed."}</p>
+      <p>${through ? label + through : "Paid access is not confirmed."}</p>
       <p>Assigned computers: ${row.used} of ${row.max_activations}</p>
       <form method="post" action="/membership/billing">
       <button type="submit">Manage billing with Stripe</button></form>
-      <p>View invoices, update your payment method or manage renewal.</p>`, 200, logout);
+      <p>View invoices, update your payment method or manage renewal.</p>`, 200, (renewalStopped(sub) ? "" : fallback) + logout);
   } catch {
     return host ? error(503, "service_unavailable") :
-      page("<p>Billing status is unavailable. Try again or use the cancellation options below.</p>", 503, logout);
+      page("<p>We could not confirm billing status. Please try again.</p>", 503, fallback + logout);
   }
 }

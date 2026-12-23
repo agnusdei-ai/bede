@@ -96,7 +96,7 @@ export default {
       return new Response(null, { status: 303, headers: { ...privateHeaders, location: "/membership" } });
     if (url.pathname === "/membership/sign-in" || url.pathname === "/membership/sign-out")
       return serve(req, env, signIn);
-    if (!["/membership", "/membership/billing", "/v1/membership/activate", "/v1/webhooks/stripe",
+    if (!["/membership", "/membership/billing", "/membership/request-cancellation", "/v1/membership/activate", "/v1/webhooks/stripe",
       "/v1/validate", "/v1/health", "/checkout/family-annual"].includes(url.pathname)) return new Response(null, { status: 404 });
     return worker.fetch(req, { ...env, SANDBOX_SESSIONS: true, HOUSEHOLDS: identity(env.DB), STRIPE_CHECKOUT_LOOKUP_KEYS: "",
       ...stagingMail(env) }, ctx);

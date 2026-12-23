@@ -76,6 +76,13 @@ export async function verifyOrder(env: Env, sub: Stripe.Subscription, invoice: S
 }
 
 const DAY = 86400;
+/** Only a recorded failed renewal matching the prior paid term extends access. */
+export function recoveryEnd(row: { status: string; valid_until: string | null; due: number | null }) {
+  if (!row.due || row.status !== "active" || Date.parse(row.valid_until ?? "") !== row.due * 1000)
+    return null;
+  return (row.due + 7 * DAY) * 1000;
+}
+
 export interface Renewal {
   invoice: string;
   due: number;

@@ -39,8 +39,7 @@ import type { Env } from "./types";
 import { PLAN_METADATA_KEY } from "./pricing";
 import { entitlementForPlanId } from "./license/entitlements";
 import { mintPaidLicenseKey, upsertCustomer, type Logger } from "./license/issue";
-import { deliverUnsentKey, deliverWithLedger, getDelivery, type DeliveryOutcome } from "./delivery";
-import { licenseDeliveryEmail } from "./email/resend";
+import { deliverUnsentKey, deliverWithLedger, getDelivery, templateFor, type DeliveryOutcome } from "./delivery";
 import { holdIfCustomerFlagged } from "./billing/holds";
 import { maskEmail, newOperationId, record as recordBillingEvent, type ActorKind } from "./audit/billing_events";
 import { sendOperatorAlert } from "./alerts";
@@ -469,7 +468,7 @@ async function issue(
     }
     return { outcome: "ended", operationId, licenseId };
   }
-  const message = licenseDeliveryEmail({ planName: entitlement.planName, licenseKey });
+  const message = templateFor(env, { tier: "core", plan_name: entitlement.planName, license_key: licenseKey });
   const delivery = await deliverWithLedger(env, {
     licenseId,
     planName: entitlement.planName,

@@ -138,6 +138,7 @@ async function route(request: Request, env: Env, ctx?: ExecutionContext): Promis
     switch (path) {
       case "/membership":
       case "/membership/billing":
+      case "/membership/request-cancellation":
       case "/v1/membership/activate":
         return handleMembership(request, env, globalLimiter);
       case "/":

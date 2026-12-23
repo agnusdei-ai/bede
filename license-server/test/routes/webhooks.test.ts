@@ -7,6 +7,8 @@
  */
 
 import { readFileSync } from "node:fs";
+import { htmlToText } from "../../src/email/layout";
+import { retryUndelivered } from "../../src/delivery";
 import stagingWorker from "../../src/staging";
 import { createHash, randomBytes, createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,7 +19,7 @@ import { createTestD1 } from "../helpers/d1sqlite";
 import { StripeFake, fakeSubscription } from "../helpers/stripe_fake";
 import { VECTOR } from "../vectors/cross-language";
 
-const { sendSpy } = vi.hoisted(() => ({ sendSpy: vi.fn(async (_input: { to: string }) => ({ id: "msg_1" })) }));
+const { sendSpy } = vi.hoisted(() => ({ sendSpy: vi.fn(async (_input: { to: string; subject: string; html: string }) => ({ id: "msg_1" })) }));
 vi.mock("../../src/email/resend", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/email/resend")>();
   return { ...actual, createResendClient: vi.fn(() => ({ send: sendSpy })) };
@@ -392,8 +394,68 @@ describe("membership settlement and reversals through signed notifications", () 
     }
   });
 
-  it("keeps host grants separate from single-use browser sign-in through checkout and logout", async () => {
+  it("sends only the membership link on first delivery and retry", async () => {
     const { env } = await fixture();
+    const staging = { ...env, SANDBOX_SESSIONS: true, BEDE_ENVIRONMENT: "staging",
+      PUBLIC_BASE_URL: "https://bede-license-server-staging.example.workers.dev" };
+    sendSpy.mockRejectedValueOnce(new Error("temporary outage"));
+    await handleStripeWebhook(signed(checkout("evt_try")), staging);
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+    await staging.DB.prepare("update license_deliveries set next_attempt_at='2000-01-01'").run();
+    expect((await retryUndelivered(staging, new Date().toISOString())).sent).toBe(1);
+    const license = await staging.DB.prepare("select license_key from licenses").first<{ license_key: string }>();
+    expect(!!license?.license_key).toBe(true);
+    expect(sendSpy).toHaveBeenCalledTimes(2);
+    for (const [message] of sendSpy.mock.calls) {
+      for (const content of [message.html, htmlToText(message.html)]) {
+        expect(content.includes(staging.PUBLIC_BASE_URL + "/membership")).toBe(true);
+        expect((message.subject + content).includes(license!.license_key)).toBe(false);
+        expect(/paste|license key|download bede/i.test(content)).toBe(false);
+      }
+    }
+  });
+
+  it("applies the same renewal deadline to authorized hosts, validation and membership", async () => {
+    const { env } = await fixture();
+    const origin = "https://license.example.com";
+    const staging: Env = { ...env, BEDE_ENVIRONMENT: "staging", PUBLIC_BASE_URL: origin,
+      STRIPE_PORTAL_CONFIGURATION: "bpc_test", HOUSEHOLDS: {
+        resolve: async () => null,
+        billingOwner: async () => ({ household: "h", role: "household_owner", adultVerified: true }),
+        authorizedHost: async () => ({ household: "h", installId: "host-a", authorized: true }),
+      } };
+    await handleStripeWebhook(signed(checkout("evt_recover")), staging);
+    const activate = () => worker.fetch(new Request(origin + "/v1/membership/activate", {
+      method: "POST", headers: { authorization: "Bearer " + "x".repeat(32) },
+    }), staging);
+    const view = async () => (await worker.fetch(new Request(origin + "/membership", {
+      headers: { cookie: "__Host-bede=verified" },
+    }), staging)).text();
+    const due = Math.floor(Date.now() / 1000) - 3600;
+    const deadline = new Date((due + 7 * 86400) * 1000);
+    await env.DB.prepare("update licenses set valid_until=?").bind(new Date(due * 1000).toISOString()).run();
+    expect((await activate()).status).toBe(409);
+    await env.DB.prepare("insert into membership_recovery(subscription,invoice,due,founding) values ('sub_1','in_retry',?,0)").bind(due).run();
+    const result = await activate();
+    expect(result.status).toBe(200);
+    const data = await result.json() as { license_key: string; valid_until: string };
+    expect(data.valid_until).toBe(deadline.toISOString());
+    const validate = async () => (await worker.fetch(new Request(origin + "/v1/validate", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ install_id: "host-a", license_key: data.license_key }),
+    }), staging)).json();
+    expect(await validate()).toMatchObject({ status: "active", valid_until: deadline.toISOString() });
+    expect(await view()).toContain("Temporary renewal recovery access until " + deadline.toUTCString());
+    const clock = vi.spyOn(Date, "now").mockReturnValue(deadline.getTime());
+    try {
+      expect((await activate()).status).toBe(409);
+      expect(await validate()).toMatchObject({ status: "revoked" });
+      expect(await view()).not.toContain("Temporary renewal recovery");
+    } finally { clock.mockRestore(); }
+  });
+
+  it("keeps host grants separate from single-use browser sign-in through checkout and logout", async () => {
+    const { env, sub, cancel } = await fixture();
     const origin = "https://bede-license-server-staging.example.workers.dev";
     const sandbox = { ...env, STRIPE_SECRET_KEY: "rk_test_fixture", PUBLIC_BASE_URL: origin, BEDE_ENVIRONMENT: "staging", STRIPE_PORTAL_CONFIGURATION: "bpc_sandbox" };
     const db = env.DB;
@@ -440,7 +502,30 @@ describe("membership settlement and reversals through signed notifications", () 
     expect(page).not.toContain(data.license_key);
     expect(page).toContain("Assigned computers: 1 of 2");
     expect((await visit("/membership/billing", "POST")).status).toBe(303);
+    const path = "/membership/request-cancellation";
+    expect(page).toContain('action="' + path + '"');
+    expect(page).not.toContain('href="/cancel"');
+    expect((await visit(path)).status).toBe(405);
+    expect((await stagingWorker.fetch(new Request(origin + path, {
+      method: "POST", headers: { origin: "https://elsewhere.example", cookie },
+    }), sandbox)).status).toBe(403);
+    expect(await count(env, "cancellation_requests")).toBe(0);
+    Object.assign(sub, { customer: "mismatch" });
+    const unavailable = await visit("/membership/billing", "POST");
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.text()).toContain('action="' + path + '"');
+    const pending = await visit(path, "POST");
+    expect(pending.status).toBe(202);
+    const receipt = await pending.text();
+    expect(receipt).toContain("pending review");
+    expect(receipt).not.toContain(data.license_key);
+    expect(await (await visit(path, "POST")).text()).toBe(receipt);
+    expect(await count(env, "cancellation_requests")).toBe(1);
+    expect(await db.prepare("select status from cancellation_requests").first()).toEqual({ status: "received" });
+    expect(await db.prepare("select count(*) as n from billing_events where action='cancellation_requested' and outcome='pending'").first()).toEqual({ n: 1 });
+    expect(cancel).not.toHaveBeenCalled();
     expect((await visit("/membership/sign-out", "POST")).status).toBe(303);
+    expect((await visit(path, "POST")).status).toBe(403);
     expect((await visit("/membership")).status).toBe(403);
     expect((await activate()).status).toBe(200);
     await db.prepare("update sandbox_access set expires=0 where kind='host'").run();

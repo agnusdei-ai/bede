@@ -69,6 +69,8 @@ export type BillingAction =
 export type ActorKind =
   /** The customer, over a one-time link sent to the address of record. */
   | "customer_email_link"
+  /** A verified adult in the isolated membership environment. */
+  | "sandbox_household_owner"
   /** The customer, proving the purchase with the licence key they hold. */
   | "customer_license_key"
   /** Someone who could not authenticate — tier 3. Recorded as such, since

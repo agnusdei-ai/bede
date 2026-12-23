@@ -2907,3 +2907,17 @@ export const sendPlayBackRecording = (token: string, studentName: string, melody
     { method: 'POST', body: form },
   )
 }
+
+export async function reviewLocalRecords(token: string, name: string) {
+  const res = await fetch(`${BASE}/pod/records/review`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ student_name: name }),
+    cache: 'no-store',
+    redirect: 'error',
+  })
+  if (!res.ok) throw new Error('Record review failed')
+  const data = await res.json()
+  if (data.student_name !== name || !data.tables || !data.counts) throw new Error('Invalid records')
+  return data as { student_name: string; counts: Record<string, number>; tables: Record<string, unknown[]> }
+}

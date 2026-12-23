@@ -667,7 +667,7 @@ app.add_middleware(
     expose_headers=["X-Bede-Instance"],
 )
 # When an unlicensed production instance is in "license required" mode,
-# only login/MFA and the license endpoints pass; everything else gets a
+# login/MFA, licensing and parent household review pass. Other routes get a
 # clear 403. Added before GZip (so still wrapped BY GZip, i.e. compressed
 # on the way out) and after CORS (so a gated response still carries CORS
 # headers) — unchanged from the original relative ordering of these two.

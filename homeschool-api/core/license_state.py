@@ -347,3 +347,15 @@ def is_gated() -> bool:
     login + license-management surface."""
     s = current()
     return s.required and not s.ok
+
+
+def household_records_available(state: EffectiveLicense) -> bool:
+    """Only a signed household installation can use the local continuity route."""
+    from core.config import settings
+
+    return bool(
+        state.info and state.info.tier in {"trial", "core"}
+        and not state.info.location_id
+        and not settings.bede_location_id.strip()
+        and not settings.educator_pilot_enabled
+    )

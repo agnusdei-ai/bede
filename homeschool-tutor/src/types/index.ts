@@ -629,6 +629,7 @@ export interface LicenseStatus {
   location_id?: string | null
   issued?: string
   expires?: string | null
+  expires_at?: string | null
   days_remaining?: number | null
   is_expired?: boolean
 }

@@ -4577,15 +4577,19 @@ def _celebrated_recently(history: Optional[List[ChatMessage]], turns: int = 2) -
     comes every turn stops meaning anything (Sacred Rule 15), so a model
     celebration is held back while a recent one is still on the screen.
     """
-    seen = 0
+    seen, in_turn = 0, False
     for msg in reversed(history or []):
         if msg.role != "assistant":
+            in_turn = False
             continue
+        # The apps send a card, a picture and the text after them as separate
+        # messages, so a turn is a run of Bede's messages, not one of them.
+        if not in_turn:
+            seen, in_turn = seen + 1, True
+            if seen > turns:
+                return False
         if _CELEBRATION_CARD_PREFIX.strip() in (msg.content or ""):
             return True
-        seen += 1
-        if seen >= turns:
-            return False
     return False
 
 

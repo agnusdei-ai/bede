@@ -18,9 +18,9 @@ struct InstallerCleanupTests {
         let digest = SHA256.hash(data: body).map { String(format: "%02x", $0) }.joined()
         let old = String(repeating: "a", count: 40)
         let active = String(repeating: "b", count: 40)
-        func receipt(_ folder: URL, _ source: String, _ run: Int) throws {
+        func receipt(_ folder: URL, _ source: String, _ run: Int, arch: String = "arm64", pin: String = "f") throws {
             let data = try JSONSerialization.data(withJSONObject: [
-                "source_sha": source, "digest": digest, "environment": "staging",
+                "public_spki_sha256": String(repeating: pin, count: 64), "architecture": arch, "source_sha": source, "digest": digest, "environment": "staging",
                 "build_run_url": "https://github.com/agnusdei-ai/bede/actions/runs/\(run)"
             ])
             try data.write(to: folder.appendingPathComponent("RELEASE_PROVENANCE.json"))
@@ -36,8 +36,17 @@ struct InstallerCleanupTests {
             try receipt(downloads, sha, run)
             precondition(read(image) == nil)
         }
+        try receipt(downloads, old, 90, arch: "amd64")
+        precondition(read(image) == nil)
+        try receipt(downloads, old, 90, pin: "e")
+        precondition(read(image) == nil)
         try receipt(downloads, old, 90)
         guard let item = read(image), try item.verified() else { fatalError("Eligible image was refused") }
+        let checksum = image.appendingPathExtension("sha256")
+        try Data("\(digest)  \(image.lastPathComponent)\n".utf8).write(to: checksum)
+        precondition(item.companions() == [checksum, downloads.appendingPathComponent("RELEASE_PROVENANCE.json")])
+        try Data("edited".utf8).write(to: checksum)
+        precondition(!item.companions().contains(checksum))
         precondition(read(image, staging: false) == nil)
         let outside = home.appendingPathComponent(image.lastPathComponent)
         try receipt(home, old, 90)
@@ -66,6 +75,62 @@ struct InstallerCleanupTests {
         precondition(!signed && read(app, staging: false) == nil)
         try Data(active.utf8).write(to: payload.appendingPathComponent("RELEASE"))
         precondition(read(app) == nil)
+        let installed = home.appendingPathComponent("bede-operator", isDirectory: true)
+        try fm.createDirectory(at: installed, withIntermediateDirectories: false)
+        for (dir, sha) in [(current, active), (installed, old)] {
+            for name in ["RELEASE", "FAMILY_STAGE", "start.sh", "compose.yaml", ".env.example"] {
+                try Data(sha.utf8).write(to: dir.appendingPathComponent(name))
+            }
+        }
+        try receipt(installed, old, 90)
+        let preserved = [".env", ".env.backup", ".family-device", "family.backup", "lesson.txt", "snapshot-status", "bede-root-ca.crt"]
+        for name in preserved { try body.write(to: installed.appendingPathComponent(name)) }
+        let support = installed.appendingPathComponent("bede-support")
+        try fm.createDirectory(at: support, withIntermediateDirectories: false)
+        let report = support.appendingPathComponent("setup-20261224T120000Z-$.log")
+        try Data("timestamp_utc=test\nrelease_sha=\(old)\nphase=test\nresult=ready\n".utf8).write(to: report)
+        func oldBuild() -> InstallerCleanup? {
+            try? InstallerCleanup.olderPayload(installed, current: current, staging: true)
+        }
+        guard let candidate = oldBuild() else { fatalError("Older installation not recognized") }
+        precondition(!InstallerCleanup.matchesCurrent(installed, current: current))
+        let marked = try InstallerCleanup.programFiles(in: installed, current: current, source: old)
+        precondition(marked.contains(report) && marked.contains(installed.appendingPathComponent("RELEASE")))
+        precondition(marked.allSatisfy { !preserved.contains($0.lastPathComponent) })
+        try receipt(installed, old, 101)
+        precondition(oldBuild() == nil)
+        try receipt(installed, old, 90)
+        // Replace Finder Trash with a local folder in this fixture.
+        guard let refreshed = oldBuild() else { fatalError("Cannot revalidate old fixture") }
+        precondition(candidate.source == refreshed.source)
+        try refreshed.preflight(current: current, staging: true)
+        let bin = home.appendingPathComponent("test-bin")
+        try refreshed.retire(current: current, staging: true) { try fm.moveItem(at: $0, to: bin) }
+        precondition(!fm.fileExists(atPath: report.path))
+        let foreign = home.appendingPathComponent("foreign")
+        try fm.createDirectory(at: foreign, withIntermediateDirectories: false)
+        try body.write(to: foreign.appendingPathComponent(".env"))
+        do {
+            try InstallerCleanup.install(current, at: foreign)
+            fatalError("Unverified settings accepted")
+        } catch { precondition(!fm.fileExists(atPath: foreign.appendingPathComponent("RELEASE").path)) }
+        let collision = installed.appendingPathComponent("compose.yaml")
+        try body.write(to: collision)
+        do {
+            try InstallerCleanup.install(current, at: installed)
+            fatalError("Overwrote a different file")
+        } catch {
+            let data = try Data(contentsOf: collision)
+            precondition(data == body && !fm.fileExists(atPath: installed.appendingPathComponent("RELEASE").path))
+        }
+        try fm.removeItem(at: collision)
+        try InstallerCleanup.install(current, at: installed)
+        precondition(InstallerCleanup.matchesCurrent(installed, current: current) && oldBuild() == nil)
+        for name in preserved {
+            let data = try Data(contentsOf: installed.appendingPathComponent(name))
+            precondition(data == body)
+        }
+        print("PASS older build, matched companions, personal records and reinstall")
         print("PASS previous installer receipt, scope, protection, replacement and symlink checks")
     }
 }

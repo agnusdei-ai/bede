@@ -1,6 +1,5 @@
 import SwiftUI
 import AppKit
-import UniformTypeIdentifiers
 import Foundation
 
 /// The setup script's progress pipe, read on one serial path. The readability
@@ -283,7 +282,29 @@ final class InstallerController: ObservableObject {
         }
     }
 
-    func removeInstallation() {
+    private var payload: URL { installationDirectory.appendingPathComponent("bede-operator") }
+
+    var sameBuild: Bool {
+        guard let current = bundleDirectory else { return false }
+        return InstallerCleanup.matchesCurrent(payload, current: current)
+    }
+
+    struct Removal: Equatable {
+        let location: URL
+        let previous: InstallerCleanup?
+        let family: Bool
+    }
+
+    var removal: Removal? {
+        guard validContext, let current = bundleDirectory else { return nil }
+        let older = try? InstallerCleanup.olderPayload(payload, current: current, staging: familyStaging)
+        guard older != nil || sameBuild else { return nil }
+        return Removal(location: payload, previous: older, family: context == .homeschool)
+    }
+
+    private var cleanAfterSetup = false
+
+    func removeInstallation(_ approved: Removal, updating: Bool = false) {
         guard architecture == .containerized else {
             removalError = "Native campus removal is not available until the native runtime is qualified."
             return
@@ -294,17 +315,30 @@ final class InstallerController: ObservableObject {
             removalError = "Removal tools are missing from this installer. Please use an updated Bede installer."
             return
         }
+        guard let current = bundleDirectory else { return }
+        let previous = approved.previous
+        guard approved == removal, !updating || (familyStaging && previous != nil) else {
+            removalError = "This build is protected or its age could not be verified. Nothing was removed."
+            return
+        }
+        if let previous {
+            do { try previous.preflight(current: current, staging: familyStaging) }
+            catch {
+                removalError = "Bede could not verify the previous setup and its settings. Services were left running."
+                return
+            }
+        }
         removalError = nil
         removing = true
-        let family = context == .homeschool
+        let family = context == .homeschool || previous != nil
         message = family ? "Removing Bede services and keeping local data..." : "Removing Bede services and their saved data..."
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/bin/bash")
         task.arguments = [script.path, context == .campus ? "campus" : "homeschool", context == .campus ? campusID : ""]
+        if let previous { task.arguments?.append("--previous=" + previous.source) }
         task.environment = Self.commandEnvironment()
-        let output = Pipe()
         let errors = Pipe()
-        task.standardOutput = output
+        task.standardOutput = FileHandle.nullDevice
         task.standardError = errors
         task.terminationHandler = { [weak self] ended in
             let diagnostic = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
@@ -315,6 +349,19 @@ final class InstallerController: ObservableObject {
                 self.finished = []
                 self.current = .requirements
                 if ended.terminationStatus == 0 {
+                    if let previous {
+                        do {
+                            try previous.retire(current: current, staging: familyStaging)
+                            if updating && self.payload.path == approved.location.path {
+                                self.begin()
+                            } else {
+                                self.message = "Older program removed. Records, keys, backups and any unrecognized files remain."
+                            }
+                        } catch {
+                            self.removalError = "Services stopped. File cleanup is incomplete. Keep the Bede folder and contact support."
+                        }
+                        return
+                    }
                     self.message = family ? "Services removed. Keep Docker data and the Bede folder for reinstall." : "Bede was removed from this Mac. You can install it again."
                 } else {
                     self.message = "Bede could not be completely removed."
@@ -332,48 +379,55 @@ final class InstallerController: ObservableObject {
         }
     }
 
-    func choosePreviousInstaller() {
-        guard !running, !removing, !snapshotting, !checkingInstaller, let current = bundleDirectory else { return }
-        let panel = NSOpenPanel()
-        panel.title = "Choose a previous Bede installer"
-        panel.prompt = "Review"
-        panel.allowedContentTypes = [.applicationBundle, .diskImage]
-        panel.allowsMultipleSelection = false
-        panel.resolvesAliases = false
-        panel.directoryURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+    func reviewPreviousInstallers(automatic: Bool = false) {
+        guard validContext, !running, !removing, !snapshotting, !checkingInstaller, let current = bundleDirectory else { return }
         let home = FileManager.default.homeDirectoryForCurrentUser
-        guard let copy = try? InstallerCleanup.inspect(url, current: current, staging: familyStaging, home: home) else {
-            message = "Choose an older installer from this edition in Downloads, Desktop or Applications. Keep the disk image with its original build record. Nothing was moved."
-            return
-        }
-        let alert = NSAlert()
-        alert.messageText = "Move this previous installer to Trash?"
-        alert.informativeText = "\(url.path)\nBuild \(copy.run) · \(copy.source.prefix(12))\n\nYour installed Bede services, membership and learning records will stay on this Mac."
-        alert.addButton(withTitle: "Keep")
-        alert.addButton(withTitle: "Move to Trash")
-        guard alert.runModal() == .alertSecondButtonReturn else { return }
+        let location = installationDirectory
         checkingInstaller = true
-        message = "Checking the selected installer…"
+        message = "Checking for older Bede installers…"
         Task {
             defer { checkingInstaller = false }
-            do {
-                let verified = try await Task.detached { try copy.verified() }.value
-                guard verified, !running, !removing, !snapshotting, try copy.inUse() == false,
-                      try InstallerCleanup.inspect(url, current: current, staging: familyStaging, home: home) == copy else {
-                    message = "The installer is in use, changed or could not be verified. Nothing was moved."
+            let review = await InstallerCleanup.review(home: home, installation: location, current: current, staging: familyStaging)
+            guard !running, !removing, !snapshotting, location == installationDirectory else { return }
+            let items = review.marked.map { ($0, $0.companions()) }
+            if !automatic {
+                let paths = items.map { item, files in
+                    (["Build \(item.run) · \(item.source.prefix(12))", item.url.path] + files.map { $0.path }).joined(separator: "\n")
+                }
+                let skipped = review.skipped.map { "Kept · " + $0.path }
+                let alert = NSAlert()
+                alert.messageText = items.isEmpty ? "No verified older installers found" : "Remove the marked installer files?"
+                alert.informativeText = "Bede checked Downloads, Desktop, Applications and this setup folder. Records and backups stay here. Use Remove Older Bede separately to uninstall an older running version."
+                let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 460, height: 190))
+                scroll.hasVerticalScroller = true
+                let list = NSTextView(frame: scroll.contentView.bounds)
+                list.isEditable = false
+                list.isVerticallyResizable = true
+                list.textContainer?.widthTracksTextView = true
+                list.string = (paths + skipped).joined(separator: "\n\n")
+                scroll.documentView = list
+                alert.accessoryView = scroll
+                alert.addButton(withTitle: items.isEmpty ? "OK" : "Keep All")
+                if !items.isEmpty { alert.addButton(withTitle: "Move Marked Files to Trash") }
+                guard alert.runModal() == .alertSecondButtonReturn else {
+                    message = "No installer files were moved."
                     return
                 }
-                try FileManager.default.trashItem(at: url, resultingItemURL: nil)
-                message = "Moved \(url.lastPathComponent) to Trash. You can put it back from Finder."
-            } catch {
-                message = "Bede couldn’t move that installer to Trash. Check it in Finder."
             }
+            var failed = [String]()
+            for (copy, files) in items {
+                do {
+                    try await copy.remove(current: current, home: home, staging: familyStaging, reviewed: files)
+                } catch { failed.append(copy.url.lastPathComponent) }
+            }
+            message = failed.isEmpty ? (automatic ? "Bede is ready. " : "") +
+                "Moved \(items.count) older packages to Trash. Kept \(review.skipped.count) other items or locations." :
+                "Cleanup incomplete. Check these items in Finder · " + failed.joined(separator: ", ")
         }
     }
 
     func reconcileInstallationState() {
-        guard !running && !removing && !checkingMac else { return }
+        guard !running && !removing && !checkingMac && !checkingInstaller else { return }
         checkingMac = true
         // Docker subprocesses may block or fail during
         // the first Gatekeeper-authorized launch. Keep both off SwiftUI's main
@@ -415,7 +469,7 @@ final class InstallerController: ObservableObject {
             message = "Native runtime components have not passed integrity, signing and service qualification. Installation was not started; no changes were made."
             return
         }
-        guard !running && !checkingMac else { return }
+        guard !running && !checkingMac && !removing && !snapshotting && !checkingInstaller else { return }
         stopped = false
         completed = false
         browserTrustReady = false
@@ -440,12 +494,8 @@ final class InstallerController: ObservableObject {
             try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
             if !FileManager.default.fileExists(atPath: payload.appendingPathComponent("RELEASE").path) {
                 message = "Preparing the local installation files..."
-                let staging = support.appendingPathComponent("bede-operator.pending", isDirectory: true)
-                if FileManager.default.fileExists(atPath: staging.path) {
-                    try FileManager.default.removeItem(at: staging)
-                }
-                try FileManager.default.copyItem(at: sealed, to: staging)
-                try FileManager.default.moveItem(at: staging, to: payload)
+                try InstallerCleanup.install(sealed, at: payload)
+                cleanAfterSetup = true
             } else {
                 let currentRelease = (try? String(contentsOf: payload.appendingPathComponent("RELEASE"), encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
                 let sealedRelease = (try? String(contentsOf: sealed.appendingPathComponent("RELEASE"), encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -453,6 +503,10 @@ final class InstallerController: ObservableObject {
                     guard let expected = try? Data(contentsOf: sealed.appendingPathComponent(name)),
                           let existing = try? Data(contentsOf: payload.appendingPathComponent(name)) else { return false }
                     return !expected.isEmpty && existing == expected
+                }
+                if familyStaging, let request = removal, request.previous != nil {
+                    removeInstallation(request, updating: true)
+                    return
                 }
                 guard currentRelease != nil && currentRelease == sealedRelease && sameProfile else {
                     message = "This Mac has another Bede pilot build. Review the installation before upgrading."
@@ -587,6 +641,10 @@ final class InstallerController: ObservableObject {
                     self.message = "Bede services are installed, but macOS has not trusted the Bede HTTPS certificate. Review the certificate in Keychain Access, approve it explicitly, then check again."
                 } else if self.modelReady == true {
                     self.message = "Secure access is verified by macOS. You can open Bede."
+                    if familyStaging && self.completed && self.cleanAfterSetup && self.sameBuild {
+                        self.cleanAfterSetup = false
+                        self.reviewPreviousInstallers(automatic: true)
+                    }
                 } else if modelReason == "membership_pending" {
                     self.message = "Connect to finish verifying this computer. If you need help, contact bede@agnusdei.ai."
                 } else if modelReason == "model_missing" || modelReason == "model_not_chosen" {
@@ -631,6 +689,7 @@ struct InstallerView: View {
     @StateObject private var installer = InstallerController()
     @Environment(\.scenePhase) private var scenePhase
     @State private var confirmRemoval = false
+    @State private var reviewed: InstallerController.Removal?
     // The window is always light cream, so every colour in it is set here and
     // none is left to the system's adaptive text colours: in macOS Dark Mode
     // those turn near-white and were unreadable on the cream (1.07:1).
@@ -798,7 +857,7 @@ struct InstallerView: View {
         }
         if !installer.running && !installer.removing {
             Button("Clean Up Installer Files") {
-                installer.choosePreviousInstaller()
+                installer.reviewPreviousInstallers()
             }
             .disabled(installer.snapshotting || installer.checkingMac)
         }
@@ -809,8 +868,13 @@ struct InstallerView: View {
 
     @ViewBuilder private var mainButtons: some View {
         if installer.installed && !installer.running && !installer.removing {
-            Button("Remove Bede", role: .destructive) {
+            Button(installer.sameBuild ? "Remove Bede" : "Remove Older Bede", role: .destructive) {
+                guard let request = installer.removal else {
+                    installer.removalError = "This build is protected or its age could not be verified."
+                    return
+                }
                 installer.refreshBackupStatus()
+                reviewed = request
                 confirmRemoval = true
             }
                 .disabled(installer.snapshotting)
@@ -842,7 +906,7 @@ struct InstallerView: View {
                     .tint(green)
             }
         } else {
-            Button("Install Bede") { installer.begin() }
+            Button(familyStaging && installer.removal?.previous != nil ? "Update Bede and keep records" : "Install Bede") { installer.begin() }
                 .buttonStyle(.borderedProminent)
                 .tint(green)
                 .disabled(!installer.prepared || installer.removing || installer.checkingMac)
@@ -875,7 +939,7 @@ struct InstallerView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 19) {
                     headerSection
-                    contextSection
+                    contextSection.disabled(installer.removing || installer.checkingInstaller)
                     stagesSection
                     statusSection
                 }
@@ -900,11 +964,13 @@ struct InstallerView: View {
                 installer.refreshBackupStatus()
             }
         }
-        .alert(installer.context == .homeschool ? "Remove Bede services?" : "Permanently remove Bede?", isPresented: $confirmRemoval) {
+        .alert(reviewed?.previous != nil ? "Remove the older Bede program?" : reviewed?.family == true ? "Remove Bede services?" : "Permanently remove Bede?", isPresented: $confirmRemoval) {
             Button("Cancel", role: .cancel) { }
-            Button(installer.context == .homeschool ? "Remove services and keep records" : "Remove Bede and its data", role: .destructive) { installer.removeInstallation() }
+            Button(reviewed?.previous != nil ? "Remove older version and keep records" : reviewed?.family == true ? "Remove services and keep records" : "Remove Bede and its data", role: .destructive) { if let reviewed { installer.removeInstallation(reviewed) } }
         } message: {
-            Text(installer.context == .homeschool
+            Text(reviewed?.previous != nil
+                ? "Bede checks the build first. This stops the older services and removes their program files and unused Bede images. Your records, backups, settings and keys stay here. Billing will continue."
+                : reviewed?.family == true
                 ? (installer.backupStatus.isEmpty ? "No backup could be verified." : installer.backupStatus) + "\n\nLocal records, settings and certificates stay on this Mac. Deleting Docker data or the Bede folder can destroy records. Choose Back up Bede first for a separate copy. Billing status is unavailable here. Removal does not cancel renewal. Manage billing separately through your billing portal."
                 : "This permanently removes the selected Bede installation, its local learning records, containers, and certificates associated with this installation. Other Docker apps and your separately stored installer and license are preserved. To keep the records, cancel and choose Back up Bede first.")
         }

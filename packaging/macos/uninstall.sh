@@ -2,7 +2,12 @@
 # Remove one explicitly selected Bede installation, never the Docker engine.
 set -euo pipefail
 umask 077
-(( $# <= 2 )) || exit 2
+(( $# <= 3 )) || exit 2
+previous=""
+if (( $# == 3 )); then
+  [[ "$3" =~ ^--previous=([a-f0-9]{40})$ ]] || exit 2
+  previous="${BASH_REMATCH[1]}"
+fi
 context="${1:-}"
 campus="${2:-}"
 case "$context" in
@@ -33,9 +38,45 @@ operator="$installation/bede-operator"
 [[ -f "$operator/RELEASE" && -f "$operator/compose.yaml" && -f "$operator/.env" ]] || {
   echo "Installation metadata is incomplete. Nothing was deleted." >&2; exit 2;
 }
+# Only the native review can select an older build. Bind the request to the
+# verified release again before touching Docker. Never run old Compose files
+# against a remote daemon or a project with a different working directory.
+if [[ -z "$previous" && -f "$(dirname "$0")/bede-operator/RELEASE" ]]; then
+  cmp -s "$operator/RELEASE" "$(dirname "$0")/bede-operator/RELEASE" || exit 2
+fi
+if [[ -n "$previous" ]]; then
+  [[ "$(cd "$operator" && pwd -P)" == "$operator" ]] || exit 2
+  for file in .env compose.yaml RELEASE RELEASE_PROVENANCE.json WIZARD_IMAGE ARCH; do
+    [[ -f "$operator/$file" && ! -L "$operator/$file" ]] || exit 2
+  done
+  [[ "$(cat "$operator/RELEASE")" == "$previous" ]] || exit 2
+  arch="$(cat "$operator/ARCH")"
+  [[ "$arch" == arm64 || "$arch" == amd64 ]] || exit 2
+  wizard="$(cat "$operator/WIZARD_IMAGE")"
+  prefix="ghcr.io/agnusdei-ai/bede"
+  if [[ -f "$(dirname "$0")/FAMILY_STAGE" ]]; then
+    [[ -f "$operator/FAMILY_STAGE" && ! -L "$operator/FAMILY_STAGE" ]] || exit 2
+    [[ "$wizard" =~ ^(bede-staging-[a-f0-9]{64})-wizard: ]] || exit 2
+    prefix="${BASH_REMATCH[1]}"
+  else
+    [[ ! -e "$operator/FAMILY_STAGE" ]] || exit 2
+  fi
+  [[ "$wizard" == "$prefix-wizard:sha-$previous-$arch" ]] || exit 2
+  unset DOCKER_CONTEXT COMPOSE_FILE COMPOSE_PROFILES COMPOSE_ENV_FILES
+  export DOCKER_HOST="unix://$HOME/.docker/run/docker.sock"
+  [[ -S "$HOME/.docker/run/docker.sock" ]] || export DOCKER_HOST="unix:///var/run/docker.sock"
+fi
 command -v docker >/dev/null && docker info >/dev/null 2>&1 || {
   echo "Start Docker Desktop before removing Bede. Nothing was deleted." >&2; exit 2;
 }
+if [[ -n "$previous" ]]; then
+  dirs="$(docker ps -a --filter "label=com.docker.compose.project=$project" --format 'root={{.Label "com.docker.compose.project.working_dir"}}')" || exit 1
+  if [[ -n "$dirs" ]]; then
+    while IFS= read -r dir; do
+      [[ "$dir" == "root=$operator" ]] || { echo 'This Docker project belongs to another installation.' >&2; exit 1; }
+    done <<< "$dirs"
+  fi
+fi
 echo 'BEDE_REMOVE|Stopping and removing this Bede installation'
 # Include the LAN compose file only when previously enabled.
 compose=(-f "$operator/compose.yaml")
@@ -46,7 +87,7 @@ fi
 # Household removal never authorizes data erasure. Keep the named volumes,
 # operator secrets and backup material together for a same-machine reinstall.
 down=(down --remove-orphans)
-if [[ "$context" == campus ]]; then
+if [[ "$context" == campus && -z "$previous" ]]; then
   down+=(--volumes)
 fi
 (
@@ -55,6 +96,20 @@ fi
 ) || { echo "Docker removal failed; local files are preserved for recovery." >&2; exit 1; }
 containers="$(docker ps -aq --filter "label=com.docker.compose.project=$project")"
 [[ -z "$containers" ]] || { echo "Some Bede containers remain." >&2; exit 1; }
+if [[ -n "$previous" ]]; then
+  # Derive only exact old Bede tags. Do not remove shared engines, models,
+  # volumes, certificates, credentials or images referenced elsewhere.
+  tags="$(docker image ls --format '{{.Repository}}:{{.Tag}}')" || exit 1
+  for component in api ui trust voice wizard; do
+    tag="$prefix-$component:sha-$previous-$arch"
+    grep -Fxq "$tag" <<< "$tags" || continue
+    users="$(docker ps -aq --filter "ancestor=$tag")" || exit 1
+    [[ -z "$users" ]] || continue
+    docker image rm "$tag" >/dev/null || { echo 'Older image cleanup incomplete.' >&2; exit 1; }
+  done
+  echo 'BEDE_REMOVE|Old services stopped. Records retained.'
+  exit 0
+fi
 if [[ "$context" == homeschool ]]; then
   echo 'BEDE_REMOVE|Services removed. Local volumes and installation files retained.'
   exit 0

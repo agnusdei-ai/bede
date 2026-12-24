@@ -115,6 +115,48 @@ def test_another_commits_result_does_not_count():
     assert _result(rows, "voice-heard")["result"] == "NOT RUN"
 
 
+# Owner, 2026-12-24: keep valid evidence instead of rerunning everything.
+
+@pytest.mark.parametrize("diff,expected", [([], "PASS"), (["docker-compose.yml"], "NOT RUN"), (None, "NOT RUN")],
+                         ids=["unchanged", "changed", "git cannot say"])
+def test_an_earlier_pass_carries_only_while_nothing_it_covers_changed(diff, expected):
+    asked = []
+    rows = acceptance.evaluate(SHA, [_row(candidate=OTHER)], None, GitHub(),
+                               lambda old, new, paths: asked.append((old, new, paths)) or diff)
+    row = _result(rows, "voice-heard")
+    assert row["result"] == expected and OTHER[:8] in row["note"]
+    assert asked == [(OTHER, SHA, BY_ID["voice-heard"]["depends_on"])]
+
+
+def test_an_earlier_failure_or_an_unlisted_check_never_carries():
+    same = lambda *_: []
+    later_fail = {**_row(candidate="c" * 40, result="FAIL"), "utc": "2026-12-23T00:00:00Z"}
+    rows = acceptance.evaluate(SHA, [_row(candidate=OTHER), later_fail, _row("lessons", OTHER)], None, GitHub(), same)
+    assert _result(rows, "voice-heard")["result"] == _result(rows, "lessons")["result"] == "NOT RUN"
+
+
+def test_this_commits_own_result_wins_over_a_carried_one():
+    rows = acceptance.evaluate(SHA, [_row(candidate=OTHER), _row(result="FAIL")], None, GitHub(), lambda *_: [])
+    assert _result(rows, "voice-heard")["result"] == "FAIL"
+
+
+def test_what_a_check_covers_is_real_and_build_checks_name_nothing():
+    for c in CHECKS:
+        for path in c.get("depends_on", []):
+            assert (ROOT / path).exists(), (c["id"], path)
+        if c["how"] == "ci" or "identity" in c or c["id"] in ("app-window-install", "lessons", "family-run"):
+            assert "depends_on" not in c, c["id"]
+
+
+def test_git_is_really_asked():
+    head = acceptance.subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True,
+                                     text=True).stdout.strip()
+    empty_tree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+    assert acceptance.changed_paths(head, head, ["scripts"]) == []
+    assert "scripts/acceptance/acceptance.py" in acceptance.changed_paths(empty_tree, head, ["scripts/acceptance"])
+    assert acceptance.changed_paths("f" * 40, head, ["scripts"]) is None
+
+
 @pytest.mark.parametrize("github", [
     GitHub(event="pull_request"), GitHub(status="in_progress"), GitHub(path=".github/workflows/other.yml"),
     GitHub(conclusions={"api-tests": "skipped"}), GitHub(conclusions={"api-tests": "cancelled"}),
@@ -178,7 +220,7 @@ def test_the_macs_own_identity_record_is_read(tmp_path, lines, expected):
 def test_github_being_unreachable_is_not_an_answer(tmp_path, monkeypatch, capsys):
     def down(_path):
         raise acceptance.Unavailable("no network")
-    monkeypatch.setattr(acceptance.evaluate, "__defaults__", (down,))
+    monkeypatch.setattr(acceptance.evaluate, "__defaults__", (down, acceptance.changed_paths))
     out = tmp_path / "report.md"
     assert acceptance.main(["report", "--candidate", SHA, "--out", str(out)]) == 3
     assert not out.exists()

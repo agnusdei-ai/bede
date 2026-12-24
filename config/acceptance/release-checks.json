@@ -200,7 +200,22 @@
         "school"
       ],
       "run": "update a test install from the previous build and compare table counts and record digests",
-      "passes_when": "counts and digests are identical and Bede is healthy"
+      "passes_when": "counts and digests are identical and Bede is healthy",
+      "depends_on": [
+        "docker-compose.yml",
+        "homeschool-api/Dockerfile",
+        "packaging/bundle",
+        "homeschool-api/requirements.lock.txt",
+        "homeschool-api/core/database.py",
+        "homeschool-api/core/db_migrate.py",
+        "homeschool-api/core/encryption.py",
+        "homeschool-api/core/student_keys.py",
+        "homeschool-api/core/config.py",
+        "homeschool-api/core/pilot_assessment_models.py",
+        "homeschool-api/main.py",
+        "scripts/db_runtime_role_env.sh",
+        "scripts/setup_wizard"
+      ]
     },
     {
       "id": "lessons",
@@ -246,7 +261,15 @@
         "school"
       ],
       "run": "freeze the API three times",
-      "passes_when": "it restarts itself twice, then stops retrying and Install again restores it"
+      "passes_when": "it restarts itself twice, then stops retrying and Install again restores it",
+      "depends_on": [
+        "docker-compose.yml",
+        "homeschool-api/Dockerfile",
+        "packaging/bundle",
+        "homeschool-api/requirements.lock.txt",
+        "homeschool-api/scripts/api_watchdog.py",
+        "homeschool-api/main.py"
+      ]
     },
     {
       "id": "family-run",
@@ -269,7 +292,18 @@
         "school"
       ],
       "run": "the licensing scenarios on the test install",
-      "passes_when": "every scenario passes and the original license is restored"
+      "passes_when": "every scenario passes and the original license is restored",
+      "depends_on": [
+        "homeschool-api/core/licensing.py",
+        "homeschool-api/core/license_state.py",
+        "homeschool-api/core/license_heartbeat.py",
+        "homeschool-api/core/middleware.py",
+        "homeschool-api/core/config.py",
+        "homeschool-api/core/identity.py",
+        "homeschool-api/routers/admin.py",
+        "homeschool-api/routers/pod.py",
+        "homeschool-api/main.py"
+      ]
     },
     {
       "id": "campus-key-refused",
@@ -280,7 +314,18 @@
         "family"
       ],
       "run": "paste a campus key into a household install",
-      "passes_when": "refused with the license unchanged"
+      "passes_when": "refused with the license unchanged",
+      "depends_on": [
+        "homeschool-api/core/licensing.py",
+        "homeschool-api/core/license_state.py",
+        "homeschool-api/core/license_heartbeat.py",
+        "homeschool-api/core/middleware.py",
+        "homeschool-api/core/config.py",
+        "homeschool-api/core/identity.py",
+        "homeschool-api/routers/admin.py",
+        "homeschool-api/routers/pod.py",
+        "homeschool-api/main.py"
+      ]
     },
     {
       "id": "expired-key-refused",
@@ -291,7 +336,18 @@
         "family"
       ],
       "run": "paste a key whose date has passed",
-      "passes_when": "refused with the license unchanged"
+      "passes_when": "refused with the license unchanged",
+      "depends_on": [
+        "homeschool-api/core/licensing.py",
+        "homeschool-api/core/license_state.py",
+        "homeschool-api/core/license_heartbeat.py",
+        "homeschool-api/core/middleware.py",
+        "homeschool-api/core/config.py",
+        "homeschool-api/core/identity.py",
+        "homeschool-api/routers/admin.py",
+        "homeschool-api/routers/pod.py",
+        "homeschool-api/main.py"
+      ]
     },
     {
       "id": "license-lapses",
@@ -303,7 +359,18 @@
         "school"
       ],
       "run": "leave an install running past its key's last day",
-      "passes_when": "lessons lock within a day, and a renewed key unlocks them with no restart"
+      "passes_when": "lessons lock within a day, and a renewed key unlocks them with no restart",
+      "depends_on": [
+        "homeschool-api/core/licensing.py",
+        "homeschool-api/core/license_state.py",
+        "homeschool-api/core/license_heartbeat.py",
+        "homeschool-api/core/middleware.py",
+        "homeschool-api/core/config.py",
+        "homeschool-api/core/identity.py",
+        "homeschool-api/routers/admin.py",
+        "homeschool-api/routers/pod.py",
+        "homeschool-api/main.py"
+      ]
     },
     {
       "id": "nothing-leaves",
@@ -327,7 +394,20 @@
         "school"
       ],
       "run": "make a backup, restore it into a clean install, compare the records",
-      "passes_when": "every record matches"
+      "passes_when": "every record matches",
+      "depends_on": [
+        "docker-compose.yml",
+        "homeschool-api/Dockerfile",
+        "packaging/bundle",
+        "scripts/snapshot",
+        "homeschool-api/requirements.lock.txt",
+        "homeschool-api/scripts/kit_state.py",
+        "homeschool-api/core/recovery_kit.py",
+        "homeschool-api/core/database.py",
+        "homeschool-api/core/db_migrate.py",
+        "homeschool-api/core/encryption.py",
+        "homeschool-api/core/student_keys.py"
+      ]
     },
     {
       "id": "app-window-install",
@@ -350,7 +430,25 @@
         "school"
       ],
       "run": "enroll a passkey, sign out, sign back in",
-      "passes_when": "works with no password at any point"
+      "passes_when": "works with no password at any point",
+      "depends_on": [
+        "docker-compose.yml",
+        "homeschool-api/Dockerfile",
+        "packaging/bundle",
+        "Caddyfile",
+        "scripts/setup_wizard",
+        "homeschool-tutor",
+        "homeschool-api/requirements.lock.txt",
+        "homeschool-api/routers/adult_signin.py",
+        "homeschool-api/routers/auth.py",
+        "homeschool-api/routers/mfa.py",
+        "homeschool-api/services/mfa_service.py",
+        "homeschool-api/core/deps.py",
+        "homeschool-api/core/security.py",
+        "homeschool-api/core/middleware.py",
+        "homeschool-api/core/config.py",
+        "homeschool-api/main.py"
+      ]
     },
     {
       "id": "voice-heard",
@@ -360,7 +458,11 @@
         "release"
       ],
       "run": "listen to one English and one Spanish line",
-      "passes_when": "clear, and no word a child would mishear"
+      "passes_when": "clear, and no word a child would mishear",
+      "depends_on": [
+        "voice-service",
+        "homeschool-api/services/voice_synthesis.py"
+      ]
     },
     {
       "id": "real-restart",
@@ -372,7 +474,15 @@
         "school"
       ],
       "run": "restart the Mac and sign in",
-      "passes_when": "healthy with nobody starting anything"
+      "passes_when": "healthy with nobody starting anything",
+      "depends_on": [
+        "docker-compose.yml",
+        "homeschool-api/Dockerfile",
+        "packaging/bundle",
+        "Caddyfile",
+        "homeschool-api/requirements.lock.txt",
+        "homeschool-api/main.py"
+      ]
     },
     {
       "id": "lesson-scenarios",

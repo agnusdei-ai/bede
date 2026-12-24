@@ -5,9 +5,11 @@
   acceptance.py record --candidate SHA --results results.tsv --check ID --result PASS --by WHO --note TEXT
 
 `report` reads the CI checks from GitHub (through `gh`) and the Mac and
-person checks from the results file. Anything with no evidence for this exact
-commit is NOT RUN: nothing carries over from another commit, and a skipped job
-is not a pass. `record` appends one result and never rewrites an earlier one.
+person checks from the results file. Anything with no evidence is NOT RUN, and
+a skipped job is not a pass. A pass on an earlier commit counts only for a
+check that names what it `depends_on`, and only when git shows none of those
+files changed since; the report says which commit it came from. `record`
+appends one result and never rewrites an earlier one.
 
 Exit: 0 every check passed (or is waived / not applicable), 1 a check failed,
 2 a check has not run, 3 bad usage or GitHub could not be read.
@@ -147,7 +149,35 @@ def identity_result(check: dict, folder: Path | None, sha: str) -> tuple[str, st
     return "PASS", f"{len(lines)}/{len(lines)} ({path.name})"
 
 
-def evaluate(sha: str, results: list[dict], identity: Path | None, api=gh) -> list[dict]:
+def changed_paths(old: str, new: str, paths: list[str]) -> list[str] | None:
+    """Files under `paths` that differ between two commits, or None if git cannot say."""
+    try:
+        done = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", old, new, "--", *paths],
+                              capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return None if done.returncode else done.stdout.split("\n")[:-1]
+
+
+def carried_result(check: dict, sha: str, results: list[dict], changed) -> tuple[str, str] | None:
+    """The latest earlier result, if it passed and nothing the check covers has changed since."""
+    earlier = [r for r in results if r["check"] == check["id"] and r["candidate"] != sha]
+    if not check.get("depends_on") or not earlier:
+        return None
+    last = max(earlier, key=lambda r: r["utc"])
+    if last["result"] != "PASS":
+        return None
+    diff = changed(last["candidate"], sha, check["depends_on"])
+    if diff is None:
+        return "NOT RUN", f"passed on {last['candidate'][:8]}, but git could not compare the two commits"
+    if diff:
+        return "NOT RUN", f"passed on {last['candidate'][:8]}, but {diff[0]} changed since" + (
+            f" (and {len(diff) - 1} more)" if len(diff) > 1 else "")
+    return "PASS", (f"carried from {last['candidate'][:8]}, nothing it covers has changed: "
+                    f"{last['note']} ({last['by']}, {last['utc'][:10]})")
+
+
+def evaluate(sha: str, results: list[dict], identity: Path | None, api=gh, changed=changed_paths) -> list[dict]:
     out = []
     for check in load_checks():
         mine = [r for r in results if r["check"] == check["id"] and r["candidate"] == sha]
@@ -161,7 +191,9 @@ def evaluate(sha: str, results: list[dict], identity: Path | None, api=gh) -> li
         elif check["how"] == "ci":
             result, note = ci_result(check, sha, api)
         else:
-            result, note = identity_result(check, identity, sha) or ("NOT RUN", "no result for this commit")
+            result, note = (
+                identity_result(check, identity, sha) or carried_result(check, sha, results, changed)
+                or ("NOT RUN", "no result for this commit"))
         out.append({**check, "result": result, "note": note})
     return out
 
@@ -180,7 +212,7 @@ def render(sha: str, rows: list[dict]) -> str:
     cell = lambda s: " ".join(str(s).split()).replace("|", "\\|")
     out = [f"# Acceptance report for `{sha}`", "",
            f"Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC by `scripts/acceptance/acceptance.py`. "
-           "Results count for this commit only.", "", f"**{verdict(rows)[1]}**", ""]
+           "A result from an earlier commit counts only where the row says it was carried.", "", f"**{verdict(rows)[1]}**", ""]
     for how, label in HOW.items():
         out += [f"## Checked by: {label}", "", "| Check | Result | Applies to | Evidence |", "| --- | --- | --- | --- |"]
         out += [f"| {cell(r['title'])} | {r['result']} | {', '.join(r['applies_to'])} | {cell(r['note'])} |"
@@ -217,6 +249,8 @@ def main(argv: list[str] | None = None) -> int:
     for p in (rep, rec):
         p.add_argument("--candidate", required=True)
         p.add_argument("--results", type=Path, required=p is rec)
+    rep.add_argument("--earlier", type=Path, action="append", default=[],
+                     help="results.tsv of an earlier candidate (repeatable)")
     rep.add_argument("--identity-dir", type=Path)
     rep.add_argument("--out", type=Path)
     for name in ("--check", "--result", "--by", "--note"):
@@ -229,7 +263,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.mode == "record":
             record(args.results, dict(zip(FIELDS, (args.check, args.candidate, args.result, args.utc, args.by, args.note))))
             return 0
-        rows = evaluate(args.candidate, read_results(args.results), args.identity_dir)
+        results = [r for path in [*args.earlier, args.results] for r in read_results(path)]
+        rows = evaluate(args.candidate, results, args.identity_dir)
     except (ValueError, Unavailable) as exc:
         print(f"acceptance: {exc}", file=sys.stderr)
         return 3

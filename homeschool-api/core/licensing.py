@@ -27,7 +27,7 @@ import base64
 import json
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 from Crypto.PublicKey import ECC
@@ -58,6 +58,19 @@ class InvalidLicenseError(Exception):
     """
 
 
+CLOCK_SLACK = timedelta(days=1)
+
+
+def _now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _trial_instant(value: str) -> datetime:
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z", value):
+        raise InvalidLicenseError("expected a UTC trial instant")
+    return datetime.fromisoformat(value[:-1] + "+00:00")
+
+
 @dataclass(frozen=True)
 class LicenseInfo:
     license_id: str
@@ -67,6 +80,8 @@ class LicenseInfo:
     issued: date
     expires: Optional[date]
     location_id: Optional[str] = None
+    activated_at: Optional[datetime] = None
+    expires_at: Optional[datetime] = None
 
     @property
     def unlimited_learners(self) -> bool:
@@ -74,11 +89,25 @@ class LicenseInfo:
         return self.tier == "campus_location" and self.seats is None and self.location_id is not None
 
     @property
+    def starts_later(self) -> bool:
+        """A timed trial dated well ahead of this computer's clock, which
+        almost always means the clock is wrong."""
+        return self.activated_at is not None and _now_utc() < self.activated_at - CLOCK_SLACK
+
+    @property
     def is_expired(self) -> bool:
+        if self.expires_at is not None:
+            # A family pastes the key minutes after the server signs it, and a
+            # home computer's clock can run slow, so "not started yet" is only
+            # believed past CLOCK_SLACK. The end is exact.
+            return _now_utc() >= self.expires_at or self.starts_later
         return self.expires is not None and self.expires < date.today()
 
     @property
     def days_remaining(self) -> Optional[int]:
+        if self.expires_at is not None:
+            # Rounded up: the last hours are "1 day left", never "expired".
+            return -((_now_utc() - self.expires_at) // timedelta(days=1))
         if self.expires is None:
             return None
         return (self.expires - date.today()).days
@@ -137,8 +166,17 @@ def verify_license(license_str: str) -> LicenseInfo:
         tier = payload["tier"]
         if tier not in _VALID_TIERS:
             raise InvalidLicenseError(f"unknown license tier {tier!r}")
-        issued = date.fromisoformat(payload["issued"])
-        expires = date.fromisoformat(payload["expires"]) if payload.get("expires") else None
+        activated_at = expires_at = None
+        if tier == "trial" and ("T" in payload["issued"] or "T" in (payload.get("expires") or "")):
+            activated_at = _trial_instant(payload["issued"])
+            expires_at = _trial_instant(payload["expires"])
+            if expires_at - activated_at != timedelta(hours=720):
+                raise InvalidLicenseError("invalid trial duration")
+            issued, expires = activated_at.date(), expires_at.date()
+        else:
+            # Keep existing date-only licenses on their original terms.
+            issued = date.fromisoformat(payload["issued"])
+            expires = date.fromisoformat(payload["expires"]) if payload.get("expires") else None
         license_id = str(payload["id"])
         licensee = str(payload["licensee"])
         if not license_id.strip() or not licensee.strip():
@@ -174,4 +212,6 @@ def verify_license(license_str: str) -> LicenseInfo:
         issued=issued,
         expires=expires,
         location_id=location_id,
+        activated_at=activated_at,
+        expires_at=expires_at,
     )

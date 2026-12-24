@@ -141,8 +141,16 @@ class EffectiveLicense:
     server_grants_validity: bool = False         # fresh 'active' + in-term: outranks nominal signed expiry
 
 
+CLOCK_PROBLEM = (
+    "This license key starts later than this computer's clock says it is now. "
+    "Check the computer's date and time, then try again."
+)
 _state = EffectiveLicense(info=None, source="none", ok=True, required=False, problem=None)
 _lock = threading.Lock()
+# What refresh() was last given, and whether a timed trial was over then, so
+# current() can decide again the moment that answer changes.
+_inputs: Optional[dict] = None
+_timed_over: Optional[bool] = None
 
 
 def _candidate(license_text: Optional[str]) -> Optional[licensing.LicenseInfo]:
@@ -190,7 +198,7 @@ def refresh(
     the default, a permanent opt-out) falls back to the signed payload
     exactly as before, so enabling the heartbeat can never break a
     license that already worked."""
-    global _state
+    global _state, _inputs, _timed_over
     db_info = _candidate(db_key)
     env_info = _candidate(env_key)
 
@@ -223,6 +231,9 @@ def refresh(
             )
 
     server_grants, server_denies, grace_lapsed = _server_verdict(report)
+    if chosen is not None and chosen.expires_at is not None:
+        # A timed trial ends at its signed instant; no server answer extends it.
+        server_grants = False
     signed_ok = chosen is not None and not chosen.is_expired
     licensed = server_grants or (signed_ok and not server_denies and not grace_lapsed)
     ok = (not required) or licensed
@@ -248,6 +259,8 @@ def refresh(
                 "server to revalidate once renewed, or contact support if this is "
                 "unexpected."
             )
+        elif chosen is not None and chosen.starts_later:
+            problem = CLOCK_PROBLEM
         elif chosen is not None and chosen.is_expired:
             problem = (
                 f"Your {tier_display.label_for(chosen.tier)} for {chosen.licensee!r} expired on "
@@ -259,6 +272,8 @@ def refresh(
             problem = "No license key has been entered yet — paste the license key you received."
 
     with _lock:
+        _inputs = {"env_key": env_key, "db_key": db_key, "required": required, "server_report": server_report}
+        _timed_over = chosen.is_expired if chosen is not None and chosen.expires_at is not None else None
         _state = EffectiveLicense(
             info=chosen,
             source=source,
@@ -324,7 +339,13 @@ def _server_verdict(report: Optional[ServerReport]) -> tuple[bool, bool, bool]:
 
 def current() -> EffectiveLicense:
     with _lock:
-        return _state
+        state, inputs, over = _state, _inputs, _timed_over
+    # The daily refresh is enough for a date-only key. A timed trial can end at
+    # any hour (or begin, once a wrong clock is corrected), so when that has
+    # changed the whole decision is made again: another key may be usable.
+    if over is not None and inputs is not None and state.info is not None and state.info.is_expired != over:
+        return refresh(**inputs)
+    return state
 
 
 def effective_info() -> Optional[licensing.LicenseInfo]:

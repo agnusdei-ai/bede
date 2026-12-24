@@ -215,6 +215,25 @@ async def test_a_celebration_right_after_another_is_held_back_and_its_question_k
     assert discovery_feedback.line("support", "en") not in shown
 
 
+async def test_a_turn_is_everything_bede_said_not_one_message(monkeypatch):
+    # The app keeps a card and the words after it as separate messages. The
+    # hold lasts two of Bede's turns however many messages each one took.
+    history = [
+        ChatMessage(role="assistant", content="✨ Lovely."),
+        ChatMessage(role="assistant", content="You heard the dragon's fear."),
+        ChatMessage(role="assistant", content="What happened next?"),
+        ChatMessage(role="user", content="He flew away"),
+        ChatMessage(role="assistant", content="Let's look closer."),
+        ChatMessage(role="assistant", content="Where did he go?"),
+    ]
+    _, tools, _ = await _turn_after(monkeypatch, history, "To the cave in the hills")
+    assert "celebrate_discovery" not in tools
+    history += [ChatMessage(role="user", content="To the cave"),
+                ChatMessage(role="assistant", content="Why there, do you think?")]
+    _, tools, _ = await _turn_after(monkeypatch, history, "Because it was safe there")
+    assert tools == ["celebrate_discovery"]
+
+
 async def test_a_celebration_after_a_quiet_stretch_is_shown(monkeypatch):
     history = [
         ChatMessage(role="assistant", content="✨ Lovely. What happened next?"),

@@ -343,7 +343,7 @@ def current() -> EffectiveLicense:
     # The daily refresh is enough for a date-only key. A timed trial can end at
     # any hour (or begin, once a wrong clock is corrected), so when that has
     # changed the whole decision is made again: another key may be usable.
-    if over is not None and inputs is not None and state.info is not None and False:
+    if over is not None and inputs is not None and state.info is not None and state.info.is_expired != over:
         return refresh(**inputs)
     return state
 

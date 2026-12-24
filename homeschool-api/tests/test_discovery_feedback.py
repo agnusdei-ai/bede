@@ -160,3 +160,80 @@ async def test_a_real_short_answer_can_still_be_celebrated(monkeypatch, said):
     shown, tools, sent = await _living_books_turn(monkeypatch, said)
     assert tools == ["celebrate_discovery"]
     assert discovery_feedback.NO_ANSWER_NOTE not in sent["messages"][-1]["content"]
+
+
+# Owner report 2026-12-24, same lesson: every reply was a celebration card,
+# "I like the character named Toothless" included.
+CARD_WITH_QUESTION = ("celebrate_discovery",
+                      '{"specific_insight": "You picked out Toothless.", "encouragement": "Wonderful!",'
+                      ' "next_question": "What makes Toothless different from the other dragons?"}')
+
+
+async def _turn_after(monkeypatch, history, said, tools=(CARD_WITH_QUESTION,), subject=Subject.living_books):
+    sent = {}
+
+    @asynccontextmanager
+    async def fake(**kwargs):
+        sent.update(kwargs)
+
+        class Stream:
+            async def __aiter__(self):
+                for event in _events("", tools):
+                    yield event
+
+            async def get_final_message(self):
+                raise AttributeError
+
+        yield Stream()
+
+    monkeypatch.setattr(ai_service._client.messages, "stream", fake)
+    monkeypatch.setattr(ai_service, "log_event_nowait", lambda *a, **k: None)
+    config = SessionConfig(student_name="Sam", grade="3", grade_stage=GradeStage.core_mastery,
+                           subjects=[subject])
+    chunks = [json.loads(c) async for c in ai_service.stream_tutor_response(
+        config=config, subject=subject, history=history, child_message=said)]
+    shown = " ".join(c.get("content", "") for c in chunks)
+    return shown, [c["tool"] for c in chunks if c["type"] == "tool"], sent
+
+
+async def test_the_note_keeps_celebration_for_real_discoveries(monkeypatch):
+    _, _, sent = await _living_books_turn(monkeypatch, "He flew")
+    assert discovery_feedback.CELEBRATE_RARELY in sent["messages"][-1]["content"]
+
+
+async def test_a_celebration_right_after_another_is_held_back_and_its_question_kept(monkeypatch):
+    history = [
+        ChatMessage(role="assistant", content="What did you like about the story?"),
+        ChatMessage(role="user", content="The dragons"),
+        ChatMessage(role="assistant", content="✨ That's a great choice! Which character did you like best?"),
+    ]
+    shown, tools, sent = await _turn_after(monkeypatch, history, "I like the character named Toothless.")
+    assert "celebrate_discovery" not in tools
+    assert "You picked out Toothless" not in shown and "Wonderful" not in shown
+    assert "What makes Toothless different from the other dragons?" in shown
+    assert discovery_feedback.CELEBRATED_RECENTLY in sent["messages"][-1]["content"]
+    assert discovery_feedback.line("support", "en") not in shown
+
+
+async def test_a_celebration_after_a_quiet_stretch_is_shown(monkeypatch):
+    history = [
+        ChatMessage(role="assistant", content="✨ Lovely. What happened next?"),
+        ChatMessage(role="user", content="He flew away"),
+        ChatMessage(role="assistant", content="Where did he go?"),
+        ChatMessage(role="user", content="To the cave"),
+        ChatMessage(role="assistant", content="Why there, do you think?"),
+    ]
+    shown, tools, sent = await _turn_after(monkeypatch, history, "Because he was hurt and the cave was safe")
+    assert tools == ["celebrate_discovery"]
+    assert discovery_feedback.CELEBRATED_RECENTLY not in sent["messages"][-1]["content"]
+
+
+async def test_a_checked_math_celebration_is_never_held_back(monkeypatch):
+    # The app checked this answer itself, so its celebration stands even
+    # straight after another one.
+    history = [ChatMessage(role="assistant", content="✨ Yes! " + ASKED)]
+    card = ("celebrate_discovery", '{"specific_insight": "you added equal groups"}')
+    shown, tools, _ = await _turn_after(monkeypatch, history, "It's 12! I added 4 and 4 and 4.",
+                                        tools=[card], subject=Subject.mathematics)
+    assert tools == ["celebrate_discovery"]
+    assert "You added equal groups." in shown

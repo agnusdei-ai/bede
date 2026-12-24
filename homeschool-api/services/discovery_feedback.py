@@ -39,17 +39,28 @@ def line(name: str, locale: str, **values: str) -> str:
 NO_ANSWER_NOTE = (
     "this message does not answer anything: it is a stray letter, a sound the microphone picked up, or "
     "nothing at all. The child has said nothing yet. Do not praise it, do not celebrate it, and never say "
-    "what they remembered, noticed or meant. Kindly ask your question again, more simply.")
+    "what they remembered, noticed or meant. Meet it with a light, kind bit of wit about the mix-up "
+    "(never at the child's expense), then ask your question again, more simply.")
 
 
-def turn_note(verdict: Optional[Verdict], *, no_answer: bool = False) -> str:
+CELEBRATE_RARELY = (
+    "Call celebrate_discovery only for a real discovery: a connection they made, a reason they worked out, "
+    "or an idea of their own. An opinion, a favourite, a fact they remembered or a short reply is answered "
+    "warmly in your own words, with no card.")
+CELEBRATED_RECENTLY = "You celebrated a moment ago, so do not call celebrate_discovery this turn."
+
+
+def turn_note(verdict: Optional[Verdict], *, no_answer: bool = False,
+              celebrated_recently: bool = False) -> str:
     """The note to add to a child's answer or request."""
     if no_answer:
         text = NO_ANSWER_NOTE
     elif verdict is None:
-        text = ("if this is an answer, judge it first. Right and explained: call celebrate_discovery, not a hint. "
+        text = ("if this is an answer, judge it first. " + CELEBRATE_RARELY + " "
                 "Right but not explained: say it is right, then ask how they know. "
                 "Offer a hint only if it is wrong or incomplete, or they are stuck or ask for help.")
+        if celebrated_recently:
+            text += " " + CELEBRATED_RECENTLY
     elif not verdict.correct:
         text = (f"the app checked this answer and {verdict.said} is not correct. Do not say it is right or "
                 "celebrate it. Help them find it, with offer_socratic_hint.")

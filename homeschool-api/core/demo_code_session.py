@@ -71,6 +71,35 @@ def _cutoff() -> datetime:
     return datetime.now(timezone.utc) - timedelta(seconds=_CODE_TTL_SECONDS)
 
 
+async def _delete_older_than(db, cutoff: datetime) -> int:
+    """Every table keyed by a demo code; the caller commits."""
+    from core.database import (
+        DemoCodeActivityLog, DemoCodeFaithNote, DemoCodeParentConfig, DemoCodeSession, DemoCodeUnitNote,
+    )
+
+    removed = 0
+    removed += (await db.execute(delete(DemoCodeSession).where(DemoCodeSession.created_at < cutoff))).rowcount
+    removed += (await db.execute(delete(DemoCodeUnitNote).where(DemoCodeUnitNote.created_at < cutoff))).rowcount
+    removed += (await db.execute(delete(DemoCodeFaithNote).where(DemoCodeFaithNote.created_at < cutoff))).rowcount
+    removed += (await db.execute(delete(DemoCodeActivityLog).where(DemoCodeActivityLog.created_at < cutoff))).rowcount
+    removed += (await db.execute(delete(DemoCodeParentConfig).where(DemoCodeParentConfig.created_at < cutoff))).rowcount
+    return removed
+
+
+async def purge_expired_codes() -> int:
+    """Delete demo sessions past their window, whether or not anyone starts a
+    new one. generate_code() did this only as each new visitor arrived, so once
+    the demo closes the last visitors' names would have stayed for good. After
+    closing no session can be used, so all of them go, whatever their age."""
+    from core.database import AsyncSessionLocal
+    from core.public_demo_beta import public_demo_closed
+
+    async with AsyncSessionLocal() as db:
+        removed = await _delete_older_than(db, datetime.now(timezone.utc) if public_demo_closed() else _cutoff())
+        await db.commit()
+    return removed
+
+
 async def _fetch_live(db, code: str):
     from core.database import DemoCodeSession
 
@@ -125,11 +154,7 @@ async def generate_code(
             # Opportunistic cleanup of long-abandoned codes — same lazy
             # eviction shape the old in-memory _evict_expired() had, just
             # against a query instead of a dict comprehension.
-            await db.execute(delete(DemoCodeSession).where(DemoCodeSession.created_at < _cutoff()))
-            await db.execute(delete(DemoCodeUnitNote).where(DemoCodeUnitNote.created_at < _cutoff()))
-            await db.execute(delete(DemoCodeFaithNote).where(DemoCodeFaithNote.created_at < _cutoff()))
-            await db.execute(delete(DemoCodeActivityLog).where(DemoCodeActivityLog.created_at < _cutoff()))
-            await db.execute(delete(DemoCodeParentConfig).where(DemoCodeParentConfig.created_at < _cutoff()))
+            await _delete_older_than(db, _cutoff())
 
             count = (await db.execute(select(func.count()).select_from(DemoCodeSession))).scalar_one()
             if count >= _MAX_ACTIVE_CODES:

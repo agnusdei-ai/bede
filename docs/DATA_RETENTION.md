@@ -184,7 +184,7 @@ as possible, and what little it holds expires automatically:
 
 | Table | Retention | Mechanism |
 |---|---|---|
-| `demo_code_sessions` | ~6 hours | Opportunistic cleanup on every new code generation (`core/demo_code_session.py`) |
+| `demo_code_sessions` | ~6 hours | Cleanup on every new code generation, and by the 6-hourly background purge (`core/demo_code_session.py`'s `purge_expired_codes`), which covers every table keyed by a demo code. Once the public demo has closed, that purge removes all of them, whatever their age |
 | `demo_code_unit_notes` | ~6 hours (same window as `demo_code_sessions`) | Opportunistic cleanup on every new code generation; also deleted immediately on explicit logout, same as its `demo_code_sessions` row. Holds only the optional "what are we already covering at home" note shown in the demo's More menu (see `CLAUDE.md`'s "Continuing Mastery (demo)" section) — never the conversation itself. |
 | `demo_code_activity_logs` | ~6 hours (same window as `demo_code_sessions`) | Opportunistic cleanup on every new code generation; also deleted immediately on explicit logout, same as its `demo_code_sessions` row. One encrypted blob per demo code holding that session's work ledger — which skill was worked, how much help it took, and what Bede noticed about the work. Derived and structural, in the same class as `demo_code_sessions.mastery_vector_enc`: never the child's words, never a transcript. Deliberately NOT `skill_activity_logs`, which is a real family's permanent per-student record — see `CLAUDE.md`'s "The work ledger in the public demo" section. |
 | `diagnostic_preview_uses` | Rolling window, per (hashed) IP | Opportunistic cleanup on each quota check (`core/diagnostic_preview_quota.py`) |

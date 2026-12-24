@@ -34,7 +34,7 @@ expiry in both directions — never the reverse.
 import hashlib
 import logging
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -223,6 +223,9 @@ def refresh(
             )
 
     server_grants, server_denies, grace_lapsed = _server_verdict(report)
+    if chosen is not None and chosen.expires_at is not None:
+        # A timed trial ends at its signed instant; no server answer extends it.
+        server_grants = False
     signed_ok = chosen is not None and not chosen.is_expired
     licensed = server_grants or (signed_ok and not server_denies and not grace_lapsed)
     ok = (not required) or licensed
@@ -324,7 +327,12 @@ def _server_verdict(report: Optional[ServerReport]) -> tuple[bool, bool, bool]:
 
 def current() -> EffectiveLicense:
     with _lock:
-        return _state
+        state = _state
+    # The daily refresh is enough for a date-only key. A timed trial can end at
+    # any hour, so it is checked each time the state is read.
+    if state.required and state.ok and state.info and state.info.expires_at and state.info.is_expired:
+        return replace(state, ok=False, problem="Your free trial has ended — paste a license key to continue.")
+    return state
 
 
 def effective_info() -> Optional[licensing.LicenseInfo]:

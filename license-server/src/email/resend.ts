@@ -63,11 +63,14 @@ export function membershipConfirmation(membershipUrl: string) {
   return {
     subject: "Your Bede family membership is active",
     html: branded([
-      "<p>Your family membership is active. Open Bede on your authorized computer to continue with your local records.</p>",
-      "<p>Use your verified adult account to review billing or manage renewal.</p>",
+      "<p>Welcome to Bede!</p>",
+      "<p>Thank you for trusting us to be part of your family’s education. Our hope is that Bede gives your children room to ask questions, think things through, and take pride in what they discover.</p>",
+      "<p>Your family membership is active. Open Bede on your authorized computer to continue learning. If you’re moving to a new computer, restore your learning records separately from your backup.</p>",
+      "<p>To review billing or change your renewal settings, sign in with your verified household owner account.</p>",
       emailButton(escapeHtml(membershipUrl), "Manage membership"),
-      "<p>Moving to a different computer? Restore learning records separately from your backup.</p>",
-    ], "Continue learning on your authorized computer."),
+      "<p>If you have a question as you get started, just reply to this email. We’re here to help.</p>",
+      "<p>With gratitude,<br>Team Agnus Dei</p>",
+    ], "Welcome to Bede. Your family membership is active."),
   };
 }
 

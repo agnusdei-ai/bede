@@ -135,6 +135,12 @@ def test_an_earlier_failure_or_an_unlisted_check_never_carries():
     assert _result(rows, "voice-heard")["result"] == _result(rows, "lessons")["result"] == "NOT RUN"
 
 
+def test_the_later_row_wins_when_two_results_share_a_time():
+    rows = acceptance.evaluate(SHA, [_row(candidate=OTHER), _row(candidate="c" * 40, result="FAIL")], None,
+                               GitHub(), lambda *_: [])
+    assert _result(rows, "voice-heard")["result"] == "NOT RUN"
+
+
 def test_this_commits_own_result_wins_over_a_carried_one():
     rows = acceptance.evaluate(SHA, [_row(candidate=OTHER), _row(result="FAIL")], None, GitHub(), lambda *_: [])
     assert _result(rows, "voice-heard")["result"] == "FAIL"
@@ -181,8 +187,8 @@ def test_a_failed_attempt_stays_visible_after_a_pass():
 
 @pytest.mark.parametrize("bad", [
     _row(check="backend-tests"), _row(check="nothing"), _row(candidate="abc123"), _row(result="OK"),
-    _row(by=" "), _row(result="WAIVED", note=""),
-], ids=["CI by hand", "unknown check", "short commit", "unknown result", "nobody", "waiver with no reason"])
+    _row(by=" "), _row(result="WAIVED", note=""), {**_row(), "utc": "2026-12-24"},
+], ids=["CI by hand", "unknown check", "short commit", "unknown result", "nobody", "waiver with no reason", "date without a time"])
 def test_a_result_that_cannot_be_trusted_is_refused(tmp_path, bad):
     path = tmp_path / "results.tsv"
     with pytest.raises(ValueError):

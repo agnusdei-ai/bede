@@ -119,6 +119,8 @@ def result_problem(known: dict, row: dict) -> str | None:
         return f"unknown check {row['check']!r}"
     if not re.fullmatch(r"[0-9a-f]{40}", row["candidate"]):
         return "candidate must be the full 40-character commit"
+    if not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", row["utc"]):
+        return "utc must look like 2026-12-24T18:30:00Z"
     if row["result"] not in RESULTS:
         return f"result must be one of {', '.join(RESULTS)}"
     if known[row["check"]]["how"] == "ci" and row["result"] in ("PASS", "FAIL", "NOT RUN"):
@@ -164,7 +166,7 @@ def carried_result(check: dict, sha: str, results: list[dict], changed) -> tuple
     earlier = [r for r in results if r["check"] == check["id"] and r["candidate"] != sha]
     if not check.get("depends_on") or not earlier:
         return None
-    last = max(earlier, key=lambda r: r["utc"])
+    last = max(reversed(earlier), key=lambda r: r["utc"])  # on a tie, the later row
     if last["result"] != "PASS":
         return None
     diff = changed(last["candidate"], sha, check["depends_on"])

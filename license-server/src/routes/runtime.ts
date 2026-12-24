@@ -233,12 +233,14 @@ async function validateCore(req: Request, env: Env): Promise<Response> {
 
   // Touch the KNOWN install's heartbeat — never insert (registration is
   // activate's job, cap-checked; a poller can't self-register).
-  await db
+  const touched = await db
     .prepare(
       "update activations set last_heartbeat_at = ? where license_id = ? and install_id = ?",
     )
     .bind(new Date().toISOString(), row.id, body.install_id)
     .run();
+  // The paired staging app has no separate registration heartbeat.
+  if (env.SANDBOX_SESSIONS && touched.meta.changes !== 1) return unknownResponse();
 
   return activeResponse(row, await activationsUsed(db, row.id));
 }

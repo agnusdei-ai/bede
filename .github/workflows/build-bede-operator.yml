@@ -13,6 +13,7 @@ on:
           windows-amd64 linux-amd64 linux-arm64 bundles (standard and offline
           tar.gz) checks (walkthrough and launcher syntax). The default is the
           three bench machines: Mac mini, Windows Dell, Raspberry Pi 5.
+          For the isolated family test use staging-mac-arm64 alone.
           Pushes and pull requests always build everything.
         required: false
         default: "mac-arm64 windows-amd64 linux-arm64"
@@ -41,6 +42,7 @@ permissions:
   packages: write
 env:
   # PRs must package their actual head, not GitHub's temporary test-merge SHA.
+  FAMILY_STAGE: ${{ github.event_name == 'workflow_dispatch' && inputs.targets == 'staging-mac-arm64' }}
   SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 jobs:
   package:
@@ -61,6 +63,9 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Reject mixed staging targets
+        if: contains(inputs.targets, 'staging') && inputs.targets != 'staging-mac-arm64'
+        run: exit 1
       - name: Assert exact checked-out source commit
         run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
       - name: Set up Python
@@ -83,12 +88,23 @@ jobs:
         run: |
           python -m py_compile scripts/setup_wizard/wizard.py
           python packaging/tests/test_lan_wizard.py
+          python packaging/tests/test_family_staging.py
           python packaging/tests/test_mac_windows_release_parity.py
           python packaging/tests/test_linux_native_release.py
+      - name: Pin staging identity in the disposable build context
+        if: env.FAMILY_STAGE == 'true' && matrix.arch == 'arm64'
+        env:
+          STAGING_SPKI: ${{ vars.BEDE_STAGING_SPKI }}
+          STAGING_SPKI_SHA256: ${{ vars.BEDE_STAGING_SPKI_SHA256 }}
+        run: |
+          python packaging/stage_family.py
+          echo "RELEASE_REPOSITORY=bede-staging-${STAGING_SPKI_SHA256}" >> "$GITHUB_ENV"
       - name: Build versioned application and setup images
+        if: env.FAMILY_STAGE != 'true' || matrix.arch == 'arm64'
         run: |
           set -euo pipefail
           prefix="ghcr.io/agnusdei-ai/bede"
+          if [[ "$FAMILY_STAGE" == true ]]; then prefix="${RELEASE_REPOSITORY:?}"; fi
           sha="${SOURCE_SHA}"
           arch="${{ matrix.arch }}"
           detected="$(docker info --format '{{.Architecture}}')"
@@ -104,7 +120,38 @@ jobs:
           docker build -t "${prefix}-voice:sha-${sha}-${arch}" -f voice-service/Dockerfile voice-service
           docker run --rm --entrypoint python "${prefix}-voice:sha-${sha}-${arch}" -I -c "import os, sys; sys.exit(0 if sorted(os.listdir('/app/voices')) == ['kokoro-v1.0.onnx', 'voices-v1.0.bin'] else 1)"
           docker build -t "${prefix}-wizard:sha-${sha}-${arch}" -f scripts/setup_wizard/Dockerfile .
+      - name: Seal staging images locally without a registry push
+        if: env.FAMILY_STAGE == 'true' && matrix.arch == 'arm64'
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+          RELEASE_ARCH: arm64
+        run: |
+          set -euo pipefail
+          python packaging/build_operator_bundle.py
+          cd dist
+          bash -n bede-operator/start.sh
+          chmod +x bede-operator/start.sh
+          test -f bede-operator/FAMILY_STAGE
+          docker pull postgres:16-alpine
+          docker pull caddy:2-alpine
+          images=(postgres:16-alpine caddy:2-alpine)
+          for component in api ui trust voice wizard; do
+            images+=("${RELEASE_REPOSITORY:?}-$component:sha-$SOURCE_SHA-arm64")
+          done
+          docker save -o bede-operator/images.tar "${images[@]}"
+          tar -czf family-stage.tar.gz bede-operator
+          sha256sum family-stage.tar.gz > family-stage.sha256
+      - name: Transfer private staging runtime
+        if: env.FAMILY_STAGE == 'true' && matrix.arch == 'arm64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: family-runtime-${{ github.sha }}
+          path: dist/family-stage.*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
       - name: Publish application images and capture registry digests
+        if: env.FAMILY_STAGE != 'true'
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -125,6 +172,7 @@ jobs:
             printf '%s %s\n' "$image" "$digest" >> image-digests.txt
           done
       - name: Generate source-free installer and seal embedded images
+        if: env.FAMILY_STAGE != 'true'
         env:
           RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           RELEASE_ARCH: ${{ matrix.arch }}
@@ -303,7 +351,7 @@ jobs:
 
   package-mac-pilot:
     name: Bede Mac pilot app
-    if: ${{ contains(format(' {0} ', github.event_name == 'workflow_dispatch' && inputs.targets || 'mac-arm64 mac-amd64 windows-amd64 linux-amd64 linux-arm64 bundles checks'), ' mac-arm64 ') }}
+    if: ${{ inputs.targets == 'staging-mac-arm64' || contains(format(' {0} ', github.event_name == 'workflow_dispatch' && inputs.targets || 'mac-arm64 mac-amd64 windows-amd64 linux-amd64 linux-arm64 bundles checks'), ' mac-arm64 ') }}
     needs: package
     runs-on: macos-15
     timeout-minutes: 90
@@ -312,12 +360,51 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Download isolated family runtime
+        if: env.FAMILY_STAGE == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: family-runtime-${{ github.sha }}
+          path: ${{ runner.temp }}/family
+      - name: Compile isolated family test with the same Mac packager
+        if: env.FAMILY_STAGE == 'true'
+        env:
+          SPKI_HASH: ${{ vars.BEDE_STAGING_SPKI_SHA256 }}
+        run: |
+          set -euo pipefail
+          (cd "$RUNNER_TEMP/family" && shasum -a 256 -c family-stage.sha256 && tar -xzf family-stage.tar.gz)
+          payload="$RUNNER_TEMP/family/bede-operator"
+          test "$(cat "$payload/FAMILY_STAGE")" = "$SOURCE_SHA"
+          test "$(cat "$payload/RELEASE")" = "$SOURCE_SHA"
+          test "$(cat "$payload/ARCH")" = arm64
+          test -s "$payload/images.tar"
+          grep -Fq "bede-staging-$SPKI_HASH-wizard:" "$payload/WIZARD_IMAGE"
+          bash packaging/macos/build-app.sh "$payload" "$RUNNER_TEMP/native"
+          cd "$RUNNER_TEMP/native"
+          mv "Bede Installer.app" "Bede Staging.app"
+          codesign --force --deep --sign - "Bede Staging.app"
+          codesign --verify --deep --strict "Bede Staging.app"
+          cd "$RUNNER_TEMP"
+          hdiutil create -volname "Bede Staging" -srcfolder "native/Bede Staging.app" -format UDZO Bede-Staging-Mac-arm64.dmg
+          shasum -a 256 Bede-Staging-Mac-arm64.dmg > Bede-Staging-Mac-arm64.dmg.sha256
+          printf 'Staging only. Ad hoc signed. Not notarized. No acceptance.\nSource %s\nPublic SPKI SHA256 %s\n' "$SOURCE_SHA" "$SPKI_HASH" > Bede-Staging-build.txt
+      - name: Retain internal staging DMG only
+        if: env.FAMILY_STAGE == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: bede-staging-mac-arm64-${{ github.sha }}
+          path: ${{ runner.temp }}/Bede-Staging-*
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
       - name: Download compact ARM64 operator runtime
+        if: env.FAMILY_STAGE != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v7
         with:
           name: bede-standard-linux-arm64-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/bede-artifact
       - name: Verify compact runtime and immutable image references
+        if: env.FAMILY_STAGE != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -340,6 +427,7 @@ jobs:
           print("Seven immutable container references verified. No images embedded.")
           PY
       - name: Compile branded Mac installer and package native app
+        if: env.FAMILY_STAGE != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -393,6 +481,7 @@ jobs:
           assert provenance['os'].startswith('macOS')
           PY
       - name: Upload ad hoc signed engineering candidate only (not for distribution)
+        if: env.FAMILY_STAGE != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: bede-mac-engineering-unnotarized-arm64-${{ github.event.pull_request.head.sha || github.sha }}

@@ -13,6 +13,7 @@ os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
 from contextlib import asynccontextmanager
 
 from core.config import settings
+from core.family_profile import STAGING_SPKI
 from core.offline_boundary import install_offline_boundary
 
 # Apply before database, model, email, or other service clients are imported.
@@ -501,7 +502,7 @@ async def lifespan(app: FastAPI):
             # The optional license heartbeat's install identity — generated
             # once at first boot, persisted next to device_salt (core/
             # encryption.py). Harmless no-op when the heartbeat is disabled.
-            await get_or_create_install_id(db)
+            installation = await get_or_create_install_id(db)
         license_server_report = None
         if license_heartbeat.enabled():
             # Seed the first refresh with the last successful heartbeat
@@ -509,6 +510,12 @@ async def lifespan(app: FastAPI):
             # fall back to the (nominal) signed expiry.
             async with AsyncSessionLocal() as db:
                 license_server_report = await license_heartbeat.read_cached_report(db)
+                if STAGING_SPKI and license_server_report is None:
+                    key = await license_heartbeat.current_license_text(db)
+                    if key:
+                        _, license_server_report = await license_heartbeat.heartbeat_cycle(
+                            db, license_text=key, install_id=installation, activate=False
+                        )
         async with AsyncSessionLocal() as db:
             db_license = await db.get(LicenseConfig, "license")
         license_state.refresh(
@@ -765,7 +772,8 @@ async def health(response: Response):
                 "model": _model_readiness_public(), "ready": False}
     model = _model_readiness_public()
     return {"status": "ok", "database": "ok", "model": model,
-            "ready": _model_can_teach(model["state"])}
+            "ready": _model_can_teach(model["state"]) and (not STAGING_SPKI or not license_state.is_gated()),
+            **({"membership_verified": not license_state.is_gated()} if STAGING_SPKI else {})}
 
 
 def _model_can_teach(state: str) -> bool:

@@ -1,6 +1,8 @@
 // A separate staging entry point. Never imported by the production Worker.
 // A short-lived invitation simulates an already verified fictional owner.
-// No trial eligibility, purchase authority, or real identity verification.
+// Pairing confirms only the inbox preapproved for a single test household.
+// It grants no trial eligibility, billing session or purchase authority.
+import { digest, pair } from "./pairing";
 import worker from "./index";
 import { isReservedRecipient } from "./email/resend";
 import { stripeKeyMode } from "./stripe_client";
@@ -12,11 +14,6 @@ import type { HouseholdIdentity } from "./household";
 
 const policy = { bucket: "sandbox-access", limit: 10 };
 const privateHeaders = { "cache-control": "private, no-store" };
-
-async function digest(token: string) {
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
-}
 
 function identity(db: D1Database): HouseholdIdentity {
   async function get(token: string, kind: "session" | "host") {
@@ -31,7 +28,11 @@ function identity(db: D1Database): HouseholdIdentity {
       return row ? { household: row.household, role: "household_owner", adultVerified: true } : null;
     },
     async authorizedHost(token) {
-      const row = await get(token, "host");
+      const row = /^pair_[a-f0-9]{64}$/.test(token)
+        ? await db.prepare(`select household, granted_device as install_id from sandbox_pairing
+            where grant_hash=? and approved_until>unixepoch() and grant_until>unixepoch()`)
+            .bind(await digest(token)).first<{household: string; install_id: string}>()
+        : await get(token, "host");
       return row ? { household: row.household, installId: row.install_id, authorized: true } : null;
     },
   };
@@ -92,6 +93,8 @@ export default {
         url.protocol !== "https:" || url.origin !== env.PUBLIC_BASE_URL ||
         !url.hostname.startsWith("bede-license-server-staging.") || !url.hostname.endsWith(".workers.dev"))
       return new Response(null, { status: 404 });
+    if (url.pathname === "/v1/pair/start" || url.pathname === "/v1/pair/confirm")
+      return serve(req, { ...env, ...stagingMail(env) }, pair);
     if (url.pathname === "/" && req.method === "GET")
       return new Response(null, { status: 303, headers: { ...privateHeaders, location: "/membership" } });
     if (url.pathname === "/membership/sign-in" || url.pathname === "/membership/sign-out")

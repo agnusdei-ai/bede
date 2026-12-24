@@ -138,6 +138,7 @@ class EffectiveLicense:
     server_valid_until: Optional[datetime] = None  # server-authoritative paid-term end
     activations_used: Optional[int] = None       # how many installs have activated this key
     max_activations: Optional[int] = None        # the key's activation cap (2 at launch)
+    report_time: Optional[datetime] = None
     server_grants_validity: bool = False         # fresh 'active' + in-term: outranks nominal signed expiry
 
 
@@ -228,11 +229,18 @@ def refresh(
         server_grants = False
     signed_ok = chosen is not None and not chosen.is_expired
     licensed = server_grants or (signed_ok and not server_denies and not grace_lapsed)
+    if licensing.STAGING_SPKI:
+        # Paired households must have a matching fresh, paid server report.
+        required = True
+        licensed = bool(chosen and chosen.tier == "core" and report and report.valid_until
+                        and report.status == "active" and server_grants)
     ok = (not required) or licensed
 
     problem: Optional[str] = None
     if not ok:
-        if server_denies and report is not None and report.status == "revoked":
+        if licensing.STAGING_SPKI and (not report or report.status == "unknown"):
+            problem = "Connect to finish verifying this computer."
+        elif server_denies and report is not None and report.status == "revoked":
             problem = (
                 "Your Bede license is no longer active — the license server reports it "
                 "as revoked (for example a refund or cancellation). Reconnect to the "
@@ -272,14 +280,15 @@ def refresh(
             server_valid_until=report.valid_until if report is not None else None,
             activations_used=report.activations_used if report is not None else None,
             max_activations=report.max_activations if report is not None else None,
+            report_time=report.reported_at if report else None,
             server_grants_validity=server_grants,
         )
     if not ok:
         log.critical("LICENSE REQUIRED: %s (instance is gated until a valid key is applied)", problem)
     elif chosen is not None:
         log.info(
-            "License active: %s for %r (%s learners, source=%s%s)",
-            chosen.tier, chosen.licensee,
+            "License active: %s (%s learners, source=%s%s)",
+            chosen.tier,
             "unlimited at signed location" if chosen.unlimited_learners else chosen.seats, source,
             f", expires {chosen.expires.isoformat()}" if chosen.expires else "",
         )
@@ -328,6 +337,11 @@ def _server_verdict(report: Optional[ServerReport]) -> tuple[bool, bool, bool]:
 def current() -> EffectiveLicense:
     with _lock:
         state = _state
+    if licensing.STAGING_SPKI:
+        now = _now()
+        if (not state.required or not state.report_time or not state.server_valid_until
+                or now >= state.server_valid_until or now - state.report_time > timedelta(days=SERVER_GRACE_DAYS)):
+            return replace(state, required=True, ok=False, problem=state.problem or "Connect to check your membership.")
     # Refresh on access so a running process cannot outlive the signed instant.
     if state.required and state.ok and state.info and state.info.expires_at and state.info.is_expired:
         return replace(state, ok=False, problem="Trial access ended. You can still review and export your records.")

@@ -18,6 +18,14 @@ case "$context" in
     ;;
   *) echo "Unknown Bede installation type" >&2; exit 2 ;;
 esac
+if [[ -f "$(dirname "$0")/FAMILY_STAGE" ]]; then
+  [[ "$context" == homeschool ]] || exit 2
+  unset DOCKER_CONTEXT
+  export DOCKER_HOST="unix://$HOME/.docker/run/docker.sock"
+  [[ -S "$HOME/.docker/run/docker.sock" ]] || export DOCKER_HOST="unix:///var/run/docker.sock"
+  project="bede_staging_homeschool_local"
+  installation="$HOME/Library/Application Support/Bede Staging/Homeschool/local"
+fi
 operator="$installation/bede-operator"
 [[ -d "$installation" && ! -L "$installation" && -d "$operator" && ! -L "$operator" ]] || {
   echo "Selected Bede installation was not found" >&2; exit 2;

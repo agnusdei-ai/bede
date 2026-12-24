@@ -308,8 +308,18 @@ async def get_or_create_install_id(db) -> str:
         select(EncryptionConfig).where(EncryptionConfig.key == "install_id")
     )
     row = result.scalar_one_or_none()
+    from core.family_profile import STAGING_SPKI
+    paired = None
+    if STAGING_SPKI:
+        import os
+        try:
+            paired = str(uuid.UUID(os.environ["BEDE_PAIRED_INSTALL_ID"]))
+        except (KeyError, ValueError) as exc:
+            raise RuntimeError("Missing paired installation identity") from exc
+        if row is not None and row.value.decode("utf-8") != paired:
+            raise RuntimeError("Different installation detected. Keep the original records.")
     if row is None:
-        _INSTALL_ID = str(uuid.uuid4())
+        _INSTALL_ID = paired or str(uuid.uuid4())
         db.add(EncryptionConfig(key="install_id", value=_INSTALL_ID.encode("utf-8")))
         await db.commit()
         log.info("First boot: generated install id")

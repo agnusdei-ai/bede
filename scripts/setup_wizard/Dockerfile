@@ -12,7 +12,9 @@ FROM python:3.12-alpine
 
 WORKDIR /app
 COPY homeschool-api/core/pin_policy.py homeschool-api/core/offline_boundary.py homeschool-api/core/env_secret.py homeschool-api/core/__init__.py /app/homeschool-api/core/
-COPY scripts/setup_wizard/wizard.py /app/wizard.py
+COPY homeschool-api/core/family_profile.py homeschool-api/core/licensing.py /app/homeschool-api/core/
+RUN PYTHONPATH=/app/homeschool-api python -c 'from core.family_profile import STAGING_SPKI; import subprocess, sys; STAGING_SPKI and subprocess.check_call([sys.executable,"-m","pip","install","--no-cache-dir","pycryptodome==3.23.0"])'
+COPY scripts/setup_wizard/wizard.py scripts/setup_wizard/pairing.py /app/
 # Parental-consent notice shown first; its hash is written to .env. wizard.py
 # refuses to start without it.
 COPY homeschool-api/data/consent_notice.txt /app/consent_notice.txt

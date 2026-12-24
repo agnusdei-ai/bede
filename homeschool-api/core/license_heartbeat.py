@@ -40,6 +40,7 @@ import httpx
 
 from core import encryption, license_state
 from core.config import settings
+from core.family_profile import STAGING_ORIGIN, STAGING_SPKI
 from core.database import EncryptionConfig, LicenseConfig
 
 log = logging.getLogger(__name__)
@@ -86,6 +87,8 @@ async def _post_json(path: str, body: dict) -> tuple[int, dict]:
     substitute the transport — but the no-traffic guarantee is asserted
     one level lower, at httpx itself."""
     base = settings.license_server_url.strip().rstrip("/")
+    if STAGING_SPKI and (base != STAGING_ORIGIN or path != _VALIDATE_PATH):
+        raise ValueError("Unexpected paired membership destination")
     async with httpx.AsyncClient(timeout=_REQUEST_TIMEOUT) as client:
         response = await client.post(f"{base}{path}", json=body)
         try:
@@ -262,7 +265,7 @@ async def run_periodic() -> None:
     global _kick
     _kick = asyncio.Event()
     await asyncio.sleep(random.uniform(0, _INITIAL_JITTER_SECONDS))
-    activated = False
+    activated = bool(STAGING_SPKI)  # The wizard already registered this device.
     while True:
         try:
             # Imported here, not at module top, so test fixtures that swap

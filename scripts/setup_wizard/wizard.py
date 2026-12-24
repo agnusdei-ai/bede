@@ -46,6 +46,9 @@ from core.pin_policy import (  # noqa: E402
 # The same rules the API applies at boot to "keep everything on this
 # computer", so the wizard never writes a .env the API refuses to start on.
 from core.offline_boundary import offline_problems  # noqa: E402
+from core.family_profile import STAGING_SPKI, STAGING_ORIGIN  # noqa: E402
+if STAGING_SPKI:
+    from pairing import Pairing, SetupError
 
 # The parental-consent notice shown before anything else. The single source of
 # truth is homeschool-api/data/consent_notice.txt: inside the image the
@@ -91,6 +94,9 @@ SUGGESTED_CHILD_PIN = suggest_pin()
 
 DEPLOYMENT_CONTEXT = os.environ.get("BEDE_INSTALL_CONTEXT", "homeschool").strip()
 APPROVED_CAMPUS_ID = os.environ.get("BEDE_CAMPUS_ID", "").strip()
+_pair = Pairing() if STAGING_SPKI else None
+_pair_lock = threading.Lock()
+
 # Where a family without a license key gets one: the license server's trial
 # page, which emails a key automatically (no one has to issue it by hand).
 # test_wizard.py fails if it is ever emptied or pointed at a test host.
@@ -426,7 +432,8 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
     provider = v.get("provider", "local_auto" if local_ai else "anthropic")
     body = []
     body.append('<div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>Welcome to Bede</h1><p>' + ("Prepare Bede for your pilot." if DEPLOYMENT_CONTEXT == "campus" else "Prepare Bede for your family.") + '</p></div></div>')
-    body.append(_narration_block("welcome", enable_mic=True))
+    if not _pair:
+        body.append(_narration_block("welcome", enable_mic=True))
     body.append('<p class="sub">Choose your settings. Bede will guide you through the rest.</p>')
     if banner:
         body.append(f'<div class="error">{banner}</div>')
@@ -524,48 +531,51 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
     else:
         body.append('<div class="hint">Bede reads aloud in its local voice, which runs on this computer, and never sends what it says to a cloud voice. There is nothing to fill in here. If the voice is ever unavailable, lessons are text-first: everything appears on screen (see docs/VOICE_SETUP.md).</div>')
 
-    body.append('<label>Where should Bede save learning records?</label>')
-    body.append(f"""
-    <label class="choice {'selected' if db_choice == 'local' else ''}">
-      <input type="radio" name="db_choice" value="local" onclick="showManaged(false)" {'checked' if db_choice == 'local' else ''}>
-      <span class="choice-title">Keep records on this Mac (recommended)</span>
-      <div class="choice-desc">Nothing to sign up for. Runs alongside Bede — nothing ever leaves this machine. You'll want to back it up occasionally (there's a simple command for that).</div>
-    </label>
-    <label class="choice {'selected' if db_choice == 'managed' else ''}">
-      <input type="radio" name="db_choice" value="managed" onclick="showManaged(true)" {'checked' if db_choice == 'managed' else ''}>
-      <span class="choice-title">Use my organization's existing database</span>
-      <div class="choice-desc">If you've already signed up for Neon, Supabase, or similar and have a connection string. Gets automatic backups from them, but your (still encrypted) data leaves this machine.</div>
-    </label>
-    """)
-    managed_style = "" if db_choice == "managed" else 'style="display:none"'
-    body.append(f'<div id="managed_url" {managed_style}>')
-    body.append('<label>Database connection string</label>')
-    body.append(f'<input type="text" name="database_url" value="{html.escape(v.get("database_url", ""))}" placeholder="postgresql://user:pass@host/dbname">')
-    body.append('</div>')
+    if _pair:
+        body.append('<p>Staging keeps learning records in a local database on this Mac.</p>')
+    else:
+        body.append('<label>Where should Bede save learning records?</label>')
+        body.append(f"""
+        <label class="choice {'selected' if db_choice == 'local' else ''}">
+          <input type="radio" name="db_choice" value="local" onclick="showManaged(false)" {'checked' if db_choice == 'local' else ''}>
+          <span class="choice-title">Keep records on this Mac (recommended)</span>
+          <div class="choice-desc">Nothing to sign up for. Runs alongside Bede — nothing ever leaves this machine. You'll want to back it up occasionally (there's a simple command for that).</div>
+        </label>
+        <label class="choice {'selected' if db_choice == 'managed' else ''}">
+          <input type="radio" name="db_choice" value="managed" onclick="showManaged(true)" {'checked' if db_choice == 'managed' else ''}>
+          <span class="choice-title">Use my organization's existing database</span>
+          <div class="choice-desc">If you've already signed up for Neon, Supabase, or similar and have a connection string. Gets automatic backups from them, but your (still encrypted) data leaves this machine.</div>
+        </label>
+        """)
+        managed_style = "" if db_choice == "managed" else 'style="display:none"'
+        body.append(f'<div id="managed_url" {managed_style}>')
+        body.append('<label>Database connection string</label>')
+        body.append(f'<input type="text" name="database_url" value="{html.escape(v.get("database_url", ""))}" placeholder="postgresql://user:pass@host/dbname">')
+        body.append('</div>')
 
 
-    lan_selected = v.get("lan_mode") == "yes"
-    body.append('<label>Who needs access to Bede?</label>')
-    body.append(f"""
-    <label class="choice">
-      <input type="checkbox" name="lan_mode" value="yes" onchange="toggleLan(this.checked)" {'checked' if lan_selected else ''}>
-      <span class="choice-title">Allow approved teachers on our private network</span>
-      <div class="choice-desc">Advanced pilot mode: needs a stable private IP, real private DNS, trusted HTTPS and local firewall restrictions. Disabled by default.</div>
-    </label>
-    <div id="lan_settings" style="display:{'block' if lan_selected else 'none'}">
-      <label>Bede computer's private network address (IPv4 or IPv6)</label>
-      <input type="text" name="lan_ip" value="{html.escape(v.get('lan_ip', ''))}" placeholder="For example: 192.168.1.50 or fd12:3456::50">
-      <div class="hint">Enter the address of the computer running Bede, not the teacher's computer. Find it in System Settings → Network.</div>
-      <label>Private DNS hostname for Bede</label>
-      <input type="text" name="lan_host" value="{html.escape(v.get('lan_host', ''))}" placeholder="bede-pilot.school.example.org">
-      <div class="hint">Must resolve from the teacher's Mac to the Mac mini. The passkey and TLS certificate use this exact hostname. Do not enter .local, an IP, or a nonresolving placeholder.</div>
-    </div>
-    <script>
-      function toggleLan(enabled) {{
-        document.getElementById('lan_settings').style.display = enabled ? 'block' : 'none';
-      }}
-    </script>
-    """)
+        lan_selected = v.get("lan_mode") == "yes"
+        body.append('<label>Who needs access to Bede?</label>')
+        body.append(f"""
+        <label class="choice">
+          <input type="checkbox" name="lan_mode" value="yes" onchange="toggleLan(this.checked)" {'checked' if lan_selected else ''}>
+          <span class="choice-title">Allow approved teachers on our private network</span>
+          <div class="choice-desc">Advanced pilot mode: needs a stable private IP, real private DNS, trusted HTTPS and local firewall restrictions. Disabled by default.</div>
+        </label>
+        <div id="lan_settings" style="display:{'block' if lan_selected else 'none'}">
+          <label>Bede computer's private network address (IPv4 or IPv6)</label>
+          <input type="text" name="lan_ip" value="{html.escape(v.get('lan_ip', ''))}" placeholder="For example: 192.168.1.50 or fd12:3456::50">
+          <div class="hint">Enter the address of the computer running Bede, not the teacher's computer. Find it in System Settings → Network.</div>
+          <label>Private DNS hostname for Bede</label>
+          <input type="text" name="lan_host" value="{html.escape(v.get('lan_host', ''))}" placeholder="bede-pilot.school.example.org">
+          <div class="hint">Must resolve from the teacher's Mac to the Mac mini. The passkey and TLS certificate use this exact hostname. Do not enter .local, an IP, or a nonresolving placeholder.</div>
+        </div>
+        <script>
+          function toggleLan(enabled) {{
+            document.getElementById('lan_settings').style.display = enabled ? 'block' : 'none';
+          }}
+        </script>
+        """)
 
     keep_mastery = v.get("keep_mastery", "yes")
     if DEPLOYMENT_CONTEXT == "campus":
@@ -585,37 +595,41 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
     </label>
     """)
 
-    # Keep everything on this computer (core/offline_boundary.py). Defaults to
-    # yes when a native installer already set up a model on this computer
-    # (the local-ai.json marker), no otherwise; a re-run starts from the
-    # answer already in .env. Picking a provider above moves the default
-    # until the parent answers this question themselves.
-    private = v.get("private") or ("yes" if _read_local_ai_marker() else "no")
-    body.append('<label>Keep everything on this computer?</label>')
-    body.append('<div class="hint">Bede\'s server then talks only to its own parts on this computer: the AI model, the database and Bede\'s voice. Email alerts, if you set them up, still go out, and the tablet still loads lesson pictures from Wikimedia.</div>')
-    body.append(f"""
-    <label class="choice {'selected' if private == 'yes' else ''}">
-      <input type="radio" name="private" value="yes" onclick="privateTouched = true" {'checked' if private == 'yes' else ''}>
-      <span class="choice-title">Yes, keep it on this computer</span>
-      <div class="choice-desc">Needs the AI model on this computer or another computer in your home; nothing leaves your home network. Bede will not start if a cloud key or another outside service is set.</div>
-    </label>
-    <label class="choice {'selected' if private == 'no' else ''}">
-      <input type="radio" name="private" value="no" onclick="privateTouched = true" {'checked' if private == 'no' else ''}>
-      <span class="choice-title">No</span>
-      <div class="choice-desc">Needed for a cloud AI provider.</div>
-    </label>
-    <script>
-    var privateTouched = {'true' if v.get('private') else 'false'};
-    document.querySelectorAll('input[name=provider]').forEach(function(el) {{
-      el.addEventListener('change', function() {{
-        if (privateTouched) return;
-        var local = (el.value === 'local' || el.value === 'local_auto');
-        var pick = document.querySelector('input[name=private][value=' + (local ? 'yes' : 'no') + ']');
-        if (pick) pick.checked = true;
-      }});
-    }});
-    </script>
-    """)
+    if _pair:
+        body.append('<p>This test installation connects to the staging service to check membership. '
+                    'You can still use a local tutoring model.</p>')
+    else:
+        # Keep everything on this computer (core/offline_boundary.py). Defaults to
+        # yes when a native installer already set up a model on this computer
+        # (the local-ai.json marker), no otherwise; a re-run starts from the
+        # answer already in .env. Picking a provider above moves the default
+        # until the parent answers this question themselves.
+        private = v.get("private") or ("yes" if _read_local_ai_marker() else "no")
+        body.append('<label>Keep everything on this computer?</label>')
+        body.append('<div class="hint">Bede\'s server then talks only to its own parts on this computer: the AI model, the database and Bede\'s voice. Email alerts, if you set them up, still go out, and the tablet still loads lesson pictures from Wikimedia.</div>')
+        body.append(f"""
+        <label class="choice {'selected' if private == 'yes' else ''}">
+          <input type="radio" name="private" value="yes" onclick="privateTouched = true" {'checked' if private == 'yes' else ''}>
+          <span class="choice-title">Yes, keep it on this computer</span>
+          <div class="choice-desc">Needs the AI model on this computer or another computer in your home; nothing leaves your home network. Bede will not start if a cloud key or another outside service is set.</div>
+        </label>
+        <label class="choice {'selected' if private == 'no' else ''}">
+          <input type="radio" name="private" value="no" onclick="privateTouched = true" {'checked' if private == 'no' else ''}>
+          <span class="choice-title">No</span>
+          <div class="choice-desc">Needed for a cloud AI provider.</div>
+        </label>
+        <script>
+        var privateTouched = {'true' if v.get('private') else 'false'};
+        document.querySelectorAll('input[name=provider]').forEach(function(el) {{
+          el.addEventListener('change', function() {{
+            if (privateTouched) return;
+            var local = (el.value === 'local' || el.value === 'local_auto');
+            var pick = document.querySelector('input[name=private][value=' + (local ? 'yes' : 'no') + ']');
+            if (pick) pick.checked = true;
+          }});
+        }});
+        </script>
+        """)
 
     practice_coach = v.get("practice_coach", "yes")
     curriculum = v.get("curriculum", "no")
@@ -662,7 +676,9 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
         body.append('<div class="hint">This code identifies your approved school or campus and must match your Bede pilot activation.</div>')
         body.append(f'<input type="text" name="location_id" readonly value="{html.escape(v.get("location_id", ""))}">')
 
-    if DEPLOYMENT_CONTEXT == "campus":
+    if _pair:
+        body.append("<p>Email confirmed. Bede will verify membership before opening lessons.</p>")
+    elif DEPLOYMENT_CONTEXT == "campus":
         body.append('<label>Bede activation code</label>')
         body.append('<div class="hint">Enter the activation code provided for your Bede pilot. If you do not have one yet, choose Cancel setup and return when it arrives. The code can be verified without an internet connection.</div>')
     else:
@@ -673,7 +689,8 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
             f'<div class="hint">Need a license? Visit <a href="{onboarding}" target="_blank" rel="noopener">{html.escape(CUSTOMER_ONBOARDING_LABEL)}</a>.</div>'
             '<div class="hint">Already received your email? Copy the complete license key and paste it below.</div>'
         )
-    body.append(f'<input type="text" name="license_key" value="{html.escape(v.get("license_key", ""))}" placeholder="eyJ...">')
+    if not _pair:
+        body.append(f'<input type="text" name="license_key" value="{html.escape(v.get("license_key", ""))}" placeholder="eyJ...">')
 
     body.append('<button type="submit">Set up Bede</button>')
     body.append('</form>')
@@ -687,7 +704,7 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
     function showManaged(show) {
       document.getElementById('managed_url').style.display = show ? 'block' : 'none';
       document.querySelectorAll('.choice').forEach(function(el) { el.classList.remove('selected'); });
-      document.querySelector('input[name=db_choice]:checked').closest('.choice').classList.add('selected');
+      document.querySelector('input[name=db_choice]:checked')?.closest('.choice').classList.add('selected');
     }
     </script>
     """)
@@ -695,7 +712,7 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
 
 
 def render_success(fields: dict | None = None) -> str:
-    body = _narration_block("success", enable_mic=False)
+    body = "" if _pair else _narration_block("success", enable_mic=False)
     lan_enabled = (fields or {}).get("lan_mode") == "yes"
     host = (fields or {}).get("lan_host", "").strip().lower()
     if lan_enabled and host:
@@ -944,6 +961,7 @@ def build_env_file(fields: dict) -> str:
     kept = "".join(
         f"{k}={v}\n" for k, v in prior.items()
         if k not in _DECIDED_BY_THE_WIZARD and "\n" not in v
+        and not (_pair and k in {"LICENSE_SERVER_URL", "BEDE_PAIRED_INSTALL_ID"})
     )
     kept_block = f"\n# Kept from your previous .env\n{kept}" if kept else ""
 
@@ -969,6 +987,7 @@ def build_env_file(fields: dict) -> str:
         "DISABLE_API_DOCS=true\n"
         "PRODUCTION=true\n"
         f"LICENSE_KEY={fields['license_key']}\n"
+        + (f"BEDE_PAIRED_INSTALL_ID={_pair.device}\nLICENSE_SERVER_URL={STAGING_ORIGIN}\n" if _pair else "")
         + ("EDUCATOR_PILOT_ENABLED=true\n" if DEPLOYMENT_CONTEXT == "campus" else "")
         + (f"BEDE_LOCATION_ID={fields.get('location_id', '').strip()}\n" if fields.get("location_id", "").strip() else "")
         # Written only when the parent actually chose it. A default install's
@@ -1111,9 +1130,12 @@ def validate(fields: dict) -> str:
         return "The campus ID must match the approved installation."
     if campus and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,63}", campus):
         return "Enter the campus ID from your pilot license."
+    if _pair and (not _pair.license or fields.get("license_key") != _pair.license):
+        return "Confirm your family membership in Bede."
     if not fields.get("license_key", "").strip():
         return "Please enter your license key."
-    error = license_preflight_error(fields["license_key"], DEPLOYMENT_CONTEXT, APPROVED_CAMPUS_ID)
+    # A paired key was already verified against its signature and paid term.
+    error = "" if _pair else license_preflight_error(fields["license_key"], DEPLOYMENT_CONTEXT, APPROVED_CAMPUS_ID)
     if error:
         return error
     if fields.get("private") == "yes":
@@ -1167,6 +1189,31 @@ def _save_configuration(fields: dict) -> None:
             os.unlink(temp_name)
 
 
+def pairing_page(error=""):
+    if _pair.grant:
+        form = ('<p>Email confirmed. Check again after payment settles. Do not purchase again.</p>'
+                '<form method="post" action="/pair/retry"><button>Check membership</button></form>')
+    elif _pair.request:
+        form = ('<p>Look for your confirmation code from Bede · Agnus Dei Technologies '
+                '&lt;bede@agnusdei.ai&gt;. Enter it here within five minutes. No link or reply is needed.</p>'
+                '<form method="post" action="/pair/confirm"><label>Confirmation code</label>'
+                '<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" '
+                'pattern="[0-9]{8}" required><button>Confirm email</button></form>')
+    else:
+        form = ('<p>Connect your family membership. We’ll send a code from Bede · Agnus Dei Technologies '
+                '&lt;bede@agnusdei.ai&gt;. Return here to enter it. No link or reply is needed.</p>'
+                '<form method="post" action="/pair/start"><label>Adult email</label>'
+                '<input type="email" name="email" autocomplete="email" required maxlength="254">'
+                '<button>Continue</button></form>')
+    if _pair.request or _pair.grant:
+        form += '<form method="post" action="/pair/reset"><button>Start again</button></form>'
+    return (_PAGE_HEAD + '<h1>Welcome to Bede · Staging</h1><p role="alert">' + html.escape(error)
+            + '</p>' + form + '<p>Only enter the code in the Bede app where you requested it. '
+            'Never give it to anyone, including support.</p><p>Get help at bede@agnusdei.ai'
+            '</p><form action="/cancel" method="post"><button>Cancel</button></form>'
+            + _PAGE_TAIL)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass  # keep the parent's terminal quiet — errors still show via 500s
@@ -1174,6 +1221,9 @@ class Handler(BaseHTTPRequestHandler):
     def _send_html(self, body: str, status: int = 200):
         encoded = body.encode("utf-8")
         self.send_response(status)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "same-origin")
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(encoded)))
         self.end_headers()
@@ -1203,7 +1253,12 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _local(self):
+        return self.headers.get("Host") == f"127.0.0.1:{PORT}"
+
     def do_GET(self):
+        if _pair and not self._local():
+            return self.send_error(403)
         if self.path == "/bede-icon.png":
             image = Path("/app/BedeIcon.png")
             if not image.is_file():
@@ -1226,6 +1281,8 @@ class Handler(BaseHTTPRequestHandler):
         if not _consent:
             self._send_html(render_consent())
             return
+        if _pair and not _pair.license:
+            return self._send_html(pairing_page())
         banner = (
             "A configuration already exists. Submitting this form will "
             "overwrite it (the old one is saved as .env.backup first)."
@@ -1234,6 +1291,43 @@ class Handler(BaseHTTPRequestHandler):
         self._send_html(render_form(banner=banner, values=existing_choices()))
 
     def do_POST(self):
+        if _pair:
+            if (not self._local() or self.headers.get("Origin") != f"http://127.0.0.1:{PORT}"
+                    or self.headers.get_content_type() != "application/x-www-form-urlencoded"
+                    or not re.fullmatch(r"[0-9]{1,5}", self.headers.get("Content-Length", ""))):
+                return self.send_error(403)
+            with _pair_lock:
+                if _cancel_event.is_set() or _shutdown_event.is_set():
+                    return self.send_error(409)
+                return self._submit()
+        return self._submit()
+
+    def _submit(self):
+        global _pair
+        if _pair and self.path.startswith("/pair/"):
+            if not _consent or _pair.license:
+                return self.send_error(403)
+            data = parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode(errors="replace"))
+            try:
+                if self.path == "/pair/reset":
+                    _pair = Pairing()
+                elif self.path == "/pair/start" and not (_pair.grant or _pair.request):
+                    _pair.start(REPO_DIR, data.get("email", [""])[0].strip())
+                elif self.path == "/pair/confirm" and not _pair.grant:
+                    _pair.confirm(data.get("code", [""])[0].strip())
+                    _pair.activate()
+                elif self.path == "/pair/retry" and _pair.grant:
+                    _pair.activate()
+                else:
+                    return self.send_error(409)
+            except SetupError as exc:
+                return self._send_html(pairing_page(str(exc)), 400)
+            except (OSError, ValueError):
+                return self._send_html(pairing_page("Check your local installation folder."), 400)
+            self.send_response(303)
+            self.send_header("Location", "/")
+            self.end_headers()
+            return
         if self.path == "/cancel":
             # Record cancellation before sending a reply; the requesting
             # thread may observe HTTP 200 before this handler resumes.
@@ -1286,7 +1380,14 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length).decode("utf-8")
         parsed = parse_qs(raw)
         fields = {k: v[0] for k, v in parsed.items()}
-        if "license_key" in fields:
+        if _pair:
+            if (not _pair.license or "license_key" in fields or os.path.lexists(ENV_PATH)
+                    or fields.get("private", "no") != "no" or fields.get("db_choice", "local") != "local"
+                    or fields.get("database_url") or fields.get("lan_mode") or fields.get("location_id")
+                    or any(re.search(r"[\r\n\x00]", value) for value in fields.values())):
+                return self.send_error(403)
+            fields["license_key"] = _pair.license
+        elif "license_key" in fields:
             fields["license_key"] = normalize_license_key(fields["license_key"])
         add_unused_password(fields)
         fields.setdefault("db_choice", "local")
@@ -1319,6 +1420,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> int:
+    if _pair and DEPLOYMENT_CONTEXT != "homeschool":
+        raise SystemExit("Staging requires family setup")
     _cancel_event.clear()
     _consent.clear()
     consent_notice_bytes()  # fail at start, not mid-install, if the notice is absent

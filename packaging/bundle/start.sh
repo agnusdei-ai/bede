@@ -8,6 +8,7 @@ cd "$(dirname "$0")"
 umask 077
 # One Bede application with separately owned campus and homeschool data.
 install_context="${BEDE_INSTALL_CONTEXT:-homeschool}"
+if [[ -f FAMILY_STAGE && "$install_context" != homeschool ]]; then exit 2; fi
 case "$install_context" in
   campus)
     [[ "${BEDE_CAMPUS_ID:-}" =~ ^[a-z0-9][a-z0-9_-]{2,63}$ ]] || {
@@ -19,6 +20,13 @@ case "$install_context" in
   homeschool)
     export BEDE_CAMPUS_ID=""
     export COMPOSE_PROJECT_NAME="bede_homeschool_local"
+    if [[ -f FAMILY_STAGE ]]; then
+      export COMPOSE_PROJECT_NAME="bede_staging_homeschool_local"
+      unset LICENSE_KEY LICENSE_SERVER_URL BEDE_PAIRED_INSTALL_ID DATABASE_URL MIGRATOR_DATABASE_URL
+      unset DOCKER_HOST DOCKER_CONTEXT COMPOSE_FILE COMPOSE_PROFILES COMPOSE_ENV_FILES
+      export DOCKER_HOST="unix://$HOME/.docker/run/docker.sock"
+      [[ -S "$HOME/.docker/run/docker.sock" ]] || export DOCKER_HOST="unix:///var/run/docker.sock"
+    fi
     ;;
   *)
     echo "Unsupported installation context." >&2
@@ -86,6 +94,19 @@ case "$actual_arch" in x86_64|amd64) actual_arch=amd64 ;; aarch64|arm64) actual_
 [[ "$required_arch" = "$actual_arch" ]] || fail "This package targets $required_arch; Docker requires $actual_arch. Choose the $actual_arch installer."
 [[ -f WIZARD_IMAGE ]] || fail "Wizard reference missing."
 [[ -f compose.yaml && -f Caddyfile ]] || fail "Installation manifest is incomplete."
+if [[ -f FAMILY_STAGE ]]; then
+  cmp -s FAMILY_STAGE RELEASE && grep -q '^bede-staging-' WIZARD_IMAGE || fail "Staging profile mismatch."
+  [[ ! -e "$HOME/Library/Application Support/Bede" ]] || fail "Use a separate test Mac for staging."
+  projects="$(docker ps -a --format '{{.Label "com.docker.compose.project"}}')" || fail "Cannot verify Docker projects."
+  if grep -Eq '^bede_(campus_|homeschool_)' <<< "$projects"; then
+    fail "Use a clean test Mac. An existing Bede installation was detected."
+  fi
+  if [[ ! -s .env ]]; then
+    for port in 80 443 8765; do
+      if nc -z 127.0.0.1 "$port"; then fail "A required local port is busy."; fi
+    done
+  fi
+fi
 progress "Checking this Mac" done "Mac checks complete"
 phase="image-import"
 if [[ -f images.tar || -f images.tar.zst ]]; then
@@ -231,6 +252,12 @@ source ./model-readiness.sh
 model_status=0
 bede_model_readiness bede-root-ca.crt 45 || model_status=$?
 model_line="$(bede_model_message en)"
+if [[ -f FAMILY_STAGE ]] && ! curl -fsS --max-time 5 --cacert bede-root-ca.crt https://localhost/api/health |
+    grep -Eq '"membership_verified":[[:space:]]*true'; then
+  model_status=1
+  BEDE_MODEL_STATE=membership_pending
+  model_line="Connect to finish verifying this computer."
+fi
 phase="completed"
 if [[ "$model_status" = 0 ]]; then
   progress "Checking Bede's AI" done "$model_line"

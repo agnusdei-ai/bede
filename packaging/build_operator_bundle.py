@@ -31,6 +31,13 @@ for name, image in {"api": "api", "migrate": "api", "locuto-ipc": "api", "ui": "
     svc["image"] = f"{repository}-{image}:sha-{sha}-{arch}"
 # The normal distribution must not publish an open campus-facing listener.
 doc["services"]["caddy"]["ports"] = ["127.0.0.1:80:80", "127.0.0.1:443:443"]
+if os.environ.get("FAMILY_STAGE") == "true":
+    # Names in the separate image namespace must also be in the sealed payload.
+    if not repository.startswith("bede-staging-") or arch != "arm64":
+        raise SystemExit("Expected isolated staging images for arm64")
+    (out / "FAMILY_STAGE").write_text(sha + "\n")
+    doc["services"]["api"]["environment"].append(
+        "BEDE_PAIRED_INSTALL_ID=${BEDE_PAIRED_INSTALL_ID:?Missing paired installation}")
 # DB remains optional in upstream Compose, explicitly enable in operator package.
 (out / "compose.yaml").write_text(yaml.safe_dump(doc, sort_keys=False))
 shutil.copy2(root / "Caddyfile", out / "Caddyfile")
@@ -44,7 +51,8 @@ for source in ("scripts/snapshot/snapshot.sh", "scripts/snapshot/bede_snapshot.p
                "packaging/bundle/lease-return-erase.sh",
                "packaging/bundle/Erase This Mac for Lease Return.command",
                "docs/LEASED_MAC_ERASURE.md"):
-    shutil.copy2(root / source, out / Path(source).name)
+    if os.environ.get("FAMILY_STAGE") != "true":
+        shutil.copy2(root / source, out / Path(source).name)
 shutil.copy2(root / "packaging" / "bundle" / "TWO_MAC_TEACHER_PILOT.md", out / "TWO_MAC_TEACHER_PILOT.md")
 shutil.copy2(root / "packaging" / "bundle" / "start.sh", out / "start.sh")
 # start.sh, Verify-Bede.command and the Linux installer all source it, so

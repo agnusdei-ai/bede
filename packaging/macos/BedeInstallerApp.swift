@@ -86,8 +86,15 @@ enum DeploymentArchitecture: String, CaseIterable, Identifiable {
 
 // Searches only conventional user install/download folders, never the entire Mac.
 // A Finder/Trash approval is required; matching names alone never causes deletion.
+#if BEDE_STAGING
+private let familyStaging = true
+#else
+private let familyStaging = false
+#endif
+
 enum BedeBinaryHousekeeping {
     static func candidates() -> [URL] {
+        if familyStaging { return [] }
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser
         let roots: [(URL, Int)] = [
@@ -217,7 +224,7 @@ final class InstallerController: ObservableObject {
     var verifiedPercent: Int { finished.count * 100 / SetupStage.allCases.count }
     var pullingImages: Bool { running && current == .files && !finished.contains(.files) }
     @Published var architecture: DeploymentArchitecture = .containerized
-    @Published var context: InstallContext = .campus
+    @Published var context: InstallContext = familyStaging ? .homeschool : .campus
     @Published var campusID = "bede-mac-pilot-2026"
     @Published var check = MacCheck(architecture: "Checking", memoryGiB: 0, diskGiB: 0, dockerReady: false, dockerInstalled: false)
     @Published var checkingMac = false
@@ -229,12 +236,16 @@ final class InstallerController: ObservableObject {
     private var stageFailure: String? = nil
 
     nonisolated static func commandEnvironment() -> [String: String] {
-        var env = ProcessInfo.processInfo.environment
         let home = NSHomeDirectory()
+        var env = familyStaging ? ["HOME": home] : ProcessInfo.processInfo.environment
         env["PATH"] = [
             "/opt/homebrew/bin", "/usr/local/bin", home + "/.docker/bin",
             "/usr/bin", "/bin", "/usr/sbin", "/sbin"
         ].joined(separator: ":")
+        if familyStaging {
+            let socket = home + "/.docker/run/docker.sock"
+            env["DOCKER_HOST"] = FileManager.default.fileExists(atPath: socket) ? "unix://" + socket : "unix:///var/run/docker.sock"
+        }
         env["BEDE_GUI_PROGRESS"] = "1"
         return env
     }
@@ -273,7 +284,7 @@ final class InstallerController: ObservableObject {
 
     private var installationDirectory: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Bede", isDirectory: true)
+            .appendingPathComponent(familyStaging ? "Bede Staging" : "Bede", isDirectory: true)
         if context == .campus {
             return base.appendingPathComponent("Campus", isDirectory: true)
                 .appendingPathComponent(campusID, isDirectory: true)
@@ -292,7 +303,7 @@ final class InstallerController: ObservableObject {
     /// What the backup script last recorded. Reads files only; a status that
     /// cannot be read is left blank rather than shown as good.
     func refreshBackupStatus() {
-        guard installed && validContext,
+        guard !familyStaging && installed && validContext,
               let script = bundleDirectory?.appendingPathComponent("snapshot.sh"),
               FileManager.default.fileExists(atPath: script.path) else { backupStatus = ""; return }
         let task = Process()
@@ -312,7 +323,7 @@ final class InstallerController: ObservableObject {
     /// One-click full snapshot or restore. The sealed script asks its own
     /// questions in dialogs; nothing is typed into a terminal.
     func snapshot(_ action: String) {
-        guard !running && !removing && !snapshotting && installed && validContext,
+        guard !familyStaging && !running && !removing && !snapshotting && installed && validContext,
               let script = bundleDirectory?.appendingPathComponent("snapshot.sh"),
               FileManager.default.fileExists(atPath: script.path) else {
             message = "Backup tools are missing from this installer. Please use an updated Bede installer."
@@ -484,7 +495,12 @@ final class InstallerController: ObservableObject {
             } else {
                 let currentRelease = (try? String(contentsOf: payload.appendingPathComponent("RELEASE"), encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
                 let sealedRelease = (try? String(contentsOf: sealed.appendingPathComponent("RELEASE"), encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard currentRelease == sealedRelease else {
+                let sameProfile = !familyStaging || ["FAMILY_STAGE", "WIZARD_IMAGE"].allSatisfy { name in
+                    guard let expected = try? Data(contentsOf: sealed.appendingPathComponent(name)),
+                          let existing = try? Data(contentsOf: payload.appendingPathComponent(name)) else { return false }
+                    return !expected.isEmpty && existing == expected
+                }
+                guard currentRelease != nil && currentRelease == sealedRelease && sameProfile else {
                     message = "This Mac has another Bede pilot build. Review the installation before upgrading."
                     return
                 }
@@ -577,7 +593,7 @@ final class InstallerController: ObservableObject {
             guard fields.count == 4, let stage = SetupStage(rawValue: String(fields[1])) else { continue }
             if fields[2] == "done" { finished.insert(stage) }
             if fields[2] == "working" { current = stage }
-            if stage == .model && fields[2] == "done" { modelReady = true }
+            if !familyStaging && stage == .model && fields[2] == "done" { modelReady = true }
             if stage == .model && fields[2] == "failed" { modelReady = false }
             if stage != .model && fields[2] == "failed" { stageFailure = String(fields[3]) }
             message = String(fields[3])
@@ -602,17 +618,23 @@ final class InstallerController: ObservableObject {
             if trusted, let data,
                let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
                 lessonsReady = body["ready"] as? Bool
-                modelReason = (body["model"] as? [String: Any])?["reason"] as? String
+                if familyStaging && body["membership_verified"] as? Bool != true {
+                    lessonsReady = false
+                    modelReason = "membership_pending"
+                }
+                if modelReason == nil { modelReason = (body["model"] as? [String: Any])?["reason"] as? String }
             }
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.browserTrustReady = trusted
-                if trusted { self.modelReady = lessonsReady ?? false }
+                if trusted || familyStaging { self.modelReady = trusted && (lessonsReady ?? false) }
                 if self.modelReady == true { self.finished.insert(.model) } else { self.finished.remove(.model) }
                 if !trusted {
                     self.message = "Bede services are installed, but macOS has not trusted the Bede HTTPS certificate. Review the certificate in Keychain Access, approve it explicitly, then check again."
                 } else if self.modelReady == true {
                     self.message = "Secure access is verified by macOS. You can open Bede."
+                } else if modelReason == "membership_pending" {
+                    self.message = "Connect to finish verifying this computer. If you need help, contact bede@agnusdei.ai."
                 } else if modelReason == "model_missing" || modelReason == "model_not_chosen" {
                     self.message = "Bede is running, but the AI model it was set up with is not on the model server, so lessons will not start until it is. Choose Check again once it is installed."
                 } else {
@@ -692,7 +714,7 @@ struct InstallerView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Install for").font(.headline)
             Picker("Install for", selection: $installer.context) {
-                ForEach(InstallContext.allCases) { item in
+                ForEach(familyStaging ? [InstallContext.homeschool] : InstallContext.allCases) { item in
                     Text(item.rawValue).tag(item)
                 }
             }.pickerStyle(.segmented).disabled(installer.running || installer.completed)
@@ -808,7 +830,7 @@ struct InstallerView: View {
     // narrow for one row (a small display, larger text), the same buttons
     // take two rows instead of shrinking their labels.
     @ViewBuilder private var toolButtons: some View {
-        if installer.installed && !installer.running && !installer.removing {
+        if !familyStaging && installer.installed && !installer.running && !installer.removing {
             Button("Back up Bede") { installer.snapshot("backup") }
                 .disabled(installer.snapshotting)
             Button("Restore from a backup…") { installer.snapshot("restore") }
@@ -853,10 +875,10 @@ struct InstallerView: View {
                 .buttonStyle(.borderedProminent)
                 .tint(green)
             } else if installer.browserTrustReady {
-                // Bede still opens (a parent may need it to choose another
-                // model), but checking again is the main action.
-                Button("Open Bede") {
-                    NSWorkspace.shared.open(URL(string: "https://localhost")!)
+                if !familyStaging {
+                    Button("Open Bede") {
+                        NSWorkspace.shared.open(URL(string: "https://localhost")!)
+                    }
                 }
                 Button("Check again") { installer.verifyBrowserTrust() }
                     .buttonStyle(.borderedProminent)
@@ -945,7 +967,7 @@ struct InstallerView: View {
 @main
 struct BedeInstallerApp: App {
     var body: some Scene {
-        WindowGroup("Bede Installer") { InstallerView() }
+        WindowGroup(Text(familyStaging ? "Bede Staging" : "Bede Installer")) { InstallerView() }
             .defaultSize(width: 620, height: 700)
             .windowResizability(.contentMinSize)
     }

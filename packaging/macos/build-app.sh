@@ -21,7 +21,11 @@ app="$output/Bede Installer.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 target_arch="$(cat "$payload/ARCH")"
 if [[ "$target_arch" = arm64 ]]; then target="arm64-apple-macos14.0"; else target="x86_64-apple-macos14.0"; fi
-swiftc -target "$target" -parse-as-library -o "$app/Contents/MacOS/BedeInstaller" \
+flags=(-parse-as-library)
+if [[ -f "$payload/FAMILY_STAGE" ]]; then
+  flags+=(-D BEDE_STAGING)
+fi
+swiftc -target "$target" "${flags[@]}" -o "$app/Contents/MacOS/BedeInstaller" \
   "$root/packaging/macos/BedeInstallerApp.swift"
 cp "$root/packaging/macos/BedeIcon.png" "$app/Contents/Resources/BedeIcon.png"
 # Finder and Launch Services require an .icns asset, not only a PNG.
@@ -57,6 +61,12 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
+if [[ -f "$payload/FAMILY_STAGE" ]]; then
+  touch "$app/Contents/Resources/FAMILY_STAGE"
+  plutil -replace CFBundleIdentifier -string ai.agnusdei.bede.staging.installer "$app/Contents/Info.plist"
+  plutil -replace CFBundleName -string "Bede Staging" "$app/Contents/Info.plist"
+  plutil -replace CFBundleDisplayName -string "Bede Staging" "$app/Contents/Info.plist"
+fi
 plutil -lint "$app/Contents/Info.plist"
 test -x "$app/Contents/Resources/BedeUninstall.sh"
 chmod 755 "$app/Contents/MacOS/BedeInstaller"

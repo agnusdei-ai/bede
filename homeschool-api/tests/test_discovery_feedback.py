@@ -106,3 +106,57 @@ async def test_an_answer_code_cannot_check_is_left_to_the_model(monkeypatch):
 async def test_an_opener_carries_no_note(monkeypatch):
     _, _, _, sent = await _turn(monkeypatch, "[CONTINUE]", text="Take your time.")
     assert sent["messages"][-1]["content"] == "[CONTINUE]"
+
+
+# Owner report 2026-12-24: in a Living Books lesson the child's message was
+# only "G", and Bede showed a celebration card saying they had remembered a
+# moment from the story. Nothing had been said, so the praise was invented.
+INVENTED = ("celebrate_discovery",
+            '{"specific_insight": "You remembered a moment where Toothless surprises everyone.",'
+            ' "encouragement": "That is a great spot to notice!"}')
+
+
+async def _living_books_turn(monkeypatch, said, tools=(INVENTED,)):
+    sent = {}
+
+    @asynccontextmanager
+    async def fake(**kwargs):
+        sent.update(kwargs)
+
+        class Stream:
+            async def __aiter__(self):
+                for event in _events("", tools):
+                    yield event
+
+            async def get_final_message(self):
+                raise AttributeError
+
+        yield Stream()
+
+    monkeypatch.setattr(ai_service._client.messages, "stream", fake)
+    monkeypatch.setattr(ai_service, "log_event_nowait", lambda *a, **k: None)
+    config = SessionConfig(student_name="Sam", grade="3", grade_stage=GradeStage.core_mastery,
+                           subjects=[Subject.living_books])
+    chunks = [json.loads(c) async for c in ai_service.stream_tutor_response(
+        config=config, subject=Subject.living_books,
+        history=[ChatMessage(role="assistant", content="Can you remember a part where Toothless does something clever?")],
+        child_message=said)]
+    shown = " ".join(c.get("content", "") for c in chunks)
+    return shown, [c["tool"] for c in chunks if c["type"] == "tool"], sent
+
+
+@pytest.mark.parametrize("said", ["G", "g.", "um", "Hmm...", "?", "uh m"])
+async def test_a_stray_letter_or_sound_is_never_celebrated(monkeypatch, said):
+    shown, tools, sent = await _living_books_turn(monkeypatch, said)
+    assert "celebrate_discovery" not in tools
+    assert "Toothless surprises" not in shown and "great spot" not in shown
+    assert discovery_feedback.NO_ANSWER_NOTE in sent["messages"][-1]["content"]
+    # The child still gets something to answer.
+    assert discovery_feedback.line("support", "en") in shown
+
+
+@pytest.mark.parametrize("said", ["He flew", "no", "7", "Toothless"])
+async def test_a_real_short_answer_can_still_be_celebrated(monkeypatch, said):
+    shown, tools, sent = await _living_books_turn(monkeypatch, said)
+    assert tools == ["celebrate_discovery"]
+    assert discovery_feedback.NO_ANSWER_NOTE not in sent["messages"][-1]["content"]

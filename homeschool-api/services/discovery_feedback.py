@@ -36,9 +36,17 @@ def line(name: str, locale: str, **values: str) -> str:
     return _LINES.get(locale, _LINES["en"])[name].format(**values)
 
 
-def turn_note(verdict: Optional[Verdict]) -> str:
+NO_ANSWER_NOTE = (
+    "this message does not answer anything: it is a stray letter, a sound the microphone picked up, or "
+    "nothing at all. The child has said nothing yet. Do not praise it, do not celebrate it, and never say "
+    "what they remembered, noticed or meant. Kindly ask your question again, more simply.")
+
+
+def turn_note(verdict: Optional[Verdict], *, no_answer: bool = False) -> str:
     """The note to add to a child's answer or request."""
-    if verdict is None:
+    if no_answer:
+        text = NO_ANSWER_NOTE
+    elif verdict is None:
         text = ("if this is an answer, judge it first. Right and explained: call celebrate_discovery, not a hint. "
                 "Right but not explained: say it is right, then ask how they know. "
                 "Offer a hint only if it is wrong or incomplete, or they are stuck or ask for help.")

@@ -5066,7 +5066,9 @@ def _as_sentence(text: str) -> str:
     if not text:
         return ""
     text = text[0].upper() + text[1:]
-    return text if text[-1] in ".!?…" else text + "."
+    # A sentence may end inside a closing quote: "...Your Dragon.'" is ended.
+    end = text.rstrip("'\"’”»)")
+    return text if end and end[-1] in ".!?…" else text + "."
 
 
 def _tool_text(tool_input: dict, name: str) -> str:
@@ -7643,10 +7645,13 @@ async def stream_tutor_response(
     said_text = ""
     cards_shown: set[str] = set()
     card_dropped = False
+    # A stray letter or a filler sound is not an answer, whatever setting chose
+    # the reasoning level: nothing in it may be praised or described back.
+    no_answer = reasoning_policy.is_not_an_answer(child_message, tutor_said)
     if tutor_said and child_message not in ("[START]", "[CONTINUE]") and (
-            verdict is not None or choice.reason in (
+            no_answer or verdict is not None or choice.reason in (
                 "answer", "support", "parent_setting", "slow_sitting", "child_choice", "parent_quicker")):
-        _add_turn_note(messages, discovery_feedback.turn_note(verdict))
+        _add_turn_note(messages, discovery_feedback.turn_note(verdict, no_answer=no_answer))
     if verdict is not None and verdict.correct:
         # "verified" tells the router this is not the model's first word.
         yield json.dumps({'type': 'text', 'verified': True,
@@ -8128,6 +8133,10 @@ async def stream_tutor_response(
                                     # a wrong one.
                                     if verdict is not None and tc["name"] == (
                                             "offer_socratic_hint" if verdict.correct else "celebrate_discovery"):
+                                        tool_response = ""
+                                    # Nothing was said, so nothing was discovered:
+                                    # a celebration here can only be invented.
+                                    if no_answer and tc["name"] == "celebrate_discovery":
                                         tool_response = ""
                                     if not tool_response and tc["name"] in ("offer_socratic_hint", "celebrate_discovery"):
                                         card_dropped = True

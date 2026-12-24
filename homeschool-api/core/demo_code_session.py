@@ -141,8 +141,7 @@ async def generate_code(
     docstring for why. faith_tradition (also pre-sanitized) is stored the
     same way, in DemoCodeFaithNote — see that model's own docstring."""
     from core.database import (
-        AsyncSessionLocal, DemoCodeActivityLog, DemoCodeFaithNote, DemoCodeParentConfig,
-        DemoCodeSession, DemoCodeUnitNote,
+        AsyncSessionLocal, DemoCodeFaithNote, DemoCodeSession, DemoCodeUnitNote,
     )
 
     # Choosing a code is check-then-insert, so two visitors minting at the

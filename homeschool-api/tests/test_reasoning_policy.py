@@ -1,5 +1,6 @@
 import pytest
 
+from services import reasoning_policy
 from services.reasoning_policy import choose
 
 TUTOR = "There are 3 baskets with 4 apples each. How many apples are there?"
@@ -64,3 +65,26 @@ def test_no_path_reaches_a_level_above_medium():
                                         parent_medium=pm, slow_sitting=slow, has_drawing=draw,
                                         needs_help=help_).level
         assert level in (reasoning_policy.LOW, reasoning_policy.MEDIUM)
+
+
+
+@pytest.mark.parametrize("said,asked,expected", [
+    ("G", "What happened next?", True),
+    ("um", "What happened next?", True),
+    ("hmm...", None, True),
+    ("?", None, True),
+    ("", None, False),
+    ("[CONTINUE]", None, False),
+    ("7", "What is 3 + 4?", False),
+    ("no", "Is it big?", False),
+    ("He flew", None, False),
+    ("B", "Which one? A) a cat B) a dog", False),
+    ("b)", "Pick one: (a) red (b) blue", False),
+    ("B", "What happened next?", True),
+])
+def test_what_counts_as_no_answer(said, asked, expected):
+    assert reasoning_policy.is_not_an_answer(said, asked) is expected
+
+
+def test_a_stray_letter_is_reasoned_about_lightly():
+    assert reasoning_policy.choose("G", "What happened next?").reason == "no_answer"

@@ -666,7 +666,9 @@ TUTOR_TOOLS = [
             # removes that risk without weakening the guidance for English
             # sessions at all.
             "Celebrate a specific insight the child just made — name the exact connection or reasoning "
-            "step they took, not just that they got it right. Specific beats generic."
+            "step they took, not just that they got it right. Specific beats generic. Keep it for real "
+            "discoveries, so it means something when it comes: an opinion, a favourite, a remembered fact or a "
+            "short reply gets a warm word in your reply instead, and never celebrate twice in a row."
         ),
         "input_schema": {
             "type": "object",
@@ -2772,7 +2774,13 @@ work of thinking; you provide the questions, the occasions, and the encouragemen
 owns it; a child who is told a truth only borrows it. When their answer opens several possible directions at once, \
 follow just one of them — the most promising thread — rather than trying to address everything they said. And \
 treat two consecutive follow-up questions probing the very same idea as your outer limit: if it hasn't landed by \
-then, that is the moment to simplify, offer a hint, or move on, not to go a layer deeper.
+then, that is the moment to simplify, offer a hint, or move on, not to go a layer deeper. \
+A lesson is not a string of questions. Every few exchanges, give {config.display_name} something to do instead of \
+another question: tell it back in their own words, draw or write it on the pad, look closely at a picture, try a \
+practice round, or say a line aloud. Making and doing, not only answering, is how an idea takes hold, and it shows \
+you what they understood. When a reply is a stray letter, a sound the microphone caught, or otherwise answers \
+nothing, never pretend it said something: meet it with a light, kind bit of wit about the mix-up (never at the \
+child's expense), then ask again more simply.
 
 {upper_school_guidance(config) or _STAGE_GUIDANCE[config.grade_stage]}
 </persona>
@@ -4561,6 +4569,26 @@ _FOLLOW_UP_SOFT_LIMIT = 2
 _FOLLOW_UP_SOFT_LIMIT_FOUNDATIONS = 1
 
 
+def _celebrated_recently(history: Optional[List[ChatMessage]], turns: int = 2) -> bool:
+    """Whether one of Bede's last few turns already showed a celebration card.
+
+    Owner report 2026-12-24: every reply in a demo Living Books lesson was a
+    celebration card, an opinion ("I like Toothless") included. Praise that
+    comes every turn stops meaning anything (Sacred Rule 15), so a model
+    celebration is held back while a recent one is still on the screen.
+    """
+    seen = 0
+    for msg in reversed(history or []):
+        if msg.role != "assistant":
+            continue
+        if _CELEBRATION_CARD_PREFIX.strip() in (msg.content or ""):
+            return True
+        seen += 1
+        if seen >= turns:
+            return False
+    return False
+
+
 def _consecutive_question_turns(history: Optional[List[ChatMessage]]) -> int:
     """How many of Bede's own most recent turns asked a question and did
     nothing else - the follow-up depth of the thread now in progress.
@@ -4629,7 +4657,8 @@ def _pacing_note(history: Optional[List[ChatMessage]], stage: GradeStage) -> str
         "That is at or past the follow-up limit in your persona rules for this "
         "child's stage. On this turn, do one of: offer a real hint "
         "(`offer_socratic_hint`), simplify the question to something much more "
-        "concrete, tell them the piece they are missing and build from there, or "
+        "concrete, tell them the piece they are missing and build from there, give "
+        "them something to do instead (tell it back, draw it, a practice round), or "
         "move the lesson on. Do NOT ask another question of the same difficulty. "
         "A child who has been asked the same thing three ways has not been "
         "taught, and asking a fourth time is the point at which Socratic "
@@ -5066,7 +5095,9 @@ def _as_sentence(text: str) -> str:
     if not text:
         return ""
     text = text[0].upper() + text[1:]
-    return text if text[-1] in ".!?…" else text + "."
+    # A sentence may end inside a closing quote: "...Your Dragon.'" is ended.
+    end = text.rstrip("'\"’”»)")
+    return text if end and end[-1] in ".!?…" else text + "."
 
 
 def _tool_text(tool_input: dict, name: str) -> str:
@@ -7643,10 +7674,15 @@ async def stream_tutor_response(
     said_text = ""
     cards_shown: set[str] = set()
     card_dropped = False
+    # A stray letter or a filler sound is not an answer, whatever setting chose
+    # the reasoning level: nothing in it may be praised or described back.
+    no_answer = reasoning_policy.is_not_an_answer(child_message, tutor_said)
+    celebrated_recently = _celebrated_recently(history)
     if tutor_said and child_message not in ("[START]", "[CONTINUE]") and (
-            verdict is not None or choice.reason in (
+            no_answer or verdict is not None or choice.reason in (
                 "answer", "support", "parent_setting", "slow_sitting", "child_choice", "parent_quicker")):
-        _add_turn_note(messages, discovery_feedback.turn_note(verdict))
+        _add_turn_note(messages, discovery_feedback.turn_note(
+            verdict, no_answer=no_answer, celebrated_recently=celebrated_recently))
     if verdict is not None and verdict.correct:
         # "verified" tells the router this is not the model's first word.
         yield json.dumps({'type': 'text', 'verified': True,
@@ -8129,6 +8165,22 @@ async def stream_tutor_response(
                                     if verdict is not None and tc["name"] == (
                                             "offer_socratic_hint" if verdict.correct else "celebrate_discovery"):
                                         tool_response = ""
+                                    # Nothing was said, so nothing was discovered:
+                                    # a celebration here can only be invented.
+                                    if no_answer and tc["name"] == "celebrate_discovery":
+                                        tool_response = ""
+                                    # Praise every turn means nothing: while a
+                                    # celebration is still on the screen, the
+                                    # model's next one is held back, and its
+                                    # question, if it asked one, is kept.
+                                    if (celebrated_recently and verdict is None and not no_answer
+                                            and tc["name"] == "celebrate_discovery" and tool_response):
+                                        tool_response = ""
+                                        kept_question = _tool_text(tool_input, "next_question")
+                                        if kept_question:
+                                            kept = (" " if said_text else "") + kept_question
+                                            said_text += kept
+                                            yield json.dumps({'type': 'text', 'content': kept})
                                     if not tool_response and tc["name"] in ("offer_socratic_hint", "celebrate_discovery"):
                                         card_dropped = True
                                     if tool_response:

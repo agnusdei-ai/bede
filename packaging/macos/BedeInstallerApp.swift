@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 import Foundation
 
 /// The setup script's progress pipe, read on one serial path. The readability
@@ -84,77 +85,11 @@ enum DeploymentArchitecture: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-// Searches only conventional user install/download folders, never the entire Mac.
-// A Finder/Trash approval is required; matching names alone never causes deletion.
 #if BEDE_STAGING
 private let familyStaging = true
 #else
 private let familyStaging = false
 #endif
-
-enum BedeBinaryHousekeeping {
-    static func candidates() -> [URL] {
-        if familyStaging { return [] }
-        let fm = FileManager.default
-        let home = fm.homeDirectoryForCurrentUser
-        let roots: [(URL, Int)] = [
-            (home.appendingPathComponent("Downloads"), 3),
-            (home.appendingPathComponent("Desktop"), 4),
-            (home.appendingPathComponent("Applications"), 1),
-            (URL(fileURLWithPath: "/Applications"), 1)
-        ]
-        let activeApp = Bundle.main.bundleURL.standardizedFileURL.resolvingSymlinksInPath()
-        var found: [URL] = []
-        var seen = Set<String>()
-        for (root, maxDepth) in roots {
-            guard let walker = fm.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else {
-                continue
-            }
-            while let url = walker.nextObject() as? URL {
-                let depth = url.pathComponents.count - root.pathComponents.count
-                if depth > maxDepth { walker.skipDescendants(); continue }
-                let props = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-                if props?.isSymbolicLink == true { walker.skipDescendants(); continue }
-                if url.pathExtension == "app" { walker.skipDescendants() }
-                let name = url.lastPathComponent.lowercased()
-                let isDmg = url.pathExtension.lowercased() == "dmg" &&
-                    (name == "bede-pilot-mac-arm64.dmg" || name == "bede-pilot-mac-amd64.dmg")
-                let isApp = url.pathExtension.lowercased() == "app" &&
-                    (Bundle(url: url)?.bundleIdentifier == "ai.agnusdei.bede.installer")
-                guard isDmg || isApp else { continue }
-                if url.standardizedFileURL.resolvingSymlinksInPath() == activeApp { continue }
-                let key = url.standardizedFileURL.path
-                if seen.insert(key).inserted { found.append(url) }
-            }
-        }
-        return found.sorted { $0.path < $1.path }
-    }
-
-    static func moveToTrash(_ files: [URL]) -> (retired: Int, failures: [String]) {
-        let fm = FileManager.default
-        var retired = 0
-        var failures: [String] = []
-        for url in files {
-            // Revalidate at deletion time: refuse symlinks and any running app.
-            let props = try? url.resourceValues(forKeys: [.isSymbolicLinkKey])
-            if props?.isSymbolicLink == true || url.standardizedFileURL.resolvingSymlinksInPath() == Bundle.main.bundleURL.standardizedFileURL.resolvingSymlinksInPath() {
-                failures.append("Skipped protected installer: \(url.lastPathComponent)")
-                continue
-            }
-            let isApp = url.pathExtension.lowercased() == "app" && Bundle(url: url)?.bundleIdentifier == "ai.agnusdei.bede.installer"
-            let isDmg = ["bede-pilot-mac-arm64.dmg", "bede-pilot-mac-amd64.dmg"].contains(url.lastPathComponent.lowercased())
-            guard isApp || isDmg else { continue }
-            do {
-                var result: NSURL?
-                try fm.trashItem(at: url, resultingItemURL: &result)
-                retired += 1
-            } catch {
-                failures.append("Could not move \(url.lastPathComponent) to Trash.")
-            }
-        }
-        return (retired, failures)
-    }
-}
 
 struct MacCheck {
     let architecture: String
@@ -211,7 +146,7 @@ final class InstallerController: ObservableObject {
     @Published var running = false
     @Published var removing = false
     @Published var removalError: String? = nil
-    @Published var oldInstallers: [URL] = []
+    @Published var checkingInstaller = false
     @Published var completed = false
     @Published var browserTrustReady = false
     // Whether a lesson could reach Bede's model (GET /api/health's "ready").
@@ -397,38 +332,57 @@ final class InstallerController: ObservableObject {
         }
     }
 
-    func scanOldInstallers() {
-        guard !running && !removing else { return }
-        oldInstallers = BedeBinaryHousekeeping.candidates()
-    }
-
-    func retireOldInstallers() {
-        guard !running && !removing else { return }
-        let selected = oldInstallers
-        let result = BedeBinaryHousekeeping.moveToTrash(selected)
-        oldInstallers = BedeBinaryHousekeeping.candidates()
-        if !result.failures.isEmpty {
-            removalError = result.failures.joined(separator: "\n")
-            message = "Some previous installer copies require attention."
-        } else {
-            removalError = nil
-            message = "\(result.retired) previous installer copy/copies moved to Trash."
+    func choosePreviousInstaller() {
+        guard !running, !removing, !snapshotting, !checkingInstaller, let current = bundleDirectory else { return }
+        let panel = NSOpenPanel()
+        panel.title = "Choose a previous Bede installer"
+        panel.prompt = "Review"
+        panel.allowedContentTypes = [.applicationBundle, .diskImage]
+        panel.allowsMultipleSelection = false
+        panel.resolvesAliases = false
+        panel.directoryURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        guard let copy = try? InstallerCleanup.inspect(url, current: current, staging: familyStaging, home: home) else {
+            message = "Choose an older installer from this edition in Downloads, Desktop or Applications. Keep the disk image with its original build record. Nothing was moved."
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = "Move this previous installer to Trash?"
+        alert.informativeText = "\(url.path)\nBuild \(copy.run) · \(copy.source.prefix(12))\n\nYour installed Bede services, membership and learning records will stay on this Mac."
+        alert.addButton(withTitle: "Keep")
+        alert.addButton(withTitle: "Move to Trash")
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
+        checkingInstaller = true
+        message = "Checking the selected installer…"
+        Task {
+            defer { checkingInstaller = false }
+            do {
+                let verified = try await Task.detached { try copy.verified() }.value
+                guard verified, !running, !removing, !snapshotting, try copy.inUse() == false,
+                      try InstallerCleanup.inspect(url, current: current, staging: familyStaging, home: home) == copy else {
+                    message = "The installer is in use, changed or could not be verified. Nothing was moved."
+                    return
+                }
+                try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+                message = "Moved \(url.lastPathComponent) to Trash. You can put it back from Finder."
+            } catch {
+                message = "Bede couldn’t move that installer to Trash. Check it in Finder."
+            }
         }
     }
 
     func reconcileInstallationState() {
         guard !running && !removing && !checkingMac else { return }
         checkingMac = true
-        // File enumeration and Docker subprocesses may block or fail during
+        // Docker subprocesses may block or fail during
         // the first Gatekeeper-authorized launch. Keep both off SwiftUI's main
         // actor, and avoid reentrant refreshes on window activation.
         Task.detached(priority: .userInitiated) {
             let inspected = MacCheck.inspect()
-            let candidates = BedeBinaryHousekeeping.candidates()
             await MainActor.run { [weak self] in
                 guard let self else { return }
                 self.check = inspected
-                self.oldInstallers = candidates
                 self.checkingMac = false
                 if !self.installed {
                     self.completed = false
@@ -677,7 +631,6 @@ struct InstallerView: View {
     @StateObject private var installer = InstallerController()
     @Environment(\.scenePhase) private var scenePhase
     @State private var confirmRemoval = false
-    @State private var confirmHousekeeping = false
     // The window is always light cream, so every colour in it is set here and
     // none is left to the system's adaptive text colours: in macOS Dark Mode
     // those turn near-white and were unreadable on the cream (1.07:1).
@@ -845,10 +798,9 @@ struct InstallerView: View {
         }
         if !installer.running && !installer.removing {
             Button("Clean Up Installer Files") {
-                installer.scanOldInstallers()
-                if !installer.oldInstallers.isEmpty { confirmHousekeeping = true }
-                else { installer.message = "No older Bede installer files found." }
+                installer.choosePreviousInstaller()
             }
+            .disabled(installer.snapshotting || installer.checkingMac)
         }
         if !installer.running && !installer.removing && !installer.completed {
             Button("Support report") { installer.openSupport() }
@@ -930,6 +882,7 @@ struct InstallerView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             actionsSection
+                .disabled(installer.checkingInstaller)
         }
         .padding(28)
         .foregroundStyle(green)
@@ -946,12 +899,6 @@ struct InstallerView: View {
                 installer.reconcileInstallationState()
                 installer.refreshBackupStatus()
             }
-        }
-        .alert("Previous Bede installers found", isPresented: $confirmHousekeeping) {
-            Button("Keep copies", role: .cancel) { }
-            Button("Move copies to Trash") { installer.retireOldInstallers() }
-        } message: {
-            Text("\(installer.oldInstallers.count) older Bede installer file(s) found in Downloads, Desktop, or Applications. Only matching Bede installer apps and DMGs will be retired; this running app and Bede's installed data are preserved.\n\n" + installer.oldInstallers.prefix(8).map(\.path).joined(separator: "\n"))
         }
         .alert(installer.context == .homeschool ? "Remove Bede services?" : "Permanently remove Bede?", isPresented: $confirmRemoval) {
             Button("Cancel", role: .cancel) { }

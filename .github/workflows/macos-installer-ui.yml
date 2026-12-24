@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'packaging/macos/**'
+      - 'packaging/tests/InstallerCleanupTests.swift'
       - 'packaging/tests/test_macos_uninstall_contract.py'
       - 'packaging/tests/test_lease_return_erase.py'
       - 'scripts/pilot/**'
@@ -16,6 +17,7 @@ on:
     branches: [main]
     paths:
       - 'packaging/macos/**'
+      - 'packaging/tests/InstallerCleanupTests.swift'
       - 'packaging/bundle/**'
       - 'scripts/mac/**'
       - '.github/workflows/macos-installer-ui.yml'
@@ -29,7 +31,11 @@ jobs:
       - name: Compile native SwiftUI installer shell
         run: |
           mkdir -p "$RUNNER_TEMP/BedeInstaller.app/Contents/MacOS"
-          swiftc -parse-as-library -o "$RUNNER_TEMP/BedeInstaller.app/Contents/MacOS/BedeInstaller" packaging/macos/BedeInstallerApp.swift
+          swiftc -parse-as-library -o "$RUNNER_TEMP/BedeInstaller.app/Contents/MacOS/BedeInstaller" packaging/macos/BedeInstallerApp.swift packaging/macos/InstallerCleanup.swift
+      - name: Check previous installer selection on temporary fixtures
+        run: |
+          swiftc -parse-as-library -o "$RUNNER_TEMP/cleanup-tests" packaging/macos/InstallerCleanup.swift packaging/tests/InstallerCleanupTests.swift
+          "$RUNNER_TEMP/cleanup-tests"
       - name: Check bundled removal tool contract
         run: |
           grep -F "BedeUninstall.sh" packaging/macos/build-app.sh

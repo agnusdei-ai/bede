@@ -9,7 +9,9 @@ class UnifiedArchitectureSelection(unittest.TestCase):
         self.assertIn('case containerized = "Containerized"', SWIFT)
         self.assertIn('Picker("Runtime (requires a container engine)"', SWIFT)
         self.assertIn('DeploymentArchitecture.allCases.filter { $0 == .containerized || installer.nativeRuntimeReady }', SWIFT)
-        self.assertIn('@Published var context: InstallContext = .campus', SWIFT)
+        self.assertIn('@Published var context: InstallContext = familyStaging ? .homeschool : .campus', SWIFT)
+        self.assertIn('familyStaging ? [InstallContext.homeschool] : InstallContext.allCases', SWIFT)
+        self.assertIn('#if BEDE_STAGING\nprivate let familyStaging = true\n#else\nprivate let familyStaging = false', SWIFT)
         self.assertIn('@Published var architecture: DeploymentArchitecture = .containerized', SWIFT)
         self.assertNotIn('@Published var architecture: DeploymentArchitecture = .native', SWIFT)
 

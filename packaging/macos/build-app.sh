@@ -26,7 +26,7 @@ if [[ -f "$payload/FAMILY_STAGE" ]]; then
   flags+=(-D BEDE_STAGING)
 fi
 swiftc -target "$target" "${flags[@]}" -o "$app/Contents/MacOS/BedeInstaller" \
-  "$root/packaging/macos/BedeInstallerApp.swift"
+  "$root/packaging/macos/BedeInstallerApp.swift" "$root/packaging/macos/InstallerCleanup.swift"
 cp "$root/packaging/macos/BedeIcon.png" "$app/Contents/Resources/BedeIcon.png"
 # Finder and Launch Services require an .icns asset, not only a PNG.
 iconset="$output/BedeInstaller.iconset"

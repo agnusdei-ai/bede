@@ -379,6 +379,14 @@ jobs:
           test "$(cat "$payload/ARCH")" = arm64
           test -s "$payload/images.tar"
           grep -Fq "bede-staging-$SPKI_HASH-wizard:" "$payload/WIZARD_IMAGE"
+          python3 - "$payload" <<'PY'
+          import json, os, pathlib, sys
+          env = os.environ
+          receipt = dict(source_sha=env["SOURCE_SHA"], architecture="arm64", environment="staging",
+                         build_run_url=f'{env["GITHUB_SERVER_URL"]}/{env["GITHUB_REPOSITORY"]}/actions/runs/{env["GITHUB_RUN_ID"]}',
+                         public_spki_sha256=env["SPKI_HASH"], signing="ad hoc", notarization="none", pilot_go="HOLD")
+          (pathlib.Path(sys.argv[1]) / "RELEASE_PROVENANCE.json").write_text(json.dumps(receipt) + "\n")
+          PY
           bash packaging/macos/build-app.sh "$payload" "$RUNNER_TEMP/native"
           cd "$RUNNER_TEMP/native"
           mv "Bede Installer.app" "Bede Staging.app"
@@ -387,13 +395,20 @@ jobs:
           cd "$RUNNER_TEMP"
           hdiutil create -volname "Bede Staging" -srcfolder "native/Bede Staging.app" -format UDZO Bede-Staging-Mac-arm64.dmg
           shasum -a 256 Bede-Staging-Mac-arm64.dmg > Bede-Staging-Mac-arm64.dmg.sha256
-          printf 'Staging only. Ad hoc signed. Not notarized. No acceptance.\nSource %s\nPublic SPKI SHA256 %s\n' "$SOURCE_SHA" "$SPKI_HASH" > Bede-Staging-build.txt
+          python3 - "$payload" <<'PY'
+          import json, pathlib, sys
+          receipt = json.loads((pathlib.Path(sys.argv[1]) / "RELEASE_PROVENANCE.json").read_text())
+          receipt["digest"] = pathlib.Path("Bede-Staging-Mac-arm64.dmg.sha256").read_text().split()[0]
+          pathlib.Path("RELEASE_PROVENANCE.json").write_text(json.dumps(receipt, indent=2) + "\n")
+          PY
       - name: Retain internal staging DMG only
         if: env.FAMILY_STAGE == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: bede-staging-mac-arm64-${{ github.sha }}
-          path: ${{ runner.temp }}/Bede-Staging-*
+          path: |
+            ${{ runner.temp }}/Bede-Staging-*
+            ${{ runner.temp }}/RELEASE_PROVENANCE.json
           retention-days: 7
           compression-level: 0
           if-no-files-found: error
@@ -796,7 +811,13 @@ jobs:
           hdiutil create -volname "Bede Intel Engineering Candidate" -srcfolder "$app" -ov -format UDZO dist/mac-intel-engineering/Bede-Engineering-Mac-amd64.dmg
           test "$(stat -f %z dist/mac-intel-engineering/Bede-Engineering-Mac-amd64.dmg)" -lt $((50 * 1024 * 1024))
           (cd dist/mac-intel-engineering && shasum -a 256 Bede-Engineering-Mac-amd64.dmg > Bede-Engineering-Mac-amd64.dmg.sha256)
-          cp "$RUNNER_TEMP/bede-intel-source/bede-operator-standard/RELEASE_PROVENANCE.json" dist/mac-intel-engineering/RELEASE_PROVENANCE.json
+          python3 - "$RUNNER_TEMP/bede-intel-source/bede-operator-standard" <<'PY'
+          import json, pathlib, sys
+          folder = pathlib.Path("dist/mac-intel-engineering")
+          receipt = json.loads((pathlib.Path(sys.argv[1]) / "RELEASE_PROVENANCE.json").read_text())
+          receipt["digest"] = (folder / "Bede-Engineering-Mac-amd64.dmg.sha256").read_text().split()[0]
+          (folder / "RELEASE_PROVENANCE.json").write_text(json.dumps(receipt, indent=2) + "\n")
+          PY
           echo "NOT FOR DISTRIBUTION: ad hoc signed, unnotarized, not qualified on physical Intel Mac, and NOT Pilot GO." > dist/mac-intel-engineering/NOT_FOR_DISTRIBUTION.txt
       - name: Upload unnotarized Intel Mac engineering DMG
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

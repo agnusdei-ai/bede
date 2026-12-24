@@ -152,14 +152,35 @@ def test_a_timed_trial_ends_at_its_instant_without_a_restart(keypair, monkeypatc
     assert client.get("/tutor/chat").status_code == 403
     assert client.get("/admin/license").status_code == 200
     assert license_state.effective_info() is None
-    assert "paste a license key" in license_state.current().problem
+    assert "expired" in license_state.current().problem
     assert not license_state.refresh(key, None, required=True).ok
 
 
 @pytest.mark.parametrize("early,ok", [(timedelta(hours=3), True), (timedelta(days=2), False)])
 def test_a_slow_clock_does_not_refuse_a_new_trial(keypair, monkeypatch, early, ok):
-    monkeypatch.setattr(licensing, "_now_utc", lambda: START - early)
-    assert license_state.refresh(_sign(keypair, **TIMED), None, required=True).ok is ok
+    now = START - early
+    monkeypatch.setattr(licensing, "_now_utc", lambda: now)
+    state = license_state.refresh(_sign(keypair, **TIMED), None, required=True)
+    assert state.ok is ok
+    assert ok or state.problem == license_state.CLOCK_PROBLEM
+    now = START  # the clock is corrected; nothing is restarted or pasted again
+    assert license_state.current().ok
+
+
+def test_a_paid_key_takes_over_the_moment_a_trial_ends(keypair, monkeypatch):
+    now = START
+    monkeypatch.setattr(licensing, "_now_utc", lambda: now)
+    paid = _sign(keypair, tier="core")
+    assert license_state.refresh(paid, _sign(keypair, **TIMED), required=True).info.tier == "trial"
+    now = START + timedelta(hours=720)
+    assert license_state.current().ok and license_state.current().info.tier == "core"
+
+
+def test_the_last_hours_of_a_trial_are_one_day_left(keypair, monkeypatch):
+    info = licensing.verify_license(_sign(keypair, **TIMED))
+    for hours, left in ((0, 30), (1, 30), (719, 1), (720, 0)):
+        monkeypatch.setattr(licensing, "_now_utc", lambda h=hours: START + timedelta(hours=h))
+        assert (info.days_remaining, info.is_expired) == (left, hours == 720)
 
 
 def test_no_server_answer_extends_a_timed_trial(keypair, monkeypatch):

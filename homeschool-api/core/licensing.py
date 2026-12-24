@@ -89,19 +89,25 @@ class LicenseInfo:
         return self.tier == "campus_location" and self.seats is None and self.location_id is not None
 
     @property
+    def starts_later(self) -> bool:
+        """A timed trial dated well ahead of this computer's clock, which
+        almost always means the clock is wrong."""
+        return self.activated_at is not None and _now_utc() < self.activated_at - CLOCK_SLACK
+
+    @property
     def is_expired(self) -> bool:
         if self.expires_at is not None:
             # A family pastes the key minutes after the server signs it, and a
             # home computer's clock can run slow, so "not started yet" is only
             # believed past CLOCK_SLACK. The end is exact.
-            now = _now_utc()
-            return now >= self.expires_at or now < self.activated_at - CLOCK_SLACK
+            return _now_utc() >= self.expires_at or self.starts_later
         return self.expires is not None and self.expires < date.today()
 
     @property
     def days_remaining(self) -> Optional[int]:
         if self.expires_at is not None:
-            return (self.expires_at - _now_utc()).days
+            # Rounded up: the last hours are "1 day left", never "expired".
+            return -((_now_utc() - self.expires_at) // timedelta(days=1))
         if self.expires is None:
             return None
         return (self.expires - date.today()).days

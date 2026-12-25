@@ -1615,9 +1615,12 @@ particular language: visible on the Progress page's Language Exposure
 Snapshot.
 
 **Bede remembers where each subject left off, on its own, without you having
-to retype anything.** After a session ends, Bede quietly notes, for each
-subject that was covered, roughly where the lesson stood, not a score, not
-a tracked metric, just a short factual reminder for itself. The next time
+to retype anything.** When your child moves on from a subject or signs out,
+Bede keeps the last thing it said there (only if your child said something,
+and never in Morning Time, Scripture & Bible Study or Saints & Catechism).
+If you end a session yourself, the session summary replaces that with a short
+note of where each lesson stood. Neither is a score or a tracked metric, just
+a reminder for Bede. A closed tab or a lost connection can miss it. The next time
 that subject comes up, Bede briefly reorients your child to that point
 before asking its next question, instead of starting the subject cold, so
 a new day can pick a history lesson back up mid-thread rather than

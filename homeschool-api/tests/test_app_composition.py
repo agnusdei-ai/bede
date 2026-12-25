@@ -409,6 +409,7 @@ GUARDS = {
     ('POST', '/sandbox/chat'): 'require_parent',
     ('POST', '/sandbox/educator-chat'): 'require_educator',
     ('POST', '/sandbox/demo-chat'): 'require_demo_preview',
+    ('POST', '/lesson-bookmarks/{student_name}'): 'require_real_user',
     ('GET', '/transcripts/{student_name}'): 'require_parent',
     ('POST', '/transcripts/{student_name}'): 'require_real_user',
     ('GET', '/transcripts/{student_name}/{transcript_id}'): 'require_parent',

@@ -1149,6 +1149,32 @@ export interface SavedConversation {
  *  never throws, since a failed save must never interrupt a lesson or an
  *  end-of-session sign-out. `keepalive` lets it finish while the page
  *  navigates away, within the browser's 64 KB limit for such requests. */
+/** Saves where a subject stopped, so the next session picks it up
+ *  (routers/lesson_bookmarks.py). Only the end of the lesson is sent, so the
+ *  request is small enough to outlive a closing page. */
+export async function saveLessonPlace(
+  token: string,
+  studentName: string,
+  subject: string,
+  messages: TranscriptMessage[],
+): Promise<boolean> {
+  try {
+    const body = JSON.stringify({
+      subject,
+      messages: messages.slice(-12).map((m) => ({ role: m.role, content: m.content.slice(-2000) })),
+    })
+    const res = await fetch(`${BASE}/lesson-bookmarks/${encodeURIComponent(studentName)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body,
+      keepalive: body.length < 60_000,
+    })
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
 export async function saveLessonConversation(
   token: string,
   studentName: string,

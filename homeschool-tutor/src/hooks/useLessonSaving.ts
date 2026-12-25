@@ -1,5 +1,6 @@
-// Saves a lesson one subject at a time, only when the parent opted in
-// (utils/lessonSaving.ts). Mounted once by TutorSession.tsx.
+// Runs as each subject is left. It always saves where the subject stopped
+// (saveLessonPlace), and saves the conversation too only when the parent opted
+// in (utils/lessonSaving.ts). Mounted once by TutorSession.tsx.
 //
 // When the child moves on, the subject just finished is saved (the store's
 // subjectsCompleted grows). The returned `flush` saves whatever is left; the
@@ -9,9 +10,9 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import { useSessionStore } from '../store/sessionStore'
-import { saveLessonConversation } from '../services/api'
+import { saveLessonConversation, saveLessonPlace } from '../services/api'
 import { logDebug } from './debugBus'
-import { savingEnabled, segmentMessages } from '../utils/lessonSaving'
+import { SAVING_ROLES, savingEnabled, segmentMessages } from '../utils/lessonSaving'
 
 // The open lesson's save, for the one sign-out that happens above the lesson
 // screen: AppShell's 30-minute idle sign-out (owner direction 2026-11-29: it
@@ -30,12 +31,21 @@ export function useLessonSaving(): (subjects: string[]) => void {
   const flush = useCallback((subjects: string[]) => {
     const { token, role, sessionConfig, displayMessages } = useSessionStore.getState()
     const from = savedUpTo.current
-    savedUpTo.current = displayMessages.length
+    // The next subject's opener may already be streaming (the chat's effect
+    // runs before this one); it belongs to the next segment.
+    const streaming = displayMessages.findIndex((m) => m.id === 'streaming-response')
+    savedUpTo.current = streaming >= 0 ? streaming : displayMessages.length
     const startedAt = segmentStartedAt.current
     segmentStartedAt.current = Date.now()
-    if (!token || !sessionConfig || !savingEnabled(sessionConfig, role)) return
+    if (!token || !sessionConfig || !(SAVING_ROLES as readonly string[]).includes(role ?? '')) return
     const messages = segmentMessages(displayMessages, from)
     if (messages.length === 0) return
+    // A visit where the child said nothing leaves the earlier place standing.
+    if (subjects[0] && messages.some((m) => m.role === 'user')) {
+      void saveLessonPlace(token, sessionConfig.student_name, subjects[0], messages)
+        .then((ok) => { if (!ok) logDebug('[lesson-place] not saved (offline, or refused)') })
+    }
+    if (!savingEnabled(sessionConfig, role)) return
     void saveLessonConversation(
       token, sessionConfig.student_name, subjects, (Date.now() - startedAt) / 60000, messages,
     ).then((ok) => { if (!ok) logDebug('[lesson-saving] save not accepted (saving off, or offline)') })

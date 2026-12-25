@@ -68,9 +68,10 @@ _RATE = re.compile(
 _ASKS = (r"\b(?:what(?: is|'s)|how much is|how many (?:is|are(?: in)?)"
          r"|cu[aá]nto es|cu[aá]nto son|cu[aá]ntos son|cu[aá]ntas son|cu[aá]l es)\s+")
 # Counting up ("4, 8, 12") is not a claim that the answer is the first number.
+_THEN = r"(?:and|then|y|luego|despu[eé]s)"
 _COUNTING = re.compile(
-    r"^(?:(?:um+|so|oh|well)[, ]+)*\d+(?:\.\d+)?\s*(?:,|;|…|\.+(?=\s))\s*(?:(?:and|then) )?"
-    r"\d+(?:\.\d+)?(?=\s*(?:[,.;!…]|$|and\b|then\b))")
+    r"^(?:(?:um+|so|oh|well)[, ]+)*\d+(?:\.\d+)?\s*(?:,|;|…|\.+(?=\s))\s*(?:" + _THEN + r" ){0,2}"
+    r"\d+(?:\.\d+)?(?=\s*(?:[,.;!…]|$|" + _THEN + r"\b))")
 
 
 def _digits(text: str, *, spanish: bool) -> str:

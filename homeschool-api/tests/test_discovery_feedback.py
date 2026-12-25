@@ -300,7 +300,8 @@ async def test_a_wrong_answer_with_a_wordless_model_turn_still_gets_a_reply(monk
     chunks = [json.loads(c) async for c in ai_service.stream_tutor_response(
         config=config, subject=Subject.mathematics, history=[ChatMessage(role="assistant", content=GROUPS)],
         child_message="7")]
-    assert "".join(c.get("content", "") for c in chunks).strip()
+    # Something to try again from, never "I can't help with that one".
+    assert "".join(c.get("content", "") for c in chunks) == discovery_feedback.line("support", "en")
 
 
 async def test_a_partial_count_is_not_called_wrong_as_its_first_number(monkeypatch):
@@ -341,5 +342,11 @@ async def test_silence_or_asking_for_help_is_never_celebrated(monkeypatch, said)
 
 async def test_a_story_told_back_that_mentions_help_keeps_its_celebration(monkeypatch):
     said = "Toothless flew back down to help Hiccup when the others ran away from him"
+    _, tools, _ = await _living_books_turn(monkeypatch, said)
+    assert tools == ["celebrate_discovery"]
+
+
+@pytest.mark.parametrize("said", ["to help his friend", "they help each other"])
+async def test_an_answer_about_helping_keeps_its_celebration(monkeypatch, said):
     _, tools, _ = await _living_books_turn(monkeypatch, said)
     assert tools == ["celebrate_discovery"]

@@ -7244,6 +7244,12 @@ _NOT_AN_ANSWER = re.compile(
     r"\b(i (still )?(do ?n[o'’]?t|dont) (get|understand|know)|i'?m (stuck|confused)|no (lo )?(entiendo|sé))\b",
     re.IGNORECASE,
 )
+# A plain request for help, not an answer that uses the word ("to help his friend").
+_PLAIN_HELP = re.compile(
+    r"\b(hint|pista|help me|(need|have|want) (a |some )?help|can you help|ay[uú]dame|me ayudas|me puedes ayudar|necesito ayuda)\b"
+    r"|^\W*(help|ayuda)(\W+(please|por favor))?\W*$",
+    re.IGNORECASE,
+)
 _NUMBER_WORD = re.compile(
     r"\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|half|third|fourth|"
     r"uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|veinte|mitad|tercio|cuarto)\b",
@@ -7683,9 +7689,11 @@ async def stream_tutor_response(
     no_answer = reasoning_policy.is_not_an_answer(child_message, tutor_said)
     celebrated_recently = _celebrated_recently(history)
     # Silence, or a short "I don't get it", holds nothing to celebrate either.
-    # Short only: a story told back may well use the word "help".
+    # A short, plain request only: an answer may well use the word "help".
     offered_nothing = no_answer or (drawing_image is None and (
-        child_message in ("[START]", "[CONTINUE]") or (stuck and len(child_message.split()) <= 6)))
+        child_message in ("[START]", "[CONTINUE]") or (
+            stuck and len(child_message.split()) <= 6
+            and bool(_NOT_AN_ANSWER.search(child_message) or _PLAIN_HELP.search(child_message)))))
     if tutor_said and child_message not in ("[START]", "[CONTINUE]") and (
             no_answer or verdict is not None or choice.reason in (
                 "answer", "support", "parent_setting", "slow_sitting", "child_choice", "parent_quicker")):
@@ -8372,13 +8380,14 @@ async def stream_tutor_response(
     # Only a right answer has already been answered by the app; after a wrong
     # one the child still needs a reply to try again from.
     acknowledged = verdict is not None and verdict.correct
-    if final_message is not None and _final_content is not None and len(_final_content) == 0 and not acknowledged:
+    if final_message is not None and _final_content is not None and len(_final_content) == 0 and verdict is None:
         yield json.dumps({
             'type': 'text',
             'content': empty_turn_response(locale),
         })
     elif (
-        (card_dropped or _final_content) and not acknowledged
+        # A wrong checked answer is never told "I can't help with that one".
+        (card_dropped or _final_content or verdict is not None) and not acknowledged
         and not cards_shown and not said_text.strip() and not terminal_tool_fired
     ):
         # The turn only did silent work, or its one card could not be shown:

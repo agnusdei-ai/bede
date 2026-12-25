@@ -74,6 +74,7 @@ def test_no_verdict_on_part_of_a_number(question, said):
 
 @pytest.mark.parametrize("said", [
     "4, 8, 12", "4, 8", "four, eight, twelve", "4... 8... 12", "um, 4, 8", "4. 8. 12", "4, then 8, then 12",
+    "4, 8 y 12", "cuatro, ocho y doce", "4, luego 8, luego 12", "4, y luego 8",
 ])
 def test_counting_up_is_not_read_as_its_first_number(said):
     assert check("What is 3 groups of 4?", said) is None

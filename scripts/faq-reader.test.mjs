@@ -109,7 +109,7 @@ test("FAQ enhancements are accessible, print-specific and preserve complete cont
   assert.match(html, /role="status" aria-live="polite"/);
   assert.equal((html.match(/class="bede-curriculum-entry"/g) || []).length, 14);
   assert.equal((html.match(/class="fact-k"/g) || []).length, 42);
-  assert.match(html, /cancel their learning plan at the end of a full month/);
+  assert.match(html, /cancel their learning plan at any time, and you never need to give a reason/);
   assert.match(css, /@media print/);
   assert.match(css, /details::details-content/);
   assert.match(css, /content-visibility: visible !important/);

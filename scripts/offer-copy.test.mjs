@@ -39,7 +39,7 @@ test("FAQ states the Family Membership prices, email pricing for other plans, an
   assert.match(html, /Founding families: <strong>\$1,999 a year<\/strong>, kept while you renew\. After the first 100: <strong>\$2,599 a year<\/strong>\. Prices are before tax\./);
   assert.match(html, /Pricing for co-ops, school evaluations, and campus plans is provided in response to an email request/);
   assert.match(html, /href="\/inquire\/"/);
-  assert.match(html, /cancel their learning plan at the end of a full month/);
+  assert.match(html, /cancel their learning plan at any time, and you never need to give a reason/);
 });
 
 function htmlFiles(dir) {

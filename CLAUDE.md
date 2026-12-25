@@ -241,7 +241,11 @@ land on a version still affected by a sibling); hashes are fetched for the new
 version, never carried over; it fails CLOSED, exit 2, when PyPI is unreachable,
 since a security check reporting "clean" because it could not ask is
 indistinguishable from good news; and nothing but the affected pin and its
-`--hash=` lines moves. Per-PR detection stays `test.yml`'s `dependency-audit`
+`--hash=` lines moves. An advisory with **no fix to apply** that
+`.github/audit-allowlist.json` records for that package, with a reason, is
+reported as ACCEPTED and does not fail the run; a new advisory, or a fix once
+published, is handled as before (2026-12-24: a recorded Pillow advisory had
+turned the daily run red every morning). Per-PR detection stays `test.yml`'s `dependency-audit`
 job, which blocks the merge; this one proposes the fix. Written after
 2026-10-01, when two advisories landed two hours apart and both were found
 only because someone looked. See docs/DECISIONS.md entry 12's 2026-10-01

@@ -32,6 +32,8 @@ import itertools
 from contextlib import asynccontextmanager, contextmanager
 from typing import AsyncIterator, Iterator, List, Optional, Tuple
 
+from core.sse_utils import queued
+
 # Lower is served first.
 CHECK = 0       # a safety check: a child's message or picture (as_check())
 LESSON = 1      # a lesson reply (a request with tools)
@@ -101,16 +103,24 @@ async def turn(priority: int, wait_seconds: Optional[float] = None, when: bool =
     if not when or limit <= 0 or _HOLDING.get():
         yield
         return
-    if wait_seconds is None:
-        await _queue.acquire(priority, limit)
-    else:
-        await asyncio.wait_for(_queue.acquire(priority, limit), wait_seconds)
+    # Waiting here is not the model stalling (core/sse_utils.py).
+    with queued():
+        if wait_seconds is None:
+            await _queue.acquire(priority, limit)
+        else:
+            await asyncio.wait_for(_queue.acquire(priority, limit), wait_seconds)
     token = _HOLDING.set(True)
     try:
         yield
     finally:
-        _HOLDING.reset(token)
+        # The turn first: a stream stepped by a new task each time
+        # (pilot_authz.guarded_stream) ends in another context than it began,
+        # where resetting the flag raises, and the turn was then never freed.
         _queue.release(limit)
+        try:
+            _HOLDING.reset(token)
+        except ValueError:
+            pass  # that context, and its flag, went with the earlier task
 
 
 def held() -> bool:

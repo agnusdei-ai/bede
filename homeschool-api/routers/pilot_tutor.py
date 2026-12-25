@@ -33,7 +33,9 @@ from core.deps import require_educator
 from core.encryption import aad_for, decrypt_json, encrypt_json, student_aad
 from core.learner_scope import LearnerScope
 from core.pilot_journey_models import PilotRecommendation
-from core.sse_utils import STREAM_STALL_TIMEOUT_SECONDS, with_stall_timeout
+from core.sse_utils import (
+    STREAM_STALL_TIMEOUT_SECONDS, QueueWaitTimeout, busy_message, with_stall_timeout,
+)
 from services import pilot_authz
 from services.adapters.router import LocalAdapterUnavailableError, resolve_local_only
 from services.ai_service import _redact_credentials, check_safeguarding
@@ -281,9 +283,17 @@ async def pilot_tutor_turn(
             yield json.dumps({"type": "done"})
         except pilot_authz.AuthzRevoked:
             yield json.dumps({"type": "error", "message": "Learner access ended"})
-        except asyncio.TimeoutError:
+        except QueueWaitTimeout:
+            log.warning("Pilot tutor turn gave up waiting for a model slot")
+            log_event_nowait(
+                AuditEvent.MODEL_QUEUE_TIMEOUT, role="educator", success=False,
+                detail=f"cause=queue subject={payload.subject}", **audit_from_request(request),
+            )
+            await db.rollback()
+            yield json.dumps({"type": "error", "message": busy_message()})
+        except asyncio.TimeoutError as exc:
             log.warning("Pilot tutor stream stalled past %.0fs", STREAM_STALL_TIMEOUT_SECONDS)
-            _backend_failure(request, payload.subject, "stall")
+            _backend_failure(request, payload.subject, getattr(exc, "cause", "stall"))
             await db.rollback()
             yield json.dumps({"type": "error", "message": "Local tutoring unavailable"})
         except Exception as exc:

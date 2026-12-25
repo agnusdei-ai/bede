@@ -45,6 +45,7 @@ import logging
 from contextvars import ContextVar
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from core.sse_utils import queued
 from services import local_model_slots
 from .base import (
     AdapterMessage,
@@ -505,7 +506,8 @@ class _StreamContext:
     async def __aenter__(self) -> "_StreamContext":
         gate = _lesson_gate(self._request)
         if gate is not None:
-            await gate.acquire()
+            with queued():
+                await gate.acquire()
             self._gate = gate
         try:
             if getattr(self._client, "_model_slots", False):

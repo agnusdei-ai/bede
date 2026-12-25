@@ -1,15 +1,17 @@
 # Bede Mac mini bundles — separately purchased hardware
 
-**Status: hardware SKUs defined; local macOS inference and campus capacity
-not qualified.** These configurations represent the startup's target
-appliance products, not measured throughput or approved school capacity.
+**Status: the qualification machine for Bede 1.0 is one Mac mini (Mac16,11, 2024,
+Apple M4 Pro, 48 GB memory, 1 TB storage, macOS 26.7.1).**
+Benchmarking the configurations below is not required for release or for a
+pilot (owner, 2026-12-22, [DECISIONS.md](DECISIONS.md) entry 71). They are
+target products, not measured throughput or approved school capacity.
 
 ## Two Mac mini configurations
 
 | Product | Apple configuration (2026) | Buyer scenario | Model status |
 | --- | --- | --- | --- |
-| Bede Classroom Mac mini | **M6**, 32 GB unified memory, 1 TB internal SSD | Homeschool labs and smaller teaching groups | Unqualified until exact model/runtime workload test |
-| Bede Campus Mac mini | **M5 Pro**, 64 GB unified memory, 4 TB internal SSD | Campus-managed deployment, conditional on actual concurrent usage | Unqualified until exact model/runtime workload test |
+| Bede Classroom Mac mini | **M6**, 32 GB unified memory, 1 TB internal SSD | Homeschool labs and smaller teaching groups | Covered by the 48 GB qualification machine; not itself measured |
+| Bede Campus Mac mini | **M5 Pro**, 64 GB unified memory, 4 TB internal SSD | Campus-managed deployment, conditional on actual concurrent usage | Outside what the 48 GB machine covers (under 64 GB); not measured |
 
 These choices are supported in the latest Mac mini specifications.
 The M6 offers a maximum of 32 GB and 2 TB, while M5 Pro can be
@@ -25,7 +27,7 @@ Order the target factory configuration before sale. Independent
 hardware procurement, support and warranty terms must be disclosed;
 do not imply Apple endorses Bede.
 
-## The local model lineup (not yet qualified)
+## The local model lineup
 
 The owner pinned three models for the 24 GB and 32 GB configurations, tried in
 this order, one loaded at a time (docs/DECISIONS.md entry 59,
@@ -35,8 +37,10 @@ this order, one loaded at a time (docs/DECISIONS.md entry 59,
 2. `ministral-3:14b` (second, 8.5 GiB)
 3. `gemma4:26b-a4b-it-qat` (failback, 14.6 GiB)
 
-All three are **unqualified**: none has been run on Apple Silicon, and the
-memory figures are estimates. The failover is `LOCAL_LLM_FALLBACK_MODELS` in
+The shipping model is `gpt-oss:20b` alone (entry 63), and it is the one run on
+the 48 GB qualification machine (`docs/release/RELEASE_RECORD_1.0.md`). None of
+the three has been measured on a 24 GB or 32 GB Mac, and the memory figures are
+estimates. The failover is `LOCAL_LLM_FALLBACK_MODELS` in
 `.env`; the installers do not set it yet.
 
 ## Commercial packaging is NOT product entitlement
@@ -55,7 +59,7 @@ memory figures are estimates. The failover is `LOCAL_LLM_FALLBACK_MODELS` in
   yet connected. Hardware SKUs never change authorization.
 - **Unlimited registered learners is not unlimited simultaneous local
   model inference.** The campus appliance has no published concurrent
-  tutor count until a real installed system meets the tested target.
+  tutor count: none has been measured.
 - Locuto remains optional and governed by its separate group size
   limits. A school's class roster is not one Locuto messaging group.
 
@@ -82,20 +86,16 @@ Before a pilot can be operated on a Mac mini:
    `MODERATION_TIMEOUT_SECONDS` (default 3, range 1 to 20), and a limit
    shorter than the model's real time stops every lesson
    (`docs/PROVIDER_ADAPTERS.md`).
-3. Benchmark warm and cold first-token latency, subject switching,
-   context-cache correctness, token generation, peak unified
-   memory, and all background tasks (voice input, diagnostics,
-   database backup, reports) together.
-4. Connect tablets via properly restricted TLS-protected LAN access,
+3. Connect tablets via properly restricted TLS-protected LAN access,
    not by opening a publicly reachable inference port. Use FileVault,
    supported OS security updates, correctly scoped adult MFA, and
    per-learner access checks. A campus LAN is not an authorization
    boundary.
-5. Provide an external encrypted backup target, verify actual restore,
+4. Provide an external encrypted backup target, verify actual restore,
    and specify a UPS and recovery process. A 4 TB internal SSD is
    capacity, **not** backup protection.
-6. Record the supported concurrent *active inference requests*.
-   Sample idle/enrolled student count is not a legitimate proxy.
+
+Benchmarking the exact Mac a pilot runs on is not on this list (entry 71).
 
 ## The installer window on smaller screens
 
@@ -107,9 +107,10 @@ on one row they take two rows instead of shortening their labels.
 `.github/workflows/macos-installer-ui.yml` compiles it; opening it on a real
 Mac at those sizes is still a manual check.
 
-## Engineering qualification CLI
+## Optional measurement CLI
 
-The non-invasive acceptance evaluator:
+Not a release or pilot requirement (entry 71). It is kept for measuring other
+machines later:
 
     cd homeschool-api
     python -m core.mac_bundle_qualification --sku classroom --evidence /path/to/measured.json
@@ -139,11 +140,11 @@ invented numbers or children's raw utterances. The output provides
 a per-check pass/fail report; it does not create a signed test
 certificate or independently verify the operator's statements.
 
-The preliminary, adjustable pilot engineering thresholds are:
+When it is used, its preliminary, adjustable thresholds are:
 at least 30 measured turns; p95 first token at most 10 seconds;
 p95 complete turn at most 45 seconds; at most 1% failed turns;
 peak unified-memory utilization at most 85%; and **all mandatory**
-security, diagnostics and recovery checks passing. These are release
+security, diagnostics and recovery checks passing. These are
 targets to validate with an educator, **not scientific evidence** that
 a student learns more.
 
@@ -152,16 +153,11 @@ change the chosen inference model/runtime, or design a tested
 additional worker. Do not advertise one Mac mini as having a
 schoolwide throughput guarantee without those results.
 
-## Acceptance decision
+## What may be said about capacity
 
-**Before any campus-wide capacity claim** record the institution's
-timetable-based peak active sessions, then run matching concurrent
-cold-start, mixed-subject, warm-cache and background workload
-scenarios on the exact sellable Mac. Ensure the inference integration
-passes a qualified pedagogical fidelity rubric, including truthful
-DIBELS source handling. Review the raw benchmark traces independently.
-
-As of this initial hardware SKU change, there is **no physical Mac mini
-measurement evidence in the repository**. All unit tests are sample
-checks of the acceptance algorithm, and no schoolwide tutor-session
-concurrency has been established.
+Quote only what was measured. The physical measurements are from the 48 GB
+qualification machine, with up to four children in a lesson at once as the
+default there (`docs/release/RELEASE_RECORD_1.0.md`). No schoolwide
+tutor-session concurrency has been established, so none is claimed, and a
+campus-wide claim would need its own measurements first. That is a limit on
+what is claimed, not a condition of releasing 1.0 or running a pilot.

@@ -34,11 +34,10 @@ The school may move between the campus and per-learner models through a **mutual
 - This is **not** unlimited simultaneous local model inference, unlimited
   concurrent tutoring sessions, unlimited compute tokens, a schoolwide
   throughput guarantee, an always-on cloud SLA or multiple sites.
-- Local inference admission capacity must be measured on the actual
-  sellable Apple Silicon runtime + model + quantization, including voice,
-  DIBELS records, backup and simultaneous session testing. Do not claim
-  a 64 GB / 4 TB Mac mini supports a whole school's active sessions
-  without results from `core.mac_bundle_qualification`.
+- Benchmarking the Mac mini packages is not required to release Bede or run a
+  pilot ([DECISIONS.md](DECISIONS.md) entry 71). Do not claim a
+  64 GB / 4 TB Mac mini supports a whole school's active sessions: it has not
+  been measured.
 - Families or schools may use external AI providers only under separately
   disclosed data/usage terms and qualified safety governance. No model
   provider credential is included in a campus software license.

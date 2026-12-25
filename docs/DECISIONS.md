@@ -4577,3 +4577,30 @@ approved:**
   subscription, so a household whose card trial was cancelled would be
   refused the founding price; under this entry a place is reserved by the
   deposit instead.
+
+---
+
+## 71. `[PRODUCT]` One Mac mini is the qualification machine for 1.0; other hardware is not benchmarked
+
+**Status:** closed
+
+**Decided (2026-12-22, owner).** Benchmarking hardware is not part of release
+readiness. The qualification machine for 1.0 is one Mac mini: model Mac16,11
+(2024), Apple M4 Pro, 48 GB memory, 1 TB storage, macOS 26.7.1. The owner's
+ruling is that it is enough to qualify hardware under 64 GB. Measuring other
+machines may follow the pilots.
+
+- **No longer required for release or a pilot:** measuring the 32 GB classroom
+  and 64 GB campus Mac mini configurations, and publishing a capacity figure
+  for each.
+- **Outside this ruling:** the 64 GB / 4 TB campus configuration is not under
+  64 GB, so this machine does not qualify it.
+- **Not changed:** security, disk encryption, backup and a tested restore stay
+  required (`docs/MAC_MINI_BUNDLES.md`), as do the 1.0 acceptance checks on
+  this machine (`docs/release/MAC_ACCEPTANCE_1.0.md`). Only measured capacity
+  is quoted.
+- `core.mac_bundle_qualification` stays as an optional tool. No code changes.
+
+This extends the 2026-12-14 ruling in `docs/release/RELEASE_RECORD_1.0.md` ("No
+32 GB measurement hold and no new hardware requirement") to every
+configuration and to the pilots.

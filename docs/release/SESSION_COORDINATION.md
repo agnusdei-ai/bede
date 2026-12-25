@@ -49,3 +49,9 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 | On, sent straight away | 1 | 10 | 4 | 21 | 7, 9, 5 | 64.4 s |
 
 Preparation helps only if no child sends anything for about two and a half minutes. It is not being built. `children-at-once` stays FAIL.
+
+## Owner approvals relayed
+
+### 2026-12-25
+
+The owner approved deleting the one empty leftover volume `bede-operator_pgdata` on the test Mac ("I approve it, send it to the session"). Only that volume. Confirm it is still empty and attached to no container before deleting it, and report what was done.

@@ -12,8 +12,11 @@ This file covers the part that repeats for every release: the product checks.
 
 ## Rules
 
-1. A release starts with every check at **Not run**. Nothing carries over from an earlier commit, even when
-   the code it covers did not change.
+1. A release starts with every check at **Not run**. A pass on an earlier commit carries over only for a check
+   that lists what it covers (`depends_on` in the checklist), and only while git shows none of those files
+   changed since (owner, 2026-12-24: keep valid evidence instead of rerunning everything). The report says
+   which commit it came from. GitHub checks, build identity, the app-window install and every check that
+   runs a lesson are always done on the candidate itself.
 2. Not run, skipped and still running are never a pass.
 3. A failed attempt stays on record after a later pass.
 4. A waiver needs a named person and a reason, and is shown as waived, not passed.
@@ -36,6 +39,7 @@ This file covers the part that repeats for every release: the product checks.
    ```
    python3 scripts/acceptance/acceptance.py report --candidate SHA --results results.tsv --out report.md
    ```
+   Add `--earlier <that candidate's results.tsv>` to consider an earlier candidate's results.
    It reads the GitHub checks itself. With `--identity-dir` it also reads the records
    `verify-candidate-build.sh` leaves on the Mac. It ends with what is still to do, and exits 0 only when
    every check is settled, 1 when one failed, 2 when one has not run, 3 when GitHub could not be read.

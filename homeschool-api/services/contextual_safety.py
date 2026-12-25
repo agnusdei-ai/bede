@@ -15,6 +15,7 @@ from enum import Enum
 from typing import Mapping, Sequence
 
 from core.config import settings
+from core.constitution_gate import exempt
 from services.adapters.router import resolve_local_only
 
 _TIMEOUT_SECONDS = 3.0
@@ -231,16 +232,17 @@ async def classify_contextual_safety(
 
     try:
         client = resolve_local_only()
-        response = await asyncio.wait_for(
-            client.messages.create(
-                model=settings.session_model,
-                max_tokens=_MAX_TOKENS,
-                temperature=0,
-                system=_SYSTEM_PROMPT,
-                messages=[{"role": "user", "content": payload}],
-            ),
-            timeout=_TIMEOUT_SECONDS,
-        )
+        with exempt("contextual_safety"):
+            response = await asyncio.wait_for(
+                client.messages.create(
+                    model=settings.session_model,
+                    max_tokens=_MAX_TOKENS,
+                    temperature=0,
+                    system=_SYSTEM_PROMPT,
+                    messages=[{"role": "user", "content": payload}],
+                ),
+                timeout=_TIMEOUT_SECONDS,
+            )
     except Exception:
         return _unavailable()
 

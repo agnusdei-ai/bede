@@ -26,6 +26,7 @@ from test_tutor_stream_resilience import _fake_request, _tutor_request
 pytestmark = pytest.mark.asyncio
 
 STEP = 0.2
+ROOMY = STEP * 5  # for a turn that must not stall, even on a loaded runner
 TOOLS = [{"name": "offer_socratic_hint", "description": "hint", "input_schema": {"type": "object"}}]
 
 
@@ -66,12 +67,16 @@ async def _turn(client, rounds=1, before=0.0):
 
 @asynccontextmanager
 async def _slot_taken(seconds=5.0):
-    """Another child's reply holds the only slot."""
+    """Another child's reply holds the only slot, for `seconds` counted from
+    when someone queues behind it, so a wait is never shortened by a slow
+    runner."""
     started = asyncio.Event()
 
     async def holder():
         async with slots.turn(slots.LESSON):
             started.set()
+            while all(w[2].done() for w in slots._queue._waiting):
+                await asyncio.sleep(0.005)
             await asyncio.sleep(seconds)
 
     task = asyncio.create_task(holder())
@@ -99,8 +104,8 @@ async def test_the_budgets():
 
 
 async def test_a_wait_longer_than_the_stall_budget_is_not_a_stall():
-    async with _slot_taken(STEP * 3):
-        out = await _run(_turn(_model()))
+    async with _slot_taken(ROOMY * 1.5):
+        out = await _run(_turn(_model()), step=ROOMY, queue=5.0, total=10.0)
     assert len(out) == 1
     _free()
 
@@ -134,7 +139,7 @@ async def test_the_waits_of_every_tool_round_add_up():
                     yield item
 
     with pytest.raises(sse.QueueWaitTimeout):
-        await _run(two_waits(), queue=STEP * 2.25)
+        await _run(two_waits(), step=5.0, queue=STEP * 2.25)
 
 
 async def test_the_overall_limit_covers_every_round():
@@ -168,8 +173,8 @@ async def test_a_wait_at_the_lesson_gate_is_not_a_stall(monkeypatch):
     monkeypatch.setattr(adapter, "_LESSON_GATES", {})
     gate = adapter._lesson_gate({"tools": TOOLS})
     await gate.acquire()
-    asyncio.get_running_loop().call_later(STEP * 3, gate.release)
-    assert len(await _run(_turn(_model()))) == 1
+    asyncio.get_running_loop().call_later(ROOMY * 1.5, gate.release)
+    assert len(await _run(_turn(_model()), step=ROOMY, queue=5.0, total=10.0)) == 1
 
 
 async def test_a_stream_stepped_by_new_tasks_frees_its_slot(monkeypatch):
@@ -179,7 +184,7 @@ async def test_a_stream_stepped_by_new_tasks_frees_its_slot(monkeypatch):
 
     monkeypatch.setattr(pilot_authz, "require_valid", ok)
     out = [x async for x in pilot_authz.guarded_stream(
-        sse.with_stall_timeout(_turn(_model(), rounds=2), STEP), None, stage="test", interval=1.0)]
+        sse.with_stall_timeout(_turn(_model(), rounds=2), 5.0), None, stage="test", interval=1.0)]
     assert len(out) == 2
     _free()
 

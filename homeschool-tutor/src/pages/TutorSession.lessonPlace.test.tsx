@@ -99,6 +99,35 @@ describe('the saved place', () => {
     })
   })
 
+  it('leaves out an error card, which is the app talking', async () => {
+    seed('child', ['mathematics'])
+    act(() => useSessionStore.setState((s) => ({
+      displayMessages: [...s.displayMessages,
+        { ...msg('4', 'assistant', 'Did your Wi-Fi drop?'), tool: 'error' }],
+    })))
+    const { container } = render(<MemoryRouter><TutorSession /></MemoryRouter>)
+    fromMore(container, en.tutorSession.logoutTooltip)
+    await waitFor(() => expect(posts('/lesson-bookmarks/')).toHaveLength(1))
+    expect(posts('/lesson-bookmarks/')[0].body.messages).toHaveLength(3)
+  })
+
+  it('goes after the saved conversation and stays small', async () => {
+    seed('child', ['mathematics'])
+    useSessionStore.setState((s) => ({
+      sessionConfig: { ...s.sessionConfig!, save_lesson_conversations: true },
+      displayMessages: Array.from({ length: 80 }, (_, i) =>
+        msg(String(i), i % 2 ? 'user' : 'assistant', 'word '.repeat(400))),
+    }))
+    const { container } = render(<MemoryRouter><TutorSession /></MemoryRouter>)
+    fromMore(container, en.tutorSession.logoutTooltip)
+    await waitFor(() => expect(posts('/lesson-bookmarks/')).toHaveLength(1))
+    const order = fetchMock.mock.calls.map(([u]) => String(u))
+      .filter((u) => /transcripts|lesson-bookmarks/.test(u))
+    expect(order[0]).toContain('/transcripts/')
+    const place = fetchMock.mock.calls.find(([u]) => String(u).includes('/lesson-bookmarks/'))!
+    expect(String(place[1]!.body).length).toBeLessThan(10_000)
+  })
+
   it('is not sent when the child said nothing', () => {
     seed('child', ['mathematics'])
     useSessionStore.setState({ displayMessages: [msg('1', 'assistant', 'What is 3 groups of 4?')] })

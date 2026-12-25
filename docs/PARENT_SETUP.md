@@ -1616,8 +1616,9 @@ Snapshot.
 
 **Bede remembers where each subject left off, on its own, without you having
 to retype anything.** When your child moves on from a subject or signs out,
-Bede keeps the last thing it said there (only if your child said something,
-and never in Morning Time, Scripture & Bible Study or Saints & Catechism).
+Bede keeps one sentence: the last question it asked there (only if your child
+said something, and never in Morning Time, Scripture & Bible Study or Saints &
+Catechism). It does this whether or not you keep lesson conversations.
 If you end a session yourself, the session summary replaces that with a short
 note of where each lesson stood. Neither is a score or a tracked metric, just
 a reminder for Bede. A closed tab or a lost connection can miss it. The next time
@@ -2067,7 +2068,8 @@ supported first-release workflow and its limits.
 
 ### Keep lesson conversations to read later (optional, off by default)
 
-Bede does not keep your child's lesson conversations unless you ask it to.
+Bede does not keep your child's lesson conversations unless you ask it to
+(apart from the one-sentence "where we left off" reminder described above).
 To keep them, open the child's Setup card, open **Session context
 (optional)**, and tick **Keep this child's lesson conversations for me to
 read**, then save.

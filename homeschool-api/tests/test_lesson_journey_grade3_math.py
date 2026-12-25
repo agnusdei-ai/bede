@@ -19,7 +19,9 @@ from contextlib import asynccontextmanager
 from unittest.mock import MagicMock
 
 import pytest
-from anthropic.types import RawContentBlockDeltaEvent, RawContentBlockStartEvent, RawContentBlockStopEvent
+from anthropic.types import (
+    RawContentBlockDeltaEvent, RawContentBlockStartEvent, RawContentBlockStopEvent, TextBlock, ToolUseBlock,
+)
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -134,7 +136,12 @@ class _Model:
                     {"type": "content_block_delta", "index": index, "delta": delta})
                 yield RawContentBlockStopEvent.model_validate({"type": "content_block_stop", "index": index})
 
-        final = MagicMock(stop_reason="end_turn", content=[])
+        # The final message carries what was streamed, as the real SDK's does:
+        # an empty one makes the server add its "I'm not able to help" line.
+        content = [TextBlock(type="text", text=text)] if text else []
+        content += [ToolUseBlock(type="tool_use", id=f"t{n}", name=name, input=args)
+                    for n, (name, args) in enumerate(tools)]
+        final = MagicMock(stop_reason="end_turn", content=content)
         final.usage = MagicMock(input_tokens=1, output_tokens=1,
                                 cache_creation_input_tokens=0, cache_read_input_tokens=0)
 
@@ -235,7 +242,9 @@ def test_a_child_completes_the_lesson_and_day_two_continues_from_it(ctx, monkeyp
     _turn(ctx, tomorrow, "day-two", [], "[START]", uuid.uuid4().hex)
     assert "Where this subject left off (last time)" in model.systems[0]
     assert "What is 5 groups of 6?" in model.systems[0]
-    assert "Thirty, you worked that out alone." in model.systems[0]
+    # One question of Bede's, not a copy of the conversation.
+    assert "Thirty, you worked that out alone." not in model.systems[0]
+    assert "not able to help" not in model.systems[0]
 
 
 def test_a_retried_turn_records_the_work_once(ctx, monkeypatch):
@@ -268,8 +277,11 @@ def test_a_faith_subject_keeps_no_place(ctx, subject):
 
 def test_a_prayer_exchange_is_left_out(ctx):
     _set_up(ctx)
-    r = _move_on(ctx, _sign_in(ctx), [{"role": "user", "content": "please pray for my grandma"},
-                                      {"role": "assistant", "content": "I am so sorry she is ill."}])
+    r = _move_on(ctx, _sign_in(ctx), [
+        {"role": "assistant", "content": "What is 2 groups of 3?"},
+        {"role": "user", "content": "please pray for my grandma"},
+        # Names no prayer, so only dropping the whole exchange keeps it out.
+        {"role": "assistant", "content": "I am sorry she is ill. What is her name?"}])
     assert r.json()["saved"] is False
     assert _rows(ctx, LessonBookmark) == []
 
@@ -288,12 +300,7 @@ def test_no_consent_no_place(ctx):
     assert _rows(ctx, LessonBookmark) == []
 
 
-def test_a_long_lesson_keeps_the_end_of_it(ctx):
-    _set_up(ctx)
-    r = _move_on(ctx, _sign_in(ctx), [{"role": "user", "content": "go"},
-                                      {"role": "assistant", "content": "early words " * 100},
-                                      {"role": "assistant", "content": "What is 6 groups of 7?"}])
-    assert r.json() == {"saved": True}
+def _note(c):
     from core import student_keys
     from core.encryption import decrypt_json, student_aad
 
@@ -302,5 +309,51 @@ def test_a_long_lesson_keeps_the_end_of_it(ctx):
         return decrypt_json(row.bookmark_enc,
                             student_aad("lesson_bookmarks", "bookmark_enc", "Ada", "mathematics"),
                             await student_keys.get_existing(s, "Ada"))["note"]
-    text = _db(ctx, note)
-    assert len(text) <= 300 and "What is 6 groups of 7?" in text
+    return _db(c, note)
+
+
+def test_only_the_last_question_is_kept(ctx):
+    _set_up(ctx)
+    r = _move_on(ctx, _sign_in(ctx), [
+        {"role": "user", "content": "my dog is called Biscuit"},
+        {"role": "assistant", "content": "early words " * 100},
+        {"role": "assistant", "content": "You said Biscuit. What is 6 groups of 7?"},
+        {"role": "user", "content": "bye"},
+        {"role": "assistant", "content": "Goodbye for now."}])
+    assert r.json() == {"saved": True}
+    assert _note(ctx) == "The last question Bede asked was: What is 6 groups of 7?"
+
+
+@pytest.mark.parametrize("after", [
+    # A model that is down, and a pause, ask nothing.
+    ai_service.ai_unavailable_response("en"),
+    "Okay, we will stop here until you press Resume.",
+    # The server's own lines, which carry no lesson.
+    ai_service.empty_turn_response("en"),
+    ai_service._CELEBRATION_FALLBACK_QUESTIONS["en"][0],
+    "Which would you like to move to: Art & Music? Or shall we stay with Mathematics?",
+])
+def test_a_reply_with_no_lesson_question_keeps_the_earlier_place(ctx, after):
+    _set_up(ctx)
+    child = _sign_in(ctx)
+    assert _move_on(ctx, child, [{"role": "assistant", "content": "What is 2 groups of 3?"},
+                                 {"role": "user", "content": "6"}]).json() == {"saved": True}
+    r = _move_on(ctx, child, [{"role": "user", "content": "hello"},
+                              {"role": "assistant", "content": after}])
+    assert r.json() == {"saved": False}
+    assert "2 groups of 3" in _note(ctx)
+
+
+@pytest.mark.parametrize("child_said,bede_said", [
+    ("I want to hurt myself", "Are you somewhere safe?"),
+    ("hello", ai_service.safeguarding_response("en")),
+    ("hello", ai_service.safeguarding_response("es")),
+    ("something rude", ai_service.moderation_redirect_response("en")),
+])
+def test_a_safety_exchange_is_never_where_a_lesson_reopens(ctx, child_said, bede_said):
+    _set_up(ctx)
+    r = _move_on(ctx, _sign_in(ctx), [{"role": "assistant", "content": "What is 2 groups of 3?"},
+                                      {"role": "user", "content": child_said},
+                                      {"role": "assistant", "content": bede_said}])
+    assert r.json() == {"saved": False}, r.text
+    assert _rows(ctx, LessonBookmark) == []

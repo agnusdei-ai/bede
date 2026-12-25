@@ -40,15 +40,20 @@ export function useLessonSaving(): (subjects: string[]) => void {
     if (!token || !sessionConfig || !(SAVING_ROLES as readonly string[]).includes(role ?? '')) return
     const messages = segmentMessages(displayMessages, from)
     if (messages.length === 0) return
+    // The conversation goes first: browsers cap keepalive requests in flight
+    // together, and the parent's saved copy must not be the one refused.
+    if (savingEnabled(sessionConfig, role)) {
+      void saveLessonConversation(
+        token, sessionConfig.student_name, subjects, (Date.now() - startedAt) / 60000, messages,
+      ).then((ok) => { if (!ok) logDebug('[lesson-saving] save not accepted (saving off, or offline)') })
+    }
     // A visit where the child said nothing leaves the earlier place standing.
-    if (subjects[0] && messages.some((m) => m.role === 'user')) {
-      void saveLessonPlace(token, sessionConfig.student_name, subjects[0], messages)
+    // Error cards are the app talking, not the lesson.
+    const lesson = segmentMessages(displayMessages.filter((m) => m.tool !== 'error'), from)
+    if (subjects[0] && lesson.some((m) => m.role === 'user')) {
+      void saveLessonPlace(token, sessionConfig.student_name, subjects[0], lesson)
         .then((ok) => { if (!ok) logDebug('[lesson-place] not saved (offline, or refused)') })
     }
-    if (!savingEnabled(sessionConfig, role)) return
-    void saveLessonConversation(
-      token, sessionConfig.student_name, subjects, (Date.now() - startedAt) / 60000, messages,
-    ).then((ok) => { if (!ok) logDebug('[lesson-saving] save not accepted (saving off, or offline)') })
   }, [])
 
   useEffect(() => {

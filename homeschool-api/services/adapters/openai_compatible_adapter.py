@@ -128,8 +128,9 @@ def _log_problem_once(base_url: str, kind: str, message: str) -> None:
 
 #: How long a model that is NOT the last in the chain gets to produce its first
 #: piece of a reply before the next one is tried. The route's own stall limit
-#: (core/sse_utils.STREAM_STALL_TIMEOUT_SECONDS, 45 s) still governs the whole
-#: turn, which is why this is short.
+#: (core/sse_utils.STREAM_STALL_TIMEOUT_SECONDS, 45 s without a next piece, not
+#: counting time queued for a model slot) still applies, which is why this is
+#: short.
 FALLBACK_MODEL_WAIT_SECONDS = 20.0
 
 

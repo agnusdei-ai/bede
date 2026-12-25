@@ -139,7 +139,7 @@ async def test_the_waits_of_every_tool_round_add_up():
 
 async def test_the_overall_limit_covers_every_round():
     with pytest.raises(sse.TurnLimitTimeout):
-        await _run(_turn(_model(first_word_after=STEP * 0.6), rounds=6), total=STEP * 2)
+        await _run(_turn(_model(first_word_after=STEP * 0.6), rounds=6), step=5.0, total=STEP * 2)
     _free()
 
 

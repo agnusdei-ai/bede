@@ -424,8 +424,9 @@ How the chain behaves (`services/adapters/openai_compatible_adapter.py`):
   says `cause=local_model_fallback models=<names>` (names only).
 - The parent's AI provider card (`GET /admin/ai-provider`, `local_model`) says
   which model is answering, in plain words.
-- The route's own 45-second stall limit still governs a whole turn, so a slow
-  swap may not fit in it. The safety check on each message (see "The safety
+- The route's own 45-second stall limit still applies to the wait for the
+  first piece of a reply (time queued for a model slot is not counted), so a
+  slow swap may not fit in it. The safety check on each message (see "The safety
   check on each message" above) is untouched. It now fails closed, so a
   message whose check runs out of time is never passed on: the child is asked
   to try again. A slower fallback model, or a swap while the main model is

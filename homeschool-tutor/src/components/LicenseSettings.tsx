@@ -57,6 +57,18 @@ export default function LicenseSettings({ token }: { token: string }) {
   // see a settings section demanding thought.
   if (status === undefined || (status === null)) return null
 
+  if (status.paired_setup) {
+    return (
+      <section className="bg-white rounded-2xl border border-gray-200 p-5 mb-6 space-y-3">
+        <h2 className="font-semibold text-gray-800">Family membership</h2>
+        <p className="text-sm text-gray-700">
+          {status.ok ? 'Your membership is active.' : status.problem || 'Connect to check your membership.'}
+        </p>
+        {status.household_records && <LocalRecords key={token} token={token} />}
+      </section>
+    )
+  }
+
   // Proportional to the license's own term rather than a flat 30 days, which
   // was lit for the whole of a 30-day trial and so said nothing — see
   // utils/licenseUrgency.ts.

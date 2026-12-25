@@ -52,6 +52,26 @@ class FamilyStagingTests(unittest.TestCase):
             self.assertEqual(path.read_text(), first.device)
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
+    def test_paired_family_never_has_to_enter_a_license_key(self):
+        import wizard
+
+        session = pairing.Pairing()
+        with patch.object(wizard, "_pair", session):
+            pages = [wizard.pairing_page()]
+            session.request = "pending"
+            pages.append(wizard.pairing_page())
+            session.grant = "confirmed"
+            pages.append(wizard.pairing_page())
+            session.license = "internal"
+            pages.append(wizard.render_form())
+        for page in pages:
+            self.assertNotIn("license key", page.lower())
+            self.assertNotIn('name="license_key"', page)
+        self.assertIn("Adult email", pages[0])
+        self.assertIn("Confirmation code", pages[1])
+        self.assertIn("Check membership", pages[2])
+        self.assertIn("Email confirmed", pages[3])
+
     def test_invalid_code_and_redirect_never_activate(self):
         session = pairing.Pairing()
         with self.assertRaises(pairing.SetupError):

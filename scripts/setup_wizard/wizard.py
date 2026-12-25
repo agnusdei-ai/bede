@@ -1191,7 +1191,7 @@ def _save_configuration(fields: dict) -> None:
 
 def pairing_page(error=""):
     if _pair.grant:
-        form = ('<p>Email confirmed. Check again after payment settles. Do not purchase again.</p>'
+        form = ('<p>Email confirmed. We’re still checking your membership. You don’t need to purchase again.</p>'
                 '<form method="post" action="/pair/retry"><button>Check membership</button></form>')
     elif _pair.request:
         form = ('<p>Look for your confirmation code from Bede · Agnus Dei Technologies '
@@ -1333,11 +1333,14 @@ class Handler(BaseHTTPRequestHandler):
             # thread may observe HTTP 200 before this handler resumes.
             # Delay only the server shutdown, not the state transition.
             _cancel_event.set()
+            next_step = (
+                "Close this tab and reopen Bede Staging when you’re ready."
+                if _pair else "Close this tab and return to the Bede installer when you have your license key."
+            )
             self._send_html(
                 _PAGE_HEAD
                 + '<div class="success"><div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>Setup stopped</h1></div></div>'
-                + "<p>No new configuration was saved. Close this tab and return "
-                  "to the Bede installer when you have your license key.</p></div>"
+                + f"<p>No new configuration was saved. {next_step}</p></div>"
                 + _PAGE_TAIL
             )
             # Let the browser receive the confirmation before signaling exit.

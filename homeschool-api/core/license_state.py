@@ -246,6 +246,8 @@ def refresh(
                 "as revoked (for example a refund or cancellation). Reconnect to the "
                 "license server to revalidate, or contact support if this is unexpected."
             )
+        elif licensing.STAGING_SPKI and grace_lapsed:
+            problem = "Connect to the internet so Bede can check your membership again."
         elif grace_lapsed:
             problem = (
                 f"Bede has been unable to reach the license server for over "
@@ -259,6 +261,8 @@ def refresh(
                 "server to revalidate once renewed, or contact support if this is "
                 "unexpected."
             )
+        elif licensing.STAGING_SPKI:
+            problem = "We couldn’t verify your membership. Contact bede@agnusdei.ai for help."
         elif chosen is not None and chosen.is_expired:
             problem = (
                 f"Your {tier_display.label_for(chosen.tier)} for {chosen.licensee!r} expired on "

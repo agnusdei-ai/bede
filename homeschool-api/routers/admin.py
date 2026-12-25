@@ -61,6 +61,8 @@ def _license_status_payload() -> dict | None:
         "problem": s.problem,
         "household_records": license_state.household_records_available(s),
     }
+    if licensing.STAGING_SPKI:
+        payload["paired_setup"] = True
     if s.info is not None:
         payload.update({
             "tier": s.info.tier,

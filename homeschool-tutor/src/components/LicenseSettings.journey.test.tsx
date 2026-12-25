@@ -38,6 +38,18 @@ async function openCard() {
   return header
 }
 
+describe('email-confirmed family membership', () => {
+  it.each([true, false])('never requests a key when access is %s', async (ok) => {
+    const problem = 'Connect to check your membership.'
+    api.fetchLicenseStatus.mockResolvedValue({ paired_setup: true, ok, problem: ok ? null : problem })
+    render(<LicenseSettings token="sample-parent-token" />)
+    expect(await screen.findByText(ok ? 'Your membership is active.' : problem)).toBeTruthy()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByText(/paste|license key/i)).toBeNull()
+    expect(api.applyLicenseKey).not.toHaveBeenCalled()
+  })
+})
+
 describe('pilot license error and recovery journeys', () => {
   it('renders the signed cutoff in Central time', async () => {
     api.fetchLicenseStatus.mockResolvedValue({ ...expired, expires_at: '2026-03-31T18:30:00.000Z' })

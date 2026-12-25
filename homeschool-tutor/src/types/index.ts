@@ -618,6 +618,7 @@ export interface AgenticLoopStats {
 // the effective key came from: 'db' = applied in-app (renewal), 'env' =
 // the key the deployment was installed with.
 export interface LicenseStatus {
+  paired_setup?: boolean
   household_records?: boolean
   expires_at?: string | null
   ok: boolean

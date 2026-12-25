@@ -151,8 +151,11 @@ describe("which checkouts a deployment opens", () => {
     const wrangler = readFileSync(join(import.meta.dirname, "..", "wrangler.jsonc"), "utf8");
     const values = [...wrangler.matchAll(/"STRIPE_CHECKOUT_LOOKUP_KEYS":\s*"([^"]*)"/g)].map((m) => m[1]);
     expect(values).toEqual(["", ""]);
-    // And no tax code, recorded obligation or deposit switch ships set.
-    for (const name of ["STRIPE_PRODUCT_TAX_CODE", "TAX_COLLECTION_REQUIRED_STATES", "TAX_NO_OBLIGATION_STATES", "FAMILY_DEPOSIT_CHECKOUT"]) {
+    // Only staging identifies the test product. Neither environment declares
+    // a tax obligation, opens checkout or enables the deposit path.
+    const taxCodes = [...wrangler.matchAll(/"STRIPE_PRODUCT_TAX_CODE":\s*"([^"]*)"/g)].map((m) => m[1]);
+    expect(taxCodes).toEqual(["", "txcd_10202001"]);
+    for (const name of ["TAX_COLLECTION_REQUIRED_STATES", "TAX_NO_OBLIGATION_STATES", "FAMILY_DEPOSIT_CHECKOUT"]) {
       const set = [...wrangler.matchAll(new RegExp(`"${name}":\\s*"([^"]*)"`, "g"))].map((m) => m[1]);
       expect(set, name).toEqual(["", ""]);
     }

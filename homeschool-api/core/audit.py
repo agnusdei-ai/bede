@@ -102,6 +102,9 @@ class AuditEvent:
     ADVERSARIAL_DETECTED     = "adversarial.detected"
     AGENTIC_LOOP_CAPPED      = "agentic.loop_capped"
     AI_BACKEND_FAILURE       = "ai_backend.failure"
+    # A turn gave up waiting for the household's one model slot. Bede was busy,
+    # nothing failed, so it is not AI_BACKEND_FAILURE and raises no alert.
+    MODEL_QUEUE_TIMEOUT      = "ai_backend.queue_timeout"
     #: The constitution file no longer matches the digest pinned in the build,
     #: found when a session started. The session was refused. Never any text.
     CONSTITUTION_INTEGRITY   = "constitution.integrity_failed"

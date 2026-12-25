@@ -57,8 +57,9 @@ _MAX_TOKENS = 600
 _LOCAL_TIMEOUT_SECONDS = 20.0
 # Longest a check waits for the local model server to finish the reply it is
 # already generating (local_model_slots.py), before its own limit starts. A
-# lesson reply that takes longer is cut off at the same 45 s by the tutor's
-# stall limit (core/sse_utils.py).
+# silent reply is cut off at the same 45 s by the tutor's stall limit
+# (core/sse_utils.py); one still streaming past it leaves the message
+# unchecked, which fails closed.
 _TURN_WAIT_SECONDS = 45.0
 
 

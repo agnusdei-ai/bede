@@ -226,6 +226,55 @@ async def _screen_lesson_picture(image_b64: str, auth: dict, student_name: str,
     return None, None
 
 
+# Lessons being prepared right now, so one screen cannot queue the same one twice.
+_PREPARING: set = set()
+
+
+@router.post("/prepare")
+async def prepare(
+    req: TutorRequest,
+    request: Request,
+    auth: dict = Depends(require_auth),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """
+    Read this lesson's prompt into the local model server before the child's
+    first turn. Sends none of the child's words, returns no model text and
+    records nothing. A failure never matters: the turn simply reads it itself.
+    """
+    role = auth.get("role")
+    if not settings.local_lesson_prepare or role not in ("child", "parent"):
+        return {"prepared": 0}
+    if role == "child":
+        await require_learner_access(auth, req.session_config.student_name, db)
+    if req.session_config.upper_curriculum and not upper_enabled():
+        return {"prepared": 0}
+    config = req.session_config
+    if config.grade_stage == GradeStage.foundations:
+        from routers.k2_practice import saved_practice_offers
+        config = config.model_copy(update={
+            "practice_offers": await saved_practice_offers(db, config.student_name),
+        })
+    key = (config.student_name, req.current_subject)
+    if key in _PREPARING:
+        return {"prepared": 0}
+    _PREPARING.add(key)
+    done = 0
+    try:
+        async for _ in stream_tutor_response(
+            config=config, subject=req.current_subject, history=[], child_message="[START]",
+            db=db, time_of_day=req.local_time_of_day, local_hour=req.local_hour,
+            local_date=req.local_date, locale=auth.get("locale", "en"), role=role,
+            session_id=req.session_id, prepare_only=True,
+        ):
+            done += 1
+    except Exception as exc:
+        log.warning("Lesson preparation skipped: %s", type(exc).__name__)
+    finally:
+        _PREPARING.discard(key)
+    return {"prepared": done}
+
+
 @router.post("/chat")
 async def chat(
     req: TutorRequest,

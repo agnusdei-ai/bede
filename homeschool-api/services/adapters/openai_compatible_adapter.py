@@ -781,6 +781,17 @@ class _Messages:
             return resp
         raise LocalModelsAllFailedError(tried) from last_exc
 
+    async def prime(self, **kwargs: Any) -> None:
+        """Have the server read a lesson request ahead of the turn, so the turn
+        itself finds it already processed. The request is built exactly as a
+        lesson's is, then cut to one token: nothing is generated or returned.
+        Queued behind every safety check and lesson reply."""
+        request = _build_request(self._client._model, kwargs)
+        request["max_tokens"] = 1
+        async with local_model_slots.turn(local_model_slots.BACKGROUND, when=getattr(self._client, "_model_slots", False)):
+            request["model"] = await self._client._resolved_model()
+            await self._client._openai.chat.completions.create(**request)
+
     async def create(self, **kwargs: Any) -> AdapterMessage:
         request = _build_request(self._client._model, kwargs)
         if getattr(self._client, "_model_slots", False):

@@ -7369,6 +7369,7 @@ async def stream_tutor_response(
     user_agent: str = "",
     learner_scope: Optional["LearnerScope"] = None,
     evidence_gate: Optional["EvidenceGate"] = None,
+    prepare_only: bool = False,
 ) -> AsyncIterator[str]:
     """
     Stream the Socratic tutor response token by token using Claude Sonnet.
@@ -7560,7 +7561,7 @@ async def stream_tutor_response(
     # on it or that it improved student learning. The write is deduplicated
     # by policy/source work and uses the existing student encryption key.
     # Missing trace data never blocks a child's tutoring turn.
-    if db is not None and adaptive_decision is not None and adaptive_instruction_note:
+    if db is not None and adaptive_decision is not None and adaptive_instruction_note and not prepare_only:
         try:
             from services.adaptive_evidence import record_prompt_recommendation
             await record_prompt_recommendation(
@@ -7576,7 +7577,7 @@ async def stream_tutor_response(
     # prompt text just built, never from the model's reply, and only for a
     # real parent or child lesson — never the demo (demo_code), never a call
     # with no role (tests, scripts). Records nothing about the child.
-    if db is not None and demo_code is None and role in ("parent", "child"):
+    if db is not None and demo_code is None and role in ("parent", "child") and not prepare_only:
         try:
             from services.formation_record import record_from_prompt
             await record_from_prompt(
@@ -7702,6 +7703,24 @@ async def stream_tutor_response(
     # ordinary turn (no tools, or only fixed-acknowledgment tools) always
     # exits after round 1, byte-for-byte the same as before this loop
     # existed.
+    if prepare_only:
+        # Everything above is what a turn sends; stop before the model answers.
+        # Each reasoning level is a separate prompt to the server, and a lesson
+        # opens at low and mostly continues at medium, so prepare both.
+        if db is not None:
+            from core.database import release_idle_connection
+
+            await release_idle_connection(db)
+        for deeper in (False, True):
+            DEEPER_REPLIES.set(deeper)
+            if not await _client.prime_local(
+                model=settings.tutor_model, max_tokens=500, system=system,
+                messages=messages, tools=tools_with_cache,
+            ):
+                return
+            yield json.dumps({'type': 'prepared'})
+        return
+
     for round_num in range(_MAX_TOOL_LOOP_ROUNDS):
         round_tool_results: dict[str, dict] = {}
         round_has_reactable_result = False

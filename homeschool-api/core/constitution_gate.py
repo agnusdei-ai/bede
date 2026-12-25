@@ -123,6 +123,10 @@ class _GatedMessages:
         check(kwargs)
         return await self._inner.create(**kwargs)
 
+    async def prime(self, **kwargs: Any) -> None:
+        check(kwargs)
+        await self._inner.prime(**kwargs)
+
     def __getattr__(self, name: str) -> Any:
         return getattr(self._inner, name)
 

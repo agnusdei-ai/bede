@@ -288,6 +288,10 @@ class Settings(BaseSettings):
     # never waits behind other children's replies (services/local_model_slots.py).
     # 0 = no queue, the server's own arrival order, as before.
     local_model_slots: int = Field(default=1, ge=0, le=64)
+    # Read a child's lesson prompt into the local model server when the lesson
+    # screen opens (POST /tutor/prepare), so the first turns do not wait for it.
+    # Off by default. No effect with a cloud provider.
+    local_lesson_prepare: bool = False
     # Most children in a lesson at once (services/lesson_seats.py); the next
     # child is asked to wait a few minutes. 0 = no limit. Four, from the
     # measurement on the Mac mini (M4 Pro, 48 GB, gpt-oss:20b, 2026-12-19): with

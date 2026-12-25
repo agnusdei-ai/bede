@@ -613,6 +613,16 @@ class FailoverClient:
             self._built[name] = _build(name, self._settings)
         return self._built[name]
 
+    async def prime_local(self, **kwargs: Any) -> bool:
+        """Prepare a lesson request on the local model server, only while it is
+        the provider lessons go to. Never a cloud provider, which would charge
+        for it. False when there was nothing to prepare."""
+        order = self._live_order()
+        if not order or order[0] != "local":
+            return False
+        await self._adapter("local").messages.prime(**kwargs)
+        return True
+
     def _live_order(self) -> List[str]:
         """Configured adapters, reordered by any DB-set primary override
         (core/provider_state.py — live, no restart, e.g. a parent switching

@@ -97,7 +97,9 @@ def test_a_right_answer_after_help_is_never_recorded_as_alone(monkeypatch):
 
 def test_a_wrong_answer_after_help_stays_wrong(monkeypatch):
     wrong = RIGHT.replace("false", "true").replace('"correct"', '"incorrect"')
-    assert _check(monkeypatch, wrong)["outcome"] == "incorrect"
+    # "41" really is wrong; code checks the arithmetic and would count a
+    # right answer the model called wrong.
+    assert _check(monkeypatch, wrong, said="41")["outcome"] == "incorrect"
 
 
 @pytest.mark.parametrize("said", ["Can I have a hint?", "please help me", "¿Me das una pista?", "I still don't get it", "no sé"])
@@ -120,3 +122,15 @@ def test_the_check_is_pinned_to_medium():
         assert _build_request("gpt-oss:20b", kwargs)["reasoning_effort"] == "medium"
     finally:
         PIN_MEDIUM.set(False)
+
+
+@pytest.mark.parametrize("history,said,model,recorded", [
+    (ASKED, "41", "correct", "incorrect"),
+    (ASKED, "41", "partial", "incorrect"),
+    (ASKED, "42", "incorrect", "correct"),
+    (_turns(("assistant", "What is 6 times 7?"), ("user", "41"),
+            ("assistant", ai_service._HINT_CARD_PREFIX + " Try six sevens.")), "42", "correct", "hint_dependent"),
+])
+def test_code_checked_arithmetic_and_hints_outrank_the_model(monkeypatch, history, said, model, recorded):
+    text = '{"helped": false, "probe_id": "probe.oa.multiplication_facts", "outcome": "%s"}' % model
+    assert _check(monkeypatch, text, history=history, said=said)["outcome"] == recorded

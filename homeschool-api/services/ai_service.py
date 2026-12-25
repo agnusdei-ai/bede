@@ -7264,6 +7264,34 @@ def _only_asks_for_help(said: str) -> bool:
     return bool(_HELP_REQUEST.search(said) or _NOT_AN_ANSWER.search(said)) and not _NUMBER_WORD.search(said)
 
 
+def _hinted_since_last_answer(history: Optional[List[ChatMessage]]) -> bool:
+    """Whether the child was helped between the question and this answer: a
+    hint card since their last real message, or a request for help."""
+    for msg in reversed(history or []):
+        said = msg.content or ""
+        if msg.role == "assistant":
+            if said.startswith(_HINT_CARD_PREFIX):
+                return True
+        elif _only_asks_for_help(said):
+            return True
+        elif said not in ("[START]", "[CONTINUE]") and not reasoning_policy.is_not_an_answer(said):
+            return False
+    return False
+
+
+def _checked_math_outcome(outcome: str, verdict: Optional["answer_check.Verdict"], hinted: bool) -> str:
+    """The outcome the record keeps. Where code checked the arithmetic it
+    decides right from wrong, and a right answer after help is never
+    "on their own", whatever the model reported."""
+    if verdict is not None and not verdict.correct:
+        return "incorrect"
+    if verdict is not None and outcome == "incorrect":
+        outcome = "correct"
+    if hinted and outcome in ("correct", "partial"):
+        return "hint_dependent"
+    return outcome
+
+
 def _math_evidence_rules(listing: list[str]) -> str:
     return _constitution_preamble() + (
         "\nYou record what the child's LAST message in a math lesson showed. Reply with JSON only: "
@@ -7314,10 +7342,11 @@ async def _math_evidence_in(config: SessionConfig, history: List[ChatMessage], c
         return None
     if outcome not in ("correct", "partial", "incorrect", "hint_dependent"):
         return None
-    # A hint the child asked for a moment ago counts whatever the model says.
-    asked = next((m.content for m in reversed(history) if m.role == "user"), "")
-    if outcome in ("correct", "partial") and (answer.get("helped") is True or _only_asks_for_help(asked)):
-        outcome = "hint_dependent"
+    tutor_said = next((m.content for m in reversed(history) if m.role == "assistant"), None)
+    outcome = _checked_math_outcome(
+        outcome, answer_check.check(tutor_said, child_said),
+        answer.get("helped") is True or _hinted_since_last_answer(history),
+    )
     return {"probe_id": probe_id, "outcome": outcome}
 
 
@@ -7978,11 +8007,20 @@ async def stream_tutor_response(
                                     # assess_narration's minimal event. See
                                     # _record_skill_evidence's own docstring for which
                                     # backend (demo_code vs db) actually persists it.
-                                    # Asking for a hint is not evidence of anything.
-                                    if not _only_asks_for_help(child_message):
+                                    # Asking for a hint is not evidence of anything,
+                                    # and neither is silence or a stray sound.
+                                    answered = drawing_image is not None or (
+                                        not no_answer and child_message not in ("[START]", "[CONTINUE]"))
+                                    if answered and not _only_asks_for_help(child_message):
+                                        evidence = dict(tool_input)
+                                        if evidence.get("outcome") in ("correct", "partial", "incorrect", "hint_dependent"):
+                                            evidence["outcome"] = _checked_math_outcome(
+                                                evidence["outcome"], verdict,
+                                                drawing_image is None and _hinted_since_last_answer(history),
+                                            )
                                         await _gated_save(
-                                            record_gate, _effect_name(tc["name"], tool_input),
-                                            lambda: _record_skill_evidence(db, demo_code, config, subject, tool_input, session_id),
+                                            record_gate, _effect_name(tc["name"], evidence),
+                                            lambda: _record_skill_evidence(db, demo_code, config, subject, evidence, session_id),
                                         )
                                 elif tc["name"] == "record_phonics_evidence":
                                     # Fully silent, same as record_skill_evidence above —
@@ -8402,6 +8440,7 @@ async def stream_tutor_response(
         subject == Subject.mathematics and db is not None and demo_code is None
         and role in ("child", "parent") and not skill_evidence_called and not private_turn
         and tutor_said and not _only_asks_for_help(child_message) and child_message not in ("[START]", "[CONTINUE]") and not drawing_image
+        and not no_answer
     ):
         from services.adapters.router import current_primary_adapter
 

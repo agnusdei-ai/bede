@@ -402,13 +402,18 @@ export default function TutorSession() {
     // token and messages, which logout() clears.
     flushLessonSaving([currentSubject])
     endSession()
+    // endSession() has just added the current subject; the value this render
+    // captured does not have it, and the summary would leave the lesson out.
+    const covered = useSessionStore.getState().subjectsCompleted
     if (role === 'parent' && token) {
       setSummaryLoading(true)
       setShowSummary(true)
       try {
-        const elapsed = sessionStartedAt ? Math.floor((Date.now() - sessionStartedAt.getTime()) / 60000) : 0
+        // Rounded up: the server looks back this many minutes for the
+        // session's math movement, and rounding down dropped the first answers.
+        const elapsed = sessionStartedAt ? Math.ceil((Date.now() - sessionStartedAt.getTime()) / 60000) : 0
         setSummaryDurationMin(elapsed)
-        const text = await fetchSessionSummary(token, sessionConfig, getApiMessages(useSessionStore.getState().displayMessages.filter((m) => !m.private)), subjectsCompleted, elapsed, endingSessionId)
+        const text = await fetchSessionSummary(token, sessionConfig, getApiMessages(useSessionStore.getState().displayMessages.filter((m) => !m.private)), covered, elapsed, endingSessionId)
         setSummary(text)
       } catch {
         setSummary(t('tutorSession.unableToGenerateSummary'))

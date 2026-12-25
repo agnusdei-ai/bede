@@ -3034,6 +3034,13 @@ after.
 This is a standing rule for this repo across sessions, not a one-off for
 whichever task prompted it.
 
+## Release Coordination
+
+Release coordination between the coordinator and Mac test sessions is in
+`docs/release/SESSION_COORDINATION.md` on branch `claude/release-coordination`;
+read it at session start
+(`git fetch origin claude/release-coordination && git show origin/claude/release-coordination:docs/release/SESSION_COORDINATION.md`).
+
 ## Standing Workflow: Release Freeze for the Pilots (from 2026-12-03)
 
 **`main` is frozen for the family and school pilots (`docs/DECISIONS.md` entry

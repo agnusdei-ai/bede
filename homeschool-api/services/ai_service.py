@@ -8551,6 +8551,19 @@ async def _persist_lesson_bookmarks(db: "AsyncSession", student_name: str, bookm
     _lesson_bookmark_cache.clear()
 
 
+async def _may_collect(db: "AsyncSession", student_name: str) -> bool:
+    """Whether core/consent.py lets this child's records be written now.
+    Any failure answers no."""
+    from core import consent
+
+    try:
+        await consent.require_collection(db, student_name)
+    except Exception as exc:
+        log.info("Session summary stored nothing for %s: %s", learner_ref(student_name), exc_summary(exc))
+        return False
+    return True
+
+
 async def generate_session_summary(
     req: SessionSummaryRequest, locale: str = "en", db: Optional["AsyncSession"] = None,
 ) -> str:
@@ -8741,10 +8754,15 @@ key as given here. Format exactly as:
     finally:
         BRIEF_VERDICT.reset(brief)
 
+    # The parent always gets the summary. Nothing about the child is stored
+    # while collection is paused or consent is absent (core/consent.py): no
+    # resume point, and the call's cost is counted against no child.
+    may_store = db is not None and await _may_collect(db, req.session_config.student_name)
+
     try:
         from core.api_usage import record_usage
         await record_usage(
-            student_name=req.session_config.student_name,
+            student_name=req.session_config.student_name if db is None or may_store else None,
             model=settings.session_model,
             input_tokens=response.usage.input_tokens,
             output_tokens=response.usage.output_tokens,
@@ -8763,7 +8781,7 @@ key as given here. Format exactly as:
     # failure here must never break the parent's summary response, it
     # just means tomorrow's session opens without a resume point, same as
     # if this feature didn't exist.
-    if db is not None and bookmarks:
+    if may_store and bookmarks:
         try:
             await _persist_lesson_bookmarks(db, req.session_config.student_name, {k: v for k, v in bookmarks.items() if not is_private_subject(k) and not mentions_prayer(v)})
         except Exception as exc:

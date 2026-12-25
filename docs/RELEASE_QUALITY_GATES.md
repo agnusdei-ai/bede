@@ -39,6 +39,12 @@ twice (the 22 settings `docker-compose.yml` never passed through, and
 phases). Whether to move to tagged releases is entry 17, and it is a decision
 about how every existing family receives updates, not a tidy-up.
 
+## Accepting a release
+
+The gates below are what every merge passes. Accepting one fixed commit as a
+release is a separate step with its own checklist and report:
+`docs/release/ACCEPTANCE_TESTING.md`.
+
 ## The proofs that stand in for a release candidate
 
 With no staging period, these are what continuously establish that `main` is

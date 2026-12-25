@@ -8016,7 +8016,7 @@ async def stream_tutor_response(
                                         if evidence.get("outcome") in ("correct", "partial", "incorrect", "hint_dependent"):
                                             evidence["outcome"] = _checked_math_outcome(
                                                 evidence["outcome"], verdict,
-                                                drawing_image is None and _hinted_since_last_answer(history),
+                                                _hinted_since_last_answer(history),
                                             )
                                         await _gated_save(
                                             record_gate, _effect_name(tc["name"], evidence),

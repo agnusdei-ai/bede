@@ -111,3 +111,17 @@ def test_a_self_contained_question_ignores_earlier_numbers(asked, answer):
 ])
 def test_a_question_that_goes_on_past_the_sum_stays_unchecked(asked):
     assert check(asked, "6") is None
+
+
+@pytest.mark.parametrize("asked,said", [
+    ("You have 3 groups of 4 apples. How many groups do you have?", "3"),
+    ("Here are 3 groups of 4. How many are in each group?", "4"),
+    ("Sam has 5 rows of 6 chairs. How many rows are there?", "5"),
+    ("How much is 3 + 4, and then double it?", "14"),
+    ("What is 3 groups of 4?", "4, 8, 12"),
+    ("What is 3 groups of 4?", "4, 8"),
+    ("What is 3 groups of 4?", "I think it's 3 fours, so 12"),
+])
+def test_no_verdict_that_would_call_a_right_answer_wrong(asked, said):
+    # The math record follows a verdict, so a doubtful one must be none at all.
+    assert check(asked, said) is None

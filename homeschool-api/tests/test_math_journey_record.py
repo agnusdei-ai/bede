@@ -125,3 +125,8 @@ async def test_a_drawing_with_no_words_still_records(db):
                 drawing="data:image/png;base64,iVBORw0KGgo=")
     _, _, ledger, log = await _record(db)
     assert (ledger, log) == (1, 1)
+
+
+async def test_a_drawn_answer_after_a_hint_is_not_on_their_own(db):
+    await _turn(db, "[Drawing]", AFTER_HINT, "correct", "t-1", drawing="data:image/png;base64,iVBORw0KGgo=")
+    assert await _assistance(db) == {"with_help": 1}

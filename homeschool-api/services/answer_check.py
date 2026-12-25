@@ -39,8 +39,15 @@ _N = r"(?<![\d./])(\d+(?:\.\d+)?)(?![./]?\d)"
 _COMPOUND = re.compile(
     r"\d\s*/\s*\d|\d\s+\d|\b(?:and a half|y medio|y media)\b|\d\s+(?:point|punto)\b"
     r"|\d\s+(?:hundred|thousand|million|dozen|half|halves|quarters?|thirds?|fourths?|fifths?"
-    r"|cientos?|mil|millones|docenas?|medios?|cuartos?|tercios?)\b")
+    r"|cientos?|mil|millones|docenas?|medios?|cuartos?|tercios?)\b"
+    r"|\d\s*,\s*\d")  # a list, as in skip counting: "4, 8, 12"
 _QUESTION_WORDS = re.compile(r"\b(what(?: is|'s)|how much|how many|cu[aá]nto|cu[aá]ntos|cu[aá]ntas|cu[aá]l es)\b")
+
+# A question about something other than the value of the expression beside it:
+# one of its parts ("how many groups?") or a further step ("and then double it").
+_ASKS_SOMETHING_ELSE = re.compile(
+    r"\bhow many (?:groups|rows)\b|\bcu[aá]nt[oa]s (?:grupos|filas)\b"
+    r"|\b(?:each|then|after|next|double|twice|half|more|less|fewer|left|cada|despu[eé]s|luego|doble|mitad|quedan)\b")
 
 _EXPRESSIONS = (
     (re.compile(rf"{_N}\s*(?:×|x|\*|times|por)\s*{_N}"), lambda a, b: a * b),
@@ -104,6 +111,8 @@ def _expected(tutor: str) -> Optional[Fraction]:
             for pattern, value in _EXPRESSIONS:
                 found = pattern.search(text)
                 if found:
+                    if _ASKS_SOMETHING_ELSE.search(pattern.sub("", question)):
+                        return None
                     return Fraction(value(Fraction(found[1]), Fraction(found[2])))
             # A word problem counts only when it asks for the total of the items.
             for index, pattern in enumerate(_EACH):
@@ -159,5 +168,7 @@ def check(tutor_said: Optional[str], child_said: str) -> Optional[Verdict]:
     if len(claims) != 1:
         return None
     claim, written = claims.popitem()
+    if claim != expected and expected in {Fraction(n) for n in re.findall(_N, said)}:
+        return None  # "3 fours, so 12": the right number is there too
     reason = _without_restatement(said, _digits(tutor_said or "", spanish=bool(_SPANISH.search(tutor_said or ""))))
     return Verdict(correct=claim == expected, said=written, explained=bool(_EXPLAINED.search(reason)))

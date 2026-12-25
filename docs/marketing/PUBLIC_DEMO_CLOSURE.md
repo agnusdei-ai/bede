@@ -16,6 +16,12 @@ terms, private parent/child sessions, or Pilot HOLD.
 - Protected requests use server time, independent of browser clocks.
   Requests already processing at the cutoff may finish; this is not a
   process shutdown or deletion of data.
+- The first background purge after the cutoff deletes every remaining demo
+  session: name, grade, notes, setup and work record
+  (`core/demo_code_session.py`'s `purge_expired_codes`). It runs every six
+  hours while the API is up, and a restart starts that wait again, so **keep
+  the demo API running until at least January 1, 2027, 6:00 AM CST with no
+  restart in between** before switching it off or deleting its database.
 - The browser checks the matching deadline every second and on tab resume.
   It unmounts demo flows and clears saved authentication when closed,
   including restored sessions. Changing a device clock cannot bypass

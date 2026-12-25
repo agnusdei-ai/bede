@@ -189,15 +189,16 @@ describe("the vocabularies stay closed", () => {
 });
 
 describe("operator actions are recorded with the operator as the actor", () => {
-  it("revoke, comp, reinstate and release-hold all record, and only on a real transition", async () => {
+  it("revoke, comp, reinstate, recovery review and release-hold all record, and only on a real transition", async () => {
     const code = codeOf(fileURLToPath(new URL("../src/routes/operator.ts", import.meta.url)));
-    expect(code.match(/recordBillingEvent\(/g)?.length).toBe(4);
+    expect(code.match(/recordBillingEvent\(/g)?.length).toBe(5);
     expect(code).toMatch(/action:\s*"license_revoked"/);
     expect(code).toMatch(/action:\s*"license_issued"/);
     expect(code).toMatch(/action:\s*"license_reinstated"/);
     expect(code).toMatch(/action:\s*"license_hold_released"/);
+    expect(code).toMatch(/action:\s*"renewal_reviewed"/);
     // An operator token is not a customer, and the ledger must say so.
-    expect(code.match(/actorKind:\s*"operator"/g)?.length).toBe(4);
+    expect(code.match(/actorKind:\s*"operator"/g)?.length).toBe(5);
   });
 });
 

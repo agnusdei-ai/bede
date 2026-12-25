@@ -1,3 +1,4 @@
+import { failedRenewal, recover, verifyOrder, type Renewal } from "./billing/membership";
 /**
  * One step decides what a paid licence is: read the subscription from Stripe
  * as it is now, and make the licence match it.
@@ -7,10 +8,10 @@
  * event that never arrives changes nothing about the result. Status maps to
  * licence state like this:
  *
- *   active, trialing        -> active, valid_until = the current period end.
+ *   active after settlement -> active through the paid period.
  *                              The first such sync issues the licence and
  *                              emails the key.
- *   past_due                -> unchanged while Stripe retries the payment.
+ *   failed annual renewal   -> seven days of recovery from the due time.
  *   canceled,
  *   incomplete_expired      -> revoked by the provider, for good: both are
  *                              terminal in Stripe, so the subscription is
@@ -55,7 +56,8 @@ export interface SubscriptionState {
   readonly customerEmail: string | null;
   /** Unix seconds; null when Stripe did not say. */
   readonly currentPeriodEnd: number | null;
-  /** The latest invoice is paid, or had nothing due. Null when Stripe did
+  readonly renewal?: Renewal;
+  /** A positive invoice is paid in full. Null when Stripe did
    * not say (the invoice was not expanded). Only true issues or reactivates. */
   readonly latestInvoicePaid: boolean | null;
 }
@@ -98,7 +100,7 @@ export interface SyncOptions {
   readonly logger?: Logger;
 }
 
-export const LIVE_STATUSES: ReadonlySet<string> = new Set(["active", "trialing"]);
+export const LIVE_STATUSES: ReadonlySet<string> = new Set(["active"]);
 export const ENDED_STATUSES: ReadonlySet<string> = new Set(["canceled", "unpaid", "incomplete_expired"]);
 
 /** Statuses Stripe never leaves. A licence revoked for one is never lifted
@@ -141,21 +143,28 @@ export function stateFromStripe(sub: Stripe.Subscription): SubscriptionState {
     customerId,
     customerEmail: customerEmail && customerEmail.length > 0 ? customerEmail : null,
     currentPeriodEnd: end,
+    renewal: failedRenewal(sub),
     latestInvoicePaid: invoicePaid(sub.latest_invoice),
   };
 }
 
-/** Money that has arrived: the latest invoice is paid, or nothing was due.
+/** Money that has arrived: a positive amount paid in full.
  * An unexpanded (string) or absent invoice is not evidence of payment. */
 function invoicePaid(invoice: string | Stripe.Invoice | null | undefined): boolean | null {
   if (!invoice || typeof invoice === "string") return null;
-  return invoice.status === "paid" || invoice.amount_due === 0;
+  return invoice.status === "paid" && invoice.amount_due > 0 && invoice.amount_paid === invoice.amount_due;
 }
 
 async function retrieve(env: Env, subscriptionId: string): Promise<SubscriptionState | null> {
   try {
     const sub = await stripeClient(env).subscriptions.retrieve(subscriptionId, { expand: ["customer", "latest_invoice"] });
-    return stateFromStripe(sub);
+    const state = stateFromStripe(sub);
+    const invoice = sub.latest_invoice;
+    if (state.status === "active" && state.latestInvoicePaid && invoice && typeof invoice !== "string" &&
+        !(await verifyOrder(env, sub, invoice))) {
+      return { ...state, latestInvoicePaid: false };
+    }
+    return state;
   } catch (err) {
     if (isStripeNotFound(err)) return null;
     throw err;
@@ -193,6 +202,12 @@ export async function syncSubscription(env: Env, subscriptionId: string, options
     }
   }
   const subject = { subscriptionId: state.id, operationId };
+
+  if (licence?.status === "active" && state.renewal &&
+      (state.status === "past_due" || state.status === "unpaid") &&
+      await recover(env, state.id, state.renewal)) {
+    return { outcome: "unchanged", operationId, licenseId: licence.id };
+  }
 
   if (ENDED_STATUSES.has(state.status)) {
     if (TERMINAL_STATUSES.has(state.status)) {
@@ -233,11 +248,13 @@ export async function syncSubscription(env: Env, subscriptionId: string, options
   }
 
   if (!LIVE_STATUSES.has(state.status)) {
-    // past_due keeps the licence while Stripe retries; incomplete and
-    // paused issue nothing and change nothing.
+    // An unconfirmed renewal cannot extend access.
     return { outcome: "unchanged", operationId, licenseId: licence?.id };
   }
 
+  if (licence && state.latestInvoicePaid !== true) {
+    return { outcome: "unchanged", operationId, licenseId: licence.id };
+  }
   if (state.currentPeriodEnd === null) {
     logger.error(`subscription ${state.id}: live with no period end; nothing changed`);
     return { outcome: "incomplete_data", operationId, licenseId: licence?.id };
@@ -260,6 +277,12 @@ export async function syncSubscription(env: Env, subscriptionId: string, options
     return await issue(env, state, entitlement!, validUntil, options.actor, operationId, logger);
   }
 
+  const recovery = await env.DB.prepare("select due,released from membership_recovery where subscription=?")
+    .bind(state.id).first<{ due: number; released: number }>();
+  if (recovery && (recovery.released || state.currentPeriodEnd <= recovery.due)) {
+    return { outcome: "unchanged", operationId, licenseId: licence.id };
+  }
+
   if (licence.status === "active") {
     // A licence inserted by a sync that stopped before its email began is
     // finished now: the hold that sync may not have reached, then the email,
@@ -278,6 +301,8 @@ export async function syncSubscription(env: Env, subscriptionId: string, options
       .prepare("update licenses set valid_until = ? where id = ? and (valid_until is null or valid_until < ?)")
       .bind(validUntil, licence.id, validUntil)
       .run();
+    if (recovery) await env.DB.prepare("delete from membership_recovery where subscription=? and due=? and released=0")
+      .bind(state.id, recovery.due).run();
     if (Number(moved.meta?.changes ?? 0) === 0) return { outcome: "unchanged", operationId, licenseId: licence.id };
     await recordBillingEvent(env.DB, {
       action: "license_renewed",

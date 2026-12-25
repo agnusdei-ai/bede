@@ -35,7 +35,10 @@ const HANDLED_EVENT_TYPES = new Set<string>([
   "customer.subscription.updated",
   "customer.subscription.deleted",
   // Money went back to the customer, or the customer disputed a charge. Both
-  // place a HOLD, never an automatic revocation.
+  // require an authoritative charge and invoice read.
+  "refund.created",
+  "refund.updated",
+  "refund.failed",
   "charge.refunded",
   "charge.dispute.created",
   // A renewal invoice drafted: its tax is checked before it is finalized.
@@ -207,6 +210,17 @@ function normalizeEvent(event: Stripe.Event): PaymentEvent {
     case "customer.subscription.deleted": {
       const sub = event.data.object as Stripe.Subscription;
       return changed(event, sub.id, customerIdOf(sub.customer));
+    }
+    case "refund.created":
+    case "refund.updated":
+    case "refund.failed": {
+      const refund = event.data.object as Stripe.Refund;
+      return {
+        external_event_id: event.id, type: "charge_refunded", provider: "stripe",
+        external_customer_id: "", external_subscription_id: "",
+        external_charge_id: typeof refund.charge === "string" ? refund.charge : refund.charge?.id,
+        refund_id: refund.id, refund_failed: event.type === "refund.failed",
+      };
     }
     case "charge.refunded": {
       const charge = event.data.object as Stripe.Charge;

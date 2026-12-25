@@ -1,3 +1,4 @@
+import { householdFixture } from "./helpers/household";
 /**
  * Tax at checkout (docs/DECISIONS.md entry 69), deposit closure, duplicate
  * payment events, and existing-subscription protection.
@@ -60,6 +61,7 @@ afterEach(() => assumeOfferRestrictionsEnforcedForTests(false));
 
 function checkoutEnv(overrides: Partial<Env> = {}): Env {
   return {
+    HOUSEHOLDS: householdFixture,
     DB: createTestD1(),
     STRIPE_SECRET_KEY: "sk_test_x",
     STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_founding_annual",
@@ -71,7 +73,7 @@ function checkoutEnv(overrides: Partial<Env> = {}): Env {
 function post(state: string, ip = "203.0.113.50"): Request {
   return new Request("https://license.example.com/checkout/family-annual", {
     method: "POST",
-    headers: { "cf-connecting-ip": ip },
+    headers: { cookie: "__Host-bede=fixture", "cf-connecting-ip": ip },
     body: new URLSearchParams({ email: "family@example.com", line1: "1 Sample Street", city: "Sample City", state, postal_code: "00000" }),
   });
 }
@@ -245,7 +247,7 @@ describe("a zero is never taken as 'nothing owed' on its own", () => {
     };
     const req = new Request("https://license.example.com/checkout/family-annual", {
       method: "POST",
-      headers: { accept: "text/html" },
+      headers: { cookie: "__Host-bede=fixture", accept: "text/html" },
       body: new URLSearchParams({ email: "family@example.com", line1: "1 Sample Street", city: "Sample City", state: "NY", postal_code: "10001" }),
     });
     const response = await handleFamilyAnnualCheckout(req, checkoutEnv(), createSlidingWindowLimiter());
@@ -261,7 +263,7 @@ describe("a zero is never taken as 'nothing owed' on its own", () => {
     stripe.taxAnswer = (p) => fakeCalculation({ amount: p.line_items[0]!.amount, tax: 0, state: "NY", reasons: ["not_collecting"] });
     const req = new Request("https://license.example.com/checkout/family-annual", {
       method: "POST",
-      headers: { accept: "text/html" },
+      headers: { cookie: "__Host-bede=fixture", accept: "text/html" },
       body: new URLSearchParams({ email: "family@example.com", line1: "1 Sample Street", city: "Sample City", state: "NY", postal_code: "10001" }),
     });
     const response = await handleFamilyAnnualCheckout(req, checkoutEnv(), createSlidingWindowLimiter());
@@ -672,12 +674,14 @@ describe("the pre-entry-70 eligibility gate still applies to the founding plan",
     stripe.put(fakeSubscription({ id: "sub_prior2", customerId: "cus_prior2" }));
     const req = new Request("https://license.example.com/checkout/family-annual", {
       method: "POST",
+      headers: { cookie: "__Host-bede=fixture" },
       body: new URLSearchParams({ email: "Family@Example.COM", line1: "1 Sample Street", city: "Sample City", state: "TX", postal_code: "78701" }),
     });
     expect(await (await handleFamilyAnnualCheckout(req, checkoutEnv(), createSlidingWindowLimiter())).json()).toEqual({ error: "introductory_already_used" });
     stripe.existingCustomers = [];
     const ok = new Request("https://license.example.com/checkout/family-annual", {
       method: "POST",
+      headers: { cookie: "__Host-bede=fixture" },
       body: new URLSearchParams({ email: "New@Example.COM", line1: "1 Sample Street", city: "Sample City", state: "TX", postal_code: "78701" }),
     });
     expect((await handleFamilyAnnualCheckout(ok, checkoutEnv(), createSlidingWindowLimiter())).status).toBe(200);
@@ -701,5 +705,49 @@ describe("the restriction test seam", () => {
       const uses = (readFileSync(path, "utf8").match(/assumeOfferRestrictionsEnforcedForTests/g) ?? []).length;
       expect(uses, path).toBe(path.endsWith("pricing.ts") ? 1 : 0);
     }
+  });
+});
+
+describe("unresolved tax at family checkout", () => {
+  // Hold the provider answer constant across all jurisdictions. The rotating
+  // scenario matrix above only exercises this branch for a subset of states.
+  it.each(US_JURISDICTIONS)("refuses %s before creating a customer or a session", async (state) => {
+    stripe.taxAnswer = ({ line_items }) =>
+      fakeCalculation({ amount: line_items[0]!.amount, tax: 0, state, reasons: ["not_collecting"] });
+    const env = checkoutEnv({ TAX_COLLECTION_REQUIRED_STATES: "", TAX_NO_OBLIGATION_STATES: "" });
+    const response = await handleFamilyAnnualCheckout(post(state), env, createSlidingWindowLimiter());
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "obligation_unresolved" });
+    expect(stripe.taxCalculations).toHaveLength(1);
+    expect(stripe.customers).toHaveLength(0);
+    expect(stripe.sessions).toHaveLength(0);
+    expect((await ledger(env))[0]).toMatchObject({ action: "checkout_tax_decided", outcome: "refused" });
+    expect(sendSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("verified founding orders", () => {
+  it("allows only one pending session across two requests for the same household", async () => {
+    const env = checkoutEnv();
+    const run = () => handleFamilyAnnualCheckout(post("TX"), env, createSlidingWindowLimiter());
+    const responses = await Promise.all([run(), run()]);
+    expect(responses.map(r => r.status).sort()).toEqual([200, 409]);
+    expect(stripe.calls.filter(c => c.startsWith("checkout.sessions.expire"))).toHaveLength(1);
+    expect(await env.DB.prepare("select count(*) as n from membership_orders").first()).toEqual({ n: 1 });
+  });
+
+  it("requests independent review before selling a second founding offer at a shared address", async () => {
+    let independentReview = false;
+    const env = checkoutEnv({ HOUSEHOLDS: { resolve: async () => ({
+      household: "second", adultVerified: true, activated: true, canPurchase: true,
+      residenceToken: "same-residence", independentReview,
+    }) } });
+    await env.DB.prepare("insert into membership_trials values ('first','trial-id','same-residence')").run();
+    const run = () => handleFamilyAnnualCheckout(post("TX"), env, createSlidingWindowLimiter());
+    expect(await (await run()).json()).toEqual({ error: "household_review" });
+    expect(stripe.sessions).toHaveLength(0);
+    independentReview = true;
+    expect((await run()).status).toBe(200);
   });
 });

@@ -220,3 +220,149 @@ describe("sync from the event's subscription", () => {
     expect(await count(env, "webhook_events")).toBe(0);
   });
 });
+
+describe("sandbox payment recovery sequences", () => {
+  // Adapt the observed Stripe transitions to the local provider fixture.
+  // Inject only fictional data. The network guard and mail spy remain active.
+  const failedInvoice = (eventId: string) =>
+    stripeEvent(eventId, "invoice.payment_failed", {
+      object: "invoice",
+      id: "in_1",
+      customer: "cus_sub_1",
+      parent: { type: "subscription_details", subscription_details: { subscription: "sub_1" } },
+    });
+
+  it.each(["incomplete", "past_due"])("recovers a first payment from %s exactly once", async (initial) => {
+    const env = makeEnv();
+    const customer = { id: "sub_1", email: "parent@bede-phase3.invalid" };
+    stripe.put(fakeSubscription({ ...customer, status: initial, invoice: "open" }));
+    // Even a checkout notification claiming success cannot prove payment.
+    for (const event of [failedInvoice("evt_failed"), checkout("evt_early")]) {
+      expect((await handleStripeWebhook(signed(event), env)).status).toBe(200);
+    }
+    expect(await count(env, "licenses")).toBe(0);
+    expect(sendSpy).not.toHaveBeenCalled();
+
+    stripe.put(fakeSubscription({ ...customer, status: "active", invoice: "paid" }));
+    const paid = invoicePaid("evt_paid");
+    for (const event of [paid, paid, failedInvoice("evt_late_failure"), checkout("evt_late")]) {
+      expect((await handleStripeWebhook(signed(event), env)).status).toBe(200);
+    }
+    expect(await status(env)).toBe("active");
+    expect(await count(env, "licenses")).toBe(1);
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+    expect(sendSpy).toHaveBeenCalledWith(expect.objectContaining({ to: customer.email }));
+  });
+
+  it.each(["past_due", "canceled"])("withholds first access when a processing debit becomes %s", async (status) => {
+    const env = makeEnv();
+    // The sandbox reported active while the first ACH invoice was still open.
+    // A subscription ID alone is insufficient evidence of payment.
+    stripe.put(fakeSubscription({ id: "sub_1", status: "active", invoice: "open" }));
+    const created = stripeEvent("evt_processing", "customer.subscription.created", {
+      object: "subscription",
+      id: "sub_1",
+      customer: "cus_sub_1",
+    });
+    expect((await handleStripeWebhook(signed(created), env)).status).toBe(200);
+    expect(await count(env, "licenses")).toBe(0);
+    stripe.put(fakeSubscription({ id: "sub_1", status, invoice: "open" }));
+    for (const event of [failedInvoice("evt_bank_failed"), checkout("evt_stale_checkout")]) {
+      expect((await handleStripeWebhook(signed(event), env)).status).toBe(200);
+    }
+    expect(await count(env, "licenses")).toBe(0);
+    expect(sendSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("membership settlement and reversals through signed notifications", () => {
+  async function fixture() {
+    const { setStripeFactoryForTests } = await import("../../src/stripe_client");
+    const env = makeEnv();
+    const base = { customer: "cus_sub_1", livemode: false, currency: "usd" };
+    const period = { start: 1800000000, end: 1831536000 };
+    const invoice = { ...base, id: "in_1", status: "paid", subtotal: 259900, total: 259900,
+      amount_due: 259900, amount_paid: 259900, billing_reason: "subscription_create",
+      parent: { subscription_details: { subscription: "sub_1" } },
+      lines: { data: [{ pricing: { price_details: { price: "price_1" } }, quantity: 1, period }] } };
+    const sub = { ...fakeSubscription({ id: "sub_1" }), created: 2100000000, livemode: false,
+      metadata: { bede_plan: "family_annual", bede_operation: "op" }, latest_invoice: invoice,
+      items: { data: [{ price: { id: "price_1", unit_amount: 259900 }, quantity: 1,
+        current_period_start: period.start, current_period_end: period.end }] } };
+    const charge = { ...base, id: "ch", payment_intent: "pi", amount_captured: 259900,
+      paid: true, refunded: false, disputed: false, amount_refunded: 0 };
+    const refund = { id: "re", charge: "ch", status: "succeeded", currency: "usd", amount: 259900 };
+    const payment = { ...base, status: "succeeded", amount_received: 259900, latest_charge: charge };
+    const session = { ...base, mode: "subscription", status: "complete", payment_status: "paid",
+      amount_total: 259900, subscription: "sub_1" };
+    const cancel = vi.fn(async (id: string) => ({ id, status: "canceled" }));
+    setStripeFactoryForTests(() => ({
+      subscriptions: { retrieve: async () => sub, cancel },
+      checkout: { sessions: { retrieve: async () => session } },
+      invoicePayments: { list: async () => ({ data: [{ invoice: invoice.id,
+        payment: { payment_intent: "pi" }, amount_paid: 259900 }] }) },
+      paymentIntents: { retrieve: async () => payment },
+      invoices: { retrieve: async () => invoice },
+      charges: { retrieve: async () => charge },
+      refunds: { retrieve: async () => refund, list: async () => ({ data: [refund], has_more: false }) },
+    }) as never);
+    await env.DB.prepare(`insert into membership_orders values
+      ('op','h','cus_sub_1','family_annual','price_1','usd',259900,259900,'cs',null,2100000000,null)`).run();
+    const send = (id: string, type: string) => handleStripeWebhook(
+      signed(stripeEvent(id, type, { object: "refund", id: "re", charge: "ch" })), env);
+    return { env, sub, invoice, charge, refund, payment, session, cancel, send };
+  }
+
+  it.each(["price", "currency", "customer", "intent", "amount", "order", "zero", "trialing", "consent"])(
+    "rejects incorrect %s before issuing", async (field) => {
+      const { env, sub, invoice, payment, session } = await fixture();
+      if (field === "price") sub.items.data[0]!.price.id = "wrong";
+      if (field === "currency") invoice.currency = "cad";
+      if (field === "customer") payment.customer = "other";
+      if (field === "intent") payment.status = "processing";
+      if (field === "amount") payment.amount_received--;
+      if (field === "order") sub.metadata.bede_operation = "unknown";
+      if (field === "zero") invoice.amount_paid = invoice.amount_due = 0;
+      if (field === "trialing") sub.status = "trialing";
+      if (field === "consent") session.payment_status = "unpaid";
+      expect((await handleStripeWebhook(signed(checkout("early")), env)).status).toBe(200);
+      expect(await count(env, "licenses")).toBe(0);
+      expect(sendSpy).not.toHaveBeenCalled();
+    });
+
+  it("ends only the refunded subscription and reopens later failure without another charge", async () => {
+    const { env, charge, refund, cancel, send } = await fixture();
+    await handleStripeWebhook(signed(checkout("paid")), env);
+    expect(await status(env)).toBe("active");
+    await env.DB.prepare(`insert into licenses(id, customer_id, tier, seats, max_activations, status,
+      payment_provider, external_customer_id, external_subscription_id, license_key, created_at)
+      select 'other',customer_id,tier,seats,max_activations,status,payment_provider,external_customer_id,
+      'other','other-key',created_at from licenses`).run();
+    charge.refunded = true;
+    charge.amount_refunded = refund.amount;
+    expect((await send("full", "refund.created")).status).toBe(200);
+    await send("full", "refund.created");
+    expect(cancel).toHaveBeenCalledExactlyOnceWith("sub_1", { invoice_now: false, prorate: false });
+    refund.status = "failed";
+    charge.refunded = false;
+    charge.amount_refunded = 0;
+    await send("late", "refund.failed");
+    await handleStripeWebhook(signed(checkout("stale")), env);
+    expect((await env.DB.prepare("select status,hold_reason from licenses order by external_subscription_id").all()).results)
+      .toEqual([{ status: "active", hold_reason: null }, { status: "revoked", hold_reason: "refund" }]);
+    expect(await env.DB.prepare("select reason from membership_reviews").first()).toEqual({ reason: "failed refund" });
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["partial", "pending", "dispute"])("routes %s to review without revocation", async (kind) => {
+    const { env, charge, refund, send, cancel } = await fixture();
+    await handleStripeWebhook(signed(checkout("paid")), env);
+    if (kind === "partial") charge.amount_refunded = refund.amount = 500;
+    if (kind === "pending") refund.status = "pending";
+    if (kind === "dispute") charge.disputed = true;
+    await send("review", kind === "dispute" ? "charge.dispute.created" : "refund.updated");
+    expect(await status(env)).toBe("active");
+    expect(await count(env, "membership_reviews")).toBe(1);
+    expect(cancel).not.toHaveBeenCalled();
+  });
+});

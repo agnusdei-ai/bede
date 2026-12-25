@@ -4445,9 +4445,66 @@ entry 67's flat $1,999/year:
 
 ---
 
-## 70. `[COMMERCIAL]` The trial takes a card and converts, with two reminders and a 30-day money-back guarantee
+## 70. `[COMMERCIAL]` Family trials, explicit purchase, refunds and renewal recovery
 
 **Status:** closed
+
+**Amended December 22, 2026 by the owner.** The following policy applies to
+new family trials at the separately authorized commercial launch. Existing
+subscriptions retain the terms each adult accepted. The original decision
+below remains the historical record. This amendment controls where they differ.
+
+> No card is required to start a trial. Trial expiry never initiates a charge.
+> An adult must explicitly authorize the first purchase. Subsequent annual
+> renewals occur only under the terms accepted at purchase.
+
+- **Trial and purchase.** Allow one 720-hour trial per verified household
+  from successful activation. Show the exact end in Central time. Keep both
+  reminders. Silence, a missed notice, expiry and uninstall never authorize
+  payment. After expiry, existing records remain readable and exportable.
+  Replacing a device or changing email does not restart eligibility.
+- **Reservation.** A trial alone reserves no place. A separate successful
+  $999 deposit strictly before midnight Central at the start of January 15,
+  2027 reserves one of the first 100 qualifying household places. The
+  remaining trial continues. Credit the deposit toward $1,999, leaving
+  $1,000 due seven days before confirmed onboarding. Retain the missed-balance
+  refund, continuing founding rate, $2,599 standard rate and renewal support.
+- **Guarantee.** Count 30 days from the later of completed first membership
+  payment and effective paid activation. A qualifying full refund includes
+  the credited deposit and applicable refundable tax. End the refunded access
+  on completion. A partial refund, dispute or late failure requires review.
+- **Renewal.** Measure both periods from the failed renewal due time. Continue
+  lessons for seven days, then pause new lessons and retain viewing and export.
+  Protect the founding rate for 30 days. Release it only after a successful
+  final notice, confirmed nonpayment and clearance of Bede or provider error.
+  Intentional nonrenewal ends at the paid-through date.
+- **Schools.** A verified organization uses its own contracted purchasing,
+  assignment, renewal and reporting rules. Household checkout grants no
+  institutional rights or access to student records.
+
+### Phase 3 verification recorded December 23, 2026
+
+[PR #1138](https://github.com/agnusdei-ai/bede/pull/1138) implemented
+household trial controls, positive payment verification, invoice-specific
+refund handling and renewal recovery on its review branch.
+[Commit c94d865](https://github.com/agnusdei-ai/bede/commit/c94d865dbb04b9f787593f45424117b95391b1c0)
+passed all nine GitHub Actions workflows, including the
+[backend](https://github.com/agnusdei-ai/bede/actions/runs/51284427512) and
+[frontend](https://github.com/agnusdei-ai/bede/actions/runs/51284427590)
+regression suites. Local results included 732 licensing tests across 47
+files, both TypeScript checks, 75 isolated checks and 160 targeted backend
+tests. These counts describe different runs and overlap. The final backend
+correction aligned a test with the existing audit privacy contract while
+retaining the parent notification assertions.
+
+The application tests used SQLite, signed test events and isolated provider
+and mail substitutes. The earlier Stripe sandbox transactions tested pre-tax
+mechanics separately. No live charge, production deployment, release acceptance
+or Phase 4 execution is recorded here. The verified identity binding, legacy
+account mapping, migration 0011 rehearsal, staged webhook and cancellation
+verification, and tax decisions remain outstanding. Checkout stays closed.
+
+### Original decision and implementation notes as of December 21–22, 2026
 
 **Decided (2026-12-21 Central time, owner).** The owner first ruled the trial,
 reminders and guarantee at about 18:00 Central, then approved the policy

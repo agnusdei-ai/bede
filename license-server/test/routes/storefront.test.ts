@@ -1,3 +1,5 @@
+import { createTestD1 } from "../helpers/d1sqlite";
+import { householdFixture } from "../helpers/household";
 /**
  * Storefront + checkout tests: the one rendered surface and its payment path.
  * The page prints the figures in src/pricing.json, which must match the
@@ -39,6 +41,8 @@ import { SAMPLE_TAX_CODE, StripeFake, annualFakePrice, foundingFakePrice } from 
 
 function makeEnv(overrides: Partial<Env> = {}): Env {
   return {
+    HOUSEHOLDS: householdFixture,
+    DB: createTestD1(),
     STRIPE_SECRET_KEY: "sk_test_x",
     // The founding plan, opened alone. Which plan a real deployment opens is
     // not decided (entry 70); the code sells whichever single one is open.
@@ -54,7 +58,7 @@ const SAMPLE_ADDRESS = { email: "family@example.com", line1: "1 Sample Street", 
 function checkoutRequest(fields: Record<string, string> = SAMPLE_ADDRESS, headers: Record<string, string> = {}): Request {
   return new Request("https://license.example.com/checkout/family-annual", {
     method: "POST",
-    headers: { "cf-connecting-ip": "203.0.113.11", ...headers },
+    headers: { cookie: "__Host-bede=fixture", "cf-connecting-ip": "203.0.113.11", ...headers },
     body: new URLSearchParams(fields),
   });
 }
@@ -219,6 +223,8 @@ describe("GET / — the storefront page", () => {
 
   it("welcomes a successful checkout back at /?welcome=1, and only where checkout is open", () => {
     expect(storefrontPage()).toContain('id="welcome"');
+    expect(storefrontPage()).toContain("We are checking your payment");
+    expect(storefrontPage()).not.toContain("Thank you. Your membership is active.");
     const closed = storefrontPage({ checkoutAvailable: false });
     expect(closed).not.toContain('id="welcome"');
     expect(closed).not.toContain("membership is active");

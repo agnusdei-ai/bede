@@ -198,6 +198,26 @@ export async function handleOperator(
   if (req.method === "GET" && opMatch) {
     return listOperation(env, opMatch[1]!);
   }
+  // Record evidence against one failed invoice only. A fresh provider
+  // read at the next sync must still confirm nonpayment before release.
+  const review = /^\/operator\/subscriptions\/([^/]+)\/recovery$/.exec(path);
+  if (req.method === "POST" && review) {
+    const input = await req.json().catch(() => null) as { invoice?: string; noticeSent?: number; faultClear?: boolean } | null;
+    const now = Math.floor(Date.now() / 1000);
+    if (!input || typeof input.invoice !== "string" || typeof input.faultClear !== "boolean" ||
+        typeof input.noticeSent !== "number" || !Number.isSafeInteger(input.noticeSent) || input.noticeSent > now)
+      return Response.json({ error: "invalid_evidence" }, { status: 400 });
+    const subscriptionId = review[1]!;
+    const changed = await env.DB.prepare(`update membership_recovery set notice_sent=?, fault_clear=?
+      where subscription=? and invoice=? and due<=? and founding=1 and released=0
+        and (notice_sent is not ? or fault_clear<>?) returning due`)
+      .bind(input.noticeSent, Number(input.faultClear), subscriptionId, input.invoice, input.noticeSent,
+        input.noticeSent, Number(input.faultClear)).first();
+    if (!changed) return Response.json({ error: "no_matching_recovery" }, { status: 409 });
+    await recordBillingEvent(env.DB, { action: "renewal_reviewed", actorKind: "operator", subscriptionId,
+      outcome: "confirmed", providerDetail: input.faultClear ? "notice confirmed, fault cleared" : "notice confirmed, fault unresolved" });
+    return Response.json({ recorded: true });
+  }
   const syncMatch = /^\/operator\/subscriptions\/([^/]+)\/sync$/.exec(path);
   if (req.method === "POST" && syncMatch) {
     return resyncSubscription(env, decodeURIComponent(syncMatch[1]!), deps?.sync);

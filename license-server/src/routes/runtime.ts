@@ -79,12 +79,19 @@ export async function parseHeartbeatBody(req: Request): Promise<ActivationBody |
  * `license_key` column stores the signed string verbatim (minted here, so
  * the string is simultaneously the bearer credential and the lookup key). */
 async function licenseForKey(db: D1Database, licenseKey: string): Promise<LicenseRow | null> {
-  return db
+  const row = await db
     .prepare(
-      "select id, tier, status, valid_until, max_activations from licenses where license_key = ?",
+      `select l.id, l.tier, l.status, l.valid_until, l.max_activations, r.due
+       from licenses l left join membership_recovery r on r.subscription=l.external_subscription_id
+         and l.payment_provider='stripe' where l.license_key=?`,
     )
     .bind(licenseKey)
-    .first<LicenseRow>();
+    .first<LicenseRow & { due: number | null }>();
+  if (row?.due && row.status === "active" && Date.parse(row.valid_until ?? "") === row.due * 1000) {
+    const end = (row.due + 7 * 86400) * 1000;
+    return { ...row, valid_until: new Date(end).toISOString(), status: Date.now() < end ? "active" : "revoked" };
+  }
+  return row;
 }
 
 async function activationsUsed(db: D1Database, licenseId: string): Promise<number> {

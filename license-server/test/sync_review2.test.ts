@@ -87,10 +87,10 @@ describe("only money that has arrived issues a licence", () => {
     expect((await sync(env)).outcome).toBe("issued");
   });
 
-  it("a latest invoice with nothing due counts as paid", async () => {
+  it("a latest invoice with nothing due cannot issue a paid license", async () => {
     const env = makeEnv();
     stripe.put(fakeSubscription({ id: "sub_1", invoice: "free" }));
-    expect((await sync(env)).outcome).toBe("issued");
+    expect((await sync(env)).outcome).toBe("awaiting_payment");
   });
 
   it("the retrieve expands the latest invoice", async () => {

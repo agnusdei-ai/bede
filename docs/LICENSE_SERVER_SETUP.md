@@ -198,8 +198,9 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    | `customer.subscription.created` | Sync the subscription |
    | `customer.subscription.updated` | Sync the subscription |
    | `customer.subscription.deleted` | Sync the subscription |
-   | `charge.refunded` | Money went back to the customer: the licence is put **on hold** (recorded, flagged for the operator, operator emailed), not revoked |
-   | `charge.dispute.created` | The customer disputed a charge: the same hold |
+   | `charge.refunded`, `refund.created`, `refund.updated` | Read the charge, payment, invoice and refunds. A confirmed full refund ends only that current subscription and its license. Partial or pending refunds require review. |
+   | `refund.failed` | Reopen the case for review without charging again or automatically restoring access. |
+   | `charge.dispute.created` | Review the affected charge. Never hold a different subscription on the same customer. |
    | `invoice.created` | A renewal invoice was drafted (billing reason `subscription_cycle`) for a subscription sold with tax at checkout (it carries the `bede_tax_*` record; one sold before is not judged): its tax is checked with the checkout rules, using the state Stripe reports for a line where it reports one and the invoice's address otherwise; one that does not pass is recorded (`renewal_tax_flagged`) and the operator is alerted. Nothing is changed automatically. Any other drafted invoice is acknowledged and ignored |
 
    The first `invoice.paid` (billing reason `subscription_create`) also
@@ -223,10 +224,11 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
 
    | Subscription status | Licence |
    |---|---|
-   | `active`, `trialing` | Active, `valid_until` = the current period end. The first such sync issues the licence and emails the key, **but only once the money has arrived**: the subscription's latest invoice is `paid`, or nothing was due. Until then (a bank debit still processing) the sync answers `awaiting_payment` and issues nothing; the next webhook or the hourly run issues it once the invoice is paid |
-   | `past_due` | Unchanged while Stripe retries the payment |
+   | `active` | Issue or extend only after a positive paid invoice. New orders also require matching household checkout, amount, price, currency and settled Stripe payment. |
+   | `trialing` | No paid license |
+   | `past_due` | A verified failed renewal keeps online lessons available for seven days from the original renewal due time. Other failures do not extend access. |
    | `canceled`, `incomplete_expired` | Revoked for good (`provider_cancelled`). Both are terminal in Stripe, so the subscription is recorded in `ended_subscriptions` and a later read that says otherwise never issues or reactivates |
-   | `unpaid` | Revoked for the failed payment (`provider_dunning`); it comes back only when Stripe reads `active` and the latest invoice is paid |
+   | `unpaid` | Same recovery window for a verified failed renewal. Otherwise revoked for the failed payment (`provider_dunning`); it comes back only when Stripe reads `active` and the latest invoice is paid |
    | `incomplete` | Nothing issued |
 
    `valid_until` only moves forward, so a stale read never shortens access.
@@ -236,9 +238,23 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    undoes it. A webhook for a subscription that already has a licence acts on
    that licence even if its `bede_plan` tag was removed.
 
-   **Refunds and disputes never revoke automatically, for now.** Turning
-   automatic revocation on is one line, `REFUND_AND_DISPUTE_POLICY` in
-   `license-server/src/billing/refund_policy.ts`.
+   **Phase 3 integration requirements.** Keep checkout closed. The private
+   `HOUSEHOLDS` binding must resolve the `__Host-bede` session and verify the
+   requested email against an adult household. Return stable opaque household
+   IDs, activation and purchase authority. For residence review, return a
+   keyed token of the normalized, unit-specific residence and an independent
+   review decision. Never send an address to the trial endpoint. Without
+   verified identity, trial issuance and checkout fail closed. Map legacy
+   households to their existing license IDs before enabling issuance.
+   No production identity binding is included in this draft.
+
+   Recovery is keyed by failed invoice. After successful final notice, an
+   authenticated operator records evidence with
+   `POST /operator/subscriptions/<id>/recovery` using JSON fields `invoice`,
+   `noticeSent` (Unix seconds) and `faultClear` (true only after ruling out
+   provider and Bede faults). An unresolved fault protects the founding rate.
+   A later sync must still see failure at or beyond day 30 to release it.
+   This records eligibility locally. It never changes the Stripe price.
 
    **Restricted keys.** A restricted key (`rk_...`) is safer than the full
    secret key. These are every Stripe call the Worker makes, and the
@@ -260,23 +276,19 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    | `customers.create` | `POST /checkout/family-annual`, only after the tax decision passes | Customers: write |
    | `checkout.sessions.create` | `POST /checkout/family-annual`, and the staging-only test-clock route | Checkout Sessions: write |
    | `billingPortal.sessions.create` | `POST /v1/billing/portal` | Customer portal: write |
-   | `charges.retrieve` | Disputes (a dispute names its charge, not its customer) | Charges: read |
+   | `charges.retrieve`, `refunds.retrieve`, `refunds.list` | Verify reversal status and totals | Charges and refunds read |
+   | `invoicePayments.list`, `invoices.retrieve`, `paymentIntents.retrieve` | Verify settlement and scope | Invoice and payment read |
+   | `checkout.sessions.retrieve`, `checkout.sessions.expire` | Verify orders and close duplicate sessions | Checkout Sessions read and write |
+   | `subscriptions.cancel` | Stop renewal of the fully refunded current term without proration or invoicing | Subscriptions write |
    | `customers.retrieve` | The staging-only test-clock route | Customers: read (test mode only) |
 
    Every call goes through `license-server/src/stripe_client.ts`, which
    refuses a key in the other mode from `BEDE_ENVIRONMENT` before anything is
    sent. Without Subscriptions read, the hourly reconciliation records
    `unavailable` and emails the operator once a day for as long as it keeps
-   failing, never "all clear". Without Charges read, a dispute is recorded as
-   unmatched and emailed, and no licence is held. A refund or dispute for a
-   customer Bede has no licence for, whose subscriptions Bede cannot read, is
-   recorded and alerted anyway, since Bede cannot tell whether it is one of
-   its own.
-
-   Configure the retry schedule in the Stripe dashboard's subscription
-   settings. When Stripe gives up, the subscription goes `canceled` or
-   `unpaid` (your choice in those settings), and the next sync revokes the
-   licence.
+   failing, never "all clear". Failed reversal reads release the webhook claim for retry.
+   Keep the provider retry schedule compatible with the recovery window.
+   A terminal cancellation cannot be undone by the recovery timer.
 
    **Customer portal.** `POST /v1/billing/portal` with a family's licence key
    opens a Stripe Customer Portal session for that subscription. Create a
@@ -543,6 +555,7 @@ following the same in-repo small-service precedent as
    | `0007_license_deliveries.sql` | `license_deliveries`, the delivery ledger `GET /v1/health` checks |
    | `0008_fulfilment_and_holds.sql` | `fulfilments`, `reconciliation_runs`; `revoked_by` and the hold columns on `licenses`; `operation_id` on `billing_events` and `license_deliveries` |
    | `0009_customer_billing_flags.sql` | `customer_billing_flags`: refunds and disputes remembered per Stripe customer, so a licence issued later is held |
+   | `0011_membership.sql` | Household eligibility, purchase orders, renewal recovery and scoped review records. Requires a verified identity service before enabling new trials or sales. |
    | `0010_sync_from_stripe.sql` | `ended_subscriptions` (subscriptions Stripe reported cancelled, never issued again) and `key_resends` (the family resend cooldown). The `fulfilments` table from 0008 is kept with its rows, unused: the licence now follows the subscription's state in Stripe |
 
    ```bash
@@ -1042,15 +1055,11 @@ insert and before its email began is emailed by the next sync, once; a send
 that failed is retried by the 15-minute delivery cron. Neither mints a second
 licence.
 
-A refund or dispute is remembered against the Stripe customer
-(`customer_billing_flags`), so a licence issued for that customer later is held
-and the operator is told; it is a hold, not a revocation. A refund or dispute on
-another product's charge is ignored: when Bede holds no licence for the
-customer, it asks Stripe whether the customer has a subscription tagged with a
-Bede plan, and when the answer is no (or the charge has no customer at all,
-which a Bede subscription never does) nothing is stored, no ledger row is
-written and no one is emailed. When Stripe cannot answer, it is recorded and
-alerted.
+New refund and dispute notifications resolve the specific invoice. A full
+confirmed reversal of the current term revokes its license and stops future
+renewal. A pending or partial refund, a dispute, or a later failure goes to
+review. Earlier terms and ambiguous matches cannot revoke the current term.
+Legacy customer flags remain on file.
 
 **What happens when an email does not go out.** Every key is sent through the
 delivery ledger (`license_deliveries`), so a provider failure is recorded
@@ -1121,10 +1130,10 @@ family runs with no operator in the loop — the whole point of the service.
 
 **The trial path:**
 
-1. On the storefront, enter an email on the trial card — no card, no
+1. After verified household activation, enter the verified email on the trial card — no card, no
    checkout, same page.
 2. A `trial` license signed with a 30-day baked-in expiry arrives by email
-   immediately. One active trial per email: a second request for the same
+   immediately. One trial per household: a second request for the same
    email issues no new key and answers `already_active`. If the first key's
    email has not gone out, that request re-tries the same key instead, at
    most once every two minutes (section 5b).

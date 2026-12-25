@@ -45,6 +45,17 @@ describe('pilot license error and recovery journeys', () => {
     expect(screen.getByText(/request a replacement code/)).toBeTruthy()
   })
 
+  it("shows a timed trial's end in this computer's own time, not its UTC date", async () => {
+    const end = '2027-01-24T01:00:00+00:00'
+    api.fetchLicenseStatus.mockResolvedValue({
+      ...expired, expires: '2027-01-24', expires_at: end, is_expired: false, days_remaining: 1, problem: null,
+    })
+    await openCard()
+    const local = new Date(end).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })
+    const line = screen.getByText(/^Trial ends/).textContent!.replace(/\s/g, ' ')
+    expect(line).toBe(`Trial ends ${local} (1 day left).`.replace(/\s/g, ' '))
+  })
+
   it('renders a human-readable invalid activation error and preserves the input', async () => {
     api.applyLicenseKey.mockRejectedValue(new Error('That license key is not valid: signature verification failed'))
     await openCard()

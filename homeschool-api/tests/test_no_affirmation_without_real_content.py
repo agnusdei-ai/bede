@@ -74,3 +74,21 @@ def test_rule_fifteen_does_not_license_coldness():
     strict, punitive, or mean. The rule must say so, not just cut praise."""
     prompt = _build_static_prompt(_config())
     assert "never license to go cold or withhold" in prompt
+
+
+# Owner direction 2026-12-24: give the child things to do, not only a run of
+# questions, and meet a non-answer with a light, kind bit of wit.
+def _owner_2026_12_24_prompt(stage=GradeStage.core_mastery):
+    return _build_static_prompt(SessionConfig(student_name="Sam", grade="3", grade_stage=stage))
+
+
+def test_the_persona_offers_activities_not_only_questions():
+    prompt = _owner_2026_12_24_prompt()
+    assert "A lesson is not a string of questions." in prompt
+    assert "give Sam something to do instead of another question" in prompt
+
+
+def test_a_non_answer_is_met_with_kind_wit_never_pretended_into_an_answer():
+    prompt = _owner_2026_12_24_prompt(GradeStage.foundations)
+    assert "never pretend it said something" in prompt
+    assert "light, kind bit of wit about the mix-up (never at the" in prompt

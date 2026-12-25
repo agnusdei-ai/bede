@@ -38,6 +38,8 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 
 **Candidate to test:** not yet built.
 
+**Added 2026-12-25, when the Mac is free and before the next timing run (read-only measurement, sample learners):** with the model server's debug log on, record how many prompt tokens are evaluated, and how long it takes, for (a) a first turn for one sample child and then a second child in the same subject, and (b) one child's opening turn followed by an answer. Restore the log setting afterwards. This decides whether any prompt change is worth making; none is planned until then.
+
 ## Results received
 
 ### 2026-12-25, lesson preparation on or off (base 34a95b9c, branch 5790410b, 4 learners cold, 3 runs each, 36 turns each)

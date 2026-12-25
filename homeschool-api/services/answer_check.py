@@ -63,6 +63,15 @@ _EACH = (
 _RATE = re.compile(
     r"(?:\b1|each|every) (\w+) (?:holds|has) (\d+) (\w+?)s?\b[^\d]*?how many \3s? (?:are |do you have |will be )?(?:there )?in (\d+) \1(?:s|es)?\s*\?")
 
+# A question that is nothing but the sum carries itself, whatever numbers the
+# same message used before it ("Yes, 12 is right. What is 5 groups of 6?").
+_ASKS = (r"\b(?:what(?: is|'s)|how much is|how many (?:is|are(?: in)?)"
+         r"|cu[aá]nto es|cu[aá]nto son|cu[aá]ntos son|cu[aá]ntas son|cu[aá]l es)\s+")
+# Counting up ("4, 8, 12") is not a claim that the answer is the first number.
+_COUNTING = re.compile(
+    r"^(?:(?:um+|so|oh|well)[, ]+)*\d+(?:\.\d+)?\s*(?:,|;|…|\.+(?=\s))\s*(?:(?:and|then) )?"
+    r"\d+(?:\.\d+)?(?=\s*(?:[,.;!…]|$|and\b|then\b))")
+
 
 def _digits(text: str, *, spanish: bool) -> str:
     text = (text or "").lower().replace("’", "'")
@@ -86,6 +95,10 @@ def _expected(tutor: str) -> Optional[Fraction]:
     if rate and len(numbers) == (3 if re.search(r"\b1 " + rate[1], rate[0]) else 2):
         return Fraction(int(rate[2]) * int(rate[4]))
     try:
+        for pattern, value in (*_EXPRESSIONS, *_ONE_NUMBER):
+            found = re.search(_ASKS + pattern.pattern + r"\s*\?$", question)
+            if found:
+                return Fraction(value(*(Fraction(n) for n in found.groups())))
         if len(numbers) == 2:
             for pattern, value in _EXPRESSIONS:
                 found = pattern.search(text)
@@ -124,6 +137,14 @@ _EXPLAINED = re.compile(
     re.IGNORECASE)
 
 
+def _without_restatement(said: str, tutor: str) -> str:
+    """The child's message without the question's own sum said back."""
+    for pattern, _ in _EXPRESSIONS:
+        for asked in pattern.finditer(tutor):
+            said = pattern.sub(lambda found: "" if found.groups() == asked.groups() else found[0], said)
+    return said
+
+
 def check(tutor_said: Optional[str], child_said: str) -> Optional[Verdict]:
     """A verdict on the child's answer to the tutor's last question, or None."""
     expected = _expected(tutor_said or "")
@@ -131,10 +152,11 @@ def check(tutor_said: Optional[str], child_said: str) -> Optional[Verdict]:
         return None
     said = _digits(child_said, spanish=bool(_SPANISH.search(f"{tutor_said} {child_said}")))
     said = said.strip()
-    if said.endswith("?") or _COMPOUND.search(said):
+    if said.endswith("?") or _COMPOUND.search(said) or _COUNTING.match(said):
         return None  # asking rather than answering, or more than one plain number
     claims = {Fraction(found): found for pattern in _CLAIMS for found in pattern.findall(said)}
     if len(claims) != 1:
         return None
     claim, written = claims.popitem()
-    return Verdict(correct=claim == expected, said=written, explained=bool(_EXPLAINED.search(said)))
+    reason = _without_restatement(said, _digits(tutor_said or "", spanish=bool(_SPANISH.search(tutor_said or ""))))
+    return Verdict(correct=claim == expected, said=written, explained=bool(_EXPLAINED.search(reason)))

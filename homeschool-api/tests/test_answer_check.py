@@ -70,3 +70,43 @@ def test_commas_and_decimals_are_one_number(question, said, correct):
 ])
 def test_no_verdict_on_part_of_a_number(question, said):
     assert check(question, said) is None
+
+
+@pytest.mark.parametrize("said", [
+    "4, 8, 12", "4, 8", "four, eight, twelve", "4... 8... 12", "um, 4, 8", "4. 8. 12", "4, then 8, then 12",
+])
+def test_counting_up_is_not_read_as_its_first_number(said):
+    assert check("What is 3 groups of 4?", said) is None
+
+
+@pytest.mark.parametrize("asked,said", [
+    ("What is 3 groups of 4?", "3 groups of 4 is 12"),
+    ("What is 4 + 4?", "4 + 4 is 8"),
+])
+def test_repeating_the_question_is_not_an_explanation(asked, said):
+    verdict = check(asked, said)
+    assert verdict.correct and not verdict.explained
+
+
+@pytest.mark.parametrize("said", ["12, because 3 groups of 4", "4 + 4 + 4 is 12", "12. I counted them"])
+def test_a_real_reason_still_counts(said):
+    assert check("What is 3 groups of 4?", said).explained
+
+
+@pytest.mark.parametrize("asked,answer", [
+    ("Yes, 12 is right. Now, what is 5 groups of 6?", "30"),
+    ("You had 3 groups of 4. What about this: how many are in 5 groups of 6?", "30"),
+    ("You got 8. What is half of 10?", "5"),
+    ("Sí, 12 es correcto. ¿Cuánto es 5 grupos de 6?", "30"),
+])
+def test_a_self_contained_question_ignores_earlier_numbers(asked, answer):
+    assert check(asked, answer).correct
+
+
+@pytest.mark.parametrize("asked", [
+    "You had 10. What is 2 times 3 more than that?",
+    "We made 2 rows. What is 5 groups of 6 and 1 more?",
+    "You had 10. What is 2 times 5 + 6?",
+])
+def test_a_question_that_goes_on_past_the_sum_stays_unchecked(asked):
+    assert check(asked, "6") is None

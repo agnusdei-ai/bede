@@ -256,3 +256,90 @@ async def test_a_checked_math_celebration_is_never_held_back(monkeypatch):
                                         tools=[card], subject=Subject.mathematics)
     assert tools == ["celebrate_discovery"]
     assert "You added equal groups." in shown
+
+
+# The 1.0 journey: grade 3, "3 groups of 4", then "5 groups of 6".
+GROUPS = "What is 3 groups of 4?"
+BOASTFUL = ("celebrate_discovery", '{"specific_insight": "You made equal groups.", "encouragement": "Yes!"}')
+
+
+def _still_has_a_next_step(shown):
+    return discovery_feedback.line("support", "en") in shown
+
+
+@pytest.mark.parametrize("tools", [
+    [BOASTFUL],                                                   # its only card is refused
+    [("offer_socratic_hint", "[]")],                              # unusable arguments, no hint text
+])
+async def test_a_misconception_is_never_left_with_an_empty_reply(monkeypatch, tools):
+    _, shown, cards, _ = await _turn(monkeypatch, "7", tools=tools, asked=GROUPS)
+    assert "celebrate_discovery" not in cards and "is right" not in shown
+    assert _still_has_a_next_step(shown)
+
+
+@pytest.mark.parametrize("content", [
+    [],                                                      # nothing at all
+    [SimpleNamespace(type="tool_use", id="t", name="record_skill_evidence", input={})],  # silent work only
+])
+async def test_a_wrong_answer_with_a_wordless_model_turn_still_gets_a_reply(monkeypatch, content):
+    @asynccontextmanager
+    async def fake(**kwargs):
+        class Stream:
+            async def __aiter__(self):
+                for event in ():
+                    yield event
+
+            async def get_final_message(self):
+                return SimpleNamespace(content=content, stop_reason="end_turn", usage=None)
+
+        yield Stream()
+
+    monkeypatch.setattr(ai_service._client.messages, "stream", fake)
+    config = SessionConfig(student_name="Sam", grade="3", grade_stage=GradeStage.core_mastery,
+                           subjects=[Subject.mathematics])
+    chunks = [json.loads(c) async for c in ai_service.stream_tutor_response(
+        config=config, subject=Subject.mathematics, history=[ChatMessage(role="assistant", content=GROUPS)],
+        child_message="7")]
+    assert "".join(c.get("content", "") for c in chunks).strip()
+
+
+async def test_a_partial_count_is_not_called_wrong_as_its_first_number(monkeypatch):
+    chunks, shown, _, sent = await _turn(monkeypatch, "4, 8", tools=[HINT], asked=GROUPS)
+    note = sent["messages"][-1]["content"]
+    assert "4 is not correct" not in note and "judge it first" in note
+    assert not any(c.get("verified") for c in chunks)
+
+
+async def test_repeating_the_question_is_not_praised_as_explaining(monkeypatch):
+    _, shown, tools, _ = await _turn(monkeypatch, "3 groups of 4 is 12", asked=GROUPS)
+    assert tools == [] and discovery_feedback.line("celebrate", "en") not in shown
+    assert discovery_feedback.line("why", "en") in shown
+
+
+async def test_assisted_work_after_a_hint_question_is_left_to_the_model(monkeypatch):
+    # The hint asks a smaller question, so the first problem's answer is not assumed.
+    chunks, shown, _, sent = await _turn(monkeypatch, "12", text="Nicely worked. What is 5 groups of 6?",
+                                         asked="Can you count the dots in your three circles?")
+    assert not any(c.get("verified") for c in chunks)
+    assert "judge it first" in sent["messages"][-1]["content"]
+
+
+async def test_the_next_problem_after_the_apps_own_praise_is_still_checked(monkeypatch):
+    asked = "Yes, 12 is right. Now, what is 5 groups of 6?"
+    chunks, shown, tools, _ = await _turn(monkeypatch, "30", tools=[HINT], asked=asked)
+    assert chunks[0]["content"].startswith("Yes, 30 is right.") and tools == []
+    _, shown, tools, _ = await _turn(monkeypatch, "11", tools=[BOASTFUL], asked=asked)
+    assert "celebrate_discovery" not in tools and _still_has_a_next_step(shown)
+
+
+@pytest.mark.parametrize("said", ["[CONTINUE]", "I don't get it", "help me"])
+async def test_silence_or_asking_for_help_is_never_celebrated(monkeypatch, said):
+    _, shown, tools, _ = await _turn(monkeypatch, said, tools=[BOASTFUL], asked=GROUPS)
+    assert "celebrate_discovery" not in tools and "equal groups" not in shown
+    assert _still_has_a_next_step(shown)
+
+
+async def test_a_story_told_back_that_mentions_help_keeps_its_celebration(monkeypatch):
+    said = "Toothless flew back down to help Hiccup when the others ran away from him"
+    _, tools, _ = await _living_books_turn(monkeypatch, said)
+    assert tools == ["celebrate_discovery"]

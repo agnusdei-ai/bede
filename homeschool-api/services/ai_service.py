@@ -7682,6 +7682,10 @@ async def stream_tutor_response(
     # the reasoning level: nothing in it may be praised or described back.
     no_answer = reasoning_policy.is_not_an_answer(child_message, tutor_said)
     celebrated_recently = _celebrated_recently(history)
+    # Silence, or a short "I don't get it", holds nothing to celebrate either.
+    # Short only: a story told back may well use the word "help".
+    offered_nothing = no_answer or (drawing_image is None and (
+        child_message in ("[START]", "[CONTINUE]") or (stuck and len(child_message.split()) <= 6)))
     if tutor_said and child_message not in ("[START]", "[CONTINUE]") and (
             no_answer or verdict is not None or choice.reason in (
                 "answer", "support", "parent_setting", "slow_sitting", "child_choice", "parent_quicker")):
@@ -8171,13 +8175,13 @@ async def stream_tutor_response(
                                         tool_response = ""
                                     # Nothing was said, so nothing was discovered:
                                     # a celebration here can only be invented.
-                                    if no_answer and tc["name"] == "celebrate_discovery":
+                                    if offered_nothing and tc["name"] == "celebrate_discovery":
                                         tool_response = ""
                                     # Praise every turn means nothing: while a
                                     # celebration is still on the screen, the
                                     # model's next one is held back, and its
                                     # question, if it asked one, is kept.
-                                    if (celebrated_recently and verdict is None and not no_answer
+                                    if (celebrated_recently and verdict is None and not offered_nothing
                                             and tc["name"] == "celebrate_discovery" and tool_response):
                                         tool_response = ""
                                         kept_question = _tool_text(tool_input, "next_question")
@@ -8365,13 +8369,16 @@ async def stream_tutor_response(
     # being empty catches the more extreme "nothing was ever emitted
     # at all" case regardless of which specific reason caused it.
     _final_content = getattr(final_message, "content", None)  # None (missing attr) means "unknown, skip"
-    if final_message is not None and _final_content is not None and len(_final_content) == 0 and verdict is None:
+    # Only a right answer has already been answered by the app; after a wrong
+    # one the child still needs a reply to try again from.
+    acknowledged = verdict is not None and verdict.correct
+    if final_message is not None and _final_content is not None and len(_final_content) == 0 and not acknowledged:
         yield json.dumps({
             'type': 'text',
             'content': empty_turn_response(locale),
         })
     elif (
-        (card_dropped or _final_content) and verdict is None
+        (card_dropped or _final_content) and not acknowledged
         and not cards_shown and not said_text.strip() and not terminal_tool_fired
     ):
         # The turn only did silent work, or its one card could not be shown:

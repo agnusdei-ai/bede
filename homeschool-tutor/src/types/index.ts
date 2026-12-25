@@ -619,6 +619,7 @@ export interface AgenticLoopStats {
 // the key the deployment was installed with.
 export interface LicenseStatus {
   household_records?: boolean
+  expires_at?: string | null
   ok: boolean
   required: boolean
   source: 'db' | 'env' | 'none'

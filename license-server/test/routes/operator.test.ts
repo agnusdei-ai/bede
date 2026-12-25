@@ -81,7 +81,7 @@ async function seed(env: Env): Promise<{ paidKey: string; trialKey: string }> {
     .bind()
     .run();
 
-  const trialKey = await mintTrialLicenseKey({
+  const trialKey = await mintTrialLicenseKey({ activatedAt: new Date().toISOString(),
     privateKeyPem: VECTOR.private_key_pem,
     licenseId: "lic_trial",
     customerEmail: "trialer@example.com",

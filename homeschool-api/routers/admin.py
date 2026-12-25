@@ -75,6 +75,7 @@ def _license_status_payload() -> dict | None:
             # other — see homeschool-tutor/src/utils/licenseUrgency.ts.
             "issued": s.info.issued.isoformat(),
             "expires": s.info.expires.isoformat() if s.info.expires else None,
+            "expires_at": s.info.expires_at.isoformat() if s.info.expires_at else None,
             "days_remaining": s.info.days_remaining,
             "is_expired": s.info.is_expired,
             # How many installs have activated this key against the (optional)

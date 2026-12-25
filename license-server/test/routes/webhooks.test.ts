@@ -394,6 +394,19 @@ describe("membership settlement and reversals through signed notifications", () 
     }
   });
 
+  it.each([false, true])("reconciles delayed payments once unless released (released=%s)", async released => {
+    const { env } = await fixture();
+    const staging = { ...env, SANDBOX_SESSIONS: true, BEDE_ENVIRONMENT: "staging",
+      PUBLIC_BASE_URL: "https://bede-license-server-staging.example.workers.dev" };
+    await env.DB.prepare("update membership_orders set expires=unixepoch()-1").run();
+    if (released) await env.DB.prepare("insert into unpaid_checkout_releases select operation,unixepoch() from membership_orders").run();
+    for (const event of [invoicePaid("late"), checkout("complete"), invoicePaid("late")]) {
+      expect((await handleStripeWebhook(signed(event), staging)).status).toBe(200);
+    }
+    expect(await count(env, "licenses")).toBe(released ? 0 : 1);
+    expect(sendSpy).toHaveBeenCalledTimes(released ? 0 : 1);
+  });
+
   it("sends only the membership link on first delivery and retry", async () => {
     const { env } = await fixture();
     const staging = { ...env, SANDBOX_SESSIONS: true, BEDE_ENVIRONMENT: "staging",

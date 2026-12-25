@@ -1,12 +1,12 @@
 /**
  * POST /v1/trial — the self-serve, no-card trial (spec "Trial flow"):
  *
- *   200 {"status":"trial_issued","expires":"YYYY-MM-DD"} — key minted + emailed
- *   200 {"status":"trial_created_email_delayed","expires":"YYYY-MM-DD"} — key
+ *   200 {"status":"trial_issued","expires":"ISO-8601"} — key minted + emailed
+ *   200 {"status":"trial_created_email_delayed","expires":"ISO-8601"} — key
  *        minted and stored, but the mail provider did not accept the message.
  *        The server retries on a backoff and a second request re-tries too;
  *        nothing is lost (src/delivery.ts)
- *   200 {"status":"already_active","expires":"YYYY-MM-DD"} — one trial
+ *   200 {"status":"already_active","expires":"ISO-8601"} — one trial
  *        per verified household; nothing re-sent (the operator API's resend re-delivers,
  *        so a third party can't be email-bombed by re-posting their address)
  *   400 {"error":"invalid_request"} — bad JSON / not a plausible email
@@ -20,7 +20,7 @@ import type { Env } from "../types";
 import type { SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
 import { decodeLicensePayload } from "../license/encode";
-import { TRIAL_DAYS, mintTrialLicenseKey, upsertCustomer, utcDate } from "../license/issue";
+import { TRIAL_DAYS, TRIAL_MS, isUtcInstant, trialEndLabel, mintTrialLicenseKey, upsertCustomer, utcDate } from "../license/issue";
 import { trialDeliveryEmail } from "../email/resend";
 import { storefrontUrl } from "../config";
 import { checkoutAvailable } from "./storefront";
@@ -38,30 +38,17 @@ export function plausibleEmail(email: string): boolean {
   return dot > 0 && dot < domain.length - 1 && !domain.includes("@");
 }
 
-/** The signed expiry date a trial license key carries, or null when the
- * key doesn't decode (never blocks — see module docstring). */
-export function trialExpiresDate(licenseKey: string): string | null {
-  const payload = decodeLicensePayload(licenseKey);
-  const expires = payload?.["expires"];
-  return typeof expires === "string" && /^\d{4}-\d{2}-\d{2}$/.test(expires) ? expires : null;
+/** Date-only terms remain readable for previously issued keys. */
+function trialField(key: string, field: "issued" | "expires"): string | null {
+  const value = decodeLicensePayload(key)?.[field];
+  return typeof value === "string" && (/^\d{4}-\d{2}-\d{2}$/.test(value) || isUtcInstant(value)) ? value : null;
 }
 
-/** The signed ISSUED date a trial key carries, or null when it does not
- * decode. `reminders.ts` needs this rather than inferring the day of a trial
- * from the current `TRIAL_DAYS`: keys signed before decision 36 carry a 30-day
- * term, so subtracting today's term from their remaining days puts them at
- * the wrong day of their own trial. The payload has always carried `issued`;
- * nothing was reading it. */
-export function trialIssuedDate(licenseKey: string): string | null {
-  const payload = decodeLicensePayload(licenseKey);
-  const issued = payload?.["issued"];
-  return typeof issued === "string" && /^\d{4}-\d{2}-\d{2}$/.test(issued) ? issued : null;
-}
+export const trialExpiresDate = (key: string) => trialField(key, "expires");
+export const trialIssuedDate = (key: string) => trialField(key, "issued");
 
-/** Whether any of the customer's trial rows still carries unexpired signed
- * time. ISO dates compare correctly as strings. */
-function hasActiveTrial(expiryDates: (string | null)[], todayIso: string): boolean {
-  return expiryDates.some((date) => date !== null && date >= todayIso);
+function isActiveExpiry(value: string | null): value is string {
+  return value !== null && (value.length === 10 ? value >= utcDate(0) : Date.now() < Date.parse(value));
 }
 
 export async function handleTrial(req: Request, env: Env, limiter: SlidingWindowLimiter): Promise<Response> {
@@ -90,7 +77,9 @@ async function trialCore(req: Request, env: Env): Promise<Response> {
   const owner = await householdFor(req, env, email);
   if (owner?.activated !== true) return Response.json({ status: "verification_required" }, { status: 403 });
   const db = env.DB;
-  const todayIso = utcDate(0);
+  const activation = owner.activatedAt;
+  if (!isUtcInstant(activation) || Date.parse(activation) > Date.now())
+    return Response.json({ status: "verification_required" }, { status: 403 });
   const nowIso = new Date().toISOString();
 
   const paid = await db.prepare("select 1 from membership_orders where household=? and subscription is not null limit 1")
@@ -106,9 +95,9 @@ async function trialCore(req: Request, env: Env): Promise<Response> {
     .all<{ id: string; license_key: string }>();
   const priorRows = priorTrials.results ?? [];
   const priorExpiries = priorRows.map((row) => trialExpiresDate(row.license_key));
-  if (hasActiveTrial(priorExpiries, todayIso)) {
-    const activeExpiry = priorExpiries
-      .filter((date): date is string => date !== null && date >= todayIso)
+  const active = priorExpiries.filter(isActiveExpiry);
+  if (active.length) {
+    const activeExpiry = active
       .sort()
       .at(-1)!;
     // The key may exist without ever having reached the customer (the mail
@@ -136,14 +125,13 @@ async function trialCore(req: Request, env: Env): Promise<Response> {
   // payment_provider "none". Seats 6: the trial IS the product, same
   // household cap as paid.
   //
-  if (priorRows.length) return Response.json({ status: "trial_used" }, { status: 409 });
+  if (priorRows.length || Date.now() >= Date.parse(activation) + TRIAL_MS) return Response.json({ status: "trial_used" }, { status: 409 });
   // Reserve a stable license ID. A retry after interruption may finish the
   // same reservation. Two emails cannot insert two licenses with this ID.
   await db.prepare(`insert into membership_trials(household,license_id,residence_token)
     select ?,?,? where ?=1 or not exists (
       select 1 from membership_trials where residence_token=? and household<>?
-      union all select 1 from membership_orders where residence_token=? and household<>?
-      and (subscription is not null or expires>unixepoch())
+      union all select 1 from reserved_membership_orders where residence_token=? and household<>?
     ) on conflict do nothing`)
     .bind(owner.household, crypto.randomUUID(), owner.residenceToken || null,
       Number(owner.independentReview === true), owner.residenceToken || null, owner.household,
@@ -153,6 +141,7 @@ async function trialCore(req: Request, env: Env): Promise<Response> {
   if (!reservation) return Response.json({ status: "household_review" }, { status: 409 });
   const licenseId = reservation.license_id;
   const licenseKey = await mintTrialLicenseKey({
+    activatedAt: activation,
     privateKeyPem: env.ED25519_PRIVATE_KEY,
     licenseId,
     customerEmail: email,
@@ -186,7 +175,7 @@ async function trialCore(req: Request, env: Env): Promise<Response> {
       .all<{ license_key: string }>();
     const winnerExpiry = (winner.results ?? [])
       .map((row) => trialExpiresDate(row.license_key))
-      .filter((date): date is string => date !== null && date >= todayIso)
+      .filter(isActiveExpiry)
       .sort()
       .at(-1);
     if (!winnerExpiry) return Response.json({ status: "household_review" }, { status: 409 });
@@ -212,7 +201,7 @@ async function deliverTrialKey(
   licenseKey: string,
 ): Promise<"sent" | "failed" | "busy" | "refused"> {
   const template = trialDeliveryEmail({
-    expiresDate: trialExpiresDate(licenseKey) ?? "unknown",
+    expiresDate: trialEndLabel(trialExpiresDate(licenseKey) ?? "unknown"),
     licenseKey,
     storefrontUrl: storefrontUrl(env),
     checkoutOpen: checkoutAvailable(env),

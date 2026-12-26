@@ -31,7 +31,7 @@ from core.config import settings
 from core.database import Base, LessonBookmark, SkillActivityLog, get_db
 from core.security import create_access_token
 from core.student_keys import clear_cache
-from services import ai_service
+from services import ai_service, discovery_feedback
 
 pytestmark = pytest.mark.real_consent
 
@@ -300,6 +300,18 @@ def test_no_consent_no_place(ctx):
     assert _rows(ctx, LessonBookmark) == []
 
 
+@pytest.mark.parametrize("stop", ["pause", "revoke"])
+def test_no_place_while_collection_is_stopped(ctx, stop):
+    _set_up(ctx)
+    child = _sign_in(ctx)
+    r = ctx.post(f"/consent/Ada/{stop}", json={}, headers=_parent())
+    assert r.status_code == 200, r.text
+    r = _move_on(ctx, child, [{"role": "assistant", "content": "What is 2 groups of 3?"},
+                              {"role": "user", "content": "6"}])
+    assert r.status_code in (403, 423), r.text
+    assert _rows(ctx, LessonBookmark) == []
+
+
 def _note(c):
     from core import student_keys
     from core.encryption import decrypt_json, student_aad
@@ -332,6 +344,9 @@ def test_only_the_last_question_is_kept(ctx):
     ai_service.empty_turn_response("en"),
     ai_service._CELEBRATION_FALLBACK_QUESTIONS["en"][0],
     "Which would you like to move to: Art & Music? Or shall we stay with Mathematics?",
+    discovery_feedback.line("why", "en"),
+    discovery_feedback.line("support", "es"),
+    ai_service._FAITH_FALLBACK_QUESTIONS["en"][3],
 ])
 def test_a_reply_with_no_lesson_question_keeps_the_earlier_place(ctx, after):
     _set_up(ctx)

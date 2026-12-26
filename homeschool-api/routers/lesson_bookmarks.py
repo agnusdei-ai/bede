@@ -29,10 +29,11 @@ from core.database import get_db
 from core.deps import require_family_data_write, require_learner_access
 from models.schemas import Subject
 from services.ai_service import (
-    _CELEBRATION_FALLBACK_QUESTIONS, _EMPTY_TURN_RESPONSES, _MODERATION_REDIRECT_RESPONSES,
-    _SAFEGUARDING_RESPONSES, _persist_lesson_bookmarks, _redact_credentials, check_safeguarding,
+    _CELEBRATION_FALLBACK_QUESTIONS, _EMPTY_TURN_RESPONSES, _FAITH_FALLBACK_QUESTIONS,
+    _MODERATION_REDIRECT_RESPONSES, _SAFEGUARDING_RESPONSES, _persist_lesson_bookmarks, _redact_credentials, check_safeguarding,
 )
 from services.devotional_privacy import drop_prayer_exchanges, is_private_subject, mentions_prayer
+from services.discovery_feedback import _LINES as _FEEDBACK_LINES
 from services.subject_requests import _LINES as _SUBJECT_REQUEST_LINES
 
 router = APIRouter(prefix="/lesson-bookmarks", tags=["lesson-bookmarks"])
@@ -45,8 +46,11 @@ _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 #: so no lesson ever reopens on it.
 _SAFETY_LINES = tuple(_SAFEGUARDING_RESPONSES.values()) + tuple(_MODERATION_REDIRECT_RESPONSES.values())
 #: The server's other fixed questions, which say nothing about the lesson.
-_CANNED_QUESTIONS = tuple(_EMPTY_TURN_RESPONSES.values()) + tuple(
-    q for questions in _CELEBRATION_FALLBACK_QUESTIONS.values() for q in questions
+_CANNED_QUESTIONS = (
+    tuple(_EMPTY_TURN_RESPONSES.values())
+    + tuple(q for fallbacks in (_CELEBRATION_FALLBACK_QUESTIONS, _FAITH_FALLBACK_QUESTIONS)
+            for questions in fallbacks.values() for q in questions)
+    + tuple(lines[name] for lines in _FEEDBACK_LINES.values() for name in ("why", "support"))
 )
 #: "Which would you like to move to ...?" (the rest of it names subjects).
 _SUBJECT_ASKS = tuple(lines["ask"].split("{")[0] for lines in _SUBJECT_REQUEST_LINES.values())

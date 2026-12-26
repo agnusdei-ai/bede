@@ -400,7 +400,7 @@ export default function TutorSession() {
     const endingSessionId = sessionId
     // Before endSession() and before any sign-out: the save reads the live
     // token and messages, which logout() clears.
-    flushLessonSaving([currentSubject])
+    const placeSaved = flushLessonSaving([currentSubject])
     endSession()
     // endSession() has just added the current subject; the value this render
     // captured does not have it, and the summary would leave the lesson out.
@@ -413,7 +413,10 @@ export default function TutorSession() {
         // session's math movement, and rounding down dropped the first answers.
         const elapsed = sessionStartedAt ? Math.ceil((Date.now() - sessionStartedAt.getTime()) / 60000) : 0
         setSummaryDurationMin(elapsed)
-        const text = await fetchSessionSummary(token, sessionConfig, getApiMessages(useSessionStore.getState().displayMessages.filter((m) => !m.private)), covered, elapsed, endingSessionId)
+        // Read now: a sign-out during the wait below clears the messages.
+        const history = getApiMessages(useSessionStore.getState().displayMessages.filter((m) => !m.private))
+        await placeSaved
+        const text = await fetchSessionSummary(token, sessionConfig, history, covered, elapsed, endingSessionId)
         setSummary(text)
       } catch {
         setSummary(t('tutorSession.unableToGenerateSummary'))

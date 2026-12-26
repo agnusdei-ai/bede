@@ -111,6 +111,26 @@ describe('the saved place', () => {
     expect(posts('/lesson-bookmarks/')[0].body.messages).toHaveLength(3)
   })
 
+  it('leaves out a faith card, and counts an earlier card when finding the next subject\'s start', async () => {
+    seed('child', ['mathematics', 'art_music'])
+    act(() => useSessionStore.setState((s) => ({
+      displayMessages: [{ ...msg('0', 'assistant', 'Did your Wi-Fi drop?'), tool: 'error' }, ...s.displayMessages],
+    })))
+    const { container } = render(<MemoryRouter><TutorSession /></MemoryRouter>)
+    act(() => useSessionStore.getState().nextSubject())
+    await waitFor(() => expect(posts('/lesson-bookmarks/')).toHaveLength(1))
+    act(() => useSessionStore.setState((s) => ({
+      displayMessages: [...s.displayMessages,
+        msg('5', 'assistant', 'Look at this painting.'),
+        { ...msg('6', 'assistant', 'Who do you thank for it?'), tool: 'connect_to_faith' },
+        msg('7', 'user', 'A field')],
+    })))
+    fromMore(container, en.tutorSession.logoutTooltip)
+    await waitFor(() => expect(posts('/lesson-bookmarks/')).toHaveLength(2))
+    expect(posts('/lesson-bookmarks/')[1].body.messages.map((m: { content: string }) => m.content))
+      .toEqual(['Look at this painting.', 'A field'])
+  })
+
   it('goes after the saved conversation and stays small', async () => {
     seed('child', ['mathematics'])
     useSessionStore.setState((s) => ({
@@ -144,5 +164,25 @@ describe('a parent ending on the subject they are in', () => {
     fromMore(container, en.tutorSession.endSessionTooltip)
     await waitFor(() => expect(posts('/tutor/summary')).toHaveLength(1))
     expect(posts('/tutor/summary')[0].body.subjects_completed).toEqual(['mathematics'])
+  })
+
+  it('asks for the summary only after the place is saved, so the summary\'s note stands', async () => {
+    let finish!: () => void
+    const usual = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => String(url).includes('/lesson-bookmarks/')
+      ? new Promise<Response>((r) => { finish = () => r(json({ saved: true })) })
+      : usual(url, init))
+    seed('parent', ['mathematics'])
+    const { container } = render(<MemoryRouter><TutorSession /></MemoryRouter>)
+    fromMore(container, en.tutorSession.endSessionTooltip)
+    await waitFor(() => expect(posts('/lesson-bookmarks/')).toHaveLength(1))
+    await act(() => new Promise((r) => setTimeout(r, 30)))
+    expect(posts('/tutor/summary')).toHaveLength(0)
+    // A sign-out during the wait must not empty what the summary is written from.
+    act(() => useSessionStore.setState({ displayMessages: [] }))
+    await act(async () => finish())
+    await waitFor(() => expect(posts('/tutor/summary')).toHaveLength(1))
+    expect(posts('/tutor/summary')[0].body.conversation_history.length).toBeGreaterThan(0)
+    fetchMock.mockImplementation(usual)
   })
 })

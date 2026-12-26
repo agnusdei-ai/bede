@@ -1145,10 +1145,8 @@ export interface SavedConversation {
   expires_on: string
 }
 
-/** Fire-and-forget save of one lesson segment. Returns whether it was saved;
- *  never throws, since a failed save must never interrupt a lesson or an
- *  end-of-session sign-out. `keepalive` lets it finish while the page
- *  navigates away, within the browser's 64 KB limit for such requests. */
+const PLACE_SAVE_TIMEOUT_MS = 10_000
+
 /** Saves where a subject stopped, so the next session picks it up
  *  (routers/lesson_bookmarks.py, which keeps only Bede's last question). Only
  *  the end of the lesson is sent: browsers allow 64 KB of keepalive requests
@@ -1159,6 +1157,9 @@ export async function saveLessonPlace(
   subject: string,
   messages: TranscriptMessage[],
 ): Promise<boolean> {
+  // Bounded: the parent's summary waits for this (useLessonSaving).
+  const giveUp = new AbortController()
+  const timer = setTimeout(() => giveUp.abort(), PLACE_SAVE_TIMEOUT_MS)
   try {
     const body = JSON.stringify({
       subject,
@@ -1169,13 +1170,20 @@ export async function saveLessonPlace(
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body,
       keepalive: true,
+      signal: giveUp.signal,
     })
     return res.ok
   } catch {
     return false
+  } finally {
+    clearTimeout(timer)
   }
 }
 
+/** Fire-and-forget save of one lesson segment. Returns whether it was saved;
+ *  never throws, since a failed save must never interrupt a lesson or an
+ *  end-of-session sign-out. `keepalive` lets it finish while the page
+ *  navigates away, within the browser's 64 KB limit for such requests. */
 export async function saveLessonConversation(
   token: string,
   studentName: string,

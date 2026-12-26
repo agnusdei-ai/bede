@@ -24,9 +24,12 @@ export function flushActiveLesson(): void {
   activeFlush?.()
 }
 
-export function useLessonSaving(): (subjects: string[]) => void {
+export function useLessonSaving(): (subjects: string[]) => Promise<unknown> {
   const savedUpTo = useRef(0)
   const segmentStartedAt = useRef(Date.now())
+  // Every place save still on its way. The parent's summary waits for them, so
+  // its note is written after them and is the one that stands.
+  const placeSaves = useRef<Promise<unknown>>(Promise.resolve())
 
   const flush = useCallback((subjects: string[]) => {
     const { token, role, sessionConfig, displayMessages } = useSessionStore.getState()
@@ -37,9 +40,9 @@ export function useLessonSaving(): (subjects: string[]) => void {
     savedUpTo.current = streaming >= 0 ? streaming : displayMessages.length
     const startedAt = segmentStartedAt.current
     segmentStartedAt.current = Date.now()
-    if (!token || !sessionConfig || !(SAVING_ROLES as readonly string[]).includes(role ?? '')) return
+    if (!token || !sessionConfig || !(SAVING_ROLES as readonly string[]).includes(role ?? '')) return placeSaves.current
     const messages = segmentMessages(displayMessages, from)
-    if (messages.length === 0) return
+    if (messages.length === 0) return placeSaves.current
     // The conversation goes first: browsers cap keepalive requests in flight
     // together, and the parent's saved copy must not be the one refused.
     if (savingEnabled(sessionConfig, role)) {
@@ -48,12 +51,19 @@ export function useLessonSaving(): (subjects: string[]) => void {
       ).then((ok) => { if (!ok) logDebug('[lesson-saving] save not accepted (saving off, or offline)') })
     }
     // A visit where the child said nothing leaves the earlier place standing.
-    // Error cards are the app talking, not the lesson.
-    const lesson = segmentMessages(displayMessages.filter((m) => m.tool !== 'error'), from)
+    // Error cards are the app talking, and a faith card's question is not the
+    // lesson's. Cut at `from` before filtering: it counts every message.
+    const lesson = segmentMessages(
+      displayMessages.slice(from > displayMessages.length ? 0 : from)
+        .filter((m) => m.tool !== 'error' && m.tool !== 'connect_to_faith'),
+      0,
+    )
     if (subjects[0] && lesson.some((m) => m.role === 'user')) {
-      void saveLessonPlace(token, sessionConfig.student_name, subjects[0], lesson)
+      const save = saveLessonPlace(token, sessionConfig.student_name, subjects[0], lesson)
         .then((ok) => { if (!ok) logDebug('[lesson-place] not saved (offline, or refused)') })
+      placeSaves.current = Promise.all([placeSaves.current, save])
     }
+    return placeSaves.current
   }, [])
 
   useEffect(() => {

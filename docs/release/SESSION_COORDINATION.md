@@ -26,6 +26,14 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 - Ask the owner only for what only the owner can give: an approval, a key file, a device, an in-person check.
 - A report holds: the commit tested, result per check, what failed and why, what was changed and cleaned up.
 
+## Owner scope decision, 2026-12-26
+
+The owner's words: "Put the held lesson fixes in but close out any new features outside of this unless any pilot requests it. I authorize this exception." Then, confirming this overrides a pasted plan that deferred them: "Yes authorized and overruled as long as it is narrow."
+
+- Both held lesson fixes (the resume point for a child's own session, and the saved conversation's missing opening line) go into 1.0. This replaces their "Not included" rows below.
+- No other new feature unless a pilot asks for it.
+- **Mac session:** keep your current run on `a710e184`; don't stop it or start a second one. Its `children-at-once` rerun and prompt re-read measurement are still wanted. A new candidate with the lesson fixes will follow and be named here, with the checks that need rerunning. `children-at-once` stays FAIL until new evidence meets its criterion.
+
 ## Candidate record: `a710e18421062171621d8ab4672ef294e8e08ee7`
 
 **Built and ready to test.** Anything read from commit e8be8c1b or earlier of this file is out of date.

@@ -1145,6 +1145,55 @@ export interface SavedConversation {
   expires_on: string
 }
 
+const PLACE_SAVE_TIMEOUT_MS = 10_000
+/** Browsers refuse keepalive requests past 64 KB in flight, shared with the
+ *  conversation save, so only a short visit asks for it. */
+const PLACE_KEEPALIVE_BYTES = 30_000
+
+/** A line of the visit. `aside` marks a faith or error card: the server checks
+ *  it with the rest and never keeps it as the lesson question. */
+export type PlaceMessage = TranscriptMessage & { aside?: boolean }
+
+/** Saves where a subject stopped, so the next session picks it up
+ *  (routers/lesson_bookmarks.py, which keeps only Bede's last question). Only
+ *  the end of the lesson is sent: browsers allow 64 KB of keepalive requests
+ *  in flight in all, and this must not crowd out the conversation save. */
+export async function saveLessonPlace(
+  token: string,
+  studentName: string,
+  subject: string,
+  messages: PlaceMessage[],
+): Promise<boolean> {
+  // Bounded: the parent's summary waits for this (useLessonSaving).
+  const giveUp = new AbortController()
+  const timer = setTimeout(() => giveUp.abort(), PLACE_SAVE_TIMEOUT_MS)
+  try {
+    // The whole visit, uncut: one safety line or prayer anywhere in it
+    // decides what the server keeps.
+    const body = JSON.stringify({
+      subject,
+      messages: messages.map(({ role, content, aside }) => ({ role, content, aside })),
+    })
+    const send = (keepalive: boolean) => fetch(`${BASE}/lesson-bookmarks/${encodeURIComponent(studentName)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body,
+      keepalive,
+      signal: giveUp.signal,
+    })
+    const short = new TextEncoder().encode(body).length <= PLACE_KEEPALIVE_BYTES
+    const res = await send(short).catch((err) => {
+      if (!short || giveUp.signal.aborted) throw err
+      return send(false)
+    })
+    return res.ok
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** Fire-and-forget save of one lesson segment. Returns whether it was saved;
  *  never throws, since a failed save must never interrupt a lesson or an
  *  end-of-session sign-out. `keepalive` lets it finish while the page
@@ -2906,4 +2955,18 @@ export const sendPlayBackRecording = (token: string, studentName: string, melody
     token, `/${encodeURIComponent(studentName)}/melodies/${encodeURIComponent(melodyId)}/attempts`,
     { method: 'POST', body: form },
   )
+}
+
+export async function reviewLocalRecords(token: string, name: string) {
+  const res = await fetch(`${BASE}/pod/records/review`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ student_name: name }),
+    cache: 'no-store',
+    redirect: 'error',
+  })
+  if (!res.ok) throw new Error('Record review failed')
+  const data = await res.json()
+  if (data.student_name !== name || !data.tables || !data.counts) throw new Error('Invalid records')
+  return data as { student_name: string; counts: Record<string, number>; tables: Record<string, unknown[]> }
 }

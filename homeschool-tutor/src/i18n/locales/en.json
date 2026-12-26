@@ -1,4 +1,14 @@
 {
+  "localRecords": {
+    "title": "Local learning records",
+    "notice": "Enter the exact student name to review saved records. A JSON download contains private, unencrypted data. Use Back up Bede for a restorable copy.",
+    "name": "Student name",
+    "view": "View records",
+    "download": "Download JSON",
+    "clear": "Clear records from view",
+    "error": "Could not open records. Check your parent session and try again.",
+    "empty": "No records found for this name."
+  },
   "login": {
     "tagline": "A classical tutor for your child",
     "welcome": "Welcome, {{name}}!",

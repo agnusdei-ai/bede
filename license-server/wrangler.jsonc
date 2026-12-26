@@ -107,7 +107,7 @@
         "STRIPE_PORTAL_CONFIGURATION": "bpc_1Upg9WAiFPL5rrWa9rviFOSg",
         // Tax at checkout: the test-mode product's tax code and the owner's
         // recorded obligations, once decided. Empty blocks every sale.
-        "STRIPE_PRODUCT_TAX_CODE": "",
+        "STRIPE_PRODUCT_TAX_CODE": "txcd_10202001",
         "TAX_COLLECTION_REQUIRED_STATES": "",
         "TAX_NO_OBLIGATION_STATES": "",
         "FAMILY_DEPOSIT_CHECKOUT": "",

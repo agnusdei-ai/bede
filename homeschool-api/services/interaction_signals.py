@@ -154,7 +154,8 @@ async def _record_signal_unsafe(demo_code: str, event_type: str, subject_area: O
 
 
 async def purge_old_signals() -> int:
-    """Deletes signal rows older than _RETENTION_DAYS. Called automatically
+    """Deletes signal rows older than _RETENTION_DAYS, and demo sessions past
+    their own six-hour window (core/demo_code_session.py). Called automatically
     by main.py's periodic background purge task (every few hours, for the
     life of the process) and also available to run on demand via
     scripts/export_interaction_signals.py. Not on the hot tutoring path.
@@ -162,11 +163,13 @@ async def purge_old_signals() -> int:
     from sqlalchemy import delete
 
     from core.database import AsyncSessionLocal, DemoInteractionSignal
+    from core.demo_code_session import purge_expired_codes
 
+    removed = await purge_expired_codes()
     cutoff = datetime.now(timezone.utc) - timedelta(days=_RETENTION_DAYS)
     async with AsyncSessionLocal() as db:
         result = await db.execute(
             delete(DemoInteractionSignal).where(DemoInteractionSignal.created_at < cutoff)
         )
         await db.commit()
-        return result.rowcount
+        return removed + result.rowcount

@@ -23,7 +23,9 @@ from core.demo_code_session import (
     claim_message as demo_code_claim_message,
 )
 from core.deps import require_auth, require_email_summary, require_parent, require_learner_access
-from core.sse_utils import STREAM_STALL_TIMEOUT_SECONDS, with_stall_timeout
+from core.sse_utils import (
+    STREAM_STALL_TIMEOUT_SECONDS, QueueWaitTimeout, busy_message, with_stall_timeout,
+)
 from models.schemas import (
     CompanionMode,
     EmailSummaryRequest,
@@ -646,7 +648,17 @@ async def chat(
             # cancelled and the revocation audited (pilot_authz). Nothing
             # protected follows: the stream simply ends.
             yield json.dumps({'type': 'done'})
-        except asyncio.TimeoutError:
+        except QueueWaitTimeout:
+            log.warning("Tutor turn gave up waiting for a model slot")
+            log_event_nowait(
+                AuditEvent.MODEL_QUEUE_TIMEOUT,
+                role=role, student_name=req.session_config.student_name,
+                success=False, detail=f"cause=queue subject={req.current_subject.value}",
+                **audit_from_request(request),
+            )
+            yield json.dumps({'type': 'text', 'content': busy_message(auth.get("locale", "en"))})
+            yield json.dumps({'type': 'done'})
+        except asyncio.TimeoutError as exc:
             log.warning(
                 "Tutor stream stalled past %.0fs for %s — closing with a recoverable error",
                 STREAM_STALL_TIMEOUT_SECONDS, learner_ref(req.session_config.student_name),
@@ -661,7 +673,8 @@ async def chat(
             log_event_nowait(
                 AuditEvent.AI_BACKEND_FAILURE,
                 role=role, student_name=req.session_config.student_name,
-                success=False, detail=f"cause=stall subject={req.current_subject.value}",
+                success=False,
+                detail=f"cause={getattr(exc, 'cause', 'stall')} subject={req.current_subject.value}",
                 **audit_from_request(request),
             )
             yield json.dumps({

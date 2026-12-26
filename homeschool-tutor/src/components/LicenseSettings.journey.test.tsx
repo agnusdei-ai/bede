@@ -39,6 +39,12 @@ async function openCard() {
 }
 
 describe('pilot license error and recovery journeys', () => {
+  it('renders the signed cutoff in Central time', async () => {
+    api.fetchLicenseStatus.mockResolvedValue({ ...expired, expires_at: '2026-03-31T18:30:00.000Z' })
+    await openCard()
+    expect(screen.getByText(/Trial ended.*1:30:00 PM CDT/)).toBeTruthy()
+  })
+
   it('shows expired entitlement status instead of claiming the pilot is active', async () => {
     await openCard()
     expect(screen.getByText(/Expired 2026-10-01/)).toBeTruthy()
@@ -53,7 +59,8 @@ describe('pilot license error and recovery journeys', () => {
     await openCard()
     const local = new Date(end).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })
     const line = screen.getByText(/^Trial ends/).textContent!.replace(/\s/g, ' ')
-    expect(line).toBe(`Trial ends ${local} (1 day left).`.replace(/\s/g, ' '))
+    const central = new Date(end).toLocaleString('en-US', { timeZone: 'America/Chicago', timeZoneName: 'short' })
+    expect(line).toBe(`Trial ends ${central} (${local} local time) (1 day left).`.replace(/\s/g, ' '))
   })
 
   it('renders a human-readable invalid activation error and preserves the input', async () => {

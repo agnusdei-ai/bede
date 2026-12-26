@@ -58,6 +58,19 @@ function branded(lines: string[], preheader: string): string {
   });
 }
 
+/** No license, invitation or bearer credential belongs in a membership notice. */
+export function membershipConfirmation(membershipUrl: string) {
+  return {
+    subject: "Your Bede family membership is active",
+    html: branded([
+      "<p>Your family membership is active. Open Bede on your authorized computer to continue with your local records.</p>",
+      "<p>Use your verified adult account to review billing or manage renewal.</p>",
+      emailButton(escapeHtml(membershipUrl), "Manage membership"),
+      "<p>Moving to a different computer? Restore learning records separately from your backup.</p>",
+    ], "Continue learning on your authorized computer."),
+  };
+}
+
 export function licenseDeliveryEmail(input: {
   planName: string;
   licenseKey: string;

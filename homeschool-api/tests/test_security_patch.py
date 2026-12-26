@@ -317,3 +317,61 @@ def test_the_workflow_is_in_the_ci_change_filter():
         line for line in test_yml.splitlines() if "grep -qE" in line and "homeschool-api/" in line
     )
     assert r"security-patch\.yml" in pattern_line
+
+
+# --------------------------------------------------------------------------
+# A recorded exception excuses only its own unfixable advisory.
+# --------------------------------------------------------------------------
+
+def _one_pin(monkeypatch, tmp_path, *, releases, vulns, entries):
+    import json
+
+    (tmp_path / "requirements.in").write_text("pillow>=1\n")
+    (tmp_path / "requirements.lock.txt").write_text("pillow==1.0.0 \\\n    --hash=sha256:a\n")
+    allow = tmp_path / "audit-allowlist.json"
+    allow.write_text(entries if isinstance(entries, str) else json.dumps({"python": entries}))
+    monkeypatch.setattr(sp, "HERE", tmp_path)
+    monkeypatch.setattr(sp, "PAIRS", [("requirements.in", "requirements.lock.txt")])
+    monkeypatch.setattr(sp, "ALLOWLIST", allow)
+    monkeypatch.setattr(sp, "_pypi", _index(releases, vulns))
+
+
+_ENTRY = {"id": "GHSA-known", "package": "Pillow", "reason": "not reachable"}
+
+
+@pytest.mark.parametrize("mode", ["--check", "--fix"])
+def test_an_accepted_advisory_with_no_fix_does_not_fail(monkeypatch, tmp_path, capsys, mode):
+    _one_pin(monkeypatch, tmp_path, releases={"1.0.0": ["a"]},
+             vulns={"1.0.0": ["GHSA-known"]}, entries=[_ENTRY])
+    assert sp.main([mode]) == 0
+    assert "ACCEPTED" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("vulns,entries", [
+    (["GHSA-new"], [_ENTRY]),
+    (["GHSA-known", "GHSA-new"], [_ENTRY]),
+    (["GHSA-known"], [{**_ENTRY, "package": "other"}]),
+    (["GHSA-known"], [{**_ENTRY, "reason": " "}]),
+    (["GHSA-known"], []),
+])
+def test_anything_not_recorded_still_fails(monkeypatch, tmp_path, vulns, entries):
+    _one_pin(monkeypatch, tmp_path, releases={"1.0.0": ["a"]},
+             vulns={"1.0.0": vulns}, entries=entries)
+    assert sp.main(["--fix"]) == 1
+
+
+def test_an_accepted_advisory_is_still_patched_once_a_fix_exists(monkeypatch, tmp_path):
+    _one_pin(monkeypatch, tmp_path, releases={"1.0.0": ["a"], "1.1.0": ["b"]},
+             vulns={"1.0.0": ["GHSA-known"]}, entries=[_ENTRY])
+    assert sp.main(["--fix"]) == 0
+    assert "pillow==1.1.0" in (tmp_path / "requirements.lock.txt").read_text()
+
+
+def test_an_unreadable_allowlist_is_not_a_clean_result(monkeypatch, tmp_path):
+    _one_pin(monkeypatch, tmp_path, releases={"1.0.0": ["a"]}, vulns={}, entries="{not json")
+    assert sp.main(["--check"]) == 2
+
+
+def test_the_real_allowlist_is_where_the_patcher_looks():
+    assert sp.ALLOWLIST.is_file()
+    assert ("pillow", "GHSA-rr9w-vmjp-9cg9") in sp.accepted_advisories()

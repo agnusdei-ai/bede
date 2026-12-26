@@ -70,12 +70,17 @@ on:
       - '.github/audit-allowlist.json'
       - 'scripts/npm_audit_gate.py'
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
 
 # No job here writes to the repo, comments on a PR, or creates a release —
 # the default token only ever needs to check out code.
 permissions:
   contents: read
+
+# Draft and non-main PRs keep affected testing. Ready main PRs run full tests.
+env:
+  FULL_INTEGRATION: ${{ github.event_name != 'pull_request' || (github.base_ref == 'main' && !github.event.pull_request.draft) }}
 
 jobs:
   changes:
@@ -89,11 +94,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
       - id: legacy_filter
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
           # Keep legacy contract-filter assertions alive during selector migration.
           # The selector can only broaden coverage; a disagreement must fail closed.
@@ -131,12 +136,15 @@ jobs:
       - id: filter
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_SHA: ${{ github.sha }}
           LEGACY_RELEVANT: ${{ steps.legacy_filter.outputs.relevant }}
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
           if [ -z "$BASE_SHA" ]; then
-            python3 scripts/qa/selector.py --full --output qa-plan.json
+            python3 scripts/qa/selector.py --full --head "$HEAD_SHA" --output qa-plan.json
+          elif [ "$FULL_INTEGRATION" = true ]; then
+            python3 scripts/qa/selector.py --base "$BASE_SHA" --head "$HEAD_SHA" --full --output qa-plan.json
           else
             python3 scripts/qa/selector.py --base "$BASE_SHA" --head "$HEAD_SHA" --output qa-plan.json
           fi
@@ -210,7 +218,7 @@ jobs:
           # steps with the branch's own package.json, so a branch cut before
           # a new step (the Lint step, #923) failed with "Missing script:
           # lint" for nothing it did. The selector below still diffs the PR's
-          # own base and head SHAs. tests/test_frontend_lint_job.py.
+          # base and proposed integration SHAs. tests/test_frontend_lint_job.py.
           ref: ${{ github.sha }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
@@ -229,11 +237,14 @@ jobs:
       - name: Select affected tests
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
           if [ -z "$BASE_SHA" ]; then
-            python3 scripts/qa/selector.py --full --output qa-plan.json
+            python3 scripts/qa/selector.py --full --head "$HEAD_SHA" --output qa-plan.json
+          elif [ "$FULL_INTEGRATION" = true ]; then
+            python3 scripts/qa/selector.py --base "$BASE_SHA" --head "$HEAD_SHA" --full --output qa-plan.json
           else
             python3 scripts/qa/selector.py --base "$BASE_SHA" --head "$HEAD_SHA" --output qa-plan.json
           fi
@@ -262,7 +273,7 @@ jobs:
           # steps with the branch's own package.json, so a branch cut before
           # a new step (the Lint step, #923) failed with "Missing script:
           # lint" for nothing it did. The selector below still diffs the PR's
-          # own base and head SHAs. tests/test_frontend_lint_job.py.
+          # base and proposed integration SHAs. tests/test_frontend_lint_job.py.
           ref: ${{ github.sha }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
@@ -275,11 +286,14 @@ jobs:
       - name: Select affected tests
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
           if [ -z "$BASE_SHA" ]; then
-            python3 scripts/qa/selector.py --full --output qa-plan.json
+            python3 scripts/qa/selector.py --full --head "$HEAD_SHA" --output qa-plan.json
+          elif [ "$FULL_INTEGRATION" = true ]; then
+            python3 scripts/qa/selector.py --base "$BASE_SHA" --head "$HEAD_SHA" --full --output qa-plan.json
           else
             python3 scripts/qa/selector.py --base "$BASE_SHA" --head "$HEAD_SHA" --output qa-plan.json
           fi
@@ -308,7 +322,7 @@ jobs:
           # steps with the branch's own package.json, so a branch cut before
           # a new step (the Lint step, #923) failed with "Missing script:
           # lint" for nothing it did. The selector below still diffs the PR's
-          # own base and head SHAs. tests/test_frontend_lint_job.py.
+          # base and proposed integration SHAs. tests/test_frontend_lint_job.py.
           ref: ${{ github.sha }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
@@ -321,11 +335,14 @@ jobs:
       - name: Select affected tests
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
           if [ -z "$BASE_SHA" ]; then
-            python3 scripts/qa/selector.py --full --output qa-plan.json
+            python3 scripts/qa/selector.py --full --head "$HEAD_SHA" --output qa-plan.json
+          elif [ "$FULL_INTEGRATION" = true ]; then
+            python3 scripts/qa/selector.py --base "$BASE_SHA" --head "$HEAD_SHA" --full --output qa-plan.json
           else
             python3 scripts/qa/selector.py --base "$BASE_SHA" --head "$HEAD_SHA" --output qa-plan.json
           fi
@@ -339,3 +356,52 @@ jobs:
           path: qa-evidence/license-server-tests.json
           if-no-files-found: warn
           retention-days: 14
+
+  frontend-merge-gate:
+    name: Frontend integration gate
+    if: always()
+    needs:
+      - changes
+      - frontend-dependency-audit
+      - homeschool-tutor-tests
+      - demo-tests
+      - license-server-tests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify applicable frontend jobs
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          EVENT_NAME: ${{ github.event_name }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          RELEVANT: ${{ needs.changes.outputs.relevant }}
+          TUTOR: ${{ needs.changes.outputs.tutor }}
+          DEMO: ${{ needs.changes.outputs.demo }}
+          LICENSE: ${{ needs.changes.outputs.license }}
+          AUDIT_RESULT: ${{ needs.frontend-dependency-audit.result }}
+          TUTOR_RESULT: ${{ needs.homeschool-tutor-tests.result }}
+          DEMO_RESULT: ${{ needs.demo-tests.result }}
+          LICENSE_RESULT: ${{ needs.license-server-tests.result }}
+        run: |
+          set -euo pipefail
+          test "$CHANGES_RESULT" = success
+          if [ "$EVENT_NAME" = pull_request ] && [ "$BASE_REF" = main ]; then
+            if [ "$FULL_INTEGRATION" != true ]; then
+              echo "::notice::Draft PR: affected tests run, full integration evidence is required before merge."
+              exit 1
+            fi
+            test "$RELEVANT" = true
+            test "$TUTOR" = true
+            test "$DEMO" = true
+            test "$LICENSE" = true
+          fi
+          check() {
+            case "$1" in
+              true) test "$2" = success ;;
+              false) test "$2" = skipped ;;
+              *) return 1 ;;
+            esac
+          }
+          check "$RELEVANT" "$AUDIT_RESULT"
+          check "$TUTOR" "$TUTOR_RESULT"
+          check "$DEMO" "$DEMO_RESULT"
+          check "$LICENSE" "$LICENSE_RESULT"

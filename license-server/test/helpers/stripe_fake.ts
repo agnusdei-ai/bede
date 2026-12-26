@@ -143,6 +143,7 @@ export class StripeFake {
   prices: FakePrice[] = [];
   readonly calls: string[] = [];
   readonly sessions: Array<Record<string, unknown>> = [];
+  checkoutReadback: Record<string, unknown> | null = null;
   readonly portals: Array<Record<string, unknown>> = [];
   readonly customers: Array<Record<string, unknown>> = [];
   readonly taxCalculations: TaxCalculationParams[] = [];
@@ -236,6 +237,11 @@ export class StripeFake {
       },
       checkout: {
         sessions: {
+          retrieve: async (id: string) => {
+            this.calls.push("checkout.sessions.retrieve " + id);
+            if (!this.checkoutReadback) throw new Error("Checkout unavailable");
+            return this.checkoutReadback;
+          },
           expire: async (id: string) => { this.calls.push("checkout.sessions.expire " + id); },
           create: async (params: Record<string, unknown>) => {
             this.calls.push("checkout.sessions.create");

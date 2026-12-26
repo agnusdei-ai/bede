@@ -3528,6 +3528,17 @@ added (January, May, June). Not included: Sacred Heart, Holy Name and Divine
 Mercy novenas (no text with a reuse basis opened; Divine Mercy provisional),
 Spanish text for the new prayers (provisional: none with a clear basis found).
 
+**Amendment (2026-12-26, owner): where a lesson stopped.** The owner's words:
+"Put the held lesson fixes in but close out any new features outside of this
+unless any pilot requests it. I authorize this exception." Two fixes ship in
+1.0. A child's own session, or one ended by Log out, saves where the lesson
+stopped: only Bede's last lesson question, never for a faith subject or a
+prayer, safety or error line, nothing when the child said nothing, and only
+with consent and learner access. A saved conversation no longer misses the next
+subject's opening line. Nothing else new is added; a later feature needs a
+pilot's request. What is still missed is listed in
+`docs/release/KNOWN_LIMITATIONS_1_0.md`.
+
 ## 51. `[PRODUCT]` The moderation check fails closed
 
 **Status:** closed
@@ -4248,6 +4259,12 @@ celebrated when explained; a wrong one is never celebrated. Where code cannot
 check, the model judges with a note on the child's message. Praise records
 nothing: mastery and hint history are decided where they were.
 
+**Narrowed (2026-12-25, freeze exception 3).** "Not correct" and any override
+of the model's recorded outcome now need both sides bare: Bede's whole turn is
+nothing but the sum, and the child's whole message is nothing but a number.
+Word problems, roundings, estimates, remainders and units are the model's to
+judge, since code had marked right answers to them wrong.
+
 **Cache.** The tool list and system prompt do not change with the level or the
 verdict; a local server takes about 16 s to read a lesson prompt it has not
 seen.
@@ -4634,3 +4651,11 @@ approved:**
   subscription, so a household whose card trial was cancelled would be
   refused the founding price; under this entry a place is reserved by the
   deposit instead.
+
+**Owner rule (2026-12-26): Bede makes up nothing that may not be true.** Where an answer rests on
+fact (dates, figures, problems, events, quotations) Bede states only what is true and says when it
+is not sure; imagined problems and stories are presented as imagined. This spells out, in the
+tutoring rules, the constitution's "never fabricate certainty, evidence, mastery, or authority"; the
+sealed constitution file is unchanged. An instruction lowers the risk and cannot remove it: in
+short sample lessons on one test Mac Bede accepted fewer wrong answers with it, but still accepted
+some. Nothing in the repository counts factual errors yet.

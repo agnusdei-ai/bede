@@ -1,4 +1,14 @@
 {
+  "localRecords": {
+    "title": "Registros locales de aprendizaje",
+    "notice": "Ingresa el nombre exacto del estudiante para consultar sus registros. El archivo JSON contiene datos privados sin cifrar. Para restaurarlos, usa la opción de copia de seguridad de Bede.",
+    "name": "Nombre del estudiante",
+    "view": "Ver registros",
+    "download": "Descargar JSON",
+    "clear": "Ocultar registros",
+    "error": "No se pudieron abrir los registros. Verifica tu sesión de padres e inténtalo de nuevo.",
+    "empty": "No hay registros para este nombre."
+  },
   "login": {
     "tagline": "Un tutor clásico para tus hijos",
     "welcome": "¡Hola, {{name}}!",

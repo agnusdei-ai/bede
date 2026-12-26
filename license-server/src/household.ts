@@ -4,10 +4,22 @@ import type { Env } from "./types";
  * of the requested email and return only opaque identifiers. Never derive the
  * household from the email, address, or a client-supplied identifier. */
 export interface HouseholdIdentity {
+  /** Billing authority is separate from trial eligibility and purchase rights. */
+  billingOwner?(cookie: string): Promise<{
+    household: string; adultVerified: boolean; role: "household_owner";
+  } | null>;
+  /** The identity service binds a device credential to an approved installation.
+   * Browser cookies and user-supplied household or device IDs never suffice. */
+  authorizedHost?(credential: string): Promise<{
+    household: string; installId: string; authorized: boolean;
+  } | null>;
   resolve(cookie: string, email: string): Promise<{
     household: string;
     adultVerified: boolean;
     activated: boolean;
+    /** Immutable first successful activation, UTC ISO with milliseconds.
+     * Supplied only by the verified identity service, never by the browser. */
+    activatedAt?: string;
     canPurchase: boolean;
     residenceToken?: string;
     independentReview?: boolean;

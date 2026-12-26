@@ -1,3 +1,4 @@
+import { renewalStopped } from "./subscription";
 import type Stripe from "stripe";
 import type { Env } from "../types";
 import { expectedStripeLivemode, stripeClient } from "../stripe_client";
@@ -19,14 +20,37 @@ interface Order {
   subtotal: number;
 }
 
+/** Expiry is a prompt to check Stripe, never permission to sell again.
+ * Checkout may have completed before expiry with payment still processing.
+ * Only release the exact terminal unpaid session, retaining its audit row. */
+export async function pendingCheckout(env: Env, household: string): Promise<boolean> {
+  const pending = await env.DB.prepare(`select operation,customer,session,expires from reserved_membership_orders
+    where household=? and subscription is null limit 2`)
+    .bind(household).all<Pick<Order, "operation" | "customer" | "session"> & { expires: number }>();
+  if (!pending.results.length) return false;
+  const order = pending.results[0]!;
+  if (pending.results.length !== 1 || order.expires > Math.floor(Date.now() / 1000)) return true;
+  const session = await stripeClient(env).checkout.sessions.retrieve(order.session);
+  if (session.id !== order.session || session.mode !== "subscription" ||
+      session.livemode !== expectedStripeLivemode(env) || ref(session.customer) !== order.customer ||
+      session.metadata?.bede_operation !== order.operation || session.status !== "expired" ||
+      session.payment_status !== "unpaid" || session.subscription !== null) return true;
+  const released = await env.DB.prepare(`insert into unpaid_checkout_releases(operation,verified_at)
+    select operation,unixepoch() from reserved_membership_orders
+    where household=? and operation=? and customer=? and session=? and subscription is null
+    and expires<=unixepoch() on conflict do nothing`)
+    .bind(household, order.operation, order.customer, order.session).run();
+  return released.meta.changes !== 1;
+}
+
 /** Do not interpret a dashboard tag, redirect or paid-by-credit invoice as
  * proof of purchase. Historical subscriptions retain their original terms. */
 export async function verifyOrder(env: Env, sub: Stripe.Subscription, invoice: Stripe.Invoice) {
   const operation = sub.metadata.bede_operation;
   const cutover = await env.DB.prepare("select starts from membership_cutover").first<{ starts: number }>();
-  if (cutover && sub.created > 0 && sub.created < cutover.starts) return true;
+  if (!env.SANDBOX_SESSIONS && cutover && sub.created > 0 && sub.created < cutover.starts) return true;
   if (!operation || sub.status !== "active") return false;
-  const order = await env.DB.prepare("select * from membership_orders where operation=?")
+  const order = await env.DB.prepare("select * from reserved_membership_orders where operation=?")
     .bind(operation).first<Order>();
   const live = expectedStripeLivemode(env);
   const item = sub.items.data[0];
@@ -69,12 +93,26 @@ export async function verifyOrder(env: Env, sub: Stripe.Subscription, invoice: S
       intent.livemode !== live || intent.currency !== order.currency ||
       intent.amount_received !== invoice.total || ref(intent.customer) !== order.customer) return false;
   const bound = await env.DB.prepare(
-    "update membership_orders set subscription=? where operation=? and (subscription is null or subscription=?) returning household"
+    `update membership_orders set subscription=? where operation=?
+       and not exists (select 1 from unpaid_checkout_releases r where r.operation=membership_orders.operation)
+       and (subscription=? or (subscription is null and not exists (
+         select 1 from reserved_membership_orders other where other.household=membership_orders.household
+           and other.operation<>membership_orders.operation
+           and not exists (select 1 from ended_subscriptions e where e.payment_provider='stripe'
+             and e.external_subscription_id=other.subscription)
+       ))) returning household`
   ).bind(sub.id, operation, sub.id).first();
   return !!bound;
 }
 
 const DAY = 86400;
+/** Only a recorded failed renewal matching the prior paid term extends access. */
+export function recoveryEnd(row: { status: string; valid_until: string | null; due: number | null }) {
+  if (!row.due || row.status !== "active" || Date.parse(row.valid_until ?? "") !== row.due * 1000)
+    return null;
+  return (row.due + 7 * DAY) * 1000;
+}
+
 export interface Renewal {
   invoice: string;
   due: number;
@@ -87,7 +125,7 @@ export function failedRenewal(sub: Stripe.Subscription): Renewal | undefined {
   const i = sub.latest_invoice;
   if (!i || typeof i === "string" || i.billing_reason !== "subscription_cycle" ||
       i.collection_method !== "charge_automatically" || i.amount_due <= 0 || !i.attempted ||
-      !["open", "uncollectible"].includes(i.status ?? "") || sub.cancel_at_period_end ||
+      !["open", "uncollectible"].includes(i.status ?? "") || renewalStopped(sub) ||
       ref(i.customer) !== ref(sub.customer) || ref(i.parent?.subscription_details?.subscription) !== sub.id)
     return;
   const due = i.lines?.data[0]?.period.start;

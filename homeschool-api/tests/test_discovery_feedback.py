@@ -81,9 +81,52 @@ async def test_a_right_answer_with_no_reason_is_acknowledged_then_asked_why(monk
 
 async def test_a_wrong_answer_keeps_its_hint_and_cannot_be_celebrated(monkeypatch):
     card = ("celebrate_discovery", '{"specific_insight": "you counted", "encouragement": "Yes!"}')
-    chunks, shown, tools, _ = await _turn(monkeypatch, "16", tools=[card, HINT])
+    chunks, shown, tools, sent = await _turn(monkeypatch, "16", tools=[card, HINT], asked="What is 3 x 4?")
     assert tools == ["offer_socratic_hint"] and "is right" not in shown
     assert not any(c.get("verified") for c in chunks)
+    assert "16 is not correct" in sent["messages"][-1]["content"]
+
+
+@pytest.mark.parametrize("asked, said", [
+    ("How many tens are in 3 x 10?", "3"),
+    ("Round to the nearest ten. What is 47 + 36?", "80"),
+    ("What is 3 x 10?", "3 tens"),
+])
+async def test_beyond_a_bare_sum_the_model_is_not_told_the_answer_is_wrong(monkeypatch, asked, said):
+    _, _, _, sent = await _turn(monkeypatch, said, asked=asked, text="Tell me more.")
+    note = sent["messages"][-1]["content"]
+    assert "judge it first" in note and "not correct" not in note
+
+
+async def test_an_instruction_in_an_earlier_message_of_bedes_turn_counts(monkeypatch):
+    sent = {}
+    history = [ChatMessage(role="assistant", content="Round to the nearest ten."),
+               ChatMessage(role="assistant", content="What is 47 + 36?")]
+    assert ai_service._tutor_turn(history) == "Round to the nearest ten.\nWhat is 47 + 36?"
+    real = ai_service.answer_check.check
+    monkeypatch.setattr(ai_service.answer_check, "check",
+                        lambda *a, **k: sent.setdefault("verdict", real(*a, **k)))
+
+    @asynccontextmanager
+    async def fake(**kwargs):
+        class Stream:
+            async def __aiter__(self):
+                for event in _events("Yes."):
+                    yield event
+
+            async def get_final_message(self):
+                raise AttributeError
+
+        yield Stream()
+
+    monkeypatch.setattr(ai_service._client.messages, "stream", fake)
+    monkeypatch.setattr(ai_service, "log_event_nowait", lambda *a, **k: None)
+    config = SessionConfig(student_name="Sam", grade="3", grade_stage=GradeStage.core_mastery,
+                           subjects=[Subject.mathematics])
+    async for _ in ai_service.stream_tutor_response(
+            config=config, subject=Subject.mathematics, history=history, child_message="80"):
+        pass
+    assert "verdict" in sent and sent["verdict"] is None
 
 
 @pytest.mark.parametrize("args", [
@@ -256,3 +299,121 @@ async def test_a_checked_math_celebration_is_never_held_back(monkeypatch):
                                         tools=[card], subject=Subject.mathematics)
     assert tools == ["celebrate_discovery"]
     assert "You added equal groups." in shown
+
+
+# The 1.0 journey: grade 3, "3 groups of 4", then "5 groups of 6".
+GROUPS = "What is 3 groups of 4?"
+BOASTFUL = ("celebrate_discovery", '{"specific_insight": "You made equal groups.", "encouragement": "Yes!"}')
+
+
+def _still_has_a_next_step(shown):
+    return discovery_feedback.line("support", "en") in shown
+
+
+@pytest.mark.parametrize("tools", [
+    [BOASTFUL],                                                   # its only card is refused
+    [("offer_socratic_hint", "[]")],                              # unusable arguments, no hint text
+])
+async def test_a_misconception_is_never_left_with_an_empty_reply(monkeypatch, tools):
+    _, shown, cards, _ = await _turn(monkeypatch, "7", tools=tools, asked=GROUPS)
+    assert "celebrate_discovery" not in cards and "is right" not in shown
+    assert _still_has_a_next_step(shown)
+
+
+@pytest.mark.parametrize("content", [
+    [],                                                      # nothing at all
+    [SimpleNamespace(type="tool_use", id="t", name="record_skill_evidence", input={})],  # silent work only
+])
+async def test_a_wrong_answer_with_a_wordless_model_turn_still_gets_a_reply(monkeypatch, content):
+    @asynccontextmanager
+    async def fake(**kwargs):
+        class Stream:
+            async def __aiter__(self):
+                for event in ():
+                    yield event
+
+            async def get_final_message(self):
+                return SimpleNamespace(content=content, stop_reason="end_turn", usage=None)
+
+        yield Stream()
+
+    monkeypatch.setattr(ai_service._client.messages, "stream", fake)
+    config = SessionConfig(student_name="Sam", grade="3", grade_stage=GradeStage.core_mastery,
+                           subjects=[Subject.mathematics])
+    chunks = [json.loads(c) async for c in ai_service.stream_tutor_response(
+        config=config, subject=Subject.mathematics, history=[ChatMessage(role="assistant", content=GROUPS)],
+        child_message="7")]
+    # Something to try again from, never "I can't help with that one".
+    assert "".join(c.get("content", "") for c in chunks) == discovery_feedback.line("support", "en")
+
+
+async def test_a_partial_count_is_not_called_wrong_as_its_first_number(monkeypatch):
+    chunks, shown, _, sent = await _turn(monkeypatch, "4, 8", tools=[HINT], asked=GROUPS)
+    note = sent["messages"][-1]["content"]
+    assert "4 is not correct" not in note and "judge it first" in note
+    assert not any(c.get("verified") for c in chunks)
+
+
+async def test_repeating_the_question_is_not_praised_as_explaining(monkeypatch):
+    _, shown, tools, _ = await _turn(monkeypatch, "3 groups of 4 is 12", asked=GROUPS)
+    assert tools == [] and discovery_feedback.line("celebrate", "en") not in shown
+    assert discovery_feedback.line("why", "en") in shown
+
+
+async def test_assisted_work_after_a_hint_question_is_left_to_the_model(monkeypatch):
+    # The hint asks a smaller question, so the first problem's answer is not assumed.
+    chunks, shown, _, sent = await _turn(monkeypatch, "12", text="Nicely worked. What is 5 groups of 6?",
+                                         asked="Can you count the dots in your three circles?")
+    assert not any(c.get("verified") for c in chunks)
+    assert "judge it first" in sent["messages"][-1]["content"]
+
+
+async def test_the_next_problem_after_the_apps_own_praise_is_still_checked(monkeypatch):
+    asked = "Yes, 12 is right. Now, what is 5 groups of 6?"
+    chunks, shown, tools, _ = await _turn(monkeypatch, "30", tools=[HINT], asked=asked)
+    assert chunks[0]["content"].startswith("Yes, 30 is right.") and tools == []
+    _, shown, tools, _ = await _turn(monkeypatch, "11", tools=[BOASTFUL], asked=asked)
+    assert "celebrate_discovery" not in tools and _still_has_a_next_step(shown)
+
+
+@pytest.mark.parametrize("said", ["[CONTINUE]", "I don't get it", "help me"])
+async def test_silence_or_asking_for_help_is_never_celebrated(monkeypatch, said):
+    _, shown, tools, _ = await _turn(monkeypatch, said, tools=[BOASTFUL], asked=GROUPS)
+    assert "celebrate_discovery" not in tools and "equal groups" not in shown
+    assert _still_has_a_next_step(shown)
+
+
+async def test_a_story_told_back_that_mentions_help_keeps_its_celebration(monkeypatch):
+    said = "Toothless flew back down to help Hiccup when the others ran away from him"
+    _, tools, _ = await _living_books_turn(monkeypatch, said)
+    assert tools == ["celebrate_discovery"]
+
+
+@pytest.mark.parametrize("said", ["to help his friend", "they help each other"])
+async def test_an_answer_about_helping_keeps_its_celebration(monkeypatch, said):
+    _, tools, _ = await _living_books_turn(monkeypatch, said)
+    assert tools == ["celebrate_discovery"]
+
+# A child message that is not a number answer does not end Bede's turn: the
+# instruction given before it still changes what the sum asks.
+@pytest.mark.parametrize("said", [
+    "what?", "huh?", "what do you mean?", "can you say that again?", "ok", "wait",
+    "no entendí", "¿qué?", "what is a ten?", "I don't get the ten part",
+    "help, what's the nearest ten?",
+])
+async def test_a_reply_that_is_no_answer_keeps_the_earlier_instruction(monkeypatch, said):
+    history = [ChatMessage(role="assistant", content="Round to the nearest ten. What is 14 + 9?"),
+               ChatMessage(role="user", content=said),
+               ChatMessage(role="assistant", content="What is 14 + 9?")]
+    turn = ai_service._tutor_turn(history)
+    assert turn.startswith("Round to the nearest ten.")
+    assert ai_service.answer_check.check("What is 14 + 9?", "20", turn=turn) is None
+
+
+@pytest.mark.parametrize("said", ["23", "um, it's 23.", "veintitrés no, 23", "twelve"])
+def test_only_a_bare_number_ends_bedes_turn(said):
+    history = [ChatMessage(role="assistant", content="Round to the nearest ten."),
+               ChatMessage(role="user", content=said),
+               ChatMessage(role="assistant", content="What is 14 + 9?")]
+    ends = said != "veintitrés no, 23"
+    assert (ai_service._tutor_turn(history) == "What is 14 + 9?") is ends

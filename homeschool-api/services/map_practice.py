@@ -536,10 +536,12 @@ def _lead_number(choice: str) -> float:
     return float(found.group()) if found else 0.0
 
 
-def _with_wrong(rng: random.Random, right: str, candidates: list[str], extra: list[str]) -> tuple[str, ...]:
+def _with_wrong(rng: random.Random, right: str, candidates: list[str], extra: list[str],
+                spare: tuple[str, ...] = ()) -> tuple[str, ...]:
     """The right answer and three wrong ones: the likely mistakes first
     (`candidates`, in order), then `extra` shuffled, never a repeat. Sorted
-    by number so the order gives nothing away."""
+    by number so the order gives nothing away. `spare` is drawn on only
+    when a corner square and a mistake that equals the answer leave too few."""
     wrong: list[str] = []
     for c in candidates:
         if c != right and c not in wrong:
@@ -547,6 +549,10 @@ def _with_wrong(rng: random.Random, right: str, candidates: list[str], extra: li
     pool = [c for c in extra if c != right and c not in wrong]
     rng.shuffle(pool)
     wrong = (wrong[:3] + pool)[:3]
+    if len(wrong) < 3:
+        rest = [c for c in spare if c != right and c not in wrong]
+        rng.shuffle(rest)
+        wrong = (wrong + rest)[:3]
     if len(wrong) < 3:
         raise ValueError("not enough distinct choices")
     return tuple(sorted([right, *wrong], key=lambda c: (_lead_number(c), c)))
@@ -620,7 +626,8 @@ def _latlong_tasks(rng: random.Random, scene: Scene) -> Task:
             if scene.inside((c, r))]
     rng.shuffle(mistakes)
     return Task(scene, "latlong_choice", {"thing": target}, "choice",
-                choices=_with_wrong(rng, latlong_choice(lat, lon), mistakes[:2], near),
+                choices=_with_wrong(rng, latlong_choice(lat, lon), mistakes[:2], near,
+                                    tuple(latlong_choice(y, x) for y in scene.lat_lines for x in scene.lon_lines)),
                 accept_choice=latlong_choice(lat, lon), guide_cells=column + row)
 
 
@@ -725,7 +732,9 @@ def _six_four_figure_references(rng: random.Random, phase: str) -> Task:
     near = [grid_reference(scene, c) for c in ((cell[0] + 1, cell[1]), (cell[0] - 1, cell[1]),
                                                (cell[0], cell[1] + 1), (cell[0], cell[1] - 1)) if scene.inside(c)]
     return Task(scene, "grid_ref_choice", {"thing": target}, "choice",
-                choices=_with_wrong(rng, ref, mistakes, near), accept_choice=ref, guide_cells=column + row)
+                choices=_with_wrong(rng, ref, mistakes, near,
+                                    tuple(grid_reference(scene, c) for c in _all_cells(size, size))),
+                accept_choice=ref, guide_cells=column + row)
 
 
 def _six_bearings(rng: random.Random, phase: str) -> Task:

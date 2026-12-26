@@ -13,7 +13,9 @@ from core.demo_code_session import (
     claim_message as demo_code_claim_message,
 )
 from core.deps import require_demo_preview, require_educator, require_parent
-from core.sse_utils import STREAM_STALL_TIMEOUT_SECONDS, with_stall_timeout
+from core.sse_utils import (
+    STREAM_STALL_TIMEOUT_SECONDS, QueueWaitTimeout, busy_message, with_stall_timeout,
+)
 from models.schemas import SandboxChatRequest, SandboxDemoChatRequest
 from services import mcp_client
 from services import moderation_fallback, safety_gate
@@ -61,6 +63,14 @@ def _failure_message(exc: BaseException, *, name_providers: bool, locale: str) -
     )
 
 
+def _queue_timeout(request: Request, role: str, subject: str) -> None:
+    log.warning("Sandbox turn gave up waiting for a model slot")
+    log_event_nowait(
+        AuditEvent.MODEL_QUEUE_TIMEOUT, role=role, success=False,
+        detail=f"cause=queue subject={subject}", **audit_from_request(request),
+    )
+
+
 @router.post("/educator-chat")
 async def educator_chat(
     req: SandboxDemoChatRequest,
@@ -89,6 +99,10 @@ async def educator_chat(
                 locale=auth.get("locale", "en"),
             )):
                 yield chunk
+        except QueueWaitTimeout:
+            _queue_timeout(request, "educator", "sandbox_educator")
+            yield json.dumps({"type": "text", "content": busy_message(auth.get("locale", "en"))})
+            yield json.dumps({"type": "done"})
         except asyncio.TimeoutError:
             yield json.dumps({"type": "text", "content": _STALL_MESSAGE})
             yield json.dumps({"type": "done"})
@@ -162,7 +176,11 @@ async def chat(
                 locale=auth.get("locale", "en"),
             )):
                 yield chunk
-        except asyncio.TimeoutError:
+        except QueueWaitTimeout:
+            _queue_timeout(request, "parent", "sandbox")
+            yield json.dumps({'type': 'text', 'content': busy_message(auth.get("locale", "en"))})
+            yield json.dumps({'type': 'done'})
+        except asyncio.TimeoutError as exc:
             log.warning("Sandbox stream stalled past %.0fs", STREAM_STALL_TIMEOUT_SECONDS)
             # See core/audit.py's AI_BACKEND_FAILURE — pooled across every
             # tutor/sandbox stream failure regardless of which one hit it,
@@ -170,7 +188,7 @@ async def chat(
             # to (and benefits from) the same backend-health signal.
             log_event_nowait(
                 AuditEvent.AI_BACKEND_FAILURE, role="parent", success=False,
-                detail="cause=stall subject=sandbox", **audit_from_request(request),
+                detail=f"cause={getattr(exc, 'cause', 'stall')} subject=sandbox", **audit_from_request(request),
             )
             yield json.dumps({'type': 'text', 'content': _STALL_MESSAGE})
             yield json.dumps({'type': 'done'})
@@ -270,11 +288,15 @@ async def demo_chat(
                 locale=auth.get("locale", "en"),
             )):
                 yield chunk
-        except asyncio.TimeoutError:
+        except QueueWaitTimeout:
+            _queue_timeout(request, "demo_code", "sandbox_demo")
+            yield json.dumps({'type': 'text', 'content': busy_message(auth.get("locale", "en"))})
+            yield json.dumps({'type': 'done'})
+        except asyncio.TimeoutError as exc:
             log.warning("Sandbox demo stream stalled past %.0fs", STREAM_STALL_TIMEOUT_SECONDS)
             log_event_nowait(
                 AuditEvent.AI_BACKEND_FAILURE, role="demo_code", success=False,
-                detail="cause=stall subject=sandbox_demo", **audit_from_request(request),
+                detail=f"cause={getattr(exc, 'cause', 'stall')} subject=sandbox_demo", **audit_from_request(request),
             )
             yield json.dumps({'type': 'text', 'content': _STALL_MESSAGE})
             yield json.dumps({'type': 'done'})

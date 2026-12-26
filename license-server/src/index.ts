@@ -54,6 +54,7 @@ import {
   handleCancelState,
 } from "./routes/cancel";
 import { handleStorefront, handleSchools, handleFamilyAnnualCheckout, handleFamilyDepositCheckout, pageHeaders as cancelPageHeaders } from "./routes/storefront";
+import { handleMembership } from "./routes/membership";
 import { handleBillingPortal, handleKeyResend } from "./routes/billing";
 import { handleTrial } from "./routes/trial";
 import { handleActivate, handleValidate } from "./routes/runtime";
@@ -135,6 +136,11 @@ async function route(request: Request, env: Env, ctx?: ExecutionContext): Promis
     const method = request.method;
 
     switch (path) {
+      case "/membership":
+      case "/membership/billing":
+      case "/membership/request-cancellation":
+      case "/v1/membership/activate":
+        return handleMembership(request, env, globalLimiter);
       case "/":
         if (method === "GET" || method === "HEAD") return handleStorefront(request, env);
         return methodNotAllowed("GET, HEAD");

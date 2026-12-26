@@ -12,7 +12,7 @@ import { householdFixture } from "../helpers/household";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleTrial } from "../../src/routes/trial";
 import { createSlidingWindowLimiter, RATE_LIMITS } from "../../src/ratelimit";
-import { TRIAL_DAYS, utcDate } from "../../src/license/issue";
+import { TRIAL_DAYS, trialEndLabel, utcDate } from "../../src/license/issue";
 import { decodeLicensePayload } from "../../src/license/encode";
 import type { Env } from "../../src/types";
 import { createTestD1 } from "../helpers/d1sqlite";
@@ -58,13 +58,47 @@ beforeEach(() => {
 });
 
 describe("POST /v1/trial", () => {
+  function verified(activatedAt?: string) {
+    const env = { ...makeEnv(), HOUSEHOLDS: { resolve: async () => ({
+      household: "h", activated: true, adultVerified: true, canPurchase: true, activatedAt,
+    }) } };
+    return () => handleTrial(trialRequest({ email: "family@example.com", activatedAt: new Date().toISOString() }),
+      env, createSlidingWindowLimiter());
+  }
+
+  it.each([
+    ["2026-03-01T18:30:00.123Z", "2026-03-31T18:30:00.123Z", "CDT"],
+    ["2026-10-15T18:30:00.123Z", "2026-11-14T18:30:00.123Z", "CST"],
+  ])("uses the verified activation across daylight saving from %s", async (start, end, zone) => {
+    const run = verified(start);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse(start) + 3600000);
+    try {
+      expect(await (await run()).json()).toMatchObject({ status: "trial_issued", expires: end });
+      expect(trialEndLabel(end)).toContain(zone);
+      clock.mockReturnValue(Date.parse(end) - 1);
+      expect(await (await run()).json()).toEqual({ status: "already_active", expires: end });
+      clock.mockReturnValue(Date.parse(end));
+      expect((await run()).status).toBe(409);
+      expect((await verified(start)()).status).toBe(409);
+      clock.mockReturnValue(Date.parse(end) + 1);
+      expect((await run()).status).toBe(409);
+      expect(sendSpy).toHaveBeenCalledTimes(1);
+    } finally { clock.mockRestore(); }
+  });
+
+  it.each([undefined, "2026-02-30T12:00:00.000Z", "2026-01-01", "2999-01-01T00:00:00.000Z"])(
+    "refuses missing, malformed or future activation %s", async start => {
+      expect((await verified(start)()).status).toBe(403);
+      expect(sendSpy).not.toHaveBeenCalled();
+    });
+
   it("issues a trial: signed 30-day expiry baked into the payload, row recorded, key emailed", async () => {
     const env = makeEnv();
     const response = await handleTrial(trialRequest({ email: "family@example.com" }), env, createSlidingWindowLimiter());
     expect(response.status).toBe(200);
     const body = (await response.json()) as { status: string; expires: string };
     expect(body.status).toBe("trial_issued");
-    expect(body.expires).toBe(utcDate(TRIAL_DAYS));
+    expect(body.expires.slice(0, 10)).toBe(utcDate(TRIAL_DAYS));
     // The key line (wire format payload.sig), shown on its own in the email.
     const licenseKey = (sendSpy.mock.calls[0]![0] as unknown as { html: string }).html.match(/>([A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,})<\/p>/)?.[1] ?? "";
 
@@ -72,7 +106,8 @@ describe("POST /v1/trial", () => {
     const payload = decodeLicensePayload(licenseKey);
     expect(payload).not.toBeNull();
     expect(payload!.tier).toBe("trial");
-    expect(payload!.expires).toBe(utcDate(TRIAL_DAYS));
+    expect(payload!.expires).toBe(body.expires);
+    expect(Date.parse(body.expires) - Date.parse(String(payload!.issued))).toBe(720 * 3600000);
 
     const row = await env.DB.prepare("select l.tier, l.status, l.valid_until, l.payment_provider, c.email from licenses l join customers c on c.id = l.customer_id")
       .bind()
@@ -88,7 +123,7 @@ describe("POST /v1/trial", () => {
     // not echo it back); the wire-format extraction above already matched it.
     expect(email.html).toContain(`>${licenseKey}</p>`);
     expect(email.html).not.toContain("LICENSE_KEY=");
-    expect(email.html).toContain(utcDate(TRIAL_DAYS));
+    expect(email.html).toContain(trialEndLabel(body.expires));
   });
 
   it("grants one ACTIVE trial per email — the second request answers already_active and sends nothing", async () => {
@@ -99,7 +134,7 @@ describe("POST /v1/trial", () => {
     // email-bomb the household, and the operator resend path re-delivers.
     const again = await handleTrial(trialRequest({ email: "family@example.com" }), env, createSlidingWindowLimiter());
     expect(again.status).toBe(200);
-    expect(await again.json()).toEqual({ status: "already_active", expires: utcDate(TRIAL_DAYS) });
+    expect(await again.json()).toEqual({ status: "already_active", expires: expect.stringContaining(utcDate(TRIAL_DAYS)) });
     expect(await trialCount(env, "family@example.com")).toBe(1);
     expect(sendSpy).toHaveBeenCalledTimes(1); // only the first delivery
   });
@@ -176,12 +211,10 @@ describe("POST /v1/trial", () => {
     const env = makeEnv();
 
     // Mint the first trial 40 days ago: its signed expiry is 10 days past.
-    const { mintTrialLicenseKey } = await import("../../src/license/issue");
-    const expiredKey = await mintTrialLicenseKey({
-      privateKeyPem: VECTOR.private_key_pem,
-      licenseId: "lic_old_trial",
-      customerEmail: "family@example.com",
-      issuedDate: utcDate(-40),
+    const { signLicenseKey } = await import("../../src/license/sign");
+    const expiredKey = await signLicenseKey(VECTOR.private_key_pem, {
+      id: "lic_old_trial", licensee: "family@example.com", tier: "trial", seats: 6,
+      issued: utcDate(-40), expires: utcDate(-40 + TRIAL_DAYS),
     });
     const decoded = decodeLicensePayload(expiredKey);
     expect(decoded!.expires).toBe(utcDate(-40 + TRIAL_DAYS)); // genuinely expired, genuinely signed
@@ -231,7 +264,7 @@ describe("verified household trial eligibility", () => {
     let household = "first";
     let independentReview = false;
     const env = { ...makeEnv(), HOUSEHOLDS: { resolve: async () => ({
-      household, activated: true, adultVerified: true, canPurchase: true,
+      household, activated: true, activatedAt: new Date(Date.now()).toISOString(), adultVerified: true, canPurchase: true,
       residenceToken: "opaque-shared-residence", independentReview,
     }) } };
     const run = (email: string) => handleTrial(trialRequest({ email }), env, createSlidingWindowLimiter());

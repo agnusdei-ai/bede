@@ -45,6 +45,7 @@ import logging
 from contextvars import ContextVar
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from core.sse_utils import queued
 from services import local_model_slots
 from .base import (
     AdapterMessage,
@@ -127,8 +128,9 @@ def _log_problem_once(base_url: str, kind: str, message: str) -> None:
 
 #: How long a model that is NOT the last in the chain gets to produce its first
 #: piece of a reply before the next one is tried. The route's own stall limit
-#: (core/sse_utils.STREAM_STALL_TIMEOUT_SECONDS, 45 s) still governs the whole
-#: turn, which is why this is short.
+#: (core/sse_utils.STREAM_STALL_TIMEOUT_SECONDS, 45 s without a next piece, not
+#: counting time queued for a model slot) still applies, which is why this is
+#: short.
 FALLBACK_MODEL_WAIT_SECONDS = 20.0
 
 
@@ -505,7 +507,8 @@ class _StreamContext:
     async def __aenter__(self) -> "_StreamContext":
         gate = _lesson_gate(self._request)
         if gate is not None:
-            await gate.acquire()
+            with queued():
+                await gate.acquire()
             self._gate = gate
         try:
             if getattr(self._client, "_model_slots", False):

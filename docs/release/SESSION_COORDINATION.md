@@ -26,6 +26,21 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 - Ask the owner only for what only the owner can give: an approval, a key file, a device, an in-person check.
 - A report holds: the commit tested, result per check, what failed and why, what was changed and cleaned up.
 
+## Test this now: `a31336d044d74c84fe5215ce86974b3ee78ce567` (2026-12-26)
+
+This replaces every earlier candidate and direction below.
+
+| Item | Value |
+| --- | --- |
+| Build run | 51978419485 (success) |
+| Mac artifact | `bede-mac-engineering-unnotarized-arm64-a31336d044d74c84fe5215ce86974b3ee78ce567`, artifact ID 17923992535 |
+| Added since `a710e184` | #1149: a child's own lesson saves where it stopped; a saved conversation keeps the next subject's opening line |
+| GitHub checks | Frontend passed; backend, browser journeys and qualification still running |
+
+The owner's earlier instruction to wait for the new candidate is met. No pass from `a710e184` carries to it, so run the Mac checks again, `children-at-once` first (cold, 4 learners, no preparation).
+
+**Reasoning level:** the coordinator dropped its change after your four-child result. Nothing to merge; keep your branch unpushed unless the owner says otherwise.
+
 ## Owner scope decision, 2026-12-26
 
 The owner's words: "Put the held lesson fixes in but close out any new features outside of this unless any pilot requests it. I authorize this exception." Then, confirming this overrides a pasted plan that deferred them: "Yes authorized and overruled as long as it is narrow."

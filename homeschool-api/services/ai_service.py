@@ -7279,14 +7279,29 @@ def _hinted_since_last_answer(history: Optional[List[ChatMessage]]) -> bool:
     return False
 
 
+def _tutor_turn(history: Optional[List[ChatMessage]]) -> str:
+    """Everything Bede said since the child's last real answer. The apps store a
+    card and its text apart, and an instruction in either changes the question."""
+    said_by_bede: list[str] = []
+    for msg in reversed(history or []):
+        said = msg.content or ""
+        if msg.role == "assistant":
+            said_by_bede.append(said)
+        elif not (said in ("[START]", "[CONTINUE]") or _only_asks_for_help(said)
+                  or reasoning_policy.is_not_an_answer(said)):
+            break
+    return "\n".join(reversed(said_by_bede))
+
+
 def _checked_math_outcome(outcome: str, verdict: Optional["answer_check.Verdict"], hinted: bool) -> str:
-    """The outcome the record keeps. Where code checked the arithmetic it
-    decides right from wrong, and a right answer after help is never
-    "on their own", whatever the model reported."""
-    if verdict is not None and not verdict.correct:
-        return "incorrect"
-    if verdict is not None and outcome == "incorrect":
-        outcome = "correct"
+    """The outcome the record keeps. Code decides right from wrong only where
+    both the question and the answer were bare (verdict.strict); otherwise the
+    model's report stands. A right answer after help is never "on their own"."""
+    if verdict is not None and verdict.strict:
+        if not verdict.correct:
+            return "incorrect"
+        if outcome == "incorrect":
+            outcome = "correct"
     if hinted and outcome in ("correct", "partial"):
         return "hint_dependent"
     return outcome
@@ -7344,7 +7359,7 @@ async def _math_evidence_in(config: SessionConfig, history: List[ChatMessage], c
         return None
     tutor_said = next((m.content for m in reversed(history) if m.role == "assistant"), None)
     outcome = _checked_math_outcome(
-        outcome, answer_check.check(tutor_said, child_said),
+        outcome, answer_check.check(tutor_said, child_said, turn=_tutor_turn(history)),
         answer.get("helped") is True or _hinted_since_last_answer(history),
     )
     return {"probe_id": probe_id, "outcome": outcome}
@@ -7707,7 +7722,7 @@ async def stream_tutor_response(
     log.debug("Lesson reasoning level=%s reason=%s", choice.level, choice.reason)
     verdict = None
     if subject == Subject.mathematics and drawing_image is None and not stuck:
-        verdict = answer_check.check(tutor_said, child_message)
+        verdict = answer_check.check(tutor_said, child_message, turn=_tutor_turn(history))
     # What the child has been shown this turn, so a right answer is never left
     # unpraised and a dropped card never leaves the turn empty.
     said_text = ""

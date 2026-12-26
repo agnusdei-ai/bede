@@ -81,9 +81,52 @@ async def test_a_right_answer_with_no_reason_is_acknowledged_then_asked_why(monk
 
 async def test_a_wrong_answer_keeps_its_hint_and_cannot_be_celebrated(monkeypatch):
     card = ("celebrate_discovery", '{"specific_insight": "you counted", "encouragement": "Yes!"}')
-    chunks, shown, tools, _ = await _turn(monkeypatch, "16", tools=[card, HINT])
+    chunks, shown, tools, sent = await _turn(monkeypatch, "16", tools=[card, HINT], asked="What is 3 x 4?")
     assert tools == ["offer_socratic_hint"] and "is right" not in shown
     assert not any(c.get("verified") for c in chunks)
+    assert "16 is not correct" in sent["messages"][-1]["content"]
+
+
+@pytest.mark.parametrize("asked, said", [
+    ("How many tens are in 3 x 10?", "3"),
+    ("Round to the nearest ten. What is 47 + 36?", "80"),
+    ("What is 3 x 10?", "3 tens"),
+])
+async def test_beyond_a_bare_sum_the_model_is_not_told_the_answer_is_wrong(monkeypatch, asked, said):
+    _, _, _, sent = await _turn(monkeypatch, said, asked=asked, text="Tell me more.")
+    note = sent["messages"][-1]["content"]
+    assert "judge it first" in note and "not correct" not in note
+
+
+async def test_an_instruction_in_an_earlier_message_of_bedes_turn_counts(monkeypatch):
+    sent = {}
+    history = [ChatMessage(role="assistant", content="Round to the nearest ten."),
+               ChatMessage(role="assistant", content="What is 47 + 36?")]
+    assert ai_service._tutor_turn(history) == "Round to the nearest ten.\nWhat is 47 + 36?"
+    real = ai_service.answer_check.check
+    monkeypatch.setattr(ai_service.answer_check, "check",
+                        lambda *a, **k: sent.setdefault("verdict", real(*a, **k)))
+
+    @asynccontextmanager
+    async def fake(**kwargs):
+        class Stream:
+            async def __aiter__(self):
+                for event in _events("Yes."):
+                    yield event
+
+            async def get_final_message(self):
+                raise AttributeError
+
+        yield Stream()
+
+    monkeypatch.setattr(ai_service._client.messages, "stream", fake)
+    monkeypatch.setattr(ai_service, "log_event_nowait", lambda *a, **k: None)
+    config = SessionConfig(student_name="Sam", grade="3", grade_stage=GradeStage.core_mastery,
+                           subjects=[Subject.mathematics])
+    async for _ in ai_service.stream_tutor_response(
+            config=config, subject=Subject.mathematics, history=history, child_message="80"):
+        pass
+    assert "verdict" in sent and sent["verdict"] is None
 
 
 @pytest.mark.parametrize("args", [

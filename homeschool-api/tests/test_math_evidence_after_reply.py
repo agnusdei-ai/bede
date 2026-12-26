@@ -134,3 +134,26 @@ def test_the_check_is_pinned_to_medium():
 def test_code_checked_arithmetic_and_hints_outrank_the_model(monkeypatch, history, said, model, recorded):
     text = '{"helped": false, "probe_id": "probe.oa.multiplication_facts", "outcome": "%s"}' % model
     assert _check(monkeypatch, text, history=history, said=said)["outcome"] == recorded
+
+
+@pytest.mark.parametrize("history,said", [
+    (_turns(("assistant", "How many tens are in 12 + 8?")), "2"),
+    (_turns(("assistant", "What is 3 x 10?")), "3 tens, thirty"),
+    (_turns(("assistant", "Round to the nearest ten. What is 47 + 36?")), "80"),
+    (_turns(("assistant", "Multiply your answer by 10."), ("assistant", "What is 3 + 4?")), "70"),
+    (_turns(("assistant", "First add 2 to each number."), ("user", "[CONTINUE]"),
+            ("assistant", "What is 3 + 4?")), "11"),
+    (_turns(("assistant", "What is 13 ÷ 4?")), "3"),
+])
+def test_beyond_a_bare_sum_the_models_correct_is_never_stored_as_wrong(monkeypatch, history, said):
+    assert _check(monkeypatch, RIGHT, history=history, said=said)["outcome"] == "correct"
+
+
+@pytest.mark.parametrize("asked,said", [
+    ("Round to the nearest ten. What is 47 + 36?", "83"),
+    ("What is 47 + 36?", "83, because that is what I got"),
+])
+def test_beyond_a_bare_exchange_the_models_wrong_stands(monkeypatch, asked, said):
+    wrong = RIGHT.replace('"correct"', '"incorrect"')
+    found = _check(monkeypatch, wrong, history=_turns(("assistant", asked)), said=said)
+    assert found["outcome"] == "incorrect"

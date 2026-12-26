@@ -8,11 +8,18 @@ notices come first.
 - **Bede can still praise a wrong answer in words.** The reply text is shown as
   the model writes it and isn't checked. Code checks only some arithmetic and
   controls some cards.
-- **Many answers get no code check.** The check looks for one question in a few
-  known shapes. "What is 3 groups of 4?" is checked; "Can you find 3 x 4?" or
-  "What is three fours?" is not.
-- **After a hint or another card there is usually no code check.** Only Bede's
-  last message is read, and a hint often rewords the question.
+- **Code rarely says an answer is wrong.** It does so only when Bede's whole
+  turn is a bare sum ("What is 3 groups of 4?") and the child's whole answer is
+  a number. A wrong answer to a word problem, or one said with a unit or a
+  reason ("11 apples"), is left to the model, which may miss it.
+- **Code can still call the wrong thing right.** Where a question asks for more
+  than the sum in it ("How many tens are in 3 x 10?"), code may say "Yes, 30 is
+  right." That praise doesn't change what the model recorded.
+- **An instruction from an earlier turn isn't seen.** If Bede said "add 2 to
+  every number today" before the child's last answer, a later bare sum is still
+  checked as written.
+- **After a hint or another card there is usually no code check.** A hint often
+  rewords the question.
 - **One verdict covers the whole turn.** When code marks a math answer right or
   wrong, that verdict applies to every math skill recorded in that turn.
 - **The record says little about how a child got there.** It can't tell a first

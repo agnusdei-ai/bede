@@ -1,9 +1,9 @@
 """What Bede owes a child's answer, and the lines the app says itself.
 
-When code can check the answer (services/answer_check.py) its verdict is
-final: a right answer is acknowledged before the model speaks and can never
-draw a hint card, and a wrong one can never be celebrated. When code cannot,
-the model judges, with a note saying what each outcome is owed. The note
+When code can check the answer (services/answer_check.py): a right answer is
+acknowledged before the model speaks and can never draw a hint card. A wrong
+verdict exists only for a bare sum answered with a bare number, and then
+nothing is celebrated. Otherwise the model judges, with a note saying what each outcome is owed. The note
 rides on the child's message, never in the system prompt or the tool list,
 so a local server keeps what it has already read. Praise records nothing:
 mastery and hint history are decided where they always were.

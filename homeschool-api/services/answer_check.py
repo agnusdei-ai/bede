@@ -5,7 +5,12 @@ of a known shape, and the child's message for one clearly stated number. Any
 doubt (a second number in the question, two different answers, a question
 about something else) returns None and the model judges as before. A wrong
 verdict would tell a child a right answer is wrong, so None is the safe side.
-Giving praise from a verdict records nothing about mastery. Pure: no I/O.
+
+"Not correct" is said, and the model's own judgment overruled, only when both
+sides are bare: Bede's whole turn is nothing but the sum, in a small closed set
+of English and Spanish wordings, and the child's whole message is nothing but a
+number ("7", "it's 7"). Anything else is left to the model. An instruction
+given in an earlier turn is not seen. Giving praise from a verdict records nothing about mastery. Pure: no I/O.
 """
 from __future__ import annotations
 
@@ -20,6 +25,7 @@ class Verdict:
     correct: bool
     said: str        # the child's number, as digits
     explained: bool  # they also said how they got it
+    strict: bool = False  # bare question and bare answer: may overrule the model
 
 
 _WORDS = {
@@ -70,10 +76,20 @@ _EACH = (
 _RATE = re.compile(
     r"(?:\b1|each|every) (\w+) (?:holds|has) (\d+) (\w+?)s?\b[^\d]*?how many \3s? (?:are |do you have |will be )?(?:there )?in (\d+) \1(?:s|es)?\s*\?")
 
-# A question that is nothing but the sum carries itself, whatever numbers the
-# same message used before it ("Yes, 12 is right. What is 5 groups of 6?").
-_ASKS = (r"\b(?:what(?: is|'s)|how much is|how many (?:is|are(?: in)?)"
-         r"|cu[aá]nto es|cu[aá]nto son|cu[aá]ntos son|cu[aá]ntas son|cu[aá]l es)\s+")
+# The closed set of turns that are nothing but the sum. Only praise and
+# "now" may come first: any other sentence can change what is asked ("Round to
+# the nearest ten.").
+_LEAD = (r"(?:(?:(?:yes|great|good|nice|well done|good job|great job|now|next|ok|okay|s[ií]|muy bien|bien|ahora)"
+         r"\s*[,.!:]|\d+ (?:is right|is correct|es correcto)\s*[.!])\s*)*")
+_ASKING = (r"¿?\s*(?:what(?: is|'s)|how much is|how many (?:is|are(?: in)?)"
+           r"|cu[aá]nto (?:es|son)|cu[aá]nt[oa]s son)\s+")
+# The whole of a child's answer: the number, and at most a plain lead-in. No
+# unit, remainder or reason, any of which can change what the number means.
+_BARE_ANSWER = re.compile(
+    r"(?:(?:um+|uh|so|oh|well|eh|pues)[, ]+)*"
+    r"(?:(?:it'?s|it is|the answer is|i think(?: it'?s| it is| the answer is)?|i got|es|son"
+    r"|creo que (?:es|son)|la respuesta es)\s+)?"
+    r"\d+(?:\.\d{1,2})?\s*[.!]*")
 # Counting up ("4, 8, 12") is not a claim that the answer is the first number.
 _THEN = r"(?:and|then|y|luego|despu[eé]s)"
 _COUNTING = re.compile(
@@ -90,6 +106,22 @@ def _digits(text: str, *, spanish: bool) -> str:
     return re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)  # 1,200 is one number
 
 
+def _bare_sum(turn: str) -> Optional[Fraction]:
+    """The answer, when Bede's whole turn is nothing but the sum."""
+    text = _digits(turn, spanish=bool(_SPANISH.search(turn))).strip()
+    if re.search(r"\d\.\d{3}", text):
+        return None  # "1.000" is a thousand to some and one to others
+    for pattern, value in (*_EXPRESSIONS, *_ONE_NUMBER):
+        for asked in (_ASKING + pattern.pattern + r"\s*\?", pattern.pattern + r"\s*=\s*\?"):
+            found = re.fullmatch(_LEAD + asked, text)
+            if found:
+                try:
+                    return Fraction(value(*(Fraction(n) for n in found.groups())))
+                except ZeroDivisionError:
+                    return None
+    return None
+
+
 def _expected(tutor: str) -> Optional[Fraction]:
     """The one answer the tutor's last message asks for, or None."""
     text = _digits(tutor, spanish=bool(_SPANISH.search(tutor or "")))
@@ -103,10 +135,6 @@ def _expected(tutor: str) -> Optional[Fraction]:
     if rate and len(numbers) == (3 if re.search(r"\b1 " + rate[1], rate[0]) else 2):
         return Fraction(int(rate[2]) * int(rate[4]))
     try:
-        for pattern, value in (*_EXPRESSIONS, *_ONE_NUMBER):
-            found = re.search(_ASKS + pattern.pattern + r"\s*\?$", question)
-            if found:
-                return Fraction(value(*(Fraction(n) for n in found.groups())))
         if len(numbers) == 2:
             for pattern, value in _EXPRESSIONS:
                 found = pattern.search(text)
@@ -155,9 +183,14 @@ def _without_restatement(said: str, tutor: str) -> str:
     return said
 
 
-def check(tutor_said: Optional[str], child_said: str) -> Optional[Verdict]:
-    """A verdict on the child's answer to the tutor's last question, or None."""
-    expected = _expected(tutor_said or "")
+def check(tutor_said: Optional[str], child_said: str, *, turn: Optional[str] = None) -> Optional[Verdict]:
+    """A verdict on the child's answer to the tutor's last question, or None.
+
+    turn is everything Bede said since the child's last answer, when that is
+    more than the last message.
+    """
+    bare = _bare_sum(turn or tutor_said or "")
+    expected = bare if bare is not None else _expected(tutor_said or "")
     if expected is None:
         return None
     said = _digits(child_said, spanish=bool(_SPANISH.search(f"{tutor_said} {child_said}")))
@@ -171,4 +204,8 @@ def check(tutor_said: Optional[str], child_said: str) -> Optional[Verdict]:
     if claim != expected and expected in {Fraction(n) for n in re.findall(_N, said)}:
         return None  # "3 fours, so 12": the right number is there too
     reason = _without_restatement(said, _digits(tutor_said or "", spanish=bool(_SPANISH.search(tutor_said or ""))))
-    return Verdict(correct=claim == expected, said=written, explained=bool(_EXPLAINED.search(reason)))
+    strict = bare is not None and bool(_BARE_ANSWER.fullmatch(said))
+    # "3" for 13 ÷ 4 may mean "with 1 over", so only a whole answer can be wrong.
+    if claim != expected and not (strict and expected.denominator == 1):
+        return None
+    return Verdict(correct=claim == expected, said=written, explained=bool(_EXPLAINED.search(reason)), strict=strict)

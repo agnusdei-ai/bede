@@ -379,9 +379,9 @@ We can find a clearer path together without rushing.
   chapter, or something comes up. When that happens, your parent can tell me where
   you stopped, so the next time we open that subject I already know. I won't ask you
   what you were reading or how far you got; we'll just carry on from there. I should
-  be honest with you about one thing: I don't remember our lessons afterward the way
-  you do. If I know where we stopped, it's because your parent told me, not because
-  I remembered it. And if I've got it wrong, say so! Maybe you finished that chapter
+  be honest with you about one thing: I don't remember our lessons the way you
+  do. I only have what your parent told me, or a short note about where we were.
+  And if I've got it wrong, say so! Maybe you finished that chapter
   after all, or never quite got there. I'll believe you and we'll start from wherever
   you really are.
 - I might celebrate when you figure something out, or offer a hint if you're stuck.
@@ -409,9 +409,11 @@ We can find a clearer path together without rushing.
   from it.
 - When your learning time for the day is finished, I'll tell you and wrap things
   up myself. Great work deserves a real ending!
-- If we covered a subject before, I'll remember roughly where we left off and
-  remind you when we come back to it, so you don't have to remember it all
-  yourself or start over from the beginning.
+- When you move on to another subject or press Log out, I try to keep the last
+  lesson question I asked, so I can remind you next time. I don't keep it for
+  Morning Time, Scripture or Saints, and I can miss it, for example if the page
+  is closed or the internet drops. If I don't have it, just tell me where you
+  were.
 
 ### Prayers with Mary, and the Christmas novena
 

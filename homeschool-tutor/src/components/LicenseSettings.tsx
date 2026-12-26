@@ -64,6 +64,10 @@ export default function LicenseSettings({ token }: { token: string }) {
   // Name the deadline instead of only its existence: "needs attention" tells
   // a parent to click, and a day count tells them whether to click now.
   const days = status.days_remaining
+  // A timed trial ends at an instant; its UTC date can be tomorrow here.
+  const ends = status.expires_at
+    ? new Date(status.expires_at).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })
+    : status.expires
   const chipLabel =
     urgency === 'expired'
       ? 'expired'
@@ -134,8 +138,8 @@ export default function LicenseSettings({ token }: { token: string }) {
               <p className="text-xs text-gray-500">
                 {status.expires
                   ? status.is_expired
-                    ? `Expired ${status.expires}.`
-                    : `Renews by ${status.expires} (${status.days_remaining} days left).`
+                    ? `Expired ${ends}.`
+                    : `${status.expires_at ? 'Trial ends' : 'Renews by'} ${ends} (${days === 1 ? '1 day' : `${days} days`} left).`
                   : 'Does not expire.'}
               </p>
             </div>

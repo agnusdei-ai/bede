@@ -55,7 +55,7 @@ describe("reserved domains", () => {
 describe("the recipient allowlist", () => {
   it("refuses a stranger before anything is sent", async () => {
     const client = createResendClient({ ...MAIL, EMAIL_RECIPIENT_ALLOWLIST: "owner@agnusdei.ai" });
-    await expect(client.send({ to: "stranger@not-listed.agnusdei.ai", subject: "s", html: "h" })).rejects.toBeInstanceOf(
+    await expect(client.send({ to: "stranger@not-listed.agnusdei.ai", subject: "s", html: "h", text: "t" })).rejects.toBeInstanceOf(
       RecipientNotAllowedError,
     );
     // no-network.ts asserts fetch was never called.

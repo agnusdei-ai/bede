@@ -49,6 +49,7 @@ EXEMPT = {
     "quiz_answer_check": "answers a drafted quiz blind, only to compare with the draft's key",
     "parent_draft": "drafts one message in the parent's own voice for the parent to edit; never speaks to a child",
     "provider_check": "a parent-pressed one-word request that only checks a provider answers",
+    "contextual_safety": "classifier that returns safety labels for a conversation; never speaks as Bede",
 }
 
 _exempt_name: contextvars.ContextVar = contextvars.ContextVar("constitution_exempt", default=None)

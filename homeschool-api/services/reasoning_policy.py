@@ -46,6 +46,30 @@ _MOVING = _any_of(
 _ACKNOWLEDGING = _any_of(
     r"ok(?:ay)?|thanks|thank you|got it|cool|great|sounds good|(?:i'?m )?ready|please|gracias|vale|listo|lista|entendido")
 _YES = _any_of(r"yes|yeah|yep|sure|s[ií]|claro")
+# Sounds a microphone turns into text, and the noise a stray key makes: no
+# answer is in them. A number is never one of these ("7" answers a sum).
+_FILLER = r"u+m+|u+h+|h+m+|m+|e+r+m*|e+h+|a+h+|o+h+"
+
+
+# A question that offers lettered choices: "A) ...", "(b) ...", "c. ...".
+_LETTERED_CHOICES = re.compile(r"(?:^|\s|\()[A-Da-d][).:](?=\s)")
+
+
+def is_not_an_answer(said: str, asked: Optional[str] = None) -> bool:
+    """True when the message holds nothing that could answer a question: a
+    single stray letter, a filler sound, or punctuation alone. A single letter
+    still answers a question that offered lettered choices. Owner report
+    2026-12-24: the demo celebrated "G" as a remembered story moment."""
+    text = (said or "").strip()
+    if not text or text in ("[START]", "[CONTINUE]") or any(ch.isdigit() for ch in text):
+        return False
+    if re.fullmatch(r"[A-Za-z][.)!]?", text) and _LETTERED_CHOICES.search(asked or ""):
+        return False
+    words = [w for w in re.split(r"[^\w']+", text.lower()) if w]
+    real = [w for w in words if not re.fullmatch(_FILLER, w)]
+    return sum(len(w) for w in real) < 2
+
+
 _ASKS_IF_READY = re.compile(
     r"\b(ready|shall we|do you want to (?:begin|start)|list[oa]|empezamos|comenzamos)\b[^.?!]*\?", re.IGNORECASE)
 
@@ -71,6 +95,8 @@ def choose(
         return Choice(MEDIUM, "drawing")
     if needs_help:
         return Choice(MEDIUM, "support")
+    if is_not_an_answer(said, last_tutor_message):
+        return Choice(LOW, "no_answer")
     if _GREETING.fullmatch(said):
         return Choice(LOW, "greeting")
     if _MOVING.fullmatch(said):

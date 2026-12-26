@@ -125,6 +125,12 @@ still work, including review.
 
 `POST /consent/{student}/resume` restores collection.
 
+The end-of-session summary (`POST /tutor/summary`, and the emailed copy) is
+still written for the parent while a child is paused, revoked or without
+consent, but it saves no resume point for the child, and the model call's token
+count is recorded against no child. The audit log still records that a session
+ended.
+
 Both are audited with a row in the audit log (`collection.paused`,
 `collection.resumed`). A refused collection attempt is recorded too
 (`collection.refused`) with the reason only.

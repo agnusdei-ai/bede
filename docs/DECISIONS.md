@@ -3443,6 +3443,16 @@ merge to `main` impossible (entry 41), so a test could only check that this
 text exists, not that the freeze held. The exception line in each pull request
 is what a reviewer checks.
 
+**Contextual safeguarding (#1035).** Implementation, branch pushes, and
+existing automatic non-production previews are authorized for this scoped
+change. Merge and production deployment are authorized after the recorded
+acceptance requirements pass. Sample tests must not send real alerts or
+modify production learner data. The privacy-only change does not implement
+the requested contextual decisions. Recipient safety and institutional
+reporting require reviewed policy; configuration alone does not establish
+recipient eligibility. This note does not lift Pilot HOLD or change any
+existing safeguarding rule. See `SECURITY.md` for the route inventory and
+overlapping unmerged work.
 **Amendment (2026-12-11, owner): music enrichment.** The owner granted, in
 writing in the working session, a named exception for music enrichment: the
 composer rotation and catalogue, links to public-domain recordings, and a Music
@@ -3517,6 +3527,17 @@ family in Morning Time and Saints. Three litanies from the same 1899 book were
 added (January, May, June). Not included: Sacred Heart, Holy Name and Divine
 Mercy novenas (no text with a reuse basis opened; Divine Mercy provisional),
 Spanish text for the new prayers (provisional: none with a clear basis found).
+
+**Amendment (2026-12-26, owner): where a lesson stopped.** The owner's words:
+"Put the held lesson fixes in but close out any new features outside of this
+unless any pilot requests it. I authorize this exception." Two fixes ship in
+1.0. A child's own session, or one ended by Log out, saves where the lesson
+stopped: only Bede's last lesson question, never for a faith subject or a
+prayer, safety or error line, nothing when the child said nothing, and only
+with consent and learner access. A saved conversation no longer misses the next
+subject's opening line. Nothing else new is added; a later feature needs a
+pilot's request. What is still missed is listed in
+`docs/release/KNOWN_LIMITATIONS_1_0.md`.
 
 ## 51. `[PRODUCT]` The moderation check fails closed
 
@@ -4237,6 +4258,12 @@ answer is acknowledged before the model speaks, never draws a hint card, and is
 celebrated when explained; a wrong one is never celebrated. Where code cannot
 check, the model judges with a note on the child's message. Praise records
 nothing: mastery and hint history are decided where they were.
+
+**Narrowed (2026-12-25, freeze exception 3).** "Not correct" and any override
+of the model's recorded outcome now need both sides bare: Bede's whole turn is
+nothing but the sum, and the child's whole message is nothing but a number.
+Word problems, roundings, estimates, remainders and units are the model's to
+judge, since code had marked right answers to them wrong.
 
 **Cache.** The tool list and system prompt do not change with the level or the
 verdict; a local server takes about 16 s to read a lesson prompt it has not

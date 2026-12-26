@@ -1,5 +1,8 @@
 # Bede 1.0 Mac acceptance handoff
 
+`ACCEPTANCE_TESTING.md` lists every acceptance check for a release and how the report is made. This file
+holds the steps for the ones done on the Mac.
+
 **Candidate under test:** not yet designated. The recommended next fixed candidate is `main` after #1106
 and #1092 merge, built by one dispatch on that exact commit (release record, "Recommended next candidate").
 `fadc1a6b`'s dispatch run 50441856622 failed (no installer) and is not used. Set `SHA` and

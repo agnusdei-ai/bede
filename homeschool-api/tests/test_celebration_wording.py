@@ -65,3 +65,10 @@ def test_the_schema_asks_for_one_natural_sentence_with_no_stacked_noticing():
     assert "never one stacked on another" in description
     assert "vary the wording" in description
     assert "I noticed you saw" not in description
+
+
+def test_a_sentence_ending_inside_a_quote_is_not_given_a_second_full_stop():
+    from services.ai_service import _as_sentence
+    assert _as_sentence("you remembered 'How to Train Your Dragon.'") == "You remembered 'How to Train Your Dragon.'"
+    assert _as_sentence('you said "yes!"') == 'You said "yes!"'
+    assert _as_sentence("you named 'Toothless'") == "You named 'Toothless'."

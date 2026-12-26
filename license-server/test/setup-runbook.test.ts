@@ -16,6 +16,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { CUSTOMER_RETRY_MIN_MINUTES } from "../src/delivery";
+import { licenseDeliveryEmail } from "../src/email/resend";
+import { htmlToText } from "../src/email/layout";
 import { dollars, foundingPlan, standardPlan } from "../src/pricing";
 import { join } from "node:path";
 
@@ -198,6 +200,9 @@ describe("the setup runbook matches the Worker's own D1 binding", () => {
     expect(resend).toContain('"Your license key:"');
     expect(RUNBOOK).toContain('"Your license key:"');
     expect(RUNBOOK).not.toMatch(/(containing|carrying) the `LICENSE_KEY=` string/);
+    const email = licenseDeliveryEmail({ planName: "Family", licenseKey: "sample-key" });
+    expect(htmlToText(email.html)).toMatch(/Your license key:\s+sample-key/);
+    expect(htmlToText(email.html)).not.toContain("LICENSE_KEY=");
   });
 });
 

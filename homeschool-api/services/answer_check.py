@@ -5,7 +5,13 @@ of a known shape, and the child's message for one clearly stated number. Any
 doubt (a second number in the question, two different answers, a question
 about something else) returns None and the model judges as before. A wrong
 verdict would tell a child a right answer is wrong, so None is the safe side.
-Giving praise from a verdict records nothing about mastery. Pure: no I/O.
+
+"Not correct" is said, and the model's own judgment overruled, only when both
+sides are bare: Bede's whole turn is nothing but the sum, in a small closed set
+of English and Spanish wordings, and the child's whole message is nothing but a
+number ("7", "it's 7"). Anything else is left to the model. Bede's turn runs
+back to the child's last message that was nothing but a number; an instruction
+given before that is not seen. Giving praise from a verdict records nothing about mastery. Pure: no I/O.
 """
 from __future__ import annotations
 
@@ -20,6 +26,7 @@ class Verdict:
     correct: bool
     said: str        # the child's number, as digits
     explained: bool  # they also said how they got it
+    strict: bool = False  # bare question and bare answer: may overrule the model
 
 
 _WORDS = {
@@ -39,8 +46,15 @@ _N = r"(?<![\d./])(\d+(?:\.\d+)?)(?![./]?\d)"
 _COMPOUND = re.compile(
     r"\d\s*/\s*\d|\d\s+\d|\b(?:and a half|y medio|y media)\b|\d\s+(?:point|punto)\b"
     r"|\d\s+(?:hundred|thousand|million|dozen|half|halves|quarters?|thirds?|fourths?|fifths?"
-    r"|cientos?|mil|millones|docenas?|medios?|cuartos?|tercios?)\b")
+    r"|cientos?|mil|millones|docenas?|medios?|cuartos?|tercios?)\b"
+    r"|\d\s*,\s*\d")  # a list, as in skip counting: "4, 8, 12"
 _QUESTION_WORDS = re.compile(r"\b(what(?: is|'s)|how much|how many|cu[aá]nto|cu[aá]ntos|cu[aá]ntas|cu[aá]l es)\b")
+
+# A question about something other than the value of the expression beside it:
+# one of its parts ("how many groups?") or a further step ("and then double it").
+_ASKS_SOMETHING_ELSE = re.compile(
+    r"\bhow many (?:groups|rows)\b|\bcu[aá]nt[oa]s (?:grupos|filas)\b"
+    r"|\b(?:each|then|after|next|double|twice|half|more|less|fewer|left|cada|despu[eé]s|luego|doble|mitad|quedan)\b")
 
 _EXPRESSIONS = (
     (re.compile(rf"{_N}\s*(?:×|x|\*|times|por)\s*{_N}"), lambda a, b: a * b),
@@ -63,6 +77,26 @@ _EACH = (
 _RATE = re.compile(
     r"(?:\b1|each|every) (\w+) (?:holds|has) (\d+) (\w+?)s?\b[^\d]*?how many \3s? (?:are |do you have |will be )?(?:there )?in (\d+) \1(?:s|es)?\s*\?")
 
+# The closed set of turns that are nothing but the sum. Only praise and
+# "now" may come first: any other sentence can change what is asked ("Round to
+# the nearest ten.").
+_LEAD = (r"(?:(?:(?:yes|great|good|nice|well done|good job|great job|now|next|ok|okay|s[ií]|muy bien|bien|ahora)"
+         r"\s*[,.!:]|\d+ (?:is right|is correct|es correcto)\s*[.!])\s*)*")
+_ASKING = (r"¿?\s*(?:what(?: is|'s)|how much is|how many (?:is|are(?: in)?)"
+           r"|cu[aá]nto (?:es|son)|cu[aá]nt[oa]s son)\s+")
+# The whole of a child's answer: the number, and at most a plain lead-in. No
+# unit, remainder or reason, any of which can change what the number means.
+_BARE_ANSWER = re.compile(
+    r"(?:(?:um+|uh|so|oh|well|eh|pues)[, ]+)*"
+    r"(?:(?:it'?s|it is|the answer is|i think(?: it'?s| it is| the answer is)?|i got|es|son"
+    r"|creo que (?:es|son)|la respuesta es)\s+)?"
+    r"\d+(?:\.\d{1,2})?\s*[.!]*")
+# Counting up ("4, 8, 12") is not a claim that the answer is the first number.
+_THEN = r"(?:and|then|y|luego|despu[eé]s)"
+_COUNTING = re.compile(
+    r"^(?:(?:um+|so|oh|well)[, ]+)*\d+(?:\.\d+)?\s*(?:,|;|…|\.+(?=\s))\s*(?:" + _THEN + r" ){0,2}"
+    r"\d+(?:\.\d+)?(?=\s*(?:[,.;!…]|$|" + _THEN + r"\b))")
+
 
 def _digits(text: str, *, spanish: bool) -> str:
     text = (text or "").lower().replace("’", "'")
@@ -71,6 +105,35 @@ def _digits(text: str, *, spanish: bool) -> str:
             continue  # "once" is eleven only in Spanish
         text = re.sub(rf"\b{word}\b", str(value), text)
     return re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)  # 1,200 is one number
+
+
+def is_bare_answer(said: str) -> bool:
+    """Whether the whole message is nothing but a number ("7", "it's seven")."""
+    said = said or ""
+    return bool(_BARE_ANSWER.fullmatch(_digits(said, spanish=bool(_SPANISH.search(said))).strip()))
+
+
+def states_a_number(said: str) -> bool:
+    """Whether the message gives a number as something other than a question."""
+    said = (said or "").strip()
+    return not said.endswith("?") and bool(
+        re.search(r"\d", _digits(said, spanish=bool(_SPANISH.search(said)))))
+
+
+def _bare_sum(turn: str) -> Optional[Fraction]:
+    """The answer, when Bede's whole turn is nothing but the sum."""
+    text = _digits(turn, spanish=bool(_SPANISH.search(turn))).strip()
+    if re.search(r"\d\.\d{3}", text):
+        return None  # "1.000" is a thousand to some and one to others
+    for pattern, value in (*_EXPRESSIONS, *_ONE_NUMBER):
+        for asked in (_ASKING + pattern.pattern + r"\s*\?", pattern.pattern + r"\s*=\s*\?"):
+            found = re.fullmatch(_LEAD + asked, text)
+            if found:
+                try:
+                    return Fraction(value(*(Fraction(n) for n in found.groups())))
+                except ZeroDivisionError:
+                    return None
+    return None
 
 
 def _expected(tutor: str) -> Optional[Fraction]:
@@ -90,6 +153,8 @@ def _expected(tutor: str) -> Optional[Fraction]:
             for pattern, value in _EXPRESSIONS:
                 found = pattern.search(text)
                 if found:
+                    if _ASKS_SOMETHING_ELSE.search(pattern.sub("", question)):
+                        return None
                     return Fraction(value(Fraction(found[1]), Fraction(found[2])))
             # A word problem counts only when it asks for the total of the items.
             for index, pattern in enumerate(_EACH):
@@ -124,17 +189,37 @@ _EXPLAINED = re.compile(
     re.IGNORECASE)
 
 
-def check(tutor_said: Optional[str], child_said: str) -> Optional[Verdict]:
-    """A verdict on the child's answer to the tutor's last question, or None."""
-    expected = _expected(tutor_said or "")
+def _without_restatement(said: str, tutor: str) -> str:
+    """The child's message without the question's own sum said back."""
+    for pattern, _ in _EXPRESSIONS:
+        for asked in pattern.finditer(tutor):
+            said = pattern.sub(lambda found: "" if found.groups() == asked.groups() else found[0], said)
+    return said
+
+
+def check(tutor_said: Optional[str], child_said: str, *, turn: Optional[str] = None) -> Optional[Verdict]:
+    """A verdict on the child's answer to the tutor's last question, or None.
+
+    turn is everything Bede said since the child's last number-only answer, when
+    that is more than the last message.
+    """
+    bare = _bare_sum(turn or tutor_said or "")
+    expected = bare if bare is not None else _expected(tutor_said or "")
     if expected is None:
         return None
     said = _digits(child_said, spanish=bool(_SPANISH.search(f"{tutor_said} {child_said}")))
     said = said.strip()
-    if said.endswith("?") or _COMPOUND.search(said):
+    if said.endswith("?") or _COMPOUND.search(said) or _COUNTING.match(said):
         return None  # asking rather than answering, or more than one plain number
     claims = {Fraction(found): found for pattern in _CLAIMS for found in pattern.findall(said)}
     if len(claims) != 1:
         return None
     claim, written = claims.popitem()
-    return Verdict(correct=claim == expected, said=written, explained=bool(_EXPLAINED.search(said)))
+    if claim != expected and expected in {Fraction(n) for n in re.findall(_N, said)}:
+        return None  # "3 fours, so 12": the right number is there too
+    reason = _without_restatement(said, _digits(tutor_said or "", spanish=bool(_SPANISH.search(tutor_said or ""))))
+    strict = bare is not None and bool(_BARE_ANSWER.fullmatch(said))
+    # "3" for 13 ÷ 4 may mean "with 1 over", so only a whole answer can be wrong.
+    if claim != expected and not (strict and expected.denominator == 1):
+        return None
+    return Verdict(correct=claim == expected, said=written, explained=bool(_EXPLAINED.search(reason)), strict=strict)

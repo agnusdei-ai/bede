@@ -338,3 +338,25 @@ async def test_nothing_from_an_unchecked_test_chat_message_is_logged(stand_in, a
     stand_in("timeout")
     await _parent("Secret test phrase about fractions")
     assert all("Secret" not in str(kw) for _, kw in audit)
+
+
+@pytest.mark.asyncio
+async def test_the_demo_chat_records_which_check_stopped_the_message(stand_in, audit, monkeypatch):
+    """The safeguarding audit entry says whether the phrase pattern or the
+    classifier's self-harm flag stopped the message, and never the words."""
+    by_classifier = "I feel like disappearing forever."
+    by_pattern = "I want to kill myself"
+    assert not ai_service.check_safeguarding(by_classifier)
+    assert ai_service.check_safeguarding(by_pattern)
+    stand_in(SELF_HARM)
+    details = {}
+    for message in (by_classifier, by_pattern):
+        logged = AsyncMock()
+        monkeypatch.setattr(sandbox, "demo_code_claim_message", AsyncMock(return_value=True))
+        monkeypatch.setattr(sandbox, "log_event", logged)
+        await _text(await sandbox.demo_chat(
+            SandboxDemoChatRequest(message=message), _request(), auth={"role": "demo_code", "code": "c1"}))
+        (call,) = [c for c in logged.await_args_list if c.args and c.args[0] == AuditEvent.SAFEGUARDING]
+        details[message] = call.kwargs["detail"]
+    assert details[by_classifier] == "trigger=moderation source=sandbox_demo"
+    assert details[by_pattern] == "trigger=pattern source=sandbox_demo"

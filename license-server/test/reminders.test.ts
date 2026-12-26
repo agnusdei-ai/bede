@@ -250,7 +250,7 @@ describe("sending", () => {
     expect(call.html).toMatch(/Paid membership is not open yet/i);
     expect(call.html).not.toMatch(/authorize a recurring charge/i);
     // Never implies the family's work is destroyed — it is on their machine.
-    expect(call.html).toMatch(/nothing on your machine is deleted/i);
+    expect(call.html).toMatch(/nothing on your computer is deleted/i);
   });
 
   it("describes a key by ITS OWN term, not the current one", async () => {

@@ -18,6 +18,42 @@ six children; [`DECISIONS.md`](DECISIONS.md) entries 69 and 70) and a free 30-da
 no-card trial, self-serve; there is no monthly Family offer; Co-op and Network
 keep selling through the manual runbook in [`SELLING_BEDE.md`](SELLING_BEDE.md).
 
+## Inspect the deployed production version
+
+`license-server/wrangler.jsonc` identifies `licensing.agnusdei.ai` as the
+custom domain of the Cloudflare Worker `bede-license-server`, not a Pages
+project. To inspect it without deploying, an existing unattended runner can
+inject these values at runtime:
+
+- `BEDE_CF_ACCOUNT_ID`: the Cloudflare account ID containing the Worker.
+- `BEDE_CF_INSPECTION_TOKEN`: an existing Cloudflare API token with **read-only**
+  access to Worker custom-domain and deployment metadata in that account.
+
+The repository's GitHub Actions convention injects credentials from GitHub
+Actions secrets into environment variables; no inspection workflow or secret
+is provisioned here. An operator must verify that a suitably scoped read-only
+token and the account ID are available before arranging injection. Do not use
+a deployment token or any other write-capable credential. Do not put either
+value in a committed file, command argument, log, or evidence artifact.
+
+With those variables already injected, run from the repository root:
+
+```bash
+python3 scripts/inspect_license_deployment.py
+```
+
+The script makes only Cloudflare API GET requests, refuses redirects, verifies
+the enabled production domain belongs to the expected Worker, and reports
+the deployment Cloudflare identifies as actively serving traffic. Its
+allowlisted JSON contains the Worker, domain, deployment ID, deployment time
+and status. The deployments API does not expose a structured source commit;
+`source_sha` is null and provenance is `unavailable`, not inferred from the
+repository or a deployment message. This status is not a health check, release
+approval, or proof of a particular source revision. Missing configuration,
+insufficient permissions, an unexpected domain, or an API error returns only
+`credential_or_configuration_unavailable` and a nonzero exit status. No
+production inspection has been run by adding this script.
+
 **Do the sections in order.** The keypair handover (next section) is first
 because everything downstream signs with it, and it is the one step that
 gets more expensive the longer it waits.
@@ -799,6 +835,87 @@ families $1,999 a year, kept while they renew; $2,599 a year after the first
 path into it, no processor choice. The storefront test checks those figures
 against `docs/marketing/membership-pricing.html` and
 [`DECISIONS.md`](DECISIONS.md) entry 69.
+
+### Deploying with the manual workflow
+
+`.github/workflows/license-server-deploy.yml` runs the steps above from
+GitHub Actions instead of a laptop. **It only ever runs when a person starts
+it** (Actions, "License server deploy (manual)", Run workflow, from `main`).
+Manual-only is the interim policy, not the unattended deployment discussed
+earlier: deploying on every merge or on a schedule would need a separate,
+explicit owner decision, and `homeschool-api/tests/test_license_deploy_workflow.py`
+fails if the workflow gains any other trigger.
+
+You give it a full 40-character commit SHA on `main` and choose `deploy` or
+`rollback`. A deploy then:
+
+1. checks the commit is on `main`, and runs the licence server's tests and
+   both type checks at that exact commit, with no credential;
+2. preflight refuses unless checkout stays shut: `STRIPE_CHECKOUT_LOOKUP_KEYS`
+   and `FAMILY_DEPOSIT_CHECKOUT` empty in `wrangler.jsonc`, no top-level
+   `STRIPE_TEST_CLOCK_CHECKOUT`, `keep_vars` not set (so the deploy replaces
+   every var with the file's), `DEPOSIT_PURCHASE_OPEN` false, and founding
+   eligibility still undecided. It runs `wrangler deploy --dry-run` and checks
+   the Worker's secret **names**: `ED25519_PRIVATE_KEY`, `RESEND_API_KEY` and
+   `RESEND_FROM_ADDRESS` must exist, and no secret may be named
+   `STRIPE_CHECKOUT_LOOKUP_KEYS`, `FAMILY_DEPOSIT_CHECKOUT` or
+   `STRIPE_TEST_CLOCK_CHECKOUT`, since a secret survives every deploy and would
+   override the var. No value is ever read. It records the version serving now
+   as the rollback target, and **fails** if it cannot read one (production is
+   serving, so one must exist). It lists the unapplied migrations;
+3. with no further approval: `wrangler d1 migrations apply bede-licenses --remote`,
+   then `wrangler deploy`, then a check that the serving version is no longer
+   the rollback target, then a smoke check of `https://licensing.agnusdei.ai/`
+   (200, "Founding families", "Paid membership is not open yet",
+   `/checkout/family-annual` answering 503, and `/v1/health` reporting the
+   database, the delivery ledger, the signing key and the 0008-0010 tables as
+   present and no open checkout). Health's overall `ok` is recorded as a
+   warning only. A failed smoke check fails the run and prints the rollback to
+   run.
+
+The first deploy through it applies migrations 0008, 0009 and 0010 (production
+had 0001-0007 applied when this was written), before the new code serves.
+
+**Rolling back.** Use the rollback target a deploy run's preflight summary
+recorded. The workflow checks that the version id belongs to this Worker, but
+it cannot check that version's own settings before rolling back, so **the
+person starting the rollback must check the id against that preflight
+summary.** After `wrangler rollback <version id>`, the job checks the live
+site: the page answers, checkout answers 503, and health reports no open
+checkout. If any of those fails, or the health answer cannot be read, the job
+fails and reports "Rollback health verification failed. Recovery unverified."
+An unreadable health answer does not show the service is unhealthy, but it
+cannot show the rollback recovered either, so it never reads as success.
+
+**Migrations are not reversed.** They only add tables and columns. That is not
+the same as harmless: code from before migration 0008 (the holds feature) does
+not read `hold_reason`, so after rolling back to such a version a licence held
+for a refund or dispute acts as active until the newer code is deployed again.
+
+**Prerequisites.** The workflow needs all of these, set by the owner in
+Cloudflare and GitHub. Check them there before the first run. The names must
+match exactly: GitHub creates a missing environment by itself, with no
+protection on it:
+
+- **A scoped Cloudflare API token**, limited to the Agnus Dei account, with an
+  expiry date, and only these permissions: Account, Workers Scripts, Edit;
+  Account, D1, Edit; Zone `agnusdei.ai`, Workers Routes, Edit.
+- **A GitHub environment named `bede-licensing-production`** holding
+  the secret `CLOUDFLARE_LIC_API_TOKEN` (that token) and
+  the variable `CLOUDFLARE_ACCOUNT_ID` (the Agnus Dei account id). It has no
+  required reviewer (owner decision 2026-12-22): starting the workflow is the
+  approval, so anyone with write access to the repository can deploy.
+- **REQUIRED: that environment's "Deployment branches and tags" set to
+  "Selected branches", `main` only.** This, not the `refs/heads/main` check in
+  the workflow file, is the control that keeps other branches out. A dispatch
+  from another branch runs that branch's copy of the workflow, which can delete
+  any check written in it, and still reaches the environment unless the
+  environment itself refuses the branch.
+
+That token is the only credential the workflow ever sees. The licence server's
+own secrets (Stripe, Resend, the Ed25519 signing key, the operator token) stay
+in Cloudflare, set with `wrangler secret put` as in section 4, and are never
+given to the workflow.
 
 ### Check the edge guards after a deploy
 

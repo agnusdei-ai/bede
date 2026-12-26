@@ -74,6 +74,8 @@ def _license_status_payload() -> dict | None:
             # other — see homeschool-tutor/src/utils/licenseUrgency.ts.
             "issued": s.info.issued.isoformat(),
             "expires": s.info.expires.isoformat() if s.info.expires else None,
+            # A timed trial's exact end, for the browser to show in local time.
+            "expires_at": s.info.expires_at.isoformat() if s.info.expires_at else None,
             "days_remaining": s.info.days_remaining,
             "is_expired": s.info.is_expired,
             # How many installs have activated this key against the (optional)
@@ -123,6 +125,8 @@ async def apply_license(
             status_code=422,
             detail="The signed campus license location does not match BEDE_LOCATION_ID on this deployment.",
         )
+    if info.starts_later:
+        raise HTTPException(status_code=422, detail=license_state.CLOCK_PROBLEM)
     if info.is_expired:
         raise HTTPException(
             status_code=422,

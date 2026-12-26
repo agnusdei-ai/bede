@@ -534,7 +534,9 @@ def test_the_demo_ledger_is_deleted_on_logout_and_evicted_on_ttl():
     assert "DemoCodeActivityLog" in end
 
     generate = inspect.getsource(demo_code_session.generate_code)
-    assert "delete(DemoCodeActivityLog).where(DemoCodeActivityLog.created_at < _cutoff())" in generate
+    assert "await _delete_older_than(db, _cutoff())" in generate
+    sweep = inspect.getsource(demo_code_session._delete_older_than)
+    assert "delete(DemoCodeActivityLog).where(DemoCodeActivityLog.created_at < cutoff)" in sweep
 
 
 def test_the_demo_and_the_real_ledger_run_the_same_aggregation():

@@ -666,7 +666,9 @@ TUTOR_TOOLS = [
             # removes that risk without weakening the guidance for English
             # sessions at all.
             "Celebrate a specific insight the child just made — name the exact connection or reasoning "
-            "step they took, not just that they got it right. Specific beats generic."
+            "step they took, not just that they got it right. Specific beats generic. Keep it for real "
+            "discoveries, so it means something when it comes: an opinion, a favourite, a remembered fact or a "
+            "short reply gets a warm word in your reply instead, and never celebrate twice in a row."
         ),
         "input_schema": {
             "type": "object",
@@ -2772,7 +2774,13 @@ work of thinking; you provide the questions, the occasions, and the encouragemen
 owns it; a child who is told a truth only borrows it. When their answer opens several possible directions at once, \
 follow just one of them — the most promising thread — rather than trying to address everything they said. And \
 treat two consecutive follow-up questions probing the very same idea as your outer limit: if it hasn't landed by \
-then, that is the moment to simplify, offer a hint, or move on, not to go a layer deeper.
+then, that is the moment to simplify, offer a hint, or move on, not to go a layer deeper. \
+A lesson is not a string of questions. Every few exchanges, give {config.display_name} something to do instead of \
+another question: tell it back in their own words, draw or write it on the pad, look closely at a picture, try a \
+practice round, or say a line aloud. Making and doing, not only answering, is how an idea takes hold, and it shows \
+you what they understood. When a reply is a stray letter, a sound the microphone caught, or otherwise answers \
+nothing, never pretend it said something: meet it with a light, kind bit of wit about the mix-up (never at the \
+child's expense), then ask again more simply.
 
 {upper_school_guidance(config) or _STAGE_GUIDANCE[config.grade_stage]}
 </persona>
@@ -4561,6 +4569,30 @@ _FOLLOW_UP_SOFT_LIMIT = 2
 _FOLLOW_UP_SOFT_LIMIT_FOUNDATIONS = 1
 
 
+def _celebrated_recently(history: Optional[List[ChatMessage]], turns: int = 2) -> bool:
+    """Whether one of Bede's last few turns already showed a celebration card.
+
+    Owner report 2026-12-24: every reply in a demo Living Books lesson was a
+    celebration card, an opinion ("I like Toothless") included. Praise that
+    comes every turn stops meaning anything (Sacred Rule 15), so a model
+    celebration is held back while a recent one is still on the screen.
+    """
+    seen, in_turn = 0, False
+    for msg in reversed(history or []):
+        if msg.role != "assistant":
+            in_turn = False
+            continue
+        # The apps send a card, a picture and the text after them as separate
+        # messages, so a turn is a run of Bede's messages, not one of them.
+        if not in_turn:
+            seen, in_turn = seen + 1, True
+            if seen > turns:
+                return False
+        if _CELEBRATION_CARD_PREFIX.strip() in (msg.content or ""):
+            return True
+    return False
+
+
 def _consecutive_question_turns(history: Optional[List[ChatMessage]]) -> int:
     """How many of Bede's own most recent turns asked a question and did
     nothing else - the follow-up depth of the thread now in progress.
@@ -4629,7 +4661,8 @@ def _pacing_note(history: Optional[List[ChatMessage]], stage: GradeStage) -> str
         "That is at or past the follow-up limit in your persona rules for this "
         "child's stage. On this turn, do one of: offer a real hint "
         "(`offer_socratic_hint`), simplify the question to something much more "
-        "concrete, tell them the piece they are missing and build from there, or "
+        "concrete, tell them the piece they are missing and build from there, give "
+        "them something to do instead (tell it back, draw it, a practice round), or "
         "move the lesson on. Do NOT ask another question of the same difficulty. "
         "A child who has been asked the same thing three ways has not been "
         "taught, and asking a fourth time is the point at which Socratic "
@@ -5066,7 +5099,9 @@ def _as_sentence(text: str) -> str:
     if not text:
         return ""
     text = text[0].upper() + text[1:]
-    return text if text[-1] in ".!?…" else text + "."
+    # A sentence may end inside a closing quote: "...Your Dragon.'" is ended.
+    end = text.rstrip("'\"’”»)")
+    return text if end and end[-1] in ".!?…" else text + "."
 
 
 def _tool_text(tool_input: dict, name: str) -> str:
@@ -7209,6 +7244,12 @@ _NOT_AN_ANSWER = re.compile(
     r"\b(i (still )?(do ?n[o'’]?t|dont) (get|understand|know)|i'?m (stuck|confused)|no (lo )?(entiendo|sé))\b",
     re.IGNORECASE,
 )
+# A plain request for help, not an answer that uses the word ("to help his friend").
+_PLAIN_HELP = re.compile(
+    r"\b(hint|pista|help me|(need|have|want) (a |some )?help|can you help|ay[uú]dame|me ayudas|me puedes ayudar|necesito ayuda)\b"
+    r"|^\W*(help|ayuda)(\W+(please|por favor))?\W*$",
+    re.IGNORECASE,
+)
 _NUMBER_WORD = re.compile(
     r"\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|half|third|fourth|"
     r"uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|veinte|mitad|tercio|cuarto)\b",
@@ -7221,6 +7262,52 @@ def _only_asks_for_help(said: str) -> bool:
     no skill, alone or with help, so nothing is recorded for it."""
     said = said or ""
     return bool(_HELP_REQUEST.search(said) or _NOT_AN_ANSWER.search(said)) and not _NUMBER_WORD.search(said)
+
+
+def _hinted_since_last_answer(history: Optional[List[ChatMessage]]) -> bool:
+    """Whether the child was helped between the question and this answer: a
+    hint card or a request for help since they last gave a number. "What?",
+    "ok" or a question of their own does not use up a hint."""
+    for msg in reversed(history or []):
+        said = msg.content or ""
+        if msg.role == "assistant":
+            if said.startswith(_HINT_CARD_PREFIX):
+                return True
+        elif _only_asks_for_help(said):
+            return True
+        elif answer_check.states_a_number(said) and not (
+                _HELP_REQUEST.search(said) or _NOT_AN_ANSWER.search(said)):
+            return False
+    return False
+
+
+def _tutor_turn(history: Optional[List[ChatMessage]]) -> str:
+    """Everything Bede said since the child last answered with nothing but a
+    number. Any other reply ("what?", "ok", a sentence) may leave an earlier
+    instruction standing, and then code gives no verdict. The apps store a card
+    and its text apart, and an instruction in either changes the question."""
+    said_by_bede: list[str] = []
+    for msg in reversed(history or []):
+        said = msg.content or ""
+        if msg.role == "assistant":
+            said_by_bede.append(said)
+        elif answer_check.is_bare_answer(said):
+            break
+    return "\n".join(reversed(said_by_bede))
+
+
+def _checked_math_outcome(outcome: str, verdict: Optional["answer_check.Verdict"], hinted: bool) -> str:
+    """The outcome the record keeps. Code decides right from wrong only where
+    both the question and the answer were bare (verdict.strict); otherwise the
+    model's report stands. A right answer after help is never "on their own"."""
+    if verdict is not None and verdict.strict:
+        if not verdict.correct:
+            return "incorrect"
+        if outcome == "incorrect":
+            outcome = "correct"
+    if hinted and outcome in ("correct", "partial"):
+        return "hint_dependent"
+    return outcome
 
 
 def _math_evidence_rules(listing: list[str]) -> str:
@@ -7273,10 +7360,11 @@ async def _math_evidence_in(config: SessionConfig, history: List[ChatMessage], c
         return None
     if outcome not in ("correct", "partial", "incorrect", "hint_dependent"):
         return None
-    # A hint the child asked for a moment ago counts whatever the model says.
-    asked = next((m.content for m in reversed(history) if m.role == "user"), "")
-    if outcome in ("correct", "partial") and (answer.get("helped") is True or _only_asks_for_help(asked)):
-        outcome = "hint_dependent"
+    tutor_said = next((m.content for m in reversed(history) if m.role == "assistant"), None)
+    outcome = _checked_math_outcome(
+        outcome, answer_check.check(tutor_said, child_said, turn=_tutor_turn(history)),
+        answer.get("helped") is True or _hinted_since_last_answer(history),
+    )
     return {"probe_id": probe_id, "outcome": outcome}
 
 
@@ -7637,16 +7725,27 @@ async def stream_tutor_response(
     log.debug("Lesson reasoning level=%s reason=%s", choice.level, choice.reason)
     verdict = None
     if subject == Subject.mathematics and drawing_image is None and not stuck:
-        verdict = answer_check.check(tutor_said, child_message)
+        verdict = answer_check.check(tutor_said, child_message, turn=_tutor_turn(history))
     # What the child has been shown this turn, so a right answer is never left
     # unpraised and a dropped card never leaves the turn empty.
     said_text = ""
     cards_shown: set[str] = set()
     card_dropped = False
+    # A stray letter or a filler sound is not an answer, whatever setting chose
+    # the reasoning level: nothing in it may be praised or described back.
+    no_answer = reasoning_policy.is_not_an_answer(child_message, tutor_said)
+    celebrated_recently = _celebrated_recently(history)
+    # Silence, or a short "I don't get it", holds nothing to celebrate either.
+    # A short, plain request only: an answer may well use the word "help".
+    offered_nothing = no_answer or (drawing_image is None and (
+        child_message in ("[START]", "[CONTINUE]") or (
+            stuck and len(child_message.split()) <= 6
+            and bool(_NOT_AN_ANSWER.search(child_message) or _PLAIN_HELP.search(child_message)))))
     if tutor_said and child_message not in ("[START]", "[CONTINUE]") and (
-            verdict is not None or choice.reason in (
+            no_answer or verdict is not None or choice.reason in (
                 "answer", "support", "parent_setting", "slow_sitting", "child_choice", "parent_quicker")):
-        _add_turn_note(messages, discovery_feedback.turn_note(verdict))
+        _add_turn_note(messages, discovery_feedback.turn_note(
+            verdict, no_answer=no_answer, celebrated_recently=celebrated_recently))
     if verdict is not None and verdict.correct:
         # "verified" tells the router this is not the model's first word.
         yield json.dumps({'type': 'text', 'verified': True,
@@ -7926,11 +8025,20 @@ async def stream_tutor_response(
                                     # assess_narration's minimal event. See
                                     # _record_skill_evidence's own docstring for which
                                     # backend (demo_code vs db) actually persists it.
-                                    # Asking for a hint is not evidence of anything.
-                                    if not _only_asks_for_help(child_message):
+                                    # Asking for a hint is not evidence of anything,
+                                    # and neither is silence or a stray sound.
+                                    answered = drawing_image is not None or (
+                                        not no_answer and child_message not in ("[START]", "[CONTINUE]"))
+                                    if answered and not _only_asks_for_help(child_message):
+                                        evidence = dict(tool_input)
+                                        if evidence.get("outcome") in ("correct", "partial", "incorrect", "hint_dependent"):
+                                            evidence["outcome"] = _checked_math_outcome(
+                                                evidence["outcome"], verdict,
+                                                _hinted_since_last_answer(history),
+                                            )
                                         await _gated_save(
-                                            record_gate, _effect_name(tc["name"], tool_input),
-                                            lambda: _record_skill_evidence(db, demo_code, config, subject, tool_input, session_id),
+                                            record_gate, _effect_name(tc["name"], evidence),
+                                            lambda: _record_skill_evidence(db, demo_code, config, subject, evidence, session_id),
                                         )
                                 elif tc["name"] == "record_phonics_evidence":
                                     # Fully silent, same as record_skill_evidence above —
@@ -8129,6 +8237,22 @@ async def stream_tutor_response(
                                     if verdict is not None and tc["name"] == (
                                             "offer_socratic_hint" if verdict.correct else "celebrate_discovery"):
                                         tool_response = ""
+                                    # Nothing was said, so nothing was discovered:
+                                    # a celebration here can only be invented.
+                                    if offered_nothing and tc["name"] == "celebrate_discovery":
+                                        tool_response = ""
+                                    # Praise every turn means nothing: while a
+                                    # celebration is still on the screen, the
+                                    # model's next one is held back, and its
+                                    # question, if it asked one, is kept.
+                                    if (celebrated_recently and verdict is None and not offered_nothing
+                                            and tc["name"] == "celebrate_discovery" and tool_response):
+                                        tool_response = ""
+                                        kept_question = _tool_text(tool_input, "next_question")
+                                        if kept_question:
+                                            kept = (" " if said_text else "") + kept_question
+                                            said_text += kept
+                                            yield json.dumps({'type': 'text', 'content': kept})
                                     if not tool_response and tc["name"] in ("offer_socratic_hint", "celebrate_discovery"):
                                         card_dropped = True
                                     if tool_response:
@@ -8309,13 +8433,17 @@ async def stream_tutor_response(
     # being empty catches the more extreme "nothing was ever emitted
     # at all" case regardless of which specific reason caused it.
     _final_content = getattr(final_message, "content", None)  # None (missing attr) means "unknown, skip"
+    # Only a right answer has already been answered by the app; after a wrong
+    # one the child still needs a reply to try again from.
+    acknowledged = verdict is not None and verdict.correct
     if final_message is not None and _final_content is not None and len(_final_content) == 0 and verdict is None:
         yield json.dumps({
             'type': 'text',
             'content': empty_turn_response(locale),
         })
     elif (
-        (card_dropped or _final_content) and verdict is None
+        # A wrong checked answer is never told "I can't help with that one".
+        (card_dropped or _final_content or verdict is not None) and not acknowledged
         and not cards_shown and not said_text.strip() and not terminal_tool_fired
     ):
         # The turn only did silent work, or its one card could not be shown:
@@ -8330,6 +8458,7 @@ async def stream_tutor_response(
         subject == Subject.mathematics and db is not None and demo_code is None
         and role in ("child", "parent") and not skill_evidence_called and not private_turn
         and tutor_said and not _only_asks_for_help(child_message) and child_message not in ("[START]", "[CONTINUE]") and not drawing_image
+        and not no_answer
     ):
         from services.adapters.router import current_primary_adapter
 
@@ -8438,6 +8567,19 @@ async def _persist_lesson_bookmarks(db: "AsyncSession", student_name: str, bookm
         )
     await db.commit()
     _lesson_bookmark_cache.clear()
+
+
+async def _may_collect(db: "AsyncSession", student_name: str) -> bool:
+    """Whether core/consent.py lets this child's records be written now.
+    Any failure answers no."""
+    from core import consent
+
+    try:
+        await consent.require_collection(db, student_name)
+    except Exception as exc:
+        log.info("Session summary stored nothing for %s: %s", learner_ref(student_name), exc_summary(exc))
+        return False
+    return True
 
 
 async def generate_session_summary(
@@ -8630,10 +8772,15 @@ key as given here. Format exactly as:
     finally:
         BRIEF_VERDICT.reset(brief)
 
+    # The parent always gets the summary. Nothing about the child is stored
+    # while collection is paused or consent is absent (core/consent.py): no
+    # resume point, and the call's cost is counted against no child.
+    may_store = db is not None and await _may_collect(db, req.session_config.student_name)
+
     try:
         from core.api_usage import record_usage
         await record_usage(
-            student_name=req.session_config.student_name,
+            student_name=req.session_config.student_name if db is None or may_store else None,
             model=settings.session_model,
             input_tokens=response.usage.input_tokens,
             output_tokens=response.usage.output_tokens,
@@ -8652,7 +8799,7 @@ key as given here. Format exactly as:
     # failure here must never break the parent's summary response, it
     # just means tomorrow's session opens without a resume point, same as
     # if this feature didn't exist.
-    if db is not None and bookmarks:
+    if may_store and bookmarks:
         try:
             await _persist_lesson_bookmarks(db, req.session_config.student_name, {k: v for k, v in bookmarks.items() if not is_private_subject(k) and not mentions_prayer(v)})
         except Exception as exc:

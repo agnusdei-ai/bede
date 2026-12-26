@@ -44,6 +44,18 @@ VOICE_CONTRACT_PATHS = {
     "homeschool-api/services/transcription.py",
     "homeschool-api/routers/voice.py",
 }
+# Backend files whose values the React clients and the demo mirror, and which
+# their tests read as text. .github/workflows/frontend-tests.yml names each in
+# its change filter, so each must select the frontend suites here too.
+CLIENT_MIRRORED_PATHS = {
+    "homeschool-api/services/practice/upload_safety.py",
+    "homeschool-api/models/practice.py",
+    "homeschool-api/services/map_practice.py",
+    "homeschool-api/services/k2_practice/phonics.py",
+    "homeschool-api/services/k2_practice/practical_math.py",
+    "homeschool-api/models/schemas.py",
+    "homeschool-api/models/inquiries.py",
+}
 DOC_TESTS = {
     "docs/DECISIONS.md": "test_decision_register.py",
     "docs/RETENTION_POLICY.md": "test_coppa_compliance.py",
@@ -234,6 +246,9 @@ def select(root: Path, files: list[str], *, full: bool = False) -> dict:
                 broad("homeschool-tutor", "backend voice wire/lifecycle contract")
                 broad("demo", "backend voice wire/lifecycle contract")
                 critical = True
+            if name in CLIENT_MIRRORED_PATHS:
+                broad("homeschool-tutor", "backend values mirrored by a client")
+                broad("demo", "backend values mirrored by a client")
             if name.endswith(("requirements.in", "requirements-dev.in",
                               "requirements.lock.txt", "requirements-dev.lock.txt")):
                 broad("backend", "Python dependency boundary")
@@ -359,14 +374,14 @@ def main() -> int:
     parser.add_argument("--base", help="PR base SHA/ref (merge base determined by git)")
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--file", action="append", default=[], help="Explicit changed path (test helper)")
-    parser.add_argument("--full", action="store_true", help="Full release or main branch test selection")
+    parser.add_argument("--full", action="store_true", help="Full integration, release, or main branch test selection")
     parser.add_argument("--output", default="-")
     args = parser.parse_args()
     root = Path(args.repo).resolve()
     try:
         if args.file:
             fork, changed = "explicit", sorted(set(args.file))
-        elif args.full:
+        elif args.full and not args.base:
             fork, changed = "full", ["scripts/qa/selector.py"]
         else:
             if not args.base:

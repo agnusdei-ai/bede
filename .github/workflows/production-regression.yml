@@ -17,10 +17,7 @@ on:
   schedule:
     - cron: '0 13 * * 1'  # every Monday, 13:00 UTC
   pull_request:
-    paths:
-      - 'scripts/setup_wizard/**'
-      - '.github/workflows/production-regression.yml'
-      - 'packaging/**'
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   push:
     branches: [main]
     paths:
@@ -56,7 +53,36 @@ permissions:
   contents: read
 
 jobs:
+  integration-scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      relevant: ${{ steps.scope.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+          FULL_INTEGRATION: ${{ github.event_name != 'pull_request' || (github.base_ref == 'main' && !github.event.pull_request.draft) }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          if [ "$FULL_INTEGRATION" = true ]; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only "$BASE_SHA" "$HEAD_SHA" > changed.txt
+            if grep -qE '^(scripts/setup_wizard/|packaging/|\.github/workflows/production-regression\.yml$)' changed.txt; then
+              echo "relevant=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "relevant=false" >> "$GITHUB_OUTPUT"
+            fi
+          fi
   compose-config-validation:
+    needs: integration-scope
+    if: needs.integration-scope.outputs.relevant == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -828,3 +854,34 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down -v
+
+  deployment-regression-gate:
+    name: Deployment regression integration gate
+    if: always()
+    needs: [integration-scope, compose-config-validation, wizard-end-to-end, full-stack-boot]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify applicable throwaway stack tests
+        env:
+          SCOPE: ${{ needs.integration-scope.result }}
+          RELEVANT: ${{ needs.integration-scope.outputs.relevant }}
+          COMPOSE: ${{ needs.compose-config-validation.result }}
+          WIZARD: ${{ needs.wizard-end-to-end.result }}
+          STACK: ${{ needs.full-stack-boot.result }}
+          MAIN_PR: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          set -euo pipefail
+          test "$SCOPE" = success
+          if [ "$MAIN_PR" = true ]; then
+            test "$DRAFT" = false
+            test "$RELEVANT" = true
+          fi
+          case "$RELEVANT" in
+            true) expected=success ;;
+            false) expected=skipped ;;
+            *) exit 1 ;;
+          esac
+          for result in "$COMPOSE" "$WIZARD" "$STACK"; do
+            test "$result" = "$expected"
+          done

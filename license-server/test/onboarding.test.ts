@@ -34,8 +34,8 @@ describe("what a key email asks a family to do", () => {
       expect(html).toContain(`>${sample}</p>`);
       expect(html).not.toContain("LICENSE_KEY=");
       expect(html).not.toContain("make setup");
-      expect(html).toContain("Download Bede using the link below, install it, and enter this license key when asked.");
-      expect(html).toContain("After activation, follow the setup steps to begin your first activity.");
+      expect(html).toContain("To get started, download Bede, install it, and paste this key when Bede asks for it.");
+      expect(html).toContain("Once the key is in, Bede walks you through setup and your first lesson.");
       expect(html).toContain(`href="${DOWNLOAD_URL}"`);
       expect(html).toContain(`mailto:${SUPPORT_EMAIL}`);
     }

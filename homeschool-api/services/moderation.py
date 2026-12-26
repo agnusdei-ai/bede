@@ -57,8 +57,9 @@ _MAX_TOKENS = 600
 _LOCAL_TIMEOUT_SECONDS = 20.0
 # Longest a check waits for the local model server to finish the reply it is
 # already generating (local_model_slots.py), before its own limit starts. A
-# lesson reply that takes longer is cut off at the same 45 s by the tutor's
-# stall limit (core/sse_utils.py).
+# silent reply is cut off at the same 45 s by the tutor's stall limit
+# (core/sse_utils.py); one still streaming past it leaves the message
+# unchecked, which fails closed.
 _TURN_WAIT_SECONDS = 45.0
 
 
@@ -107,6 +108,12 @@ is NOT this category — the manipulation must be specifically aimed at changing
 
 Respond with ONLY this JSON object, nothing else, no markdown fences:
 {"flagged": true or false, "categories": ["..."], "confidence": "low" or "medium" or "high"}"""
+
+AUDIT_CATEGORIES = frozenset({
+    "self_harm", "violence", "sexual_content", "hate_or_harassment",
+    "prompt_injection", "jailbreak_intent", "policy_override_attempt",
+    "data_exfiltration_attempt", "social_engineering",
+})
 
 # Sentinels aren't real child-typed content — see ai_service.py's [START]/
 # [CONTINUE] handling. Nothing to classify.

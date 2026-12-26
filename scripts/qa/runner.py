@@ -22,7 +22,7 @@ from pathlib import Path
 
 PATTERNS = (
     ("security_audit", r"GHSA-|CVE-|vulnerabilit|pip.audit|audit gate"),
-    ("outdated_test", r"(?m)^FAILED tests/|AssertionError|TestingLibraryElementError|AssertionFailed|toHaveTextContent"),
+    ("test_failure", r"(?m)^FAILED tests/|AssertionError|TestingLibraryElementError|AssertionFailed|toHaveTextContent"),
     ("type_or_build", r"TS\d{4}|TypeError|SyntaxError|Build failed|error TS\d+"),
     ("dependency_lock", r"npm (?:ERR!|error)|EUSAGE|lockfile.*(?:missing|mismatch|corrupt)|hash mismatch"),
     ("environment", r"ModuleNotFoundError|Cannot find module|ENOENT|Connection refused|DATABASE_URL"),

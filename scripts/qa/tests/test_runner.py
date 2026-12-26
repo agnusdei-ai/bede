@@ -55,7 +55,7 @@ class ReliabilityTests(unittest.TestCase):
                  "commands": [{"scope": "demo", "cwd": "demo", "argv": ["npx", "vitest", "run", "src/App.test.tsx"]}],
                  "mandatory_external_gates": []}
             failure = {"exit_code": 1, "duration_seconds": 1, "diagnostic_excerpt": "AssertionError",
-                       "category": "outdated_test", "command": p["commands"][0]["argv"], "cwd": td}
+                       "category": "test_failure", "command": p["commands"][0]["argv"], "cwd": td}
             with patch.object(runner, "run_command", return_value=failure) as call:
                 result = runner.execute(root, p, "demo", 1, repair=True)
             self.assertEqual(call.call_count, 1)
@@ -66,7 +66,11 @@ class ReliabilityTests(unittest.TestCase):
             "FAILED tests/test_contract.py::test_runs - AssertionError:\n"
             "assert 'pytest tests/' in 'lockfile-freshness step output'"
         )
-        self.assertEqual(runner.categorize(log), "outdated_test")
+        self.assertEqual(runner.categorize(log), "test_failure")
+
+    def test_application_exception_does_not_imply_stale_test(self):
+        log = "FAILED tests/test_map.py::test_lesson - ValueError: not enough distinct choices"
+        self.assertEqual(runner.categorize(log), "test_failure")
 
     def test_error_excerpts_stay_in_run_evidence(self):
         fake = type("Completed", (), {
@@ -76,7 +80,7 @@ class ReliabilityTests(unittest.TestCase):
         with patch.object(runner.subprocess, "run", return_value=fake):
             result = runner.run_command(["python", "-m", "pytest", "tests/", "-q"], Path("."), 30)
         self.assertIn("FAILED tests/test_contract.py", result["diagnostic_excerpt"])
-        self.assertEqual(result["category"], "outdated_test")
+        self.assertEqual(result["category"], "test_failure")
 
     # A timeout is its own outcome (#851: a passing suite was killed at the
     # 900 s limit and reported as "test_flakiness"). These run a real

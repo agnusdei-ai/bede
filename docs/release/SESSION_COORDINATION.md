@@ -26,19 +26,18 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 - Ask the owner only for what only the owner can give: an approval, a key file, a device, an in-person check.
 - A report holds: the commit tested, result per check, what failed and why, what was changed and cleaned up.
 
-## Current direction (updated 2026-12-25)
-1. Finish the two timing runs. **Do not build the lesson-preparation screen**; `claude/lesson-prompt-priming`
-   stays unmerged.
-2. Then wait for the new candidate named here. It will carry the waiting-time fix (#1147) and the lesson,
-   feedback and adult-record fixes.
-3. On that candidate: update the test install, verify its identity, rerun children-at-once with four
-   learners without preparation, then the checks whose earlier pass does not carry over.
-4. Report every submitted turn as completed within 30 s; over 30 to 45 s; over 45 s; or failed with its
-   cause; and the longest wait before first words. A successful turn over 45 s is slow, not a stall failure.
+## Current direction (2026-12-26)
 
-**Candidate to test:** not yet built.
+**Candidate to test:** `a710e18421062171621d8ab4672ef294e8e08ee7`, build run 51884385934, artifact `bede-mac-engineering-unnotarized-arm64-a710e18421062171621d8ab4672ef294e8e08ee7`. All GitHub checks pass on it. It adds the queue-wait stall fix (#1147) and the math feedback, record and summary fixes (#1148).
 
-**Added 2026-12-25, when the Mac is free and before the next timing run (read-only measurement, sample learners):** with the model server's debug log on, record how many prompt tokens are evaluated, and how long it takes, for (a) a first turn for one sample child and then a second child in the same subject, and (b) one child's opening turn followed by an answer. Restore the log setting afterwards. This decides whether any prompt change is worth making; none is planned until then.
+1. Update the test install to this candidate and verify identity (record the DMG's SHA-256).
+2. Run `children-at-once` with 4 learners, no lesson preparation. Report every submitted turn as within 30 s, over 30 to 45 s, over 45 s, or failed with the cause, plus the longest wait before first words.
+3. Do the prompt re-read measurement below.
+4. Then run the checks the acceptance report does not carry from an earlier commit.
+
+One more lesson fix (saving where a child's own lesson stopped) is waiting for the owner's decision. If it merges there will be a new candidate, so do steps 1 to 3 first.
+
+**Added 2026-12-25, the prompt re-read measurement (read-only, sample learners):** with the model server's debug log on, record how many prompt tokens are evaluated, and how long it takes, for (a) a first turn for one sample child and then a second child in the same subject, and (b) one child's opening turn followed by an answer. Restore the log setting afterwards. This decides whether any prompt change is worth making; none is planned until then.
 
 ## Results received
 

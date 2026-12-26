@@ -100,3 +100,5 @@ Artifact identity passes; DMG SHA-256 `01f7addc96d0eda88f3c6b3c0a71f625e184ddefc
 - Acceptance report: 13 pass, 16 not run.
 
 **Added direction:** one more read-only measurement, same method: two answers in a row from the same child (the second and third turns after the opening), recording tokens evaluated and time for each, and the reasoning level of each request if the log shows it. A new candidate is close; do the short script checks first and leave long ones until it is named.
+
+**Correction from the Mac session, same morning:** the owner says to wait for the new candidate, so the remaining script checks are not being run on `a710e184`. Trials 2 and 3 of `children-at-once` replayed the same children, subjects and replies, so they are a best case (server log: 8 full prompt reads in trial 1, none in trial 2, one in trial 3). Judge real waits by trial 1.

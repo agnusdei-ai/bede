@@ -46,6 +46,20 @@ class SelectorTests(unittest.TestCase):
         subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
         subprocess.run(["git", "commit", "-qm", "change"], cwd=self.root, check=True)
 
+    def test_every_backend_file_the_frontend_filter_names_selects_a_suite(self):
+        """The workflow fails when its filter says relevant and the selector
+        picks nothing, so each backend file it names must be mapped."""
+        root = Path(__file__).resolve().parents[3]
+        workflow = (root / ".github/workflows/frontend-tests.yml").read_text(encoding="utf-8")
+        line = next(l for l in workflow.splitlines() if "grep -qE" in l and "homeschool-tutor/" in l)
+        pattern = line.split("'^(", 1)[1].rsplit(")'", 1)[0]
+        named = [p.replace("\\.", ".") for p in pattern.split("|") if p.startswith("homeschool-api/")]
+        self.assertTrue(named)
+        for path in named:
+            scopes = selector.select(root, [path])["scopes"]
+            self.assertTrue(
+                any(scopes[p]["full"] or scopes[p]["tests"] for p in selector.PACKAGES), path)
+
     def test_unchanged_importers_discover_changed_python_unit(self):
         plan = selector.select(self.root, ["homeschool-api/services/example.py"])
         self.assertFalse(plan["scopes"]["backend"]["full"])

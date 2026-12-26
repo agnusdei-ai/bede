@@ -37,6 +37,16 @@ def _every_task():
                         yield level, skill, seed, phase, index, maps.build_task(level, skill, seed, phase, index)
 
 
+def test_no_seed_leaves_a_lesson_without_enough_choices():
+    """A target in a corner, with a likely mistake equal to the answer, once
+    left two wrong choices and failed the whole lesson (grades 6-8, about one
+    in a hundred)."""
+    for level in maps.LEVELS:
+        for skill in maps.SKILLS[level]:
+            for seed in range(2000):
+                maps.build_lesson(level, seed, skill)
+
+
 # ── The levels stay distinct ─────────────────────────────────────────────────
 
 def test_each_level_has_its_own_skills_and_shares_none():

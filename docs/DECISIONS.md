@@ -4594,3 +4594,10 @@ approved:**
   subscription, so a household whose card trial was cancelled would be
   refused the founding price; under this entry a place is reserved by the
   deposit instead.
+
+**Owner rule (2026-12-26): Bede makes up nothing that may not be true.** Where an answer rests on
+fact (dates, figures, problems, events, quotations) Bede states only what is true and says when it
+is not sure; imagined problems and stories are presented as imagined. This spells out, in the
+tutoring rules, the constitution's "never fabricate certainty, evidence, mastery, or authority"; the
+sealed constitution file is unchanged. An instruction lowers the risk and cannot remove it, so
+factual errors are counted in lesson scoring.

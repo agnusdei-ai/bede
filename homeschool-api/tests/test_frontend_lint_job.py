@@ -11,8 +11,7 @@ once, and kept doing so on every push until it merged main.
 The fix is to check out the tree the workflow came from (`github.sha`: the
 merge commit on a pull request, the pushed commit on a push), so the steps,
 the scripts they call and the lint configuration are always one commit. The
-selector still diffs the PR's own base and head SHAs, which do not depend on
-what is checked out.
+selector diffs the PR's own base against that same `github.sha` (#1151).
 
 The gate itself stays: a lint ERROR still fails the job. These guards keep
 both halves true.
@@ -53,10 +52,13 @@ def test_every_test_job_checks_out_the_tree_its_workflow_came_from() -> None:
         assert "head.sha" not in str(ref)
 
 
-def test_the_selector_still_reads_the_pull_requests_own_head() -> None:
+def test_the_selector_reads_the_tree_the_jobs_test() -> None:
+    """Base is the pull request's own base; head is the proposed integration
+    commit the job checks out (#1151), so selection and testing agree."""
     steps = _jobs()["homeschool-tutor-tests"]["steps"]
     select = next(s for s in steps if s.get("name") == "Select affected tests")
-    assert "pull_request.head.sha" in select["env"]["HEAD_SHA"]
+    assert select["env"]["BASE_SHA"] == "${{ github.event.pull_request.base.sha }}"
+    assert select["env"]["HEAD_SHA"] == "${{ github.sha }}"
 
 
 def test_the_lint_gate_still_runs_before_the_tests() -> None:

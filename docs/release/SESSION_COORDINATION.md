@@ -26,6 +26,10 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 - Ask the owner only for what only the owner can give: an approval, a key file, a device, an in-person check.
 - A report holds: the commit tested, result per check, what failed and why, what was changed and cleaned up.
 
+## New candidate: `b72ed361f3fb28b642838704a6ccce36deb097ee` (Mac build still running)
+
+#1150 merged: a grade 6-8 map lesson could fail to build. All checks on this commit pass, including browser journeys and qualification. Wait for the Mac build to be named here before testing; it replaces `a31336d0`.
+
 ## Hold: `a31336d0` is about to be replaced (2026-12-26)
 
 The owner approved merging #1150 (a map lesson that could fail to build for grades 6-8) once its checks pass. A new candidate follows and will be named here. Don't start long runs on `a31336d0`; short setup work is fine.

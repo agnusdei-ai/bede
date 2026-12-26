@@ -86,3 +86,7 @@ Preparation helps only if no child sends anything for about two and a half minut
 ### 2026-12-25
 
 The owner approved deleting the one empty leftover volume `bede-operator_pgdata` on the test Mac ("I approve it, send it to the session"). Only that volume. Confirm it is still empty and attached to no container before deleting it, and report what was done.
+
+### 2026-12-26 9:19 AM CST, update to `a710e184` in progress
+
+Artifact identity passes; DMG SHA-256 `01f7addc96d0eda88f3c6b3c0a71f625e184ddefc2c43981ce93e272211e6642`. The install is backed up. Images are still downloading (about 861 MB new since `34a95b9c`, on a link measured at about 0.47 Mbit/s), roughly 2 to 3 hours left. No errors. `children-at-once` not started.

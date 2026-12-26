@@ -1,65 +1,27 @@
-FROM python:3.12-slim
+# Pinned by digest so the base (and its OpenSSL, which supplies the hybrid
+# post-quantum TLS groups to outbound calls) cannot change under a rebuild.
+# Refresh deliberately: docker buildx imagetools inspect python:3.12-slim
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 # libsndfile: soundfile audio I/O (all audio decoding in this service goes
 # through soundfile directly — see services/transcription.py and
-# services/voice_auth.py — so no ffmpeg binary is needed here).
-# gcc + python3-dev: webrtcvad (a transitive dep of resemblyzer, not
-# faster-whisper) has no prebuilt wheel for this platform and compiles a C
-# extension at install time — without a compiler, `pip install -r
-# requirements.in` below fails outright. This was never caught before now
-# because this image had never actually been built end-to-end until
-# production-regression.yml's first real run (this sandbox has the Docker
-# CLI but no daemon to build with).
+# services/voice_auth.py — so no ffmpeg binary is needed here). No compiler is
+# installed: every dependency is a prebuilt wheel.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libsndfile1 curl gcc python3-dev \
+    libsndfile1 curl \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --no-create-home --shell /bin/false sage
 
 WORKDIR /app
 # requirements.in is this image's human-edited, floor-pinned source of
-# intent — renamed from requirements.txt when hash-locked, reproducible
-# dependency resolution was added (docs/SECURITY.md's closed-gap entry).
-# CI (.github/workflows/test.yml) installs from the hash-verified
-# requirements.lock.txt/requirements-dev.lock.txt instead, for
-# reproducibility; this image intentionally keeps installing from the
-# floor-pinned source so the CPU-only torch trick just below (which relies
-# on resemblyzer's `torch` dependency being satisfied by whatever's
-# already installed, not a hash-pinned exact build) keeps working
-# unchanged.
+# intent. CI (.github/workflows/test.yml) installs from the hash-verified
+# requirements.lock.txt instead, for reproducibility.
+#
+# There is no PyTorch here. Voice sign-in's speaker encoder runs in NumPy
+# (services/speaker_encoder.py) from weights stored in third_party/, and the
+# Whisper fallback uses CTranslate2, which has no torch dependency.
 COPY requirements.in .
-# Install PyTorch's CPU-only build FIRST, before requirements.in.
-# resemblyzer (voice_auth.py's speaker-embedding library — see
-# requirements.in's own comment) has a hard `torch` dependency that isn't
-# declared here directly, so without this step pip resolves it from the
-# DEFAULT PyPI index, which serves the full CUDA-bundled wheel — measured
-# directly via `pip download torch`: 526.6MB, versus PyTorch's own
-# well-documented CPU-only build at roughly a third of that — even though
-# this container has no GPU (cap_drop: ALL, no device passthrough) and runs
-# entirely on CPU. Once torch is already installed here, the requirements.in
-# install below sees resemblyzer's `torch>=1.0.1` as already satisfied and
-# does not reinstall it — the standard, documented workaround for this exact
-# class of problem. This is what actually makes faster-whisper's own
-# "drops the PyTorch runtime, for a meaningfully smaller/faster Docker
-# build" framing (see that dependency's comment below) true at the WHOLE
-# image level, not just for the transcription path alone — without this,
-# resemblyzer would have silently undone that saving by several times over.
-#
-# Pinned, not floating. This line installs from a SECOND package index
-# (download.pytorch.org) outside the one the rest of requirements.in
-# resolves against, so it is its own supply-chain surface and the only
-# dependency here with no version constraint at all — an unpinned `torch`
-# means two builds of the same commit can ship different runtime code,
-# which also makes the pip-audit gate in .github/workflows/test.yml a
-# statement about whatever happened to be latest at build time rather
-# than about what this image actually contains. Bump deliberately.
-#
-# 2.13.0 is the current stable release, which is what the unpinned form
-# already resolved to — this freezes today's behavior rather than moving
-# it. production-regression.yml's `docker compose up -d --build` is what
-# actually proves the pin exists on the CPU index; it could not be checked
-# from the authoring sandbox, whose egress proxy blocks download.pytorch.org.
-RUN pip install --no-cache-dir torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
 RUN pip install --no-cache-dir -r requirements.in
 
 # Pre-download the faster-whisper fallback-STT model weights into the image
@@ -127,4 +89,19 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
 # onnxruntime's telemetry client off for every process in this image (the
 # api, the migrator and the locuto-ipc listener). See main.py.
 ENV ORT_DISABLE_TELEMETRY=1
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips=*", "--timeout-graceful-shutdown", "120"]
+# librosa (mel spectrograms for voice sign-in) compiles helper functions with
+# numba and caches them. The production container is read_only with no home
+# directory, so numba finds no cache location and voice sign-in fails closed
+# ("cannot cache function ... no locator available"). /tmp is the one writable
+# tmpfs in docker-compose.yml.
+ENV NUMBA_CACHE_DIR=/tmp/numba
+# The API runs under an out-of-process liveness watchdog
+# (scripts/api_watchdog.py). HEALTHCHECK above only marks the container
+# unhealthy and never restarts one that is still running; the watchdog asks
+# /health from outside uvicorn and, when the API stops answering at all (any
+# HTTP status, a dependency 503 included, counts as an answer), stops it and
+# starts it again itself, at most twice in a rolling 15 minutes; after that it
+# stays up without an API until Bede is restarted. Only this CMD is wrapped:
+# migrate, backup and locuto-ipc override it.
+# tests/test_api_watchdog.py and tests/test_single_worker.py pin it.
+CMD ["python3", "-I", "/app/scripts/api_watchdog.py", "--", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips=*", "--timeout-graceful-shutdown", "120"]

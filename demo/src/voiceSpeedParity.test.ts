@@ -76,7 +76,7 @@ describe("the demo's voice speed mirrors the household app", () => {
     // queued piece is played by pump() through playPiece.
     expect(demoHook).toMatch(/enqueue\(splitForSpeech\(clean\), myGeneration\)/)
     expect(demoHook).toMatch(/enqueue\(chunker\.push\(text\), gen\)/)
-    expect(demoHook).toMatch(/const pump = useCallback[\s\S]*await playPiece\(blob, myGeneration\)/)
+    expect(demoHook).toMatch(/const pump = useCallback[\s\S]*await playPiece\(blob, myGeneration, piece\.index, ahead\)/)
     // A change while Bede is speaking applies to the line already playing.
     expect(demoHook).toContain(
       'const onSpeedChange = () => { if (audioRef.current) applyVoiceRate(audioRef.current) }\n' +

@@ -13,6 +13,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import * as layout from './lessonHeaderLayout'
+import * as bar from './chatBarLayout'
 
 const chat = readFileSync(resolve(__dirname, '../components/SocraticChat.tsx'), 'utf8')
 
@@ -57,13 +58,17 @@ describe('on a short screen the top bar is one row', () => {
 
 describe("on a short screen the chat's message box is a short strip", () => {
   it('shortens the box and its textarea (SocraticChat.tsx)', () => {
-    expect(chat).toContain('short:py-2')
+    expect(bar.CHAT_BAR).toContain('short:py-2')
+    expect(chat).toContain('className={CHAT_BAR}')
     expect(chat).toContain('short:h-[2.5rem]')
   })
 
   it('keeps the send and mic controls at their own 44px floor', () => {
-    expect(chat).toContain('p-3 short:p-1.5 min-w-[44px] min-h-[44px]')
-    expect(chat).toContain('p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg bg-sage-500 text-white')
+    // Every chat-row button is a fixed 44 px square now, at every screen
+    // size (utils/chatBarLayout.ts; SocraticChat.chatBar.test.tsx pins the
+    // rendered row).
+    expect(bar.CHAT_TARGET).toContain('h-[44px] w-[44px]')
+    expect(chat).toContain('rounded-lg ${CHAT_TARGET} bg-sage-500 text-white')
   })
 })
 

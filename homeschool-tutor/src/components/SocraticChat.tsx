@@ -1,6 +1,8 @@
+import { MIC_GETTING_READY, micStatusClass, micStatusFor } from '../utils/micStatus'
+import { CHAT_AVATAR_HIDE, CHAT_BAR, CHAT_HINT_HIDE, CHAT_ROW, CHAT_TARGET, TEXT_BOX_WIDTH, TEXT_GROUP } from '../utils/chatBarLayout'
 import { useState, useRef, useEffect, useCallback, useMemo, memo, lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Send, Loader2, Mic, Radio, Volume2, VolumeX, PenLine, FileUp, ImagePlus, X, Sparkles, Drama } from 'lucide-react'
+import { Send, Loader2, Mic, Radio, Volume2, VolumeX, PenLine, FileUp, ImagePlus, X, Sparkles, Drama, Pause, Play } from 'lucide-react'
 import {
   streamTutorChat, updateVoiceNarrationPreference, extractNarrationText,
   ParentalConsentRequiredError, fetchMathLesson, answerMathTask,
@@ -9,7 +11,7 @@ import { getApiMessages, previousSubjectOf, useSessionStore } from '../store/ses
 import { useHybridVoiceInput } from '../hooks/useHybridVoiceInput'
 import { useTranscriptWords } from '../hooks/useTranscriptWords'
 import { useTextToSpeech, voiceSpeaks, type SpeechStream } from '../hooks/useTextToSpeech'
-import { handwritingTransport, mapTransport, phonicsTransport } from '../services/practiceTransports'
+import { handwritingTransport, logicTransport, mapTransport, musicTransport, phonicsTransport, spellingTransport } from '../services/practiceTransports'
 import { useChatTheme } from '../hooks/useChatTheme'
 import { useVoiceModePreference } from '../hooks/useVoiceModePreference'
 import { isDuplicateUtterance } from '../utils/dedupe'
@@ -25,19 +27,29 @@ import { createHoldHandlers } from '../utils/holdGesture'
 import { displayNameOf } from '../utils/displayName'
 import { draftOwnerFor, loadDraft, saveDraft } from '../utils/chatDraft'
 import { useCanvasAfterSpeech } from '../hooks/useCanvasAfterSpeech'
+import { PAUSE_CHUNK_TYPE, pausedNoticeClass, pauseToggleClass } from '../utils/lessonPause'
+import { householdOratorTransport } from '../services/oratorsStudioApi'
+import { classicalTransport, type ClassicalLanguage } from '../services/classicalPracticeApi'
 
 // The on-demand screens load only when first opened, so the chat's own
 // bundle stays small. A chunk that fails to load (a tab left open across an
 // update) reaches App's ErrorBoundary, which reloads once for a new release
 // (utils/staleBuild.ts), exactly as the lazy routes do.
 const MapPractice = lazy(() => import('./MapPractice'))
+const LogicPractice = lazy(() => import('./LogicPractice'))
+const MusicPractice = lazy(() => import('./MusicPractice'))
+const PlayItBack = lazy(() => import('./PlayItBack'))
 const K2PhonicsPractice = lazy(() => import('./K2PhonicsPractice'))
+const K2SpellingPractice = lazy(() => import('./K2SpellingPractice'))
 const K2MathPractice = lazy(() => import('./K2MathPractice'))
 const K2HandwritingPractice = lazy(() => import('./K2HandwritingPractice'))
 const HandwritingCanvas = lazy(() => import('./HandwritingCanvas'))
 const EssayStudio = lazy(() => import('./EssayStudio'))
+import ComposerRecordingLink from './ComposerRecordingLink'
+import { useComposerRecording } from '../hooks/useComposerRecording'
 const RecitationPractice = lazy(() => import('./RecitationPractice'))
 const OratorsStudio = lazy(() => import('./OratorsStudio'))
+const ClassicalPractice = lazy(() => import('./ClassicalPractice'))
 
 /** Shown for the moment an on-demand screen's code is loading. */
 function StudioLoading() {
@@ -125,12 +137,25 @@ export default function SocraticChat({
   const [showMapPractice, setShowMapPractice] = useState(false)
   // K-2 phonics practice, opened by Bede's invite_practice card (area "phonics").
   const [showPhonics, setShowPhonics] = useState(false)
+  // Sound Time's spelling step (grades 1 and 2), opened from the end of a
+  // Sound Time round when Bede's voice can speak.
+  const [showSpelling, setShowSpelling] = useState(false)
   const [showRecitation, setShowRecitation] = useState(false)
   // K-2 practical math, opened by the same card with area "math".
   const [showMath, setShowMath] = useState(false)
   // K-2 handwriting (Letter Time), opened by the same card with area
   // "handwriting". What the child writes stays in that screen, on the device.
   const [showHandwriting, setShowHandwriting] = useState(false)
+  // Reasoning Practice (grades 3-12), opened by Bede's invite_logic_practice
+  // card in a Logic lesson. Built and checked by the server.
+  const [showLogic, setShowLogic] = useState(false)
+  // Music Practice (grades 3-12), opened by Bede's invite_music_practice card
+  // in an Art & Music lesson. Built and checked by the server; no sound.
+  const [showMusic, setShowMusic] = useState(false)
+  const [showPlayBack, setShowPlayBack] = useState(false)
+  // A Latin or Greek practice round (any grade), opened by Bede's
+  // invite_classical_practice card. Built and checked by the server.
+  const [classicalLanguage, setClassicalLanguage] = useState<ClassicalLanguage | null>(null)
   // Essay Studio (grades 6-12), opened from its card by the student, never
   // when the card streams in. Holds the draft being written.
   // The open essay lives in the store so the header's Essay Studio button
@@ -149,7 +174,8 @@ export default function SocraticChat({
   // A K-2 round or Essay Studio is open: the chat waits (no auto-continue,
   // no mic prewarm or auto-start, no idle [CONTINUE]) and Bede's voice stays
   // quiet.
-  const practiceOpen = showPhonics || showMath || showHandwriting || showRecitation || essayDraftId !== null || oratorsStudioOpen
+  const practiceOpen = showPhonics || showSpelling || showMath || showHandwriting || showLogic || showMusic || showPlayBack || showRecitation || essayDraftId !== null || oratorsStudioOpen
+    || classicalLanguage !== null
   // Read at fire time by the idle [CONTINUE] timer, whose callback was armed
   // when the turn ended and so holds that moment's sendContinue: Essay Studio
   // is opened by a press AFTER the turn ends, so the closure alone would
@@ -181,8 +207,43 @@ export default function SocraticChat({
     return () => { unmountAbortRef.current = setTimeout(() => abortRef.current?.abort(), 0) }
   }, [])
   const advanceSubjectRef = useRef(false)  // set when Bede signals mastery/frustration mid-stream
+  const advanceTargetRef = useRef<import('../types').Subject | undefined>(undefined)  // the subject Bede named, if any
   const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const consecutiveContinuesRef = useRef(0)
+  // The child asked Bede to pause (the Pause button, or the server's `pause`
+  // chunk after "wait", "give me a minute"…; see utils/lessonPause.ts).
+  // While paused nothing is Bede-initiated: no idle [CONTINUE], no Voice-on
+  // auto-start, no mic prewarm. The pause ends on the child's own action:
+  // the same button (now labelled Resume), sending a message, or pressing
+  // the mic. The ref is read at fire time by timers armed before the pause
+  // began.
+  const [lessonPaused, setLessonPausedState] = useState(false)
+  const lessonPausedRef = useRef(false)
+  // Set by a pause and NOT cleared by Resume: after Resume, Bede still does
+  // nothing on its own (no prewarmed or Voice-on mic, no [CONTINUE]) until
+  // the child sends something or presses the mic (owner ruling 2026-12-02:
+  // Resume never makes Bede speak or listen by itself).
+  const [waitingForChild, setWaitingForChildState] = useState(false)
+  const setLessonPaused = useCallback((paused: boolean) => {
+    lessonPausedRef.current = paused
+    setLessonPausedState(paused)
+    if (paused) setWaitingForChildState(true)
+    // AppShell reads this to let a paused child lesson sleep, not sign out.
+    useSessionStore.getState().setLessonPausedFlag(paused)
+  }, [])
+  // The child acted (sent something, pressed the mic): the pause, and the
+  // quiet after Resume, are over.
+  const childIsBack = useCallback(() => {
+    setLessonPaused(false)
+    setWaitingForChildState(false)
+  }, [setLessonPaused])
+  // The paused notice takes room above the chat box; keep Bede's last
+  // words in view.
+  useEffect(() => {
+    if (lessonPaused) bottomRef.current?.scrollIntoView({ block: 'end' })
+  }, [lessonPaused])
+  // Leaving the chat leaves nothing paused behind for AppShell to see.
+  useEffect(() => () => useSessionStore.getState().setLessonPausedFlag(false), [])
   // Mirrors `input` for the inactivity timer's callback, which reads it at
   // fire time rather than closing over it — avoids re-arming the timer on
   // every keystroke while still correctly skipping a child mid-typing.
@@ -245,6 +306,9 @@ export default function SocraticChat({
     setSessionConfig,
   } = useSessionStore()
   const draftOwner = draftOwnerFor(role, token, sessionConfig?.student_name)
+  const composerRecording = useComposerRecording(
+    currentSubject === 'art_music', token, sessionConfig?.grade, sessionConfig?.current_term, sessionConfig?.term_schedule,
+  )
   if (draft.owner !== draftOwner) {
     // A different learner, or a different sign-in, with this chat still open:
     // switch to that owner's own draft before anything is shown or saved.
@@ -297,6 +361,12 @@ export default function SocraticChat({
     return () => { live = false }
   }, [token])
   const roundsSpeak = ttsEnabled && voiceCanSpeak === true
+  // Read when a turn ends: with no voice, the pad Bede invited opens at once.
+  // Without this, whether it did depended on whether the turn's last piece
+  // was still queued when the turn ended (it waited CANVAS_SPEECH_GRACE_MS
+  // otherwise), which the sentence-whole chunking (2026-12-02) changes.
+  const voiceCanSpeakRef = useRef(voiceCanSpeak)
+  useEffect(() => { voiceCanSpeakRef.current = voiceCanSpeak }, [voiceCanSpeak])
   const roundCanSpeak = !ttsEnabled ? false : voiceCanSpeak
 
   // Wraps the local toggle to also persist the child's choice server-side,
@@ -325,7 +395,7 @@ export default function SocraticChat({
   // 'en-US' default — a Spanish session transcribed as English produces
   // garbled transcripts regardless of how well the rest of the UI is
   // translated. Propagates through to the server's Whisper language hint.
-  const { isListening, isTranscribing, interim, isSupported: sttSupported, start, startHold, release, stop: stopListening, micError, clearMicError, prewarm, cancelPrewarm } = useHybridVoiceInput({
+  const { isListening, isMicLive, isTranscribing, interim, isSupported: sttSupported, start, startHold, release, stop: stopListening, micError, clearMicError, prewarm, cancelPrewarm } = useHybridVoiceInput({
     token,
     language: i18n.language === 'es' ? 'es-MX' : 'en-US',
     // Continuous mode has no explicit release — this is what ends its turns.
@@ -353,7 +423,7 @@ export default function SocraticChat({
     // review tap that would defeat the purpose.
     onFinal: (transcript) => {
       if (isContinuous) {
-        logDebug(`continuous voice onFinal — auto-sending text="${transcript}"`)
+        logDebug(`continuous voice onFinal — auto-sending chars=${transcript.length}`)
         consecutiveVoiceFailuresRef.current = 0
         // The child is demonstrably here — a run of silent turns before this
         // was pauses, not absence.
@@ -381,6 +451,7 @@ export default function SocraticChat({
       micError === 'permission-denied' ? 'chat.micPermissionDenied'
       : micError === 'no-speech-heard' ? 'chat.micNoSpeechHeard'
       : micError === 'network' ? 'chat.micNetworkUnavailable'
+      : micError === 'mic-not-ready' ? 'chat.micNotReady'
       : 'chat.micUnavailable'
     const content = `⚠️ ${t(micErrorKey)}`
     // Whatever is wrong with the mic is usually still wrong on the next
@@ -497,7 +568,7 @@ export default function SocraticChat({
   const holdGestureStateRef = useRef({ active: false, captured: false })
   const holdStartRef = useRef(holdStart)
   const holdEndRef = useRef(holdEnd)
-  holdStartRef.current = holdStart
+  holdStartRef.current = (e) => { childIsBack(); holdStart(e) }
   holdEndRef.current = holdEnd
   const holdHandlersRef = useRef<ReturnType<typeof createHoldHandlers> | null>(null)
   if (holdHandlersRef.current === null) {
@@ -514,6 +585,7 @@ export default function SocraticChat({
   // It's genuinely the child's turn (nothing streaming, speaking,
   // transcribing, listening, or on break) — show a clear "press and hold to
   // talk" cue instead of auto-listening.
+  const micStatus = micStatusFor(isListening, isMicLive)
   const awaitingChildTurn = !isStreaming && !isSpeaking && !isListening && !isTranscribing && !breakActive
 
   // Open the microphone BEFORE the child presses hold-to-talk, not at the
@@ -544,6 +616,9 @@ export default function SocraticChat({
   useEffect(() => {
     if (isContinuous || !sttSupported || !awaitingChildTurn) return
     if (showCanvas || invitedCanvas.waiting || showMapPractice || practiceOpen || uploadingNarration || pendingVoiceTranscript) return
+    // No open microphone through a pause, however long, nor after Resume
+    // until the child acts: the mic opens when they press it.
+    if (lessonPaused || waitingForChild) return
     prewarmRef.current()
     // Cleanup fires the instant awaitingChildTurn (or one of the other
     // guards) goes false again — either the child pressed
@@ -552,7 +627,7 @@ export default function SocraticChat({
     // safe no-op) or the turn ended some other way without a press (a real
     // prewarmed stream that genuinely needs releasing).
     return () => cancelPrewarmRef.current()
-  }, [isContinuous, sttSupported, awaitingChildTurn, showCanvas, invitedCanvas.waiting, showMapPractice, practiceOpen, uploadingNarration, pendingVoiceTranscript])
+  }, [isContinuous, sttSupported, awaitingChildTurn, showCanvas, invitedCanvas.waiting, showMapPractice, practiceOpen, uploadingNarration, pendingVoiceTranscript, lessonPaused, waitingForChild])
 
   // Track which subjects have already received their opening message
   const openerFiredRef = useRef(new Set<string>())
@@ -570,7 +645,9 @@ export default function SocraticChat({
     // session's turn any more), and a stale "replying" mark would block the
     // new session's opening message.
     advanceSubjectRef.current = false
+    advanceTargetRef.current = undefined
     setStreaming(false)
+    setLessonPaused(false)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turnOwner])
 
@@ -637,6 +714,14 @@ export default function SocraticChat({
           // suppress — only the duplicated words are dropped, not the action.
           if (chunk.tool === 'invite_handwriting') invitedCanvas.invite()
           if (chunk.tool === 'invite_map_practice') setShowMapPractice(true)
+          if (chunk.tool === 'invite_logic_practice') {
+            openedPracticeRound = true
+            setShowLogic(true)
+          }
+          if (chunk.tool === 'invite_music_practice') {
+            openedPracticeRound = true
+            setShowMusic(true)
+          }
           if (chunk.tool === 'invite_practice' && chunk.area === 'phonics') {
             openedPracticeRound = true
             setShowPhonics(true)
@@ -648,6 +733,10 @@ export default function SocraticChat({
           if (chunk.tool === 'invite_practice' && chunk.area === 'handwriting') {
             openedPracticeRound = true
             setShowHandwriting(true)
+          }
+          if (chunk.tool === 'invite_classical_practice' && (chunk.language === 'latin' || chunk.language === 'greek')) {
+            openedPracticeRound = true
+            setClassicalLanguage(chunk.language)
           }
           if (openedPracticeRound && voice) {
             // The round speaks on its own, and Bede's voice must not talk
@@ -671,6 +760,11 @@ export default function SocraticChat({
           speechSegments.push(chunk.content)
           voice?.push(` ${chunk.content} `)
           turnText += ' ' + chunk.content
+        } else if (chunk.type === PAUSE_CHUNK_TYPE) {
+          // The child asked to pause. Bede's one-line acknowledgment (the
+          // text just before this) is still spoken; after that, nothing
+          // Bede-initiated happens until the child comes back.
+          setLessonPaused(true)
         } else if (chunk.type === 'assessment') {
           // Silent server-side narration score — no UI change for child
         } else if (chunk.type === 'visual_aid' && chunk.visualAid) {
@@ -683,12 +777,13 @@ export default function SocraticChat({
           speechSegments.push(chunk.content ?? '')
           voice?.push(` ${chunk.content ?? ''} `)
           advanceSubjectRef.current = true
+          advanceTargetRef.current = chunk.next_subject
         } else if (chunk.type === 'done') {
           break
         }
       }
       flush()
-      const willSpeak = ttsEnabled && speechSegments.length > 0 && mine() && !openedPracticeRound
+      const willSpeak = ttsEnabled && voiceCanSpeakRef.current !== false && speechSegments.length > 0 && mine() && !openedPracticeRound
       // The rest of the last sentence: everything else is already queued.
       if (mine()) voice?.end()
       voice = null
@@ -728,7 +823,7 @@ export default function SocraticChat({
       // advanceSubjectRef, if set, is picked up by the turn-completion effect
       // below once streaming AND any queued speech have both finished.
     }
-  }, [appendAssistantChunk, addToolMessage, addVisualAidMessage, finalizeAssistantMessage, setStreaming, openSpeechStream, stopSpeech, t, ttsEnabled, invitedCanvas])
+  }, [appendAssistantChunk, addToolMessage, addVisualAidMessage, finalizeAssistantMessage, setStreaming, openSpeechStream, stopSpeech, t, ttsEnabled, invitedCanvas, setLessonPaused])
 
   // sendOpener reads live store state to avoid stale-closure issues during streaming
   const sendOpener = useCallback(async () => {
@@ -762,26 +857,17 @@ export default function SocraticChat({
       state.sessionId,
       remainingSecsRef.current,
       previousSubjectOf(state),
+      state.localHour,
+      state.replyDepth,
     )
     await consumeTurnStream(stream)
   }, [consumeTurnStream, stopSpeech, stopListening])
 
-  // Fires after the child has gone quiet for INACTIVITY_TIMEOUT_MS following
-  // Bede's last turn — sends the [CONTINUE] sentinel (see ai_service.py's
-  // rule 11) so Bede gently picks the thread back up instead of the session
-  // just sitting in dead air until the child happens to speak or type.
-  // Silent by design, same as the opener: no user bubble, no mention of the
-  // pause on Bede's end either (that's the backend's job).
-  const sendContinue = useCallback(async () => {
+  // A turn the child's own words do not start ([CONTINUE]), so it adds no
+  // user bubble.
+  const sendSilentTurn = useCallback(async (sentinel: string) => {
     const state = useSessionStore.getState()
     if (state.isStreaming || !state.token || !state.sessionConfig) return
-    // Don't interrupt a child who's mid-drawing, has a drawing ready to
-    // send, is uploading narration, or has unsent text sitting in the box —
-    // the whole point is to fire only once they've genuinely gone quiet.
-    if (showCanvas || invitedCanvas.waiting || showMapPractice || practiceOpen || practiceOpenRef.current || pendingDrawing || uploadingNarration || inputRef.current.trim()) return
-    if (consecutiveContinuesRef.current >= MAX_CONSECUTIVE_CONTINUES) return
-    consecutiveContinuesRef.current += 1
-
     stopSpeech()
     stopListening()
 
@@ -795,7 +881,7 @@ export default function SocraticChat({
       state.sessionConfig,
       state.currentSubject,
       apiHistory,
-      '[CONTINUE]',
+      sentinel,
       abortRef.current.signal,
       undefined,
       state.timeOfDay,
@@ -803,9 +889,32 @@ export default function SocraticChat({
       state.sessionId,
       remainingSecsRef.current,
       previousSubjectOf(state),
+      state.localHour,
+      state.replyDepth,
     )
     await consumeTurnStream(stream)
-  }, [consumeTurnStream, stopSpeech, stopListening, showCanvas, invitedCanvas.waiting, showMapPractice, practiceOpen, pendingDrawing, uploadingNarration])
+  }, [consumeTurnStream, stopSpeech, stopListening])
+
+  // Fires after the child has gone quiet for INACTIVITY_TIMEOUT_MS following
+  // Bede's last turn — sends the [CONTINUE] sentinel (see ai_service.py's
+  // rule 11) so Bede gently picks the thread back up instead of the session
+  // just sitting in dead air until the child happens to speak or type.
+  // Silent by design, same as the opener: no user bubble, no mention of the
+  // pause on Bede's end either (that's the backend's job).
+  const sendContinue = useCallback(async () => {
+    const state = useSessionStore.getState()
+    if (state.isStreaming || !state.token || !state.sessionConfig) return
+    // The child asked to pause: Bede waits for them, however long.
+    if (lessonPausedRef.current) return
+    // Don't interrupt a child who's mid-drawing, has a drawing ready to
+    // send, is uploading narration, or has unsent text sitting in the box —
+    // the whole point is to fire only once they've genuinely gone quiet.
+    if (showCanvas || invitedCanvas.waiting || showMapPractice || practiceOpen || practiceOpenRef.current || pendingDrawing || uploadingNarration || inputRef.current.trim()) return
+    if (consecutiveContinuesRef.current >= MAX_CONSECUTIVE_CONTINUES) return
+    consecutiveContinuesRef.current += 1
+    await sendSilentTurn('[CONTINUE]')
+  }, [sendSilentTurn, showCanvas, invitedCanvas.waiting, showMapPractice, practiceOpen, pendingDrawing, uploadingNarration])
+
 
   // Fire opener once per subject — when subject changes and session is ready
   useEffect(() => {
@@ -813,6 +922,10 @@ export default function SocraticChat({
     if (openerFiredRef.current.has(currentSubject)) return
     openerFiredRef.current.add(currentSubject)
     consecutiveContinuesRef.current = 0  // fresh subject, fresh idle-continue budget
+    // A new subject opens only by the child's choice or Bede's own
+    // suggestion, and a pause blocks the second, so this is the child
+    // moving on: the pause ends.
+    setLessonPaused(false)
     sendOpener()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentSubject, !!sessionConfig, !!token, turnOwner])
@@ -912,6 +1025,9 @@ export default function SocraticChat({
     setInput('')
     setPendingPdfName(null)
     consecutiveContinuesRef.current = 0  // a real response — the idle-continue cap starts fresh
+    // Sending anything ends a pause. If the message is itself a request to
+    // pause, the server's `pause` chunk sets it again.
+    childIsBack()
 
     // Append drawing indicator to message if a drawing is pending
     const fullMsg = pendingDrawing ? msg + (msg ? ' ' : '') + '[✏️ Drawing]' : msg
@@ -938,11 +1054,14 @@ export default function SocraticChat({
       sessionId,
       remainingSecsRef.current,
       previousSubjectOf(useSessionStore.getState()),
+      useSessionStore.getState().localHour,
+      useSessionStore.getState().replyDepth,
     )
     await consumeTurnStream(stream)
   }, [
     input, pendingDrawing, isStreaming, token, sessionConfig, currentSubject, subjectStart, displayMessages,
     timeOfDay, localDate, sessionId, addUserMessage, addToolMessage, t, stopSpeech, stopListening, consumeTurnStream,
+    childIsBack,
   ])
 
   // Keeps sendRef (declared above useHybridVoiceInput, before send() exists)
@@ -957,14 +1076,14 @@ export default function SocraticChat({
   // these (see pendingVoiceTranscript / the useHybridVoiceInput onFinal above).
   const confirmVoiceTranscript = useCallback(() => {
     if (!pendingVoiceTranscript?.trim()) return
-    logDebug(`voice review CONFIRMED text="${pendingVoiceTranscript}"`)
+    logDebug(`voice review CONFIRMED chars=${pendingVoiceTranscript.length}`)
     const text = pendingVoiceTranscript
     setPendingVoiceTranscript(null)
     send(text)
   }, [pendingVoiceTranscript, send])
 
   const cancelVoiceTranscript = useCallback(() => {
-    logDebug(`voice review CANCELLED text="${pendingVoiceTranscript}"`)
+    logDebug(`voice review CANCELLED chars=${pendingVoiceTranscript?.length ?? 0}`)
     setPendingVoiceTranscript(null)
   }, [pendingVoiceTranscript])
 
@@ -1002,11 +1121,15 @@ export default function SocraticChat({
       // cut off mid-sentence, short ones (or TTS off) left a dead pause. Now
       // that we know the turn (streaming + any speech) has truly finished,
       // switch after one short settling beat instead of guessing.
-      if (advanceSubjectRef.current) {
+      if (advanceSubjectRef.current && !lessonPausedRef.current) {
         advanceSubjectRef.current = false
-        setTimeout(() => nextSubject(), 1200)
+        const target = advanceTargetRef.current
+        advanceTargetRef.current = undefined
+        setTimeout(() => nextSubject(target), 1200)
         return  // sendOpener is about to fire for the new subject — no need to arm a silence timer
       }
+      // Paused: no silence timer at all. Bede waits for the child.
+      if (lessonPausedRef.current) return
       // The child has gone quiet after Bede's turn — give them a full
       // minute to think, type, speak, or draw before Bede gently picks the
       // thread back up (see sendContinue), rather than either resuming the
@@ -1044,12 +1167,43 @@ export default function SocraticChat({
     if (!isContinuous || !sttSupported) return
     if (!awaitingChildTurn) return
     if (showCanvas || invitedCanvas.waiting || showMapPractice || practiceOpen || uploadingNarration || pendingVoiceTranscript) return
+    // Paused, or resumed but the child has not acted yet: the mic stays off
+    // until the child taps it.
+    if (lessonPaused || waitingForChild) return
     const now = Date.now()
     if (now - lastAutoStartRef.current < MIN_MS_BETWEEN_AUTO_STARTS) return
     lastAutoStartRef.current = now
     logDebug('continuous voice mode — auto-starting listening for the child\'s turn')
     start()
-  }, [isContinuous, sttSupported, awaitingChildTurn, showCanvas, invitedCanvas.waiting, showMapPractice, practiceOpen, uploadingNarration, pendingVoiceTranscript, start])
+  }, [isContinuous, sttSupported, awaitingChildTurn, showCanvas, invitedCanvas.waiting, showMapPractice, practiceOpen, uploadingNarration, pendingVoiceTranscript, start, lessonPaused, waitingForChild])
+
+  // The Pause button. Stops Bede at once, with no words needed: his voice
+  // (the shared audio element is paused and every queued or still-loading
+  // piece is dropped, so nothing stale plays later; useTextToSpeech's
+  // stop()), any reply still arriving, and a mic that is listening or
+  // getting ready. Everything Bede-initiated stays off until the child acts.
+  const pauseLesson = useCallback(() => {
+    logDebug('lesson paused by the Pause button')
+    setLessonPaused(true)
+    clearInactivityTimer()
+    advanceSubjectRef.current = false
+    advanceTargetRef.current = undefined
+    stopSpeech()
+    stopListening()
+    cancelPrewarmRef.current()
+    if (useSessionStore.getState().isStreaming) abortRef.current?.abort()
+  }, [setLessonPaused, clearInactivityTimer, stopSpeech, stopListening])
+
+  // Resume, the same button: the lesson is there again exactly as it was,
+  // and nothing is sent, spoken or listened for. The next turn starts when
+  // the child talks, types or presses the mic. Interrupted audio is not
+  // replayed. The idle [CONTINUE] timer is not re-armed here; it arms again
+  // only after Bede's next reply ends, as it always does.
+  const resumeLesson = useCallback(() => {
+    logDebug('lesson resumed by the Resume button')
+    setLessonPaused(false)
+    consecutiveContinuesRef.current = 0
+  }, [setLessonPaused])
 
   // Clear any pending silence timer on unmount so a stray [CONTINUE] never
   // fires into a session the child has already left.
@@ -1111,6 +1265,10 @@ export default function SocraticChat({
   const openPhonics = useCallback(() => setShowPhonics(true), [])
   const openMath = useCallback(() => setShowMath(true), [])
   const openHandwriting = useCallback(() => setShowHandwriting(true), [])
+  const openLogic = useCallback(() => setShowLogic(true), [])
+  const openMusic = useCallback(() => setShowMusic(true), [])
+  const openPlayBack = useCallback(() => { stopSpeech(); setShowPlayBack(true) }, [stopSpeech])
+  const openClassical = useCallback((language: ClassicalLanguage) => setClassicalLanguage(language), [])
   const openOrator = useMemo(
     () => (breakActive || isStreaming ? undefined : () => { stopSpeech(); setOratorsStudioOpen(true) }),
     [breakActive, isStreaming, stopSpeech, setOratorsStudioOpen],
@@ -1152,6 +1310,7 @@ export default function SocraticChat({
               <Drama size={16} aria-hidden="true" /> {t('recitation.open')}
             </button>
           )}
+          {currentSubject === 'art_music' && <ComposerRecordingLink recording={composerRecording} />}
           {oratorGrade && (
             <button
               type="button" disabled={breakActive || isStreaming} data-testid="orator-lesson-entry"
@@ -1170,6 +1329,10 @@ export default function SocraticChat({
             key={msg.id} msg={msg} studentName={bubbleStudentName} bubbleClass={bubble.className}
             onOpenMap={openMapPractice} onOpenPhonics={openPhonics} onOpenMath={openMath}
             onOpenHandwriting={openHandwriting}
+            onOpenLogic={openLogic}
+            onOpenMusic={openMusic}
+            onOpenPlayBack={openPlayBack}
+            onOpenClassical={openClassical}
             onOpenOrator={openOrator}
             essayCard={essayCard}
           />
@@ -1249,21 +1412,50 @@ export default function SocraticChat({
           strip: at 200% text its two-line field was 175 px of a 320 px
           screen, which left the conversation 64 px (short:, see
           lessonHeaderLayout.ts). */}
-      <div className="px-4 py-3 short:py-2 bg-parchment-50 border-t border-sage-200">
-        <div className="flex gap-2 short:gap-1 items-end">
+      <div className={CHAT_BAR}>
+        {/* Paused: Bede waits for the child. Always mounted so a screen
+            reader hears the change; empty and without height otherwise. */}
+        <p aria-live="polite" data-testid="paused-notice" className={pausedNoticeClass(lessonPaused && !breakActive)}>
+          {lessonPaused && !breakActive ? t('chat.pausedNotice') : ''}
+        </p>
+        {/* What the mic is doing, in words a child can see at every width:
+            "Wait… the mic is getting ready" until it really listens, then
+            "Talk now". Always mounted so a screen reader announces the change
+            (micStatus.ts). */}
+        {sttSupported && (
+          <p aria-live="polite" data-testid="mic-status" className={micStatusClass(micStatus)}>
+            {micStatus === 'getting-ready' && <><Loader2 size={14} className="inline animate-spin mr-1.5 align-[-2px]" aria-hidden="true" />{t('chat.micGettingReady')}</>}
+            {micStatus === 'live' && t(isContinuous ? 'chat.micTalkNow' : 'chat.micHoldListening')}
+          </p>
+        )}
+        <div className={CHAT_ROW} data-testid="chat-input-row">
+          {/* Pause / Resume: one labelled button that stops Bede at once
+              (voice, reply, mic) and, pressed again, brings the lesson back
+              without Bede saying or hearing anything until the child does. */}
+          <button
+            type="button"
+            data-testid="pause-toggle"
+            onClick={lessonPaused ? resumeLesson : pauseLesson}
+            disabled={breakActive}
+            title={lessonPaused ? t('chat.resumeLessonTitle') : t('chat.pauseLessonTitle')}
+            className={pauseToggleClass(lessonPaused)}
+          >
+            {lessonPaused ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />}
+            <span>{lessonPaused ? t('chat.resumeLesson') : t('chat.pauseLesson')}</span>
+          </button>
           {/* Pen/drawing button */}
           <button
             onClick={() => { invitedCanvas.cancel(); setShowCanvas(true) }}
             disabled={isStreaming || breakActive}
             title={t('chat.drawOrWrite')}
-            className="p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0"
+            className={`rounded-lg ${CHAT_TARGET} bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0`}
           >
             <PenLine size={18} />
           </button>
 
           {/* Session-only lesson photo, sent via existing drawing image transport. */}
           <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" onChange={handleLessonPhoto} aria-label={t('chat.choosePhotoOrPdf')} className="hidden" />
-          <button type="button" onClick={() => photoInputRef.current?.click()} disabled={isStreaming || breakActive} aria-label={t('chat.attachPhotoOrPdf')} title={t('chat.attachPhotoOrPdf')} className="p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 flex-shrink-0"><ImagePlus size={18} /></button>
+          <button type="button" onClick={() => photoInputRef.current?.click()} disabled={isStreaming || breakActive} aria-label={t('chat.attachPhotoOrPdf')} title={t('chat.attachPhotoOrPdf')} className={`rounded-lg ${CHAT_TARGET} bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 flex-shrink-0`}><ImagePlus size={18} /></button>
 
           {/* Upload narration from a smart pen/notebook (e.g. inq) */}
           <input
@@ -1277,7 +1469,7 @@ export default function SocraticChat({
             onClick={() => narrationFileInputRef.current?.click()}
             disabled={isStreaming || breakActive || uploadingNarration}
             title={t('chat.uploadNarration')}
-            className="p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0"
+            className={`rounded-lg ${CHAT_TARGET} bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0`}
           >
             {uploadingNarration ? <Loader2 size={18} className="animate-spin" /> : <FileUp size={18} />}
           </button>
@@ -1290,7 +1482,7 @@ export default function SocraticChat({
           <img
             src="/bede-icon.webp"
             alt="Bede"
-            className={`w-9 h-9 short:hidden rounded-full object-cover shrink-0 transition-transform duration-150 ${
+            className={`w-9 h-9 short:hidden ${CHAT_AVATAR_HIDE} rounded-full object-cover shrink-0 transition-transform duration-150 ${
               isSpeaking ? 'animate-bede-talk ring-2 ring-amber-300 shadow-[0_0_10px_rgba(217,180,90,0.6)]' : ''
             }`}
           />
@@ -1300,7 +1492,7 @@ export default function SocraticChat({
             <button
               onClick={toggleTTS}
               title={ttsEnabled ? t('chat.muteBede') : t('chat.unmuteBede')}
-              className={`p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 ${
+              className={`rounded-lg ${CHAT_TARGET} transition-all hover:scale-110 active:scale-95 flex-shrink-0 ${
                 ttsEnabled
                   ? 'bg-sage-100 text-sage-700 hover:bg-sage-200'
                   : 'bg-gray-100 text-gray-400 hover:text-gray-600'
@@ -1323,7 +1515,7 @@ export default function SocraticChat({
               onClick={() => setVoiceMode(isContinuous ? 'hold' : 'continuous')}
               title={t('chat.voiceModeToggleTooltip')}
               aria-label={isContinuous ? t('chat.voiceModeContinuous') : t('chat.voiceModeHold')}
-              className={`p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 ${
+              className={`rounded-lg ${CHAT_TARGET} transition-all hover:scale-110 active:scale-95 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 ${
                 isContinuous ? 'bg-navy-500 text-white' : 'bg-sage-100 text-sage-700 hover:bg-sage-200'
               }`}
             >
@@ -1343,7 +1535,10 @@ export default function SocraticChat({
           {sttSupported && (
             <button
               {...(isContinuous
-                ? { onClick: () => setVoiceMode('hold') }
+                // Paused (or just resumed) in Voice-on mode, a tap on the mic
+                // is the child coming back: the pause ends and Voice-on
+                // listens again on its own (the auto-start effect).
+                ? { onClick: () => (lessonPaused || waitingForChild ? childIsBack() : setVoiceMode('hold')) }
                 : holdHandlers)}
               disabled={isStreaming || breakActive || isTranscribing}
               title={
@@ -1354,12 +1549,17 @@ export default function SocraticChat({
                     ? t('chat.micContinuousListening')
                     : t('chat.micContinuousWaiting')
                   : isListening
-                  ? t('chat.micHoldListening')
+                  ? t(isMicLive ? 'chat.micHoldListening' : 'chat.micGettingReady')
                   : t('chat.micHoldToTalk')
               }
-              className={`p-3 short:p-1.5 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${
+              className={`rounded-lg ${CHAT_TARGET} transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${
                 isListening
-                  ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft'
+                  ? isMicLive
+                    ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft'
+                    : MIC_GETTING_READY
+                  : lessonPaused
+                  // Paused: the mic does not call for the child.
+                  ? 'bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40'
                   : isContinuous
                   ? 'bg-navy-100 text-navy-600 ring-2 ring-navy-200 animate-pulse-soft'
                   : awaitingChildTurn
@@ -1367,10 +1567,11 @@ export default function SocraticChat({
                   : 'bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40'
               }`}
             >
-              {isTranscribing ? <Loader2 size={18} className="animate-spin" /> : <Mic size={18} />}
+              {isTranscribing || (isListening && !isMicLive) ? <Loader2 size={18} className="animate-spin" /> : <Mic size={18} />}
             </button>
           )}
 
+          <div className={TEXT_GROUP}>
           <textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -1380,7 +1581,7 @@ export default function SocraticChat({
               breakActive
                 ? t('chat.placeholderOnBreak')
                 : isListening
-                ? t('chat.placeholderHoldListening')
+                ? t(isMicLive ? 'chat.placeholderHoldListening' : 'chat.micGettingReady')
                 : awaitingChildTurn
                 ? t('chat.placeholderYourTurn')
                 : sttSupported
@@ -1388,19 +1589,20 @@ export default function SocraticChat({
                 : t('chat.placeholderShareThoughts')
             }
             rows={2}
-            className="flex-1 resize-none rounded-lg border border-sage-300 px-3 py-2 short:h-[2.5rem] short:py-1 short:leading-tight text-sm focus:outline-none focus:ring-2 focus:ring-sage-400 bg-white placeholder-gray-400 disabled:bg-gray-50"
+            className={`${TEXT_BOX_WIDTH} resize-none rounded-lg border border-sage-300 px-3 py-2 short:h-[2.5rem] short:py-1 short:leading-tight text-sm focus:outline-none focus:ring-2 focus:ring-sage-400 bg-white placeholder-gray-400 disabled:bg-gray-50`}
           />
 
           <button
             onClick={() => send()}
             disabled={isStreaming || breakActive || (!input.trim() && !pendingDrawing)}
             title={t('chat.sendMessage')}
-            className="p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg bg-sage-500 text-white hover:bg-sage-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all hover:scale-110 active:scale-95 disabled:hover:scale-100 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-400 focus-visible:ring-offset-1"
+            className={`rounded-lg ${CHAT_TARGET} bg-sage-500 text-white hover:bg-sage-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all hover:scale-110 active:scale-95 disabled:hover:scale-100 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-400 focus-visible:ring-offset-1`}
           >
             {isStreaming ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
           </button>
+          </div>
         </div>
-        <p className="text-xs text-gray-400 mt-1.5 short:hidden">
+        <p className={`text-xs text-gray-400 mt-1.5 short:hidden ${CHAT_HINT_HIDE}`}>
           {sttSupported ? t('chat.hintHoldToTalk') : t('chat.hintEnterOnly')}
         </p>
       </div>
@@ -1413,6 +1615,41 @@ export default function SocraticChat({
             onClose={() => { stopSpeech(); setShowMapPractice(false) }}
             onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
           />
+        </Suspense>
+      )}
+
+      {/* Reasoning Practice (grades 3-12). Every question is the Logic
+          catalog's own and every answer is checked by the server; only the
+          round's own server-written lines are spoken, in Bede's voice. */}
+      {showLogic && token && sessionConfig?.student_name && (
+        <Suspense fallback={<StudioLoading />}>
+          <LogicPractice
+            transport={logicTransport(token, sessionConfig.student_name)}
+            onClose={() => { stopSpeech(); setShowLogic(false) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+          />
+        </Suspense>
+      )}
+
+      {/* Music Practice (grades 3-12). Every question is built from the
+          server's fixed music tables and every answer is checked by the
+          server; no sound is played, and only the round's own server-written
+          lines are spoken, in Bede's voice. */}
+      {showMusic && token && sessionConfig?.student_name && (
+        <Suspense fallback={<StudioLoading />}>
+          <MusicPractice
+            transport={musicTransport(token, sessionConfig.student_name)}
+            onClose={() => { stopSpeech(); setShowMusic(false) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+          />
+        </Suspense>
+      )}
+
+      {/* Play It Back: the server's melody, the child's recording, checked in
+          code and never kept. */}
+      {showPlayBack && token && sessionConfig?.student_name && (
+        <Suspense fallback={<StudioLoading />}>
+          <PlayItBack token={token} studentName={sessionConfig.student_name} onClose={() => setShowPlayBack(false)} />
         </Suspense>
       )}
 
@@ -1435,6 +1672,21 @@ export default function SocraticChat({
             onClose={() => { stopSpeech(); setShowPhonics(false) }}
             onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
             canSpeak={roundCanSpeak}
+            onSpell={roundsSpeak ? () => { stopSpeech(); setShowPhonics(false); setShowSpelling(true) } : undefined}
+          />
+        </Suspense>
+      )}
+
+      {/* Sound Time's spelling step (grades 1 and 2): the child hears a word
+          and taps letter tiles into order. Built and checked by the server;
+          only tile positions are sent. Offered only when Bede's voice can
+          speak, since every word is heard, and spoken in that voice only. */}
+      {showSpelling && token && sessionConfig?.student_name && (
+        <Suspense fallback={<StudioLoading />}>
+          <K2SpellingPractice
+            transport={spellingTransport(token, sessionConfig.student_name)}
+            onClose={() => { stopSpeech(); setShowSpelling(false) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
           />
         </Suspense>
       )}
@@ -1473,6 +1725,21 @@ export default function SocraticChat({
         </Suspense>
       )}
 
+      {/* Latin or Greek practice (any grade). Built and checked by the server
+          from the fixed texts. Spoken in Bede's own voice, like the chat: only
+          the round's fixed lines, never Greek letters and never anything the
+          student taps. */}
+      {classicalLanguage && token && sessionConfig?.student_name && (
+        <Suspense fallback={<StudioLoading />}>
+          <ClassicalPractice
+            language={classicalLanguage}
+            transport={classicalTransport(token, sessionConfig.student_name, classicalLanguage)}
+            onClose={() => { stopSpeech(); setClassicalLanguage(null) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+          />
+        </Suspense>
+      )}
+
       {/* Orator's Studio (grades 3-12). Bede reads the other parts of a scene
           in Bede's own voice, like the chat: only the passage's own lines are
           spoken, never anything the child says or types. Nothing in it is
@@ -1480,7 +1747,7 @@ export default function SocraticChat({
       {oratorsStudioOpen && token && sessionConfig?.student_name && (
         <Suspense fallback={<StudioLoading />}>
           <OratorsStudio
-            token={token} studentName={sessionConfig.student_name}
+            token={token} transport={householdOratorTransport(token, sessionConfig.student_name)}
             onClose={() => { stopSpeech(); setOratorsStudioOpen(false) }}
             onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
           />
@@ -1545,8 +1812,16 @@ interface MsgProps {
   onOpenMath?: () => void
   /** Reopens handwriting practice (Letter Time) from its card. */
   onOpenHandwriting?: () => void
+  /** Reopens a Latin or Greek practice round from its card. */
+  onOpenClassical?: (language: ClassicalLanguage) => void
   /** Opens Orator's Studio from Bede's card. */
   onOpenOrator?: () => void
+  /** Reopens Reasoning Practice from its card. */
+  onOpenLogic?: () => void
+  /** Reopens Music Practice from its card. */
+  onOpenMusic?: () => void
+  /** Opens Play It Back, from the same card. */
+  onOpenPlayBack?: () => void
   /** What the Essay Studio card's buttons need. */
   essayCard?: {
     token: string
@@ -1564,11 +1839,16 @@ interface MsgProps {
 const MATH_CARD_PREFIX = '\u{1F522} '
 /** Letter Time's card prefix (CARD_PREFIX["handwriting"], a pencil), likewise. */
 const HANDWRITING_CARD_PREFIX = '\u270F\uFE0F '
+/** The Greek round's card prefix (ai_service's
+ * CLASSICAL_PRACTICE_CARD_PREFIX["greek"], an amphora); the Latin card's is a
+ * classical building. Same in every locale, so a stored card reopens the
+ * right language. */
+export const GREEK_PRACTICE_CARD_PREFIX = '\u{1F3FA} '
 
 // Memoized: while Bede streams, only the placeholder message object changes
 // (sessionStore.appendAssistantChunk keeps every other message identical),
 // so every other bubble can skip its render.
-const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, onOpenHandwriting, onOpenOrator, essayCard }: MsgProps) {
+const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, onOpenHandwriting, onOpenOrator, onOpenLogic, onOpenMusic, onOpenPlayBack, onOpenClassical, essayCard }: MsgProps) {
   const { t } = useTranslation()
   if (msg.role === 'system') {
     return (
@@ -1591,8 +1871,11 @@ const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClas
       invite_handwriting:  'border-l-[3px] border-purple-400 bg-purple-50/70',
       invite_map_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
       invite_practice:     'border-l-[3px] border-sage-400 bg-sage-50/70',
+      invite_logic_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
+      invite_music_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
       invite_essay_studio: 'border-l-[3px] border-navy-400 bg-parchment-100/80',
       invite_orators_studio: 'border-l-[3px] border-navy-400 bg-parchment-100/80',
+      invite_classical_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
       offer_socratic_hint: 'border-l-[3px] border-navy-300 bg-navy-50/70',
       celebrate_discovery: 'border-l-[3px] border-emerald-400 bg-gradient-to-r from-emerald-50 to-emerald-50/40 shadow-sm shadow-emerald-100',
       connect_to_faith:    'border-l-[3px] border-gold-400 bg-gold-50/70',
@@ -1635,12 +1918,45 @@ const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClas
             suggestedExercise={msg.essay?.exercise ?? null}
           />
         )}
+        {msg.tool === 'invite_classical_practice' && onOpenClassical && (
+          <button
+            type="button"
+            onClick={() => onOpenClassical(msg.content.startsWith(GREEK_PRACTICE_CARD_PREFIX) ? 'greek' : 'latin')}
+            className="mt-2 block min-h-14 rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
+          >
+            {t('classicalPractice.open')}
+          </button>
+        )}
         {msg.tool === 'invite_orators_studio' && onOpenOrator && (
           <button
             type="button" onClick={onOpenOrator}
             className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
           >
             {t('oratorsStudio.open')}
+          </button>
+        )}
+        {msg.tool === 'invite_logic_practice' && onOpenLogic && (
+          <button
+            type="button" onClick={onOpenLogic}
+            className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
+          >
+            {t('logicPractice.open')}
+          </button>
+        )}
+        {msg.tool === 'invite_music_practice' && onOpenMusic && (
+          <button
+            type="button" onClick={onOpenMusic}
+            className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
+          >
+            {t('musicPractice.open')}
+          </button>
+        )}
+        {msg.tool === 'invite_music_practice' && onOpenPlayBack && (
+          <button
+            type="button" onClick={onOpenPlayBack}
+            className="mt-2 block min-h-[44px] rounded-lg border-2 border-navy-700 bg-white px-4 py-2 text-sm font-medium text-navy-700"
+          >
+            {t('playBack.open')}
           </button>
         )}
         {msg.tool === 'invite_map_practice' && onOpenMap && (

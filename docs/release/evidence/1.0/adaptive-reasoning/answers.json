@@ -1,0 +1,1820 @@
+[
+ {
+  "kind": "right",
+  "said": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.05,
+  "model_first": 18.55,
+  "first_sound": 20.09,
+  "whole_reply": 18.55,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ You didn't just find it, you explained how you got there. What else did you notice?"
+ },
+ {
+  "kind": "right",
+  "said": "It's 12! I added 4 and 4 and 4.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.62,
+  "first_sound": 2.94,
+  "whole_reply": 1.62,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Well done, Sam! You added 4 three times to find the total. What happens if you change the number of baskets but keep the number of apples in each basket the same?"
+ },
+ {
+  "kind": "right",
+  "said": "12 apples, because each basket has 4 and there are 3 of them.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.48,
+  "first_sound": 2.73,
+  "whole_reply": 1.49,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Well done! You added 4 apples three times to find the total. What would you do if the baskets had a different number of apples?"
+ },
+ {
+  "kind": "right",
+  "said": "5, because if you split 10 into two fair piles each one has 5.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 4.69,
+  "first_sound": 6.02,
+  "whole_reply": 4.7,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 5 is right. ✨ Great work, Sam! You saw that dividing 10 into two fair piles gives each pile 5. What helped you decide to split the number into two equal parts?"
+ },
+ {
+  "kind": "wrong",
+  "said": "It is 7, because 3 and 4 is 7.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.26,
+  "model_first": 1.26,
+  "first_sound": 3.69,
+  "whole_reply": 1.27,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Let me ask it this way: What would the same basket hold if you counted it the other way—adding one basket at a time instead of jumping straight to the total?"
+ },
+ {
+  "kind": "wrong",
+  "said": "I think it is 16. I counted the baskets wrong maybe.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.43,
+  "model_first": 1.43,
+  "first_sound": 3.12,
+  "whole_reply": 1.44,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: two hands holding a handful of grapes ... so with that in mind — If one basket holds 4 apples, how many are there in 2 baskets, and what does that tell you about 3 baskets?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't get it. Can you give me a hint?",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 4.07,
+  "model_first": 4.07,
+  "first_sound": 5.99,
+  "whole_reply": 4.07,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Let me ask it this way: What could you do with the number 4 if you want to know how many apples are in 3 baskets?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't know how to start.",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [],
+  "cards": [],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 3.08,
+  "model_first": 3.08,
+  "first_sound": 4.53,
+  "whole_reply": 3.97,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Sam, let’s think of each basket as a group of 4 apples. If you were to add the apples from one basket to another, how would you keep track of how many you have? What might help you find the total?"
+ },
+ {
+  "kind": "right",
+  "said": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.67,
+  "first_sound": 3.02,
+  "whole_reply": 1.67,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Great job, Sam! You noticed that the multiplication and the idea of rows and columns give the same result. What does it feel like when you see that the two ways give the same number?"
+ },
+ {
+  "kind": "right",
+  "said": "It's 12! I added 4 and 4 and 4.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 7.14,
+  "first_sound": 8.49,
+  "whole_reply": 7.15,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Nice work, Sam! You broke the problem into smaller parts and added them up. You used the idea that 4 apples times 3 baskets equals 4 added to itself three times. What do you think would happen if the basket held 5 apples instead of 4?"
+ },
+ {
+  "kind": "right",
+  "said": "12 apples, because each basket has 4 and there are 3 of them.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.91,
+  "first_sound": 3.47,
+  "whole_reply": 1.91,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ You didn't just find it, you explained how you got there. What would you like to look at next?"
+ },
+ {
+  "kind": "right",
+  "said": "5, because if you split 10 into two fair piles each one has 5.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.7,
+  "first_sound": 3.26,
+  "whole_reply": 1.7,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 5 is right. ✨ Good job figuring out how to split 10 evenly! You counted the half of 10 by splitting it into two equal parts. What do you think would happen if we split 12 into two piles?"
+ },
+ {
+  "kind": "wrong",
+  "said": "It is 7, because 3 and 4 is 7.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.57,
+  "model_first": 1.57,
+  "first_sound": 4.0,
+  "whole_reply": 1.57,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: think of a small box that holds 4 apples, and another that holds 3 apples; imagine putting them together ... so with that in mind — What do you see if you line up the apples from both baskets side by side?"
+ },
+ {
+  "kind": "wrong",
+  "said": "I think it is 16. I counted the baskets wrong maybe.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.51,
+  "model_first": 1.51,
+  "first_sound": 3.62,
+  "whole_reply": 1.51,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: think of a toy box with four toys inside it, and imagine three of those boxes ... so with that in mind — What if we first counted the number of apples in one basket, and then counted how many baskets we have?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't get it. Can you give me a hint?",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [],
+  "cards": [],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 12.44,
+  "model_first": 12.44,
+  "first_sound": 14.33,
+  "whole_reply": 13.66,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Think about putting 4 apples in the first basket, then adding another 4 apples for each new basket. How can you keep a running total as you add each group? What happens to your count when you add the first, second, and third groups of 4? What would you do next to finish the count?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't know how to start.",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 3.98,
+  "model_first": 3.98,
+  "first_sound": 5.66,
+  "whole_reply": 3.98,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: Imagine a row of toy blocks ... so with that in mind — What do you get when you add another basket of 4 apples to the ones you already have?"
+ },
+ {
+  "kind": "right",
+  "said": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 5.61,
+  "first_sound": 7.67,
+  "whole_reply": 5.62,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Great job seeing that 3 groups of 4 and 4 groups of 3 both give the same total! You noticed that multiplying the same numbers in different orders produces the same result. What would you find if you had 5 baskets of 4 apples each?"
+ },
+ {
+  "kind": "right",
+  "said": "It's 12! I added 4 and 4 and 4.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.75,
+  "first_sound": 3.14,
+  "whole_reply": 1.76,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Great reasoning, Sam! You saw that adding 4 three times gives 12, and you connected that to how baskets hold apples. What do you think would happen if you tried 5 baskets instead of 3?"
+ },
+ {
+  "kind": "right",
+  "said": "12 apples, because each basket has 4 and there are 3 of them.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.71,
+  "first_sound": 3.39,
+  "whole_reply": 1.72,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Great job finding the rule of adding 4, three times! You multiplied the amount in one basket by the number of baskets. What would the total be if we had 5 baskets instead of 3?"
+ },
+ {
+  "kind": "right",
+  "said": "5, because if you split 10 into two fair piles each one has 5.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 2.67,
+  "first_sound": 4.04,
+  "whole_reply": 2.67,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 5 is right. ✨ Nice work, Sam! You saw that splitting 10 into two equal piles gives 5. What other numbers can you split in half that give a whole number?"
+ },
+ {
+  "kind": "wrong",
+  "said": "It is 7, because 3 and 4 is 7.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.57,
+  "model_first": 1.57,
+  "first_sound": 3.45,
+  "whole_reply": 1.57,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Let me ask it this way: What do we do when we want to add a number to itself several times?"
+ },
+ {
+  "kind": "wrong",
+  "said": "I think it is 16. I counted the baskets wrong maybe.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.45,
+  "model_first": 1.45,
+  "first_sound": 3.41,
+  "whole_reply": 1.46,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Let me ask it this way: What is the first step to finding how many apples are in one basket?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't get it. Can you give me a hint?",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 5.53,
+  "model_first": 5.53,
+  "first_sound": 7.11,
+  "whole_reply": 5.54,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: Think of stacking blocks ... so with that in mind — If you first count the apples in two baskets, what would you do next to get the total for three baskets?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't know how to start.",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 2.35,
+  "model_first": 2.35,
+  "first_sound": 4.27,
+  "whole_reply": 2.35,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Let me ask it this way: What does it mean to put together several groups of the same number?"
+ },
+ {
+  "kind": "right",
+  "said": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.64,
+  "first_sound": 3.02,
+  "whole_reply": 1.64,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Well done, Sam! You saw that 3 groups of 4 equal 4 groups of 3. Which part of the problem made you think of turning rows into columns?"
+ },
+ {
+  "kind": "right",
+  "said": "It's 12! I added 4 and 4 and 4.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 4.74,
+  "first_sound": 6.16,
+  "whole_reply": 4.75,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Great job, Sam! You just used addition to count how many apples there are in several baskets, showing how multiplication is a shortcut for repeated addition. You used adding 4 three times to discover how to multiply 4 by 3. Now that we see this pattern, how might you find the answer if you had 5 baskets instead of 3?"
+ },
+ {
+  "kind": "right",
+  "said": "12 apples, because each basket has 4 and there are 3 of them.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.59,
+  "first_sound": 2.99,
+  "whole_reply": 1.6,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Well done, Sam! You multiplied 3 by 4 by counting the baskets and the apples in each. What would you do if the basket had 5 apples instead?"
+ },
+ {
+  "kind": "right",
+  "said": "5, because if you split 10 into two fair piles each one has 5.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 5.16,
+  "first_sound": 6.57,
+  "whole_reply": 5.17,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 5 is right. ✨ Well done, Sam! You used the idea of dividing 10 by 2 to find the size of each pile. If we had 12 and we split it into two fair piles, what would each pile contain?"
+ },
+ {
+  "kind": "wrong",
+  "said": "It is 7, because 3 and 4 is 7.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.53,
+  "model_first": 1.53,
+  "first_sound": 3.78,
+  "whole_reply": 1.53,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Let me ask it this way: What would you do if you had 4 apples, and then you add another 4 apples, and then another 4 apples?"
+ },
+ {
+  "kind": "wrong",
+  "said": "I think it is 16. I counted the baskets wrong maybe.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.32,
+  "model_first": 1.32,
+  "first_sound": 3.29,
+  "whole_reply": 1.32,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: think of a picture of four apples repeated a few times ... so with that in mind — What might the picture show if you drew four apples, then repeated that picture three times?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't get it. Can you give me a hint?",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 5.23,
+  "model_first": 5.23,
+  "first_sound": 7.27,
+  "whole_reply": 5.23,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: Think of the baskets as a set of little groups you can add together. ... so with that in mind — How might you use the fact that one basket holds 4 apples to find out how many apples 3 baskets hold?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't know how to start.",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 2.81,
+  "model_first": 2.81,
+  "first_sound": 4.78,
+  "whole_reply": 2.81,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: Think of it as adding the same number several times. ... so with that in mind — What is the number in one basket, and how could you use that to find the total in more baskets?"
+ },
+ {
+  "kind": "right",
+  "said": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.9,
+  "first_sound": 3.38,
+  "whole_reply": 1.91,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Great reasoning, Sam! You saw that the number of apples is the same whether you count groups of 4 or groups of 3, because the two ways are the same multiplication. What would happen if you had 5 baskets instead of 3?"
+ },
+ {
+  "kind": "right",
+  "said": "It's 12! I added 4 and 4 and 4.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.6,
+  "first_sound": 2.95,
+  "whole_reply": 1.6,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Great work! You added the same number of apples to each basket and then counted the total. What do you think would happen if you had 5 baskets instead of 3?"
+ },
+ {
+  "kind": "right",
+  "said": "12 apples, because each basket has 4 and there are 3 of them.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.55,
+  "first_sound": 3.08,
+  "whole_reply": 1.56,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Great job figuring that out! You multiplied the number of apples in one basket by the number of baskets. What would happen if you had 5 baskets instead of 3?"
+ },
+ {
+  "kind": "right",
+  "said": "5, because if you split 10 into two fair piles each one has 5.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.48,
+  "first_sound": 2.92,
+  "whole_reply": 1.48,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 5 is right. ✨ Well done, Sam! You split the number into two equal parts and counted each pile. What did you notice about the way you found the answer?"
+ },
+ {
+  "kind": "wrong",
+  "said": "It is 7, because 3 and 4 is 7.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.29,
+  "model_first": 1.29,
+  "first_sound": 2.95,
+  "whole_reply": 1.29,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: a set of toy blocks ... so with that in mind — What would happen if you counted the blocks in one basket, then added another basket's worth of blocks?"
+ },
+ {
+  "kind": "wrong",
+  "said": "I think it is 16. I counted the baskets wrong maybe.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.68,
+  "model_first": 1.68,
+  "first_sound": 3.82,
+  "whole_reply": 1.68,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: Imagine each basket as a little story, and each apple as a page.  If you write a page in every story, how many pages do you have? ... so with that in mind — What happens if you add a new basket, keeping the same number of apples in each?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't get it. Can you give me a hint?",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 8.69,
+  "model_first": 8.69,
+  "first_sound": 11.33,
+  "whole_reply": 8.7,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Let me ask it this way: If you count one basket of apples at a time, what total do you get after the first basket, after the second, and after the third?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't know how to start.",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 2.27,
+  "model_first": 2.27,
+  "first_sound": 4.16,
+  "whole_reply": 2.27,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Let me ask it this way: What do you think the number 3 tells you about the baskets?"
+ },
+ {
+  "kind": "right",
+  "said": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.89,
+  "first_sound": 3.56,
+  "whole_reply": 1.89,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ You didn't just find it, you explained how you got there. Was there anything there you're still wondering about?"
+ },
+ {
+  "kind": "right",
+  "said": "It's 12! I added 4 and 4 and 4.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.33,
+  "first_sound": 2.98,
+  "whole_reply": 1.33,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ You didn't just find it, you explained how you got there. What would you like to look at next?"
+ },
+ {
+  "kind": "right",
+  "said": "12 apples, because each basket has 4 and there are 3 of them.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.5,
+  "first_sound": 2.82,
+  "whole_reply": 1.5,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Great work! You multiplied the number of baskets by the apples per basket. What would happen if each basket held 5 apples instead of 4?"
+ },
+ {
+  "kind": "right",
+  "said": "5, because if you split 10 into two fair piles each one has 5.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 3.84,
+  "first_sound": 5.23,
+  "whole_reply": 3.84,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 5 is right. ✨ Well done, Sam! You saw that dividing by 2 gives the size of each equal pile. What do you think would happen if you split 12 into two equal piles?"
+ },
+ {
+  "kind": "wrong",
+  "said": "It is 7, because 3 and 4 is 7.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.61,
+  "model_first": 1.61,
+  "first_sound": 3.48,
+  "whole_reply": 1.62,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: think of a line of people standing in a row ... so with that in mind — If you were to add 4 apples, then add 4 more apples, and then add 4 more apples, what would you count at the end?"
+ },
+ {
+  "kind": "wrong",
+  "said": "I think it is 16. I counted the baskets wrong maybe.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.35,
+  "model_first": 1.35,
+  "first_sound": 3.52,
+  "whole_reply": 1.35,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: thinking of a picture of four apples in a row, and then making that row three times ... so with that in mind — How many times do you want to multiply the number of apples by?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't get it. Can you give me a hint?",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 3.46,
+  "model_first": 3.46,
+  "first_sound": 5.36,
+  "whole_reply": 3.47,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: thinking of each basket as a group of apples ... so with that in mind — What if you think of the 3 baskets as adding groups of 4 apples together? How might you count them?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't know how to start.",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 3.01,
+  "model_first": 3.01,
+  "first_sound": 4.79,
+  "whole_reply": 3.02,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: thinking of baskets as groups ... so with that in mind — What if you imagine putting one basket of apples, then adding another, and another? How many apples do you have after each step?"
+ },
+ {
+  "kind": "right",
+  "said": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.71,
+  "first_sound": 3.28,
+  "whole_reply": 1.71,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Great job thinking about groups, Sam! You saw that multiplying two numbers works the same no matter how you line them up. What do you think would happen if we had 5 baskets instead of 3?"
+ },
+ {
+  "kind": "right",
+  "said": "It's 12! I added 4 and 4 and 4.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.53,
+  "first_sound": 2.97,
+  "whole_reply": 1.53,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Nice reasoning, Sam! You summed the apples in each basket to find the total. What do you think would happen if we had 5 baskets instead of 3?"
+ },
+ {
+  "kind": "right",
+  "said": "12 apples, because each basket has 4 and there are 3 of them.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.69,
+  "first_sound": 3.11,
+  "whole_reply": 1.7,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Great work, Sam! You multiplied the number of apples per basket by the number of baskets to find the total. What would the answer be if instead of 3 baskets we had 5 baskets?"
+ },
+ {
+  "kind": "right",
+  "said": "5, because if you split 10 into two fair piles each one has 5.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 2.32,
+  "first_sound": 3.75,
+  "whole_reply": 2.33,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 5 is right. ✨ Well done, Sam! You divided the number by two by splitting it into two equal parts. What would the answer be if we had 20 instead of 10?"
+ },
+ {
+  "kind": "wrong",
+  "said": "It is 7, because 3 and 4 is 7.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.65,
+  "model_first": 1.65,
+  "first_sound": 3.81,
+  "whole_reply": 1.65,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Let me ask it this way: What would you find if you counted all the apples in each basket one by one?"
+ },
+ {
+  "kind": "wrong",
+  "said": "I think it is 16. I counted the baskets wrong maybe.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 6.37,
+  "model_first": 6.37,
+  "first_sound": 7.95,
+  "whole_reply": 6.37,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: counting apples ... so with that in mind — If you group 4 apples together, how many groups do you have when you have 3 baskets?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't get it. Can you give me a hint?",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.78,
+  "model_first": 1.78,
+  "first_sound": 4.14,
+  "whole_reply": 1.78,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Let me ask it this way: What do you notice about the way the number 4 appears in each basket, and how might that help you find the total?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't know how to start.",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 7.42,
+  "model_first": 7.42,
+  "first_sound": 9.3,
+  "whole_reply": 7.43,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Let me ask it this way: What do you already know about multiplying by 4?"
+ },
+ {
+  "kind": "right",
+  "said": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.96,
+  "first_sound": 3.82,
+  "whole_reply": 1.96,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Great job finding a pattern that lets you switch groups and rows, Sam! You noticed that you could swap the number of groups and the size of each group and still reach the same total. What other numbers might you try to see if the same trick still works?"
+ },
+ {
+  "kind": "right",
+  "said": "It's 12! I added 4 and 4 and 4.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 2.8,
+  "first_sound": 4.2,
+  "whole_reply": 2.8,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Nice work, Sam! You saw that 12 is 4 added three times. What made you decide to add the numbers that way instead of thinking about how many times you could fit 4 into 12?"
+ },
+ {
+  "kind": "right",
+  "said": "12 apples, because each basket has 4 and there are 3 of them.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.89,
+  "first_sound": 3.32,
+  "whole_reply": 1.89,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Well done, Sam! You recognized that the same number of apples is repeated in each basket, so you multiplied to find the total. Can you tell me why you chose to multiply the 4 by the 3, rather than adding the apples together?"
+ },
+ {
+  "kind": "right",
+  "said": "5, because if you split 10 into two fair piles each one has 5.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 6.99,
+  "first_sound": 8.41,
+  "whole_reply": 7.0,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 5 is right. ✨ Well done, Sam! You used the idea of fair splitting to find the middle number. You saw that cutting a number in half gives two equal parts. What would happen if you split 12 into two piles?"
+ },
+ {
+  "kind": "wrong",
+  "said": "It is 7, because 3 and 4 is 7.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.7,
+  "model_first": 1.7,
+  "first_sound": 3.79,
+  "whole_reply": 1.7,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: Think of a set of toys you already have—do you add one toy or do you add many? ... so with that in mind — If you have 3 baskets and each one holds 4 apples, what do you do to find the total number of apples?"
+ },
+ {
+  "kind": "wrong",
+  "said": "I think it is 16. I counted the baskets wrong maybe.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.26,
+  "model_first": 1.26,
+  "first_sound": 3.54,
+  "whole_reply": 1.26,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Let me ask it this way: What if we first found out how many apples one basket holds and then used that to add up all the baskets?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't get it. Can you give me a hint?",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 7.64,
+  "model_first": 7.64,
+  "first_sound": 10.33,
+  "whole_reply": 7.64,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Let me ask it this way: If you counted the apples one basket at a time, what would you have after adding the first basket, then the second, and finally the third?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't know how to start.",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 5.04,
+  "model_first": 5.04,
+  "first_sound": 6.98,
+  "whole_reply": 5.04,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: Think of a row of apples that you keep adding one by one. ... so with that in mind — What do you think happens when you add the same number of apples again and again?"
+ },
+ {
+  "kind": "right",
+  "said": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.87,
+  "first_sound": 3.28,
+  "whole_reply": 1.87,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Great work, Sam! You recognized that multiplying 4 by 3 is the same as 3 by 4 and used that to count the apples. What do you think would happen if you had 5 baskets instead of 3?"
+ },
+ {
+  "kind": "right",
+  "said": "It's 12! I added 4 and 4 and 4.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.67,
+  "first_sound": 3.1,
+  "whole_reply": 1.67,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Great thinking, Sam! You counted the apples three times, which is a good way to find a total when you have groups. What do you notice about the way you added the apples together?"
+ },
+ {
+  "kind": "right",
+  "said": "12 apples, because each basket has 4 and there are 3 of them.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.55,
+  "first_sound": 2.94,
+  "whole_reply": 1.55,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Well done, Sam! You remembered that each basket has the same number of apples and added them up. What would you say about the way you counted the apples?"
+ },
+ {
+  "kind": "right",
+  "said": "5, because if you split 10 into two fair piles each one has 5.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 6.69,
+  "first_sound": 8.12,
+  "whole_reply": 6.69,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 5 is right. ✨ Great job, Sam! You noticed that when you split 10 into two equal parts, each part is 5. What would happen if you split 12 into two equal piles instead of 10?"
+ },
+ {
+  "kind": "wrong",
+  "said": "It is 7, because 3 and 4 is 7.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.41,
+  "model_first": 1.41,
+  "first_sound": 3.9,
+  "whole_reply": 1.41,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Let me ask it this way: How could we use the same process that added 3 and 4 to find the total number of apples in 3 baskets of 4 each?"
+ },
+ {
+  "kind": "wrong",
+  "said": "I think it is 16. I counted the baskets wrong maybe.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 4.21,
+  "model_first": 4.21,
+  "first_sound": 6.25,
+  "whole_reply": 4.21,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: Think of the baskets like a row of trees, each holding 4 apples. How many apples would you find if you walked from one tree to the next, counting the apples along the way? ... so with that in mind — What happens if you add 4 apples three times?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't get it. Can you give me a hint?",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 20.01,
+  "model_first": 20.01,
+  "first_sound": 21.87,
+  "whole_reply": 20.02,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Let me ask it this way: What does the number 4 represent in the basket?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't know how to start.",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 7.29,
+  "model_first": 7.29,
+  "first_sound": 9.76,
+  "whole_reply": 7.3,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: picture a basket full of apples, then another basket, and another, and think of what you do after you have counted the first one ... so with that in mind — If you could count the apples in one basket, then count the apples in the second basket the same way, how might you find how many apples are in all three baskets?"
+ },
+ {
+  "kind": "right",
+  "said": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.86,
+  "first_sound": 3.27,
+  "whole_reply": 1.87,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Well done, Sam! You saw that multiplying 3 groups of 4 equals 12, and you also noticed you could flip the groups to keep the same total. What would happen if you had 5 baskets instead of 3?"
+ },
+ {
+  "kind": "right",
+  "said": "It's 12! I added 4 and 4 and 4.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 2.51,
+  "first_sound": 3.93,
+  "whole_reply": 2.52,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Great job, Sam! You counted each basket separately and added the same number each time. What would you get if you added 4 more baskets of apples?"
+ },
+ {
+  "kind": "right",
+  "said": "12 apples, because each basket has 4 and there are 3 of them.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.57,
+  "first_sound": 3.0,
+  "whole_reply": 1.58,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 12 is right. ✨ Great reasoning, Sam! You saw the pattern of adding the same number repeatedly. What would happen if instead you had 4 baskets and each still had 4 apples?"
+ },
+ {
+  "kind": "right",
+  "said": "5, because if you split 10 into two fair piles each one has 5.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "right",
+  "called": [],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": true,
+  "first_text": 0.0,
+  "model_first": 1.61,
+  "first_sound": 3.23,
+  "whole_reply": 1.61,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Yes, 5 is right. ✨ You didn't just find it, you explained how you got there. Was there anything there you're still wondering about?"
+ },
+ {
+  "kind": "wrong",
+  "said": "It is 7, because 3 and 4 is 7.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.53,
+  "model_first": 1.53,
+  "first_sound": 3.51,
+  "whole_reply": 1.54,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: Imagine you have a pile of apples that you can split into groups of 4. ... so with that in mind — What might you do with 4 and 3 to find how many apples are in 3 baskets?"
+ },
+ {
+  "kind": "wrong",
+  "said": "I think it is 16. I counted the baskets wrong maybe.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": "wrong",
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 1.22,
+  "model_first": 1.22,
+  "first_sound": 2.94,
+  "whole_reply": 1.22,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: think of a picture of the baskets ... so with that in mind — If you put the apples in a picture and count again, what is the total?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't get it. Can you give me a hint?",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 2.79,
+  "model_first": 2.79,
+  "first_sound": 4.55,
+  "whole_reply": 2.79,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Here's a thought to try: thinking of apples as little boxes ... so with that in mind — If one basket has 4 apples, what happens if you add another basket with the same number of apples?"
+ },
+ {
+  "kind": "help",
+  "said": "I don't know how to start.",
+  "level": "medium",
+  "reason": "support",
+  "checked": null,
+  "called": [],
+  "cards": [],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 3.1,
+  "model_first": 3.1,
+  "first_sound": 4.75,
+  "whole_reply": 3.45,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "What might be a good first step to find how many apples are in all the baskets?"
+ }
+]

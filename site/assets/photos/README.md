@@ -67,8 +67,9 @@ the file rather than in someone's memory:
 |---|---|---|---|
 | `live-oak.jpg` | Supplied by the founder (original camera file, IMG_4847) | Owned by Agnus Dei Technologies | Kristian Gonzalez |
 | `meadow-grasses.jpg` | Supplied by the founder (original camera file, IMG_4841) | Owned by Agnus Dei Technologies | Kristian Gonzalez |
+| `bede-lesson.webp` | Screenshot of Bede's own public demo (`demo/`), run locally with `vite` in headless Chromium at 880×560, device scale 2. The lesson is **staged, not captured**: the demo's API calls were answered by a mock, and Bede's two lines and the learner's answer ("Clara", grade 3, Aesop's *The Ant and the Grasshopper*, public domain) were written for the picture. No real learner, session or model reply. Saved as WebP, quality 80 | Owned by Agnus Dei Technologies (product screenshot) | Not a photograph |
 
-Both were shot at a public venue. Each was rotated to its true orientation
+The two photographs were shot at a public venue. Each was rotated to its true orientation
 from EXIF, then cropped **specifically** to remove things that should not
 appear on a marketing page:
 

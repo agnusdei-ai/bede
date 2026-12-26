@@ -4,6 +4,7 @@ The retired chooser fixture records prices, trial length, seats, and checkout
 routes. Keep checking those against the licensing implementation. The live
 marketing pages now use email inquiries and do not publish plan pricing.
 """
+import json
 import re
 from pathlib import Path
 
@@ -21,7 +22,25 @@ LS = ROOT / "license-server/src"
 ROUTER = (LS / "index.ts").read_text()
 STOREFRONT = (LS / "routes/storefront.ts").read_text()
 ISSUE = (LS / "license/issue.ts").read_text()
-ENTITLEMENTS = (LS / "license/entitlements.ts").read_text()
+PRICING = json.loads((LS / "pricing.json").read_text())
+
+
+def _plan(plan_id: str) -> dict:
+    return next(p for p in PRICING["plans"] if p["id"] == plan_id)
+
+
+def _dollars(cents: int) -> str:
+    return f"${cents // 100:,}" if cents % 100 == 0 else f"${cents / 100:,.2f}"
+
+
+# The founding price (docs/DECISIONS.md entries 69 and 70): $1,999 a year, the
+# figure the retired chooser fixture showed for the annual plan. The fixture's
+# $199/month and $389 saving belong to the monthly plan entry 69 withdrew, so
+# they are checked as withdrawn rather than as current prices.
+FIRST_YEAR_CENTS = _plan("family_founding_annual")["amount_cents"]
+ANNUAL = _dollars(FIRST_YEAR_CENTS)
+WITHDRAWN = {"$199", "$389"}
+CURRENT = {_dollars(p["amount_cents"]) for p in PRICING["plans"] if p.get("audience") == "family"}
 
 
 def _section() -> str:
@@ -67,10 +86,20 @@ def test_the_trial_length_is_the_signed_one():
         "the chooser names a trial length other than TRIAL_DAYS"
 
 
-@pytest.mark.parametrize("figure", ["$2,149", "$199", "$239"])
+@pytest.mark.parametrize("figure", ["$1,999", "$199", "$389"])
 def test_legacy_prices_remain_consistent_with_the_storefront(figure):
+    """The storefront prints license-server/src/pricing.json, which it
+    imports. The chooser fixture's annual figure is still the founding price;
+    its monthly and saving figures are from the withdrawn monthly plan and
+    must not be current Family prices."""
     assert figure in OFFER, f"{figure} is missing from the chooser"
-    assert figure in STOREFRONT, f"{figure} is missing from the licensing storefront"
+    if figure in WITHDRAWN:
+        assert figure not in CURRENT, f"{figure} is a withdrawn monthly figure but pricing.json carries it"
+        assert not any(p.get("cadence") == "monthly" and p.get("audience") == "family" for p in PRICING["plans"]), \
+            "pricing.json has a Family monthly plan again"
+    else:
+        assert figure in CURRENT, f"{figure} is not a price in license-server/src/pricing.json"
+    assert 'from "../pricing"' in STOREFRONT, "the storefront no longer reads its prices from pricing.json"
     assert figure not in LAUNCH, f"{figure} must not be published on the marketing page"
 
 def test_legacy_coop_price_is_not_a_public_marketing_offer():
@@ -79,18 +108,18 @@ def test_legacy_coop_price_is_not_a_public_marketing_offer():
 
 
 def test_no_other_dollar_figure_appears():
-    published = {"$2,149", "$199", "$239", "$149"}
+    published = {"$1,999", "$199", "$389", "$149"}
     shown = set(re.findall(r"\$[\d,]+(?:\.\d\d)?", re.sub(r"<!--.*?-->", "", OFFER, flags=re.S)))
     per_child = {f for f in shown if "." in f}
     assert shown - per_child <= published, f"unpublished figures: {shown - per_child - published}"
 
 
 def test_the_annual_price_is_the_storefronts():
-    assert "$2,149" in STOREFRONT and 'data-annual="2149"' in OFFER
+    assert ANNUAL == "$1,999" and f'data-annual="{FIRST_YEAR_CENTS // 100}"' in OFFER
 
 
 def test_six_children_matches_the_seats_signed_into_the_licence():
-    seats = int(re.search(r"ANNUAL_FAMILY_ENTITLEMENT[^}]*seats: (\d+)", ENTITLEMENTS, re.S).group(1))
+    seats = _plan("family_annual")["children"]
     words = dict(enumerate("zero one two three four five six seven eight nine ten eleven twelve".split()))
     assert seats in words, f"the licence signs {seats} seats; spell it out here and on the page"
     assert f"Up to {words[seats]} children" in OFFER, f"the licence signs {seats} seats; the chooser says otherwise"
@@ -149,5 +178,6 @@ def test_the_change_filter_names_every_source_this_reads():
     alternatives = line.split("'")[1].strip("^()").split("|")
     for needed in (r"site/index\.html", r"site/assets/offer\.js", r"site/privacy/index\.html", r"demo/public/launch\.html",
                    r"license-server/src/index\.ts", r"license-server/src/routes/storefront\.ts",
-                   r"license-server/src/license/issue\.ts", r"license-server/src/license/entitlements\.ts"):
+                   r"license-server/src/license/issue\.ts", r"license-server/src/license/entitlements\.ts",
+                   r"license-server/src/pricing\.json"):
         assert needed in alternatives, f"{needed} is not in test.yml's change filter"

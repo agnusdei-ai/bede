@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { providerName } from '../utils/providerName'
 import { useTranslation } from 'react-i18next'
 import { FileQuestion, Loader2, Play, Printer } from 'lucide-react'
-import { SOURCE_TEXT_MAX_CHARS, splitIntoParts, uploadProblem } from '../utils/uploadParts'
+import { MAX_UPLOAD_FILES, mergePickedFiles, SOURCE_TEXT_MAX_CHARS, splitIntoParts } from '../utils/uploadParts'
+import PickedFiles from './PickedFiles'
 import Diagram, { diagramMarkup } from './Diagram'
 import { printSheet } from '../utils/printDocument'
 import ReadingProgressBar from './ReadingProgressBar'
@@ -241,15 +242,15 @@ export default function QuizBuilder({ token, studentName = '', audience = 'paren
                 <input type="file" accept={ACCEPT} multiple aria-label={t('quizBuilder.pages')}
                   disabled={!photosReadable}
                   onChange={(e) => {
-                    const picked = Array.from(e.target.files ?? [])
-                    const problem = uploadProblem(picked)
-                    setMessage(problem ? t(problem === 'file' ? 'quizBuilder.fileTooLarge' : 'quizBuilder.uploadTooLarge') : '')
-                    setFiles(problem ? [] : picked); e.target.value = ''
+                    const merged = mergePickedFiles(files, Array.from(e.target.files ?? []))
+                    setMessage(merged.problem ? t(merged.problem === 'file' ? 'quizBuilder.fileTooLarge' : 'quizBuilder.uploadTooLarge')
+                      : merged.capped ? t('uploadFiles.tooMany', { max: MAX_UPLOAD_FILES }) : '')
+                    setFiles(merged.files); e.target.value = ''
                   }}
                   className="mt-1 block w-full text-xs" />
               </label>
               {!photosReadable && !noReader && <p className="text-xs text-gray-600">{t('quizBuilder.noPhotos')}</p>}
-              {files.length > 0 && <p className="text-xs text-gray-500">{t('quizBuilder.pagesChosen', { count: files.length })}</p>}
+              <PickedFiles files={files} onRemove={(i) => setFiles(files.filter((_, j) => j !== i))} onClear={() => setFiles([])} />
               {usesCloud && (
                 <label className="flex items-start gap-2 rounded-lg bg-gold-50 px-3 py-2 text-xs">
                   <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5" />

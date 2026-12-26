@@ -55,10 +55,8 @@ def run():
                 outcomes.append("blank submission fails closed")
 
                 page.goto(base)
-                page.locator('[name="parent_password"]').fill("Password")
-                page.get_by_role("button", name="Set up Bede").click()
-                assert not Path(wizard.ENV_PATH).exists()
-                outcomes.append("weak recovery credential cannot create config")
+                assert page.locator('[name="parent_password"]').count() == 0
+                outcomes.append("no parent password is asked for")
 
                 page.goto(base)
                 page.locator('[name="license_key"]').fill("bad-activation")
@@ -89,35 +87,31 @@ def run():
                     return encoded + ".unsigned-sample-test"
 
                 test_matrix = [
-                    (context, credential, problem)
-                    for context, credential, problem in product(
+                    (context, problem)
+                    for context, problem in product(
                         ("campus", "homeschool"),
-                        ("Password", "strong-recovery-credential-5678"),
                         ("expired", "malformed", "wrong_campus"),
                     )
-                    if credential == "Password" or problem != "wrong_campus"
-                    or context == "campus"
+                    if problem != "wrong_campus" or context == "campus"
                 ]
-                for context, credential, problem in test_matrix:
+                for context, problem in test_matrix:
                     wizard.DEPLOYMENT_CONTEXT = context
                     wizard.APPROVED_CAMPUS_ID = "pilot-campus" if context == "campus" else ""
                     page.goto(base)
                     page.get_by_role("heading", name="Welcome to Bede").wait_for()
                     page.locator('[name="anthropic_key"]').fill("sample-provider-credential")
-                    page.locator('[name="parent_password"]').fill(credential)
                     if context == "homeschool":
                         page.locator('[name="child_pin"]').fill(wizard.SUGGESTED_CHILD_PIN)
                     code = "malformed" if problem == "malformed" else sample_license(problem, context)
                     page.locator('[name="license_key"]').fill(code)
                     page.get_by_role("button", name="Set up Bede").click()
                     page.locator(".error").first.wait_for()
-                    assert not Path(wizard.ENV_PATH).exists(), (context, credential, problem)
+                    assert not Path(wizard.ENV_PATH).exists(), (context, problem)
                     error_text = page.locator(".error").first.inner_text().lower()
-                    if credential != "Password":
-                        expected = {"expired": "expired", "malformed": "format is invalid",
-                                    "wrong_campus": "different campus"}[problem]
-                        assert expected in error_text, (context, problem, error_text)
-                    outcomes.append(f"{context}/{problem}/{'weak' if credential == 'Password' else 'strong'}")
+                    expected = {"expired": "expired", "malformed": "format is invalid",
+                                "wrong_campus": "different campus"}[problem]
+                    assert expected in error_text, (context, problem, error_text)
+                    outcomes.append(f"{context}/{problem}")
 
                 # Positive journey: submit a fake local-model configuration
                 # and verify the UI handoff plus scoped .env creation. The
@@ -128,7 +122,6 @@ def run():
                 page.locator('input[name="provider"][value="local"]').check()
                 page.locator('[name="local_base_url"]').fill("http://127.0.0.1:8999/v1")
                 page.locator('[name="local_model"]').fill("ministral-3:3b")
-                page.locator('[name="parent_password"]').fill("sample-recovery-credential-4619")
                 page.locator('[name="child_pin"]').fill(wizard.SUGGESTED_CHILD_PIN)
                 page.locator('[name="license_key"]').fill(sample_license("valid", "homeschool"))
                 page.get_by_role("button", name="Set up Bede").click()

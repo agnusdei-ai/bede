@@ -18,16 +18,12 @@ import {
   type PriceSnapshot,
   type RecurringTerms,
 } from "../src/conversion";
-import type { EntitlementConfig } from "../src/license/entitlements";
+import type { DeclaredPrice as EntitlementConfig } from "../src/conversion";
 
 const ANNUAL: EntitlementConfig = {
   priceId: "price_annual",
   cadence: "annual",
   planName: "Bede Annual Family Membership",
-  tier: "core",
-  seats: 6,
-  maxActivations: 2,
-  termDays: 365,
 };
 
 const ANNUAL_PRICE: PriceSnapshot = {
@@ -128,7 +124,6 @@ describe("disclosure resolution", () => {
       cadence: "monthly",
       priceId: "price_m",
       planName: "Bede Monthly Family Membership",
-      termDays: 30,
     };
     const got = resolveRecurringTerms(monthly, {
       id: "price_m",

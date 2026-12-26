@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import type { MapCell, MapScene as Scene } from './mapPracticeTypes'
 
 /**
@@ -8,7 +9,7 @@ import type { MapCell, MapScene as Scene } from './mapPracticeTypes'
  * a model: an unknown symbol is simply not drawn.
  */
 const CELL = 64
-const LETTERS = 'ABCDE'
+const LETTERS = 'ABCDEFGH'
 
 const GLYPHS: Record<string, ReactNode> = {
   house: (<><rect x="18" y="30" width="28" height="22" fill="#b5651d" /><polygon points="12,32 32,12 52,32" fill="#7b2d26" /></>),
@@ -27,6 +28,40 @@ export const KNOWN_SYMBOLS = Object.keys(GLYPHS)
 export const cellLabel = (c: MapCell) => `${LETTERS[c[0]]}${c[1] + 1}`
 const same = (a: MapCell, b: MapCell) => a[0] === b[0] && a[1] === b[1]
 const has = (cells: MapCell[] | undefined, c: MapCell) => !!cells?.some((x) => same(x, c))
+
+/** 20°N, 0°, 30°O: a latitude, with the hemisphere letter in the child's language. */
+export function formatLat(t: TFunction, degrees: number): string {
+  if (degrees === 0) return '0°'
+  return `${Math.abs(degrees)}°${t(degrees > 0 ? 'mapPractice.compass.n' : 'mapPractice.compass.s')}`
+}
+
+export function formatLon(t: TFunction, degrees: number): string {
+  if (degrees === 0) return '0°'
+  return `${Math.abs(degrees)}°${t(degrees > 0 ? 'mapPractice.compass.e' : 'mapPractice.compass.w')}`
+}
+
+/** What a square is called on this map: B2 on a letter grid, 2315 on a
+ * numbered grid, "20°N, 30°E" on a latitude and longitude grid. */
+export function squareLabel(t: TFunction, scene: Scene, c: MapCell): string {
+  if (scene.lat_lines && scene.lon_lines) return `${formatLat(t, scene.lat_lines[c[1]])}, ${formatLon(t, scene.lon_lines[c[0]])}`
+  if (scene.col_labels && scene.row_labels) return `${scene.col_labels[c[0]]}${scene.row_labels[c[1]]}`
+  return cellLabel(c)
+}
+
+/** The labels written along the top (columns) and down the side (rows). */
+function axisLabels(t: TFunction, scene: Scene): { cols: string[]; rows: string[] } | null {
+  if (scene.lat_lines && scene.lon_lines) {
+    return { cols: scene.lon_lines.map((d) => formatLon(t, d)), rows: scene.lat_lines.map((d) => formatLat(t, d)) }
+  }
+  if (scene.col_labels && scene.row_labels) return { cols: scene.col_labels, rows: scene.row_labels }
+  if (scene.grid_labels) {
+    return {
+      cols: Array.from({ length: scene.cols }, (_, c) => LETTERS[c]),
+      rows: Array.from({ length: scene.rows }, (_, r) => String(r + 1)),
+    }
+  }
+  return null
+}
 
 export function Glyph({ symbol, size = 40 }: { symbol: string; size?: number }) {
   if (!GLYPHS[symbol]) return null
@@ -47,9 +82,13 @@ export default function MapScene({
   small?: boolean
 }) {
   const { t } = useTranslation()
-  const pad = scene.grid_labels ? 22 : 0
-  const w = scene.cols * CELL + pad
-  const h = scene.rows * CELL + pad
+  const axes = axisLabels(t, scene)
+  // Degree labels ("40°N") need more room down the side than letters do.
+  const padTop = axes ? 22 : 0
+  const padLeft = !axes ? 0 : scene.lat_lines ? 40 : scene.col_labels ? 26 : 22
+  const pad = padLeft
+  const w = scene.cols * CELL + padLeft
+  const h = scene.rows * CELL + padTop
   const cells: MapCell[] = []
   for (let r = 0; r < scene.rows; r += 1) for (let c = 0; c < scene.cols; c += 1) cells.push([c, r])
   const itemAt = (c: MapCell) => scene.items.find((i) => i.col === c[0] && i.row === c[1])?.symbol
@@ -57,8 +96,10 @@ export default function MapScene({
     const symbol = itemAt(c)
     const ground = has(scene.water, c) ? t('mapPractice.ground.water') : ''
     const what = symbol && GLYPHS[symbol] ? t(`mapPractice.symbol.${symbol}`) : ground
-    return what ? `${t('mapPractice.square', { label: cellLabel(c) })}: ${what}` : t('mapPractice.square', { label: cellLabel(c) })
+    const label = squareLabel(t, scene, c)
+    return what ? `${t('mapPractice.square', { label })}: ${what}` : t('mapPractice.square', { label })
   }
+  const keySymbols = [...new Set(scene.items.map((i) => i.symbol))].filter((s) => GLYPHS[s])
   const land = scene.style === 'picture' ? '#dcebc6' : '#f4ecd8'
 
   return (
@@ -69,15 +110,15 @@ export default function MapScene({
           className={`${small ? 'w-36' : 'w-full max-w-md'} h-auto rounded-xl border border-sage-300 shadow-sm transition-transform duration-1000 motion-reduce:transition-none`}
           style={{ transform: tilted ? 'rotateX(58deg)' : 'rotateX(0deg)', width: small ? undefined : Math.min(w, 448) }}
         >
-          {scene.grid_labels && Array.from({ length: scene.cols }, (_, c) => (
-            <text key={`c${c}`} x={pad + c * CELL + CELL / 2} y={16} textAnchor="middle" fontSize="14" fontWeight="600" fill="#1f2a44">{LETTERS[c]}</text>
+          {axes && axes.cols.map((label, c) => (
+            <text key={`c${c}`} x={pad + c * CELL + CELL / 2} y={16} textAnchor="middle" fontSize={label.length > 2 ? 12 : 14} fontWeight="600" fill="#1f2a44" data-axis="col">{label}</text>
           ))}
-          {scene.grid_labels && Array.from({ length: scene.rows }, (_, r) => (
-            <text key={`r${r}`} x={10} y={pad + r * CELL + CELL / 2 + 5} textAnchor="middle" fontSize="14" fontWeight="600" fill="#1f2a44">{r + 1}</text>
+          {axes && axes.rows.map((label, r) => (
+            <text key={`r${r}`} x={pad / 2} y={padTop + r * CELL + CELL / 2 + 5} textAnchor="middle" fontSize={label.length > 2 ? 12 : 14} fontWeight="600" fill="#1f2a44" data-axis="row">{label}</text>
           ))}
           {cells.map((c) => {
             const x = pad + c[0] * CELL
-            const y = pad + c[1] * CELL
+            const y = padTop + c[1] * CELL
             const symbol = itemAt(c)
             const tappable = !!onTap && !disabled
             const isWater = has(scene.water, c)
@@ -120,14 +161,37 @@ export default function MapScene({
                 <text x="6" y="35" textAnchor="middle" fontSize="9" fontWeight="700" fill="#1f2a44">{t('mapPractice.compass.w')}</text>
               </>
             )}
+            {scene.compass === 'eight' && (
+              <g data-compass="eight">
+                <text x="32" y="63" textAnchor="middle" fontSize="9" fontWeight="700" fill="#1f2a44">{t('mapPractice.compass.s')}</text>
+                <text x="58" y="35" textAnchor="middle" fontSize="9" fontWeight="700" fill="#1f2a44">{t('mapPractice.compass.e')}</text>
+                <text x="6" y="35" textAnchor="middle" fontSize="9" fontWeight="700" fill="#1f2a44">{t('mapPractice.compass.w')}</text>
+                <text x="53" y="14" textAnchor="middle" fontSize="7" fontWeight="700" fill="#5f6163">{t('mapPractice.compass.ne')}</text>
+                <text x="53" y="56" textAnchor="middle" fontSize="7" fontWeight="700" fill="#5f6163">{t('mapPractice.compass.se')}</text>
+                <text x="11" y="56" textAnchor="middle" fontSize="7" fontWeight="700" fill="#5f6163">{t('mapPractice.compass.sw')}</text>
+                <text x="11" y="14" textAnchor="middle" fontSize="7" fontWeight="700" fill="#5f6163">{t('mapPractice.compass.nw')}</text>
+              </g>
+            )}
           </svg>
         )}
       </div>
+      {scene.scale && !small && (
+        <p data-scale="" className="flex items-center gap-2 rounded-lg border border-sage-200 bg-white px-3 py-1.5 text-sm text-gray-700">
+          {'per_square' in scene.scale ? (
+            <>
+              <svg width="48" height="12" viewBox="0 0 48 12" aria-hidden="true"><path d="M1 2 V10 H47 V2" stroke="#1f2a44" strokeWidth="2" fill="none" /></svg>
+              {t('mapPractice.scaleBar', { amount: scene.scale.per_square, unit: scene.scale.unit })}
+            </>
+          ) : (
+            t('mapPractice.scaleRatio', { ratio: scene.scale.ratio.toLocaleString('en-US'), cm: scene.scale.square_cm })
+          )}
+        </p>
+      )}
       {scene.key && !small && (
         <ul aria-label={t('mapPractice.keyLabel')} className="flex flex-wrap justify-center gap-x-4 gap-y-1 rounded-lg border border-sage-200 bg-white px-3 py-2 text-sm text-gray-700">
-          {scene.items.filter((i) => GLYPHS[i.symbol]).map((i) => (
-            <li key={i.symbol} className="flex items-center gap-1.5">
-              <Glyph symbol={i.symbol} size={24} />{t(`mapPractice.symbol.${i.symbol}`)}
+          {keySymbols.map((symbol) => (
+            <li key={symbol} className="flex items-center gap-1.5">
+              <Glyph symbol={symbol} size={24} />{t(`mapPractice.symbol.${symbol}`)}
             </li>
           ))}
         </ul>

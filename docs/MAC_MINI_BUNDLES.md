@@ -25,6 +25,20 @@ Order the target factory configuration before sale. Independent
 hardware procurement, support and warranty terms must be disclosed;
 do not imply Apple endorses Bede.
 
+## The local model lineup (not yet qualified)
+
+The owner pinned three models for the 24 GB and 32 GB configurations, tried in
+this order, one loaded at a time (docs/DECISIONS.md entry 59,
+`homeschool-api/data/approved_local_models.json`):
+
+1. `gpt-oss:20b` (primary, 12.8 GiB of weights)
+2. `ministral-3:14b` (second, 8.5 GiB)
+3. `gemma4:26b-a4b-it-qat` (failback, 14.6 GiB)
+
+All three are **unqualified**: none has been run on Apple Silicon, and the
+memory figures are estimates. The failover is `LOCAL_LLM_FALLBACK_MODELS` in
+`.env`; the installers do not set it yet.
+
 ## Commercial packaging is NOT product entitlement
 
 - Hardware is sold as an **optional, separate purchase** from any Bede
@@ -61,9 +75,13 @@ Before a pilot can be operated on a Mac mini:
    tool use across all tutoring subjects.
 2. Validate the *serial* moderation plus tutor steps and the
    failure-closed handling of any offline safety classifier.
-   The historical local-host guidance flags some moderation
-   paths as failing open. A shipping school configuration cannot
-   waive that risk.
+   The household moderation path failed open until
+   `docs/DECISIONS.md` entry 51 (2026-12-05) and now fails closed;
+   validate that behavior on the real hardware and model, and measure
+   the classifier's time on that model: the limit is
+   `MODERATION_TIMEOUT_SECONDS` (default 3, range 1 to 20), and a limit
+   shorter than the model's real time stops every lesson
+   (`docs/PROVIDER_ADAPTERS.md`).
 3. Benchmark warm and cold first-token latency, subject switching,
    context-cache correctness, token generation, peak unified
    memory, and all background tasks (voice input, diagnostics,
@@ -78,6 +96,16 @@ Before a pilot can be operated on a Mac mini:
    capacity, **not** backup protection.
 6. Record the supported concurrent *active inference requests*.
    Sample idle/enrolled student count is not a legitimate proxy.
+
+## The installer window on smaller screens
+
+The Mac installer window (`packaging/macos/BedeInstallerApp.swift`) opens at
+620 x 700 and can be resized down to 520 x 440. Below its full height the
+setup steps scroll and the buttons stay at the bottom, so it works on a
+1280 x 720 display or a Mac set to larger text; when the buttons do not fit
+on one row they take two rows instead of shortening their labels.
+`.github/workflows/macos-installer-ui.yml` compiles it; opening it on a real
+Mac at those sizes is still a manual check.
 
 ## Engineering qualification CLI
 

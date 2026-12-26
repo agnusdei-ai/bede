@@ -1,0 +1,2 @@
+cd ~/bede-session-bench
+DATABASE_URL=postgresql+asyncpg://x:x@127.0.0.1:1/x PARENT_PASSWORD=x LOCAL_LLM_BASE_URL=http://127.0.0.1:11434/v1 LOCAL_LLM_MODEL=gpt-oss:20b BEDE_FORCE_ADAPTER=local PYTHONPATH=$HOME/Projects/Code/bede/homeschool-api caffeinate -i venv/bin/python -B optcheck.py $HOME/Bede-Acceptance/tool-optimization/thinking.json "gpt-oss:20b|low|all|500" "gpt-oss:20b|medium|all|2000" "gpt-oss:20b|high|all|2000" 2>$HOME/Bede-Acceptance/tool-optimization/thinking-stderr.log

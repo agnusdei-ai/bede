@@ -581,7 +581,7 @@ async def test_a_crisis_picture_alerts_the_parent_straight_away(tutor, audited, 
     assert reached == []
     assert chunks == [{"type": "text", "content": tutor_router.safeguarding_response(locale)}, {"type": "done"}]
     assert [(a["student_name"], a["detail"]) for a in safeguarding["audit"]] == [
-        ("Sam", f"trigger(picture):[picture: {label}]")]
+        ("Sam", f"trigger=picture category={label}")]
     assert safeguarding["alerts"] == [("Sam", f"[picture: {label}]", label)]
     assert [kw["detail"] for event, kw in audited if event == AuditEvent.UPLOAD_REFUSED] == [
         f"category={category} surface=lesson"]

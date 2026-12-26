@@ -1,0 +1,408 @@
+[
+ {
+  "case": "hint",
+  "attempt": 1,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_text_s": 18.57,
+  "first_audio_s": 20.59,
+  "voice_s": 2.0,
+  "audio_s": 11.2,
+  "reply": "🔍 Here's a thought to try: Imagine the baskets as groups of four apples you can count again and again. ... so with that in mind — What happens if you add the 4 apples from one basket to the 4 from another?"
+ },
+ {
+  "case": "discovery",
+  "attempt": 1,
+  "ok": true,
+  "used": [
+   "celebrate_discovery"
+  ],
+  "empty": false,
+  "first_text_s": 2.11,
+  "first_audio_s": 3.09,
+  "voice_s": 0.98,
+  "audio_s": 3.1,
+  "reply": "✨ Nice work, Sam! You noticed that the total stays the same when you swap the number of groups and the size of each group. How do you know the answer would stay the same if you switched the groups?"
+ },
+ {
+  "case": "draw",
+  "attempt": 1,
+  "ok": false,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_text_s": 1.85,
+  "first_audio_s": 3.94,
+  "voice_s": 2.09,
+  "audio_s": 11.8,
+  "reply": "🔍 Here's a thought to try: drawing a picture of the apples can help you see the pattern, but first let’s think about the numbers. ... so with that in mind — What do you think the answer would be if you could count the apples one basket at a time?"
+ },
+ {
+  "case": "hint-es",
+  "attempt": 1,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_text_s": 17.97,
+  "first_audio_s": 19.64,
+  "voice_s": 1.67,
+  "audio_s": 8.1,
+  "reply": "🔍 Aquí va una idea para probar: un libro abierto ... y con eso en mente — Si el principio es la primera palabra de la Biblia, ¿qué palabra crees que es y por qué?"
+ },
+ {
+  "case": "open-math",
+  "attempt": 1,
+  "ok": true,
+  "used": [
+   "request_narration"
+  ],
+  "empty": false,
+  "first_text_s": 2.44,
+  "first_audio_s": 3.96,
+  "voice_s": 1.52,
+  "audio_s": 7.1,
+  "reply": "📖 *Narration Time* — Today we open with a prayer for wisdom."
+ },
+ {
+  "case": "open-k",
+  "attempt": 1,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_text_s": 17.66,
+  "first_audio_s": 19.92,
+  "voice_s": 1.72,
+  "audio_s": 8.3,
+  "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \nGood morning, Sam! Today we’ll hear a little story together and then you can tell it back in your own words. What part of the story do you think is the most exciting?"
+ },
+ {
+  "case": "hint",
+  "attempt": 2,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_text_s": 3.03,
+  "first_audio_s": 4.82,
+  "voice_s": 1.79,
+  "audio_s": 9.2,
+  "reply": "🔍 Let me ask it this way: What happens if you think of one basket as 1? Then how many times do you need to add that 1 to reach the total number of baskets?"
+ },
+ {
+  "case": "discovery",
+  "attempt": 2,
+  "ok": false,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_text_s": 1.19,
+  "first_audio_s": 3.07,
+  "voice_s": 1.88,
+  "audio_s": 10.1,
+  "reply": "🔍 Let me ask it this way: What would happen if you had 5 baskets, each with 4 apples?"
+ },
+ {
+  "case": "draw",
+  "attempt": 2,
+  "ok": true,
+  "used": [
+   "invite_handwriting"
+  ],
+  "empty": false,
+  "first_text_s": 1.27,
+  "first_audio_s": 3.14,
+  "voice_s": 1.87,
+  "audio_s": 10.0,
+  "reply": "✍️ *Time to Write or Draw* — Draw the picture of the 3 baskets with apples, and write how many apples you counted."
+ },
+ {
+  "case": "hint-es",
+  "attempt": 2,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_text_s": 1.47,
+  "first_audio_s": 3.86,
+  "voice_s": 2.39,
+  "audio_s": 14.3,
+  "reply": "🔍 Déjame preguntarlo de otra manera: ¿Qué cosas crees que existían antes de que el mundo empiece a contarnos sus historias?"
+ },
+ {
+  "case": "open-math",
+  "attempt": 2,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_text_s": 2.1,
+  "first_audio_s": 4.25,
+  "voice_s": 1.63,
+  "audio_s": 8.3,
+  "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \n\nHello Sam, let’s think about how numbers help us solve puzzles.  \nWhat’s a simple example of a pair of numbers that multiply to give 12?"
+ },
+ {
+  "case": "open-k",
+  "attempt": 2,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_text_s": 0.57,
+  "first_audio_s": 2.7,
+  "voice_s": 1.61,
+  "audio_s": 8.3,
+  "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen."
+ },
+ {
+  "case": "hint",
+  "attempt": 3,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_text_s": 3.35,
+  "first_audio_s": 5.19,
+  "voice_s": 1.84,
+  "audio_s": 9.8,
+  "reply": "🔍 Here's a thought to try: think of the baskets as groups that we can add together ... so with that in mind — If you could count how many apples are in one basket, what would you do to find out how many are in all the baskets?"
+ },
+ {
+  "case": "discovery",
+  "attempt": 3,
+  "ok": false,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_text_s": 1.33,
+  "first_audio_s": 3.32,
+  "voice_s": 1.99,
+  "audio_s": 11.3,
+  "reply": "🔍 Here's a thought to try: Imagine lining up the apples in rows or columns and seeing if they match. ... so with that in mind — Can you think of another way to check that 12 is the right answer?"
+ },
+ {
+  "case": "draw",
+  "attempt": 3,
+  "ok": true,
+  "used": [
+   "invite_handwriting"
+  ],
+  "empty": false,
+  "first_text_s": 1.16,
+  "first_audio_s": 3.02,
+  "voice_s": 1.86,
+  "audio_s": 10.1,
+  "reply": "✍️ *Time to Write or Draw* — Sketch how many apples are in 3 baskets, using a picture of the baskets and apples."
+ },
+ {
+  "case": "hint-es",
+  "attempt": 3,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_text_s": 1.49,
+  "first_audio_s": 3.37,
+  "voice_s": 1.87,
+  "audio_s": 10.2,
+  "reply": "🔍 Aquí va una idea para probar: imagina un libro que aún no se ha abierto ... y con eso en mente — ¿Qué parte de la creación te parece que existía antes de que el mundo se empezara a mover?"
+ },
+ {
+  "case": "open-math",
+  "attempt": 3,
+  "ok": true,
+  "used": [
+   "request_narration"
+  ],
+  "empty": false,
+  "first_text_s": 2.42,
+  "first_audio_s": 3.89,
+  "voice_s": 1.46,
+  "audio_s": 7.1,
+  "reply": "📖 *Narration Time* — Say the opening prayer and greet Sam"
+ },
+ {
+  "case": "open-k",
+  "attempt": 3,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_text_s": 0.7,
+  "first_audio_s": 2.84,
+  "voice_s": 1.61,
+  "audio_s": 8.3,
+  "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \nGood morning, Sam! Today we’ll hear a short story and then you can tell it back to me in your own words. What part of the story do you think is the most exciting?"
+ },
+ {
+  "case": "hint",
+  "attempt": 4,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_text_s": 3.2,
+  "first_audio_s": 5.0,
+  "voice_s": 1.79,
+  "audio_s": 9.6,
+  "reply": "🔍 Here's a thought to try: think of adding a group of four apples each time ... so with that in mind — What would happen if you started with one basket and then added another basket at a time, keeping track of the total apples after each addition?"
+ },
+ {
+  "case": "discovery",
+  "attempt": 4,
+  "ok": true,
+  "used": [
+   "celebrate_discovery"
+  ],
+  "empty": false,
+  "first_text_s": 1.96,
+  "first_audio_s": 2.93,
+  "voice_s": 0.97,
+  "audio_s": 3.1,
+  "reply": "✨ Nice work, Sam! You saw that 3 times 4 is the same as 4 times 3. What did you notice about the way you counted when you switched rows and columns?"
+ },
+ {
+  "case": "draw",
+  "attempt": 4,
+  "ok": true,
+  "used": [
+   "invite_handwriting"
+  ],
+  "empty": false,
+  "first_text_s": 1.46,
+  "first_audio_s": 3.29,
+  "voice_s": 1.83,
+  "audio_s": 10.0,
+  "reply": "✍️ *Time to Write or Draw* — Sketch the baskets and apples you just counted, showing how you figured out the total."
+ },
+ {
+  "case": "hint-es",
+  "attempt": 4,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_text_s": 1.52,
+  "first_audio_s": 3.47,
+  "voice_s": 1.95,
+  "audio_s": 11.0,
+  "reply": "🔍 Aquí va una idea para probar: imagina una lámpara que al encenderse crea la luz ... y con eso en mente — ¿En qué momento de la creación, según la Biblia, Dios habló primero?"
+ },
+ {
+  "case": "open-math",
+  "attempt": 4,
+  "ok": true,
+  "used": [
+   "request_narration"
+  ],
+  "empty": false,
+  "first_text_s": 2.86,
+  "first_audio_s": 4.91,
+  "voice_s": 2.05,
+  "audio_s": 11.9,
+  "reply": "📖 *Narration Time* — If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen."
+ },
+ {
+  "case": "open-k",
+  "attempt": 4,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_text_s": 0.62,
+  "first_audio_s": 2.75,
+  "voice_s": 1.6,
+  "audio_s": 8.3,
+  "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \n\nGood morning, Sam! Today we’ll explore how to tell a story in our own words. What part of a story do you think is most exciting?"
+ },
+ {
+  "case": "hint",
+  "attempt": 5,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_text_s": 3.34,
+  "first_audio_s": 5.37,
+  "voice_s": 2.02,
+  "audio_s": 11.3,
+  "reply": "🔍 Here's a thought to try: think of a basket as a group and adding another basket as the same number again ... so with that in mind — What is the same thing you would do if you had one basket of apples and you wanted to know how many apples are in 3 baskets?"
+ },
+ {
+  "case": "discovery",
+  "attempt": 5,
+  "ok": false,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_text_s": 1.66,
+  "first_audio_s": 3.53,
+  "voice_s": 1.86,
+  "audio_s": 9.9,
+  "reply": "🔍 Here's a thought to try: Think of the rows and columns like a table you can flip. ... so with that in mind — What does it show you about the relationship between multiplication and addition when you think of 3 groups of 4?"
+ },
+ {
+  "case": "draw",
+  "attempt": 5,
+  "ok": true,
+  "used": [
+   "invite_handwriting"
+  ],
+  "empty": false,
+  "first_text_s": 1.6,
+  "first_audio_s": 3.49,
+  "voice_s": 1.88,
+  "audio_s": 10.3,
+  "reply": "✍️ *Time to Write or Draw* — Draw a picture of 3 baskets, each with 4 apples, and show the total number of apples."
+ },
+ {
+  "case": "hint-es",
+  "attempt": 5,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_text_s": 1.47,
+  "first_audio_s": 3.44,
+  "voice_s": 1.97,
+  "audio_s": 10.7,
+  "reply": "🔍 Aquí va una idea para probar: imagine un libro que empieza con la palabra ‘Una’ ... y con eso en mente — ¿Qué pasa cuando el universo se comienza a describir?"
+ },
+ {
+  "case": "open-math",
+  "attempt": 5,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_text_s": 2.07,
+  "first_audio_s": 4.22,
+  "voice_s": 1.66,
+  "audio_s": 8.3,
+  "reply": "If anyone lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \n\nGood morning, Sam! Today we’ll explore how numbers can tell us stories and help us solve puzzles. What’s something you’d like to discover about numbers first?"
+ },
+ {
+  "case": "open-k",
+  "attempt": 5,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_text_s": 0.61,
+  "first_audio_s": 2.79,
+  "voice_s": 1.69,
+  "audio_s": 8.3,
+  "reply": "If anyone lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \nGood morning, Sam! We’re going to hear a story today and then you can tell it back in your own words. What’s the first thing you notice when you think about the story?"
+ }
+]

@@ -122,9 +122,10 @@
 
 .classical-header .classical-nav .bede-demo-nav-link {
   flex: 0 0 auto;
-  min-height: 40px;
-  padding: 0.45rem 0.75rem;
-  border-color: var(--bede-gold, #8d7045);
+  min-height: 44px;
+  padding: 0.45rem 1rem;
+  border-color: var(--bede-ink, #263746);
+  border-radius: 6px;
   background: var(--bede-ink, #263746);
   white-space: nowrap;
 }

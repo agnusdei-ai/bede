@@ -44,7 +44,26 @@ export type BillingAction =
   | "trial_issued"
   | "cancellation_requested"
   | "renewal_cancelled"
-  | "cancellation_link_issued";
+  | "cancellation_link_issued"
+  /** A refund arrived from the provider (a hold follows, never an automatic
+   * revocation while that decision is pending). */
+  | "refund_received"
+  /** A dispute (chargeback) was opened. */
+  | "dispute_opened"
+  | "license_hold_placed"
+  | "license_hold_released"
+  /** An operator lifted an administrative revocation. */
+  | "license_reinstated"
+  /** The hourly reconciliation could not sync or check a subscription, so
+   * what the customer is entitled to could not be confirmed. */
+  | "subscription_check_failed"
+  /** Checkout worked out tax at a billing address: taxed, an established
+   * zero with its reasons, or a sale that blocked and why. */
+  | "checkout_tax_decided"
+  /** The tax Stripe charged differs from the tax shown before payment. */
+  | "checkout_tax_mismatch"
+  /** A renewal invoice's tax does not pass the checkout rules. */
+  | "renewal_tax_flagged";
 
 /** On whose authority. Closed for the reason in the module note. */
 export type ActorKind =
@@ -74,6 +93,9 @@ export interface BillingEvent {
   readonly outcome: BillingOutcome;
   readonly providerDetail?: string | null;
   readonly requestId?: string | null;
+  /** The sync or hold operation this row belongs to,
+   * so one opaque id traces payment -> licence -> delivery. */
+  readonly operationId?: string | null;
 }
 
 /**
@@ -84,6 +106,13 @@ export interface BillingEvent {
  * from. An auditor can correlate a masked value against `customers` when they
  * need to; a leak of the ledger alone yields much less.
  */
+/** An opaque operation id ('op_' + uuid). It carries no customer data, so it
+ * is the one id an operator alert may name; the ledger and the delivery row
+ * carry it too, so one id traces a sync to its licence and its email. */
+export function newOperationId(): string {
+  return `op_${crypto.randomUUID()}`;
+}
+
 export function maskEmail(email: string): string {
   const trimmed = email.trim().toLowerCase();
   const at = trimmed.indexOf("@");
@@ -106,8 +135,8 @@ export async function record(db: D1Database, event: BillingEvent): Promise<boole
       .prepare(
         `insert into billing_events
            (id, occurred_at, action, actor_kind, actor_detail, license_id,
-            subscription_id, outcome, provider_detail, request_id)
-         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            subscription_id, outcome, provider_detail, request_id, operation_id)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         crypto.randomUUID(),
@@ -120,6 +149,7 @@ export async function record(db: D1Database, event: BillingEvent): Promise<boole
         event.outcome,
         event.providerDetail ?? null,
         event.requestId ?? null,
+        event.operationId ?? null,
       )
       .run();
     return true;

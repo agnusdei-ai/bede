@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
+import { idleAction,
   IDLE_CHECK_INTERVAL_MS,
   IDLE_TIMEOUT_MS,
   IDLE_WARNING_MS,
@@ -66,5 +66,21 @@ describe('the window itself', () => {
   it('honours a caller-supplied window without changing the default', () => {
     expect(idleStatus({ lastActiveAt: 0, now: 5000, timeoutMs: 4000 })).toBe('expired')
     expect(idleStatus({ lastActiveAt: 0, now: 5000 })).toBe('active')
+  })
+})
+
+describe('idleAction: a paused child lesson sleeps, everyone else is unchanged', () => {
+  it.each([
+    ['child', true, 'expired', 'sleep'],
+    ['child', true, 'warning', 'none'],
+    ['child', true, 'active', 'none'],
+    ['child', false, 'expired', 'logout'],
+    ['child', false, 'warning', 'warn'],
+    ['parent', true, 'expired', 'logout'],
+    ['parent', true, 'warning', 'warn'],
+    ['educator', true, 'expired', 'logout'],
+    [null, true, 'expired', 'logout'],
+  ] as const)('%s paused=%s %s -> %s', (role, lessonPaused, status, expected) => {
+    expect(idleAction({ role, lessonPaused, status })).toBe(expected)
   })
 })

@@ -16,8 +16,10 @@ import json
 import logging
 from datetime import datetime, timedelta, timezone
 
+from typing import Optional
+
 from services.adaptive_learning import (
-    InstructionalDecision, _METHODS, _utc, load_recent_math_work,
+    InstructionalDecision, WorkObservation, _METHODS, _utc, load_recent_math_work,
 )
 from core.log_redaction import exc_summary
 from services.diagnostic.skill_map import get_skill
@@ -105,6 +107,27 @@ async def record_prompt_recommendation(
         return False
 
 
+def first_later_work(
+    skill_id: str,
+    source_ids: list[int],
+    recommended_at: datetime,
+    work: list[WorkObservation],
+) -> Optional[WorkObservation]:
+    """The first completed work on the same skill after a recommendation,
+    excluding the work that prompted it. Pure, so the parent history above
+    and the run-by-hand outcomes report (services/outcomes_evidence.py) apply
+    one rule. A match is a TEMPORAL observation, never evidence that the
+    recommendation was followed or caused anything."""
+    candidates = [
+        w for w in work
+        if w.skill_id == skill_id
+        and w.event_id not in source_ids
+        and _utc(w.completed_at) > _utc(recommended_at)
+    ]
+    candidates.sort(key=lambda w: (_utc(w.completed_at), w.event_id))
+    return candidates[0] if candidates else None
+
+
 async def parent_recommendation_history(
     db, student_name: str, *, days: int = _REPORT_DAYS, limit: int = _MAX_REPORT,
 ) -> dict:
@@ -154,14 +177,7 @@ async def parent_recommendation_history(
                     or not source_ids
                     or not all(isinstance(i, int) and i > 0 for i in source_ids)):
                 continue
-            candidates = [
-                w for w in recent_work
-                if w.skill_id == d["skill_id"]
-                and w.event_id not in source_ids
-                and _utc(w.completed_at) > _utc(row.created_at)
-            ]
-            candidates.sort(key=lambda w: (_utc(w.completed_at), w.event_id))
-            next_work = candidates[0] if candidates else None
+            next_work = first_later_work(d["skill_id"], source_ids, row.created_at, recent_work)
             entries.append({
                 "recommendation_id": row.id,
                 "recommended_at": _utc(row.created_at).isoformat(),

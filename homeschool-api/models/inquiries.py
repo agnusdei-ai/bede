@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 Audience = Literal["homeschool", "coop", "charter_school"]
-GradeBand = Literal["K–2", "3–5", "6–8"]
+GradeBand = Literal["K–2", "3–5", "6–8", "9–12"]
 Interest = Literal["Demo", "Plan and pricing", "Implementation", "Training and onboarding"]
 
 
@@ -21,7 +21,7 @@ class InquiryRequest(BaseModel):
     families: int | None = Field(default=None, ge=1, le=100000, strict=True)
     educators: int | None = Field(default=None, ge=1, le=10000, strict=True)
     sites: int | None = Field(default=None, ge=1, le=1000, strict=True)
-    grades: list[GradeBand] = Field(min_length=1, max_length=3)
+    grades: list[GradeBand] = Field(min_length=1, max_length=4)
     interests: list[Interest] = Field(min_length=1, max_length=4)
     timing: Literal["Within 30 days", "Within 90 days", "Next school term", "Exploring"]
     deployment: Literal["Hosted", "On-site / private", "Need guidance"]

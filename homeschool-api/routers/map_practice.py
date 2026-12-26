@@ -1,4 +1,4 @@
-"""Map-reading practice for K-2 (services/map_practice.py).
+"""Map-reading practice, K-12 (services/map_practice.py).
 
 Two routes, for the child's own session (or the parent trying it):
 
@@ -7,8 +7,21 @@ Two routes, for the child's own session (or the parent trying it):
 
 Nothing about a lesson is stored. A lesson id names the level, skill, seed
 and day and is signed for one learner, so the server rebuilds the same
-lesson to check an answer and a made-up id is refused. A task finished in
-"Your turn" adds one row to the work ledger, once; there is no map score.
+lesson to check an answer and a made-up id is refused. The level comes
+from the learner's SAVED grade.
+
+What a "Your turn" answer records depends on the level:
+
+    K-2         a task finished adds one row to the work ledger
+                ("map_skills"), once; there is no map score, as always.
+    grades 3-12 the K-2 practice rounds' rules (routers/k2_practice.py,
+                decision 40(b)): right on the first try is a ledger row
+                ("geography", unaided, source "practice_round") and an
+                observation for that skill in the geography estimate at
+                weight 0.5; right on the second try, a ledger row (with a
+                hint) and 0.25; answer shown, nothing. One recorded round
+                per sign-in, at most MAX_RECORDED_ANSWERS answers in it;
+                later rounds are practice only. No early-evidence boost.
 """
 from __future__ import annotations
 
@@ -27,9 +40,13 @@ from core import consent, student_keys
 from core import lesson_id as lesson_signing
 from core.database import StudentConfig, get_db
 from core.deps import require_family_data_write, require_learner_access, require_real_user
+from core.config import settings
 from core.encryption import decrypt_json
+from core.log_redaction import learner_ref
 from models.schemas import SessionConfig
+from routers import k2_practice as rounds
 from services import map_practice as maps
+from services.diagnostic import geography
 from services.diagnostic.activity import record_activity
 
 log = logging.getLogger("sage.map_practice")
@@ -88,8 +105,8 @@ def _state(student_name: str, lesson_id: str) -> dict:
     return state
 
 
-async def _level_for(db: AsyncSession, student_name: str) -> str:
-    """The learner's level from their SAVED grade, never from the request."""
+async def _saved_grade(db: AsyncSession, student_name: str) -> str:
+    """The learner's SAVED grade, never anything in the request."""
     row = await db.get(StudentConfig, student_name)
     if row is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
@@ -98,7 +115,12 @@ async def _level_for(db: AsyncSession, student_name: str) -> str:
     config = SessionConfig(**decrypt_json(
         row.config_enc, _config_aad(student_name), await student_keys.get_existing(db, student_name)
     ))
-    level = maps.level_for_grade(config.grade)
+    return config.grade
+
+
+async def _level_for(db: AsyncSession, student_name: str) -> str:
+    """The learner's level from their SAVED grade, never from the request."""
+    level = maps.level_for_grade(await _saved_grade(db, student_name))
     if level is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     return level
@@ -175,6 +197,9 @@ async def answer(
         # Guided: a miss shows the answer straight away. Nothing is recorded.
         return {"understood": True, "correct": right, **({} if right else {"reveal": task.reveal()})}
 
+    if maps.is_upper_level(level):
+        return await _settle_measured(db, student_name, lesson_id, body.index, auth, task, skill, right)
+
     state = _state(student_name, lesson_id)
     misses = state["misses"].get(body.index, 0)
     if not right:
@@ -191,4 +216,62 @@ async def answer(
             db, student_name, maps.LEDGER_SUBJECT_AREA, skill, maps.SKILL_LABELS[skill],
             "correct" if misses == 0 else "partial",
         )
+    return {"understood": True, "correct": True, "recorded": recorded}
+
+
+# ── Grades 3-12: measured, under the K-2 practice rounds' rules ─────────────
+
+#: The round key's area for Map Practice, apart from Sound Time and Number
+#: Time, so one round of each can record in the same sign-in.
+MEASURED_AREA = "geography"
+
+
+async def _record_measured(db: AsyncSession, student_name: str, skill: str, first_try: bool) -> bool:
+    """One completed grades 3-12 question: a ledger row, then the weighted
+    observation in the geography estimate. Both best-effort."""
+    recorded = await record_activity(
+        db, student_name, maps.UPPER_LEDGER_SUBJECT_AREA, skill, maps.SKILL_LABELS[skill],
+        "correct" if first_try else "partial",
+        source="practice_round",
+    )
+    if settings.retain_mastery_profiles:
+        await geography.process_evidence(
+            db, student_name, skill, "correct", await _saved_grade(db, student_name),
+            weight=rounds.FIRST_TRY_WEIGHT if first_try else rounds.SECOND_TRY_WEIGHT,
+        )
+    return recorded
+
+
+async def _settle_measured(db: AsyncSession, student_name: str, lesson_id: str, index: int,
+                           auth: dict, task, skill: str, right: bool) -> dict:
+    """A "Your turn" answer at grades 3-12. The same rules as
+    routers/k2_practice.py's _settle: each question settles once, two misses
+    show the answer and record nothing, and only the sign-in's one recorded
+    round writes, at most MAX_RECORDED_ANSWERS answers."""
+    state = _state(student_name, lesson_id)
+    misses = state["misses"].get(index, 0)
+    if index in state["done"]:
+        # Already settled: a retry never records a second time.
+        return {"understood": True, "correct": right, "recorded": False}
+    if not right:
+        misses += 1
+        state["misses"][index] = misses
+        if misses >= YOUR_TURN_TRIES:
+            state["done"].add(index)
+            return {"understood": True, "correct": False, "tries_left": 0, "reveal": task.reveal()}
+        return {"understood": True, "correct": False, "tries_left": YOUR_TURN_TRIES - misses}
+
+    # Claimed before the first await, so two overlapping retries cannot both
+    # record; the round is claimed by its first recorded answer, with no
+    # await between the check and the claim.
+    state["done"].add(index)
+    entry = rounds._round(student_name, auth, MEASURED_AREA)
+    if entry["lesson_id"] is None:
+        entry["lesson_id"] = lesson_id
+    if entry["lesson_id"] != lesson_id or entry["count"] >= rounds.MAX_RECORDED_ANSWERS:
+        return {"understood": True, "correct": True, "recorded": False, "practice_only": True}
+    entry["count"] += 1
+    recorded = await _record_measured(db, student_name, skill, first_try=misses == 0)
+    if not recorded:
+        log.info("Map practice answer not recorded for %s", learner_ref(student_name))
     return {"understood": True, "correct": True, "recorded": recorded}

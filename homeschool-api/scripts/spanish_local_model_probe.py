@@ -63,7 +63,7 @@ PAID_KEYS = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "MISTRAL_API_KEY")
 # ollama_model_for_tier, default family). tests/test_local_model_default.py
 # checks this list against the installers, so it cannot drift.
 DEFAULT_LINEUP = (
-    "mistral-small3.2:24b",
+    "gpt-oss:20b",
     "ministral-3:14b",
     "granite3.3:8b",
     "ministral-3:3b",

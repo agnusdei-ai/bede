@@ -22,3 +22,19 @@ def is_upper_school_grade(grade: Optional[str]) -> bool:
     """Grades 9-12, read from the grade itself and never from grade_stage,
     which files these grades under "6-8"."""
     return (grade or "").strip() in UPPER_SCHOOL_GRADES
+
+
+#: Kindergarten to grade 2 (the foundations stage), read from the grade
+#: itself. "0" is accepted as kindergarten, as grade_to_stage does.
+EARLY_GRADES: tuple[str, ...] = ("K", "0", "1", "2")
+
+#: The early grades whose own spelling is recorded: kindergarten's early
+#: sound-to-letter spelling (owner requirement 2026-12-10) and grades 1 and 2.
+#: Spelling is recorded for grades K through 8; 9-12 is intentionally not
+#: assessed (owner decision 2026-12-08).
+EARLY_SPELLING_GRADES: tuple[str, ...] = ("K", "0", "1", "2")
+
+
+def is_early_grade(grade: Optional[str]) -> bool:
+    """Kindergarten to grade 2, read from the grade itself."""
+    return (grade or "").strip().upper() in EARLY_GRADES

@@ -79,3 +79,46 @@ export function idleStatus({ lastActiveAt, now, busy = false, timeoutMs = IDLE_T
   if (idleFor >= timeoutMs - IDLE_WARNING_MS) return 'warning'
   return 'active'
 }
+
+export type IdleAction = 'none' | 'warn' | 'sleep' | 'logout'
+
+/**
+ * What the idle limit does, and to whom (owner direction, PR #990).
+ *
+ * A CHILD whose lesson is PAUSED has asked Bede to wait. Signing them out at
+ * the idle limit would cost a PIN to come back to the lesson they asked to
+ * keep, so the tablet goes to sleep instead: a dark screen, nothing sent to
+ * the server, one tap to wake (AppShell re-validates the token on wake).
+ * Nobody is warned first, because nothing is lost.
+ *
+ * Everyone else is unchanged: a parent or educator, and a child whose lesson
+ * is NOT paused, are warned and then signed out exactly as before. There is
+ * no install-time or setup setting for the idle limit; IDLE_TIMEOUT_MS is it.
+ *
+ * The hourly break follows the same rule (owner direction, 2026-12-03): its
+ * five-minute inactivity sign-out (TutorSession's BREAK_INACTIVITY_LOGOUT_MS)
+ * does not end a paused child lesson, so a lesson that is paused or already
+ * asleep stays that way through the break. Everyone else is still signed out
+ * by it exactly as before.
+ *
+ * The trade-off is stated, not hidden: a paused child session can stay signed
+ * in on an unattended tablet, dark and sending nothing, until the session cap
+ * (SessionConfig.session_cap_minutes, at most four hours) or its sign-in token
+ * ends it, instead of after 30 minutes or at the next hourly break.
+ * Waking always re-validates the token with the server, so an expired or
+ * revoked sign-in still goes straight to the login screen.
+ */
+export function pausedLessonSleeps(role: string | null, lessonPaused: boolean): boolean {
+  return role === 'child' && lessonPaused
+}
+
+export function idleAction({ status, role, lessonPaused }: {
+  status: IdleStatus
+  role: string | null
+  lessonPaused: boolean
+}): IdleAction {
+  const sleeps = pausedLessonSleeps(role, lessonPaused)
+  if (status === 'expired') return sleeps ? 'sleep' : 'logout'
+  if (status === 'warning') return sleeps ? 'none' : 'warn'
+  return 'none'
+}

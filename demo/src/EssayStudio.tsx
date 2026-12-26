@@ -9,6 +9,7 @@ import {
   requestEssayCoaching, saveEssayDraft, stepEssaySupport,
 } from './essayStudioApi'
 import type { EssayCoaching, EssayDraft, EssayFields, EssayStage } from './essayStudioApi'
+import { EssayArt } from './StudioArt'
 
 /** How long after the last keystroke the draft saves itself. */
 export const AUTOSAVE_DELAY_MS = 1500
@@ -694,6 +695,8 @@ export default function EssayStudio({
 
               {/* Step 1: get ready. Hidden, not unmounted, on the other steps. */}
               <div className={part === 'ready' && !finished ? 'space-y-3' : 'hidden'} data-testid="essay-part-ready">
+                {/* A child drawing with a pencil, in pencil, with a classical motto. */}
+                <EssayArt />
                 {/* The model is the student's own book: a separate, labelled
                     panel holding their notes about it, never model text in
                     the draft. */}

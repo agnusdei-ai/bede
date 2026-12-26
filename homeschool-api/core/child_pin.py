@@ -37,6 +37,7 @@ step and because the threat this closes is impersonation, not inconvenience.
 """
 from __future__ import annotations
 
+import asyncio
 import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -46,6 +47,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import settings
+from core.env_secret import matches_env_secret
 from core.credential_hash import hash_secret, verify_secret_off_loop
 from core.database import ChildLearnerBinding, ChildPin
 from core.pin_policy import is_published_credential, pin_is_strong
@@ -147,7 +149,8 @@ async def validate_new_pin(db: AsyncSession, student_name: str, pin: str) -> Non
     if is_published_credential(pin):
         raise ChildPinRejected("That PIN is published as an example. Please choose another.")
     reserved = [settings.child_pin, settings.demo_pin, settings.sandbox_pin]
-    if any(r and hmac.compare_digest(pin, r) for r in reserved) or await verify_parent_password(db, pin):
+    used = [await asyncio.to_thread(matches_env_secret, pin, r) for r in reserved if r]
+    if any(used) or await verify_parent_password(db, pin):
         raise ChildPinRejected(
             "That PIN is already used for another sign-in on this deployment. Please choose another."
         )

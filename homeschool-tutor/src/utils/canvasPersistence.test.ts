@@ -1,3 +1,4 @@
+import { useSessionStore } from '../store/sessionStore'
 /**
  * The properties under test are the two that would cost a child real work:
  * a page that comes back WRONG (silently truncated, half-restored, or
@@ -202,5 +203,15 @@ describe('canvas page persistence', () => {
     it('accepts a well-formed page', () => {
       expect(parsePage(serializePage(page()))).not.toBeNull()
     })
+  })
+})
+
+describe('sign-out', () => {
+  it('leaves no drawing for whoever uses the tablet next, and nothing else is touched', () => {
+    window.sessionStorage.setItem(canvasStorageKey('Test Child'), '{}')
+    window.sessionStorage.setItem('bede-essay-unsaved:Test Child:1', '{}')
+    useSessionStore.getState().logout()
+    expect(window.sessionStorage.getItem(canvasStorageKey('Test Child'))).toBeNull()
+    expect(window.sessionStorage.getItem('bede-essay-unsaved:Test Child:1')).not.toBeNull()
   })
 })

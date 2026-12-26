@@ -73,6 +73,25 @@ describe('one self-service business inquiry', () => {
     expect(form.hidden).toBe(true)
     expect(document.getElementById('inquiry-status')!.textContent).toContain('accepted your inquiry')
   })
+  it('offers every K–12 grade band and sends all four when all are chosen', async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ sent: true }) })
+    vi.stubGlobal('fetch', fetch)
+    const form = fill('charter_school')
+    const bands = [...document.querySelectorAll<HTMLInputElement>('input[name="grades"]')]
+    expect(bands.map(input => input.value)).toEqual(['K–2', '3–5', '6–8', '9–12'])
+    expect(bands.at(-1)!.parentElement!.textContent!.trim()).toBe('Grades 9–12')
+    // The API's GradeBand literal must list the same bands, or a choice made
+    // here is refused with a 422 at the moment someone presses send.
+    const model = readFileSync(resolve(root, 'homeschool-api/models/inquiries.py'), 'utf8')
+    const literal = model.match(/GradeBand = Literal\[([^\]]+)\]/)![1]
+    expect([...literal.matchAll(/"([^"]+)"/g)].map(match => match[1])).toEqual(bands.map(input => input.value))
+    expect(model).toMatch(/grades: list\[GradeBand\] = Field\(min_length=1, max_length=4\)/)
+    bands.forEach(input => { input.checked = true })
+    form.dispatchEvent(new Event('change', { bubbles: true }))
+    form.requestSubmit()
+    await settle()
+    expect(JSON.parse(fetch.mock.calls[0][1].body).grades).toEqual(['K–2', '3–5', '6–8', '9–12'])
+  })
   it('blocks submission without grade/interest selections or consent', () => {
     const form = mount()
     expect(form.checkValidity()).toBe(false)
@@ -112,5 +131,18 @@ describe('one self-service business inquiry', () => {
     expect(form.hidden).toBe(false)
     expect(document.getElementById('inquiry-status')!.textContent).toContain('timed out')
     expect((document.getElementById('inquiry-send') as HTMLButtonElement).disabled).toBe(false)
+  })
+})
+
+describe('CI runs this suite when the inquiry page or its model changes', () => {
+  // This suite reads three files outside demo/. frontend-tests.yml skips a pull
+  // request that touches nothing its filter names, so each must be in the
+  // grep -qE line and in on.push.paths, not merely mentioned in a comment.
+  const workflow = readFileSync(resolve(root, '.github/workflows/frontend-tests.yml'), 'utf8')
+  const filterLine = workflow.split('\n').find(line => line.includes('grep -qE'))!
+  const alternatives = filterLine.match(/grep -qE '\^\(([^)]+)\)'/)![1].split('|')
+  it.each(['site/inquire/index.html', 'site/assets/inquiry-form.js', 'homeschool-api/models/inquiries.py'])('names %s', path => {
+    expect(alternatives).toContain(path.replace(/\./g, '\\.'))
+    expect(workflow).toContain(`- '${path}'`)
   })
 })

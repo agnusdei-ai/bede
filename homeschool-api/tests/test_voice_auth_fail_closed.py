@@ -150,7 +150,7 @@ async def test_corrupt_encrypted_profile_denied_without_leaking_error(monkeypatc
     assert "authentication tag" not in result["message"]
 
 
-def test_packaged_resemblyzer_encoder_cpu_inference_on_sample_waveform(monkeypatch):
+def test_packaged_speaker_encoder_cpu_inference_on_sample_waveform(monkeypatch):
     """Exercise real packaged weights on Linux CI, without learner voice data.
 
     This is a model-import/inference smoke test, NOT speaker-discrimination,

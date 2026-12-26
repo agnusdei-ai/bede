@@ -30,7 +30,11 @@ capacity run ([CAPACITY.md](CAPACITY.md)) steps real browser sessions up to 10
 against one stack and reports the curve, the limit that binds first and a
 PASS/FAIL at 10. It runs on a CI runner with a model stub, so read the shape
 and the binding limit rather than the absolute count, and measure on the
-target device before promising a number.
+target device before promising a number. On the sold Mac mini (M4 Pro, 48 GB) with
+`gpt-oss:20b`, that number is **four children in a lesson at the same time**
+(`MAX_CHILDREN_AT_ONCE`, default 4); a fifth is asked to wait a moment, and
+Setup shows the limit beside the children. Enrolment is separate: a household
+can enrol every child its licence allows.
 
 ## Parental Notice and Consent at install
 
@@ -78,7 +82,9 @@ already installed and running (that part still needs its own installer —
 this doesn't replace installing Docker itself, just everything after):
 
 - **macOS**: double-click `setup-gui.command` in the repo folder.
-- **Windows**: double-click `setup-gui.bat`.
+- **Windows**: run the **Bede Setup** installer (`BedeSetup.exe`, see
+  `docs/WINDOWS_INSTALLER.md`). There are no batch files; one window does
+  everything.
 - **Linux**: run `./setup-gui.sh` (or `make setup-gui`).
 
 A browser tab opens with a form — fill it in, click the button, close the
@@ -157,7 +163,7 @@ PIN, and API key always have to be typed, never spoken.
 > Docker daemon doing
 > a real `docker build`/`docker run`/`docker compose up`, not a dry run.
 > What CI can't cover: the double-click launchers themselves
-> (`setup-gui.command`/`setup-gui.bat`) run on a Linux runner under the
+> (`setup-gui.command`/`setup-gui.sh`) run on a Linux runner under the
 > hood, so a literal double-click on macOS/Windows hasn't been observed —
 > if that differs for you, please report back.
 

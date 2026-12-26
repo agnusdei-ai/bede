@@ -442,3 +442,34 @@ def test_admin_status_reports_whether_step_up_is_enforced(client, monkeypatch):
     monkeypatch.setattr(settings, "elevation_enforced", True)
     body = client.get("/admin/status", headers=_parent_headers(client)).json()
     assert body["privileged_access"]["step_up_enforced"] is True
+
+
+def _store_signin_record(client, key):
+    """Write one sign-in record straight into the test database."""
+    import json as _json
+    import core.database as database_module
+    from core.database import EncryptionConfig
+
+    async def _go():
+        async with database_module.AsyncSessionLocal() as session:
+            session.add(EncryptionConfig(key=key, value=_json.dumps({"x": 1}).encode()))
+            await session.commit()
+
+    asyncio.run(_go())
+
+
+def _refusal(client):
+    method, path = GUARDED[0]
+    resp = client.request(method, path, json={}, headers=_parent_headers(client))
+    assert resp.status_code == 403
+    return resp.json()["detail"]
+
+
+def test_a_kit_record_alone_does_not_hide_the_password_prompt(client):
+    _store_signin_record(client, "adult_recovery_kit")
+    assert not _refusal(client).get("passwordless")
+
+
+def test_a_household_that_set_up_sign_in_is_asked_for_a_passkey_or_pin_not_a_password(client):
+    _store_signin_record(client, "adult_password_closed")
+    assert _refusal(client).get("passwordless") is True

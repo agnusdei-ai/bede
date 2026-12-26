@@ -87,5 +87,6 @@ if [[ -n "$LAN_IP" ]]; then
   echo "  From tablets on your network: https://${LAN_IP}"
   echo "  (Run 'make caddy-trust' to install the cert on each tablet — no more warnings)"
 fi
+bash scripts/sign_in_help.sh --first-time
 echo ""
 read -rp "Press Enter to close this window..."

@@ -419,13 +419,21 @@ async def require_elevated_parent(
             detail="action=admin.privileged — no current elevation",
             **audit_from_request(request),
         )
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "message": "Confirm your password to continue — this action needs to be re-authorised",
-                "elevation_required": True,
-            },
-        )
+        detail = {
+            "message": "Confirm your password to continue — this action needs to be re-authorised",
+            "elevation_required": True,
+        }
+        # Set up without a password (routers/adult_signin.py): the prompt
+        # must ask for a fingerprint or PIN and code instead.
+        from routers.adult_signin import enrolled as _signin_set_up
+
+        # A Kit made for backups alone does not close the password.
+        if await _signin_set_up(db):
+            detail["passwordless"] = True
+            from services.mfa_service import enrolled_methods
+
+            detail["passkey"] = "webauthn" in await enrolled_methods(db)
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
     return payload
 
 

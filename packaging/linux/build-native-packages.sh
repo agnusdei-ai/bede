@@ -62,15 +62,33 @@ cp "$repo/packaging/macos/BedeIcon.png" "$stage/usr/share/pixmaps/bede.png"
 cat > "$stage/usr/share/applications/bede-installer.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
-Name=Bede Installer
-Comment=Install Bede using a reviewed local operator package
+Name=Bede
+Comment=Open Bede, setting it up the first time
+Comment[es]=Abrir Bede y configurarlo la primera vez
 Exec=/usr/bin/bede-installer
 Icon=bede
-Terminal=true
+Terminal=false
 Categories=Education;
 StartupNotify=false
 DESKTOP
-chmod 0644 "$stage/usr/share/applications/bede-installer.desktop"
+cat > "$stage/usr/share/applications/bede-sign-in-help.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Help me sign in to Bede
+Name[es]=Ayúdeme a entrar a Bede
+Exec=/usr/bin/bede-installer --help-sign-in
+Icon=bede
+Terminal=false
+Categories=Education;
+StartupNotify=false
+DESKTOP
+chmod 0644 "$stage/usr/share/applications/bede-installer.desktop" "$stage/usr/share/applications/bede-sign-in-help.desktop"
+for entry in "backup|Back up Bede|Guardar una copia de Bede" "restore|Restore Bede|Restaurar Bede"; do
+  IFS='|' read -r action english spanish <<< "$entry"
+  printf '[Desktop Entry]\nType=Application\nName=%s\nName[es]=%s\nExec=/usr/bin/bede-installer --%s\nIcon=bede\nTerminal=false\nCategories=Education;\nStartupNotify=false\n' \
+    "$english" "$spanish" "$action" > "$stage/usr/share/applications/bede-$action.desktop"
+  chmod 0644 "$stage/usr/share/applications/bede-$action.desktop"
+done
 short="${sha:0:12}"
 version="0.1.0+sha.$short"
 mkdir -p "$stage/DEBIAN"
@@ -81,10 +99,10 @@ Section: education
 Priority: optional
 Architecture: $arch
 Maintainer: Agnus Dei Technologies <bede@agnusdei.ai>
-Depends: bash, coreutils, curl, ca-certificates
+Depends: bash, coreutils, curl, ca-certificates, xdg-utils, zenity, pkexec | policykit-1, docker.io | docker-ce, docker-compose-v2 | docker-compose-plugin | docker-compose (>= 2)
 Description: Bede Standard guided installer (source-pinned engineering candidate)
- Installs a native Linux desktop entry and source-free operator payload.
- A suitable Docker-compatible engine with Compose is an explicit prerequisite.
+ Installs desktop entries, the source-free operator payload, and the Docker
+ engine with Compose from the computer's own package sources.
  Not a release or Pilot GO authorization.
 CONTROL
 chmod 0755 "$stage/DEBIAN"
@@ -105,10 +123,10 @@ Summary: Bede source-pinned Standard guided installer
 License: Proprietary
 BuildArch: $rpm_arch
 AutoReqProv: no
-Requires: /bin/bash
+Requires: /bin/bash, curl, xdg-utils, zenity, polkit, (docker-ce or moby-engine), (docker-compose-plugin or docker-compose)
 %description
 Native Linux launcher for the source-free SHA-pinned Bede Standard
-operator. Requires an approved Docker-compatible engine with Compose.
+operator. Installs a Docker engine with Compose as dependencies.
 This engineering candidate is not approved for release or Pilot GO.
 %prep
 %build
@@ -119,6 +137,9 @@ cp -a %{_sourcedir}/root/. %{buildroot}/
 /opt/bede/standard
 /usr/bin/bede-installer
 /usr/share/applications/bede-installer.desktop
+/usr/share/applications/bede-sign-in-help.desktop
+/usr/share/applications/bede-backup.desktop
+/usr/share/applications/bede-restore.desktop
 /usr/share/pixmaps/bede.png
 SPEC
 rpmbuild -bb --define "_topdir $top" "$top/SPECS/bede-installer.spec" >/dev/null

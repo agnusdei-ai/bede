@@ -68,10 +68,17 @@ from — and you can still move it on this tablet if you want to.
 
 ## Talking with me
 
+If your grown-up lets you, the **More** menu has **How Bede answers**: tap
+**Answer faster** if waiting for me is hard, **Think longer** when a question is
+a tricky one, or **Let Bede choose**. You can change it any time, and it goes
+back to **Let Bede choose** next time.
+
 You can answer me in whichever way feels easiest:
 
 - **Type** your answer in the box at the bottom.
-- **Press and hold the microphone** 🎤 while you talk, like a walkie-talkie.
+- **Press and hold the microphone** 🎤 like a walkie-talkie. Wait a moment
+  until it says **Talk now**, then talk. If you let go before that, I'll tell
+  you the mic wasn't ready yet, so just hold it a little longer next time.
   Take all the little pauses you need, then **let go when you're done**. The
   moment you let go, I hear the whole thing. When it's your turn again, the
   microphone gives a gentle glow to remind you to press and hold. If I ever
@@ -99,6 +106,22 @@ You can answer me in whichever way feels easiest:
   the middle — thinking pauses are part of narrating, and I won't cut in
   just because you went quiet for a moment. Tap the microphone anytime to
   go back to press-and-hold instead.
+- **Need a little break from me?** Just tell me. Say or type "pause,"
+  "wait," "hold on," or "give me a minute," and I'll say, "Of course. We'll
+  pause right here." Or tap the **Pause** button, the one with the word
+  **Pause** on it, next to the box where you type. I stop talking straight
+  away, and the microphone stops too. Then I wait, quietly, for as long as
+  you need. I won't start talking again on my own.
+- **Ready to go on?** Tap the same button. It says **Resume** now. Our
+  lesson is right there, just as we left it, and I'll wait for you to talk
+  or type first. (If you're using **Voice on**, tap the microphone when
+  you want me to listen.) Your real breaks still come on time, though: a
+  pause doesn't stop the clock.
+- **If you pause and walk away for a long time,** I'll rest too. After a
+  while the screen goes dark and says "Bede is resting. Tap when you're
+  ready." Nothing is lost. Just tap the screen and we're right back where we
+  paused, still paused, with **Resume** waiting for you. (If a lot of
+  time has passed, you might need to sign in again first. That's okay too.)
 - Do I talk too fast, or too slowly? You choose! Tap **More**, then pick
   🐢 **Slow**, 🚶 **Normal** or 🐇 **Faster** under **Bede's speed**.
   I'll sound just like me, only slower or quicker, and I'll remember your
@@ -153,6 +176,10 @@ We can find a clearer path together without rushing.
 ## What a lesson looks like
 
 - We'll go through your subjects for the day, one at a time.
+- If you'd like to go to a different subject that's on today's list, just ask
+  me ("Can we do math now?"). I'll tell you where we're going, and we'll go
+  there. If it isn't on today's list, I'll tell you, and we'll keep going
+  with what we're doing.
 - Each week during Morning Time, we'll pray one of the Church's own special prayers
   together, word for word: the same one all week, so you have time to learn it by
   heart if you'd like to. If your family prays in Spanish, I'll pray it in Spanish too.
@@ -161,12 +188,27 @@ We can find a clearer path together without rushing.
   it's your turn: tap the right square or pick the right word. If you miss,
   you can try again, and then I'll show you. You can close the map whenever
   you like. I will never ask where you live.
+- If you are in third grade or older, I might open a **map** 🗺️ in History &
+  Geography too, with the map skills for your grade: finding a square by its
+  letter and number, the eight compass directions, using the scale to find how
+  far apart two things are, reading the key, and later bearings, grid
+  references and latitude and longitude. It works the same way: watch, then
+  together, then your turn. These maps are practice maps, so no real places
+  are on them, and I will never ask where you live.
 - In Language Arts or Living Books, I might ask if you'd like to play
   **Sound Time** 🔤. I'll show you first and say every word out loud.
   Then we do two together, and you can tap a letter to hear its sound. Then
   it's your turn: tap the right picture, letter or word. If it isn't the one,
   we look again and you try once more, and then I'll show you. You can say
   "not now", and you can close it whenever you like.
+- If you are in kindergarten, first or second grade, when Sound Time is done
+  you can tap **Spell some words**. In kindergarten we play with sounds and
+  letters. I make a sound, or say a word, and you tap the letter it goes with.
+  Sometimes there are little boxes, one for each sound, and you can tap a box
+  to hear its sound. In first and second grade I say a word and show you its
+  picture. You tap the letters to spell it, one after another. If a letter is
+  in the wrong place, tap it to take it out. When it looks right, tap
+  **Check**. We do one together first, then it's your turn.
 - In Mathematics, I might ask if you'd like to play **Number Time** 🔢. We
   count counters, fill a ten-frame, and find the missing part of a number
   bond. I'll show you first and say every word out loud. Then we do two
@@ -205,13 +247,27 @@ We can find a clearer path together without rushing.
   poem, a speech, a prayer or a scene out loud, by heart. In a scene, you pick
   your part and I read all the others. You choose how much of the words to see:
   all of them, just the first letters, blanks, or none at all, and you can press
-  **Show a line** whenever you need a peek. Press **Say it aloud** and speak, or
-  type it if you'd rather. If you want, press **Check my words** and I'll mark
-  any word you left out, said differently, or added, so you know where to look
-  again. My ears aren't perfect, so sometimes I mark a word you said just right!
+  **Show a line** whenever you need a peek. Press **Say it aloud** and speak,
+  and when you finish I'll mark any word you left out, said differently, or
+  added, so you know where to look again. Rather type? Press **Type it
+  instead**, then **Check my words**. You can bring your own passage too: press
+  **Use your own passage** and type it, paste it, or add a photo, a PDF or a
+  text file, and I'll copy out the words for you to check before you practice.
+  If it's a prayer or a Bible passage, tick the box that says so. My ears aren't perfect, so sometimes I mark a word you said just right!
   There's a little clock that counts up while you practice. It's only there if
   you're curious: take all the time you like. A prayer is just for praying, so
   you see all its words and I can say it with you. Nobody keeps what you said.
+- Sometimes in Art & Music I'll ask if you'd like to do some **Music Practice** 🎼.
+  It's for reading music on the page, so there's no sound in it. First you watch
+  me work one out. Then we do one together. Then it's your turn: look at the notes
+  or the word, and tap the answer you think is best. If it isn't the one, look
+  again and try once more, and then I'll show you the answer and why. There's no
+  score and no timer, and I'm never asking whether you liked a piece, only what
+  the music on the page says. You can close it whenever you like.
+- In Art & Music, some weeks there is a **Listen to a free recording** link at
+  the top. A grown-up can open it: it takes you to another website, in a new
+  tab, where you can hear the piece we're talking about. I can't play it
+  myself, and nothing plays until you press it.
 - In Art & Music, we learn a piece of Shakespeare by heart, a little at a
   time. When you're ready, press **Practice reciting**. First you read it and
   hear it. Then you say it with only the first letter of every other word to
@@ -274,6 +330,12 @@ We can find a clearer path together without rushing.
   And if your family or your church already says these words a certain way: some
   families and churches say Greek quite differently than I will. That's *their*
   way and it's a real one. I won't correct you.
+- In Latin or Greek I might ask if you'd like to try **Latin Practice** 🏛️ or
+  **Greek Practice** 🏺. First you watch me do one, then we do one together, then
+  it's your turn. You tap the answer that goes with the word, the letter, or (when
+  you're older) the line. If you miss, you get another try, and then I'll show you.
+  I'll say the instructions out loud, but I never try to say Greek letters with my
+  voice. You'll see those on the screen instead. You can say no thank you, and we'll just keep going with the lesson.
 - If your family picked **Logic**, we'll practice thinking clearly. When you're a
   bit younger, that's mostly learning to ask good questions: *"Is that true
   always, or only sometimes?"* and *"How do you know?"* and my favorite one, *"Did
@@ -285,6 +347,14 @@ We can find a clearer path together without rushing.
   wrong. Watch: "All birds can fly. A penguin is a bird. So a penguin can fly."
   Nothing went wrong with the *shape* of that. It went wrong because the first
   sentence isn't true.
+
+  Sometimes in Logic I'll ask if you'd like to do some **Reasoning Practice** 🧩.
+  First you watch me work one out, and I'll show you why the answer is right.
+  Then we do one together. Then it's your turn: read it, and tap the answer you
+  think is best. If it isn't the one, look again and try once more, and then
+  I'll show you the answer and why. There's no score and no timer, and I'm only
+  ever asking how an argument works, never what you believe. You can close it
+  whenever you like.
 
   Here's the part that matters most to me, though, and I'll say it more than once:
   **this is for finding out what's true together with someone, not for winning
@@ -309,9 +379,9 @@ We can find a clearer path together without rushing.
   chapter, or something comes up. When that happens, your parent can tell me where
   you stopped, so the next time we open that subject I already know. I won't ask you
   what you were reading or how far you got; we'll just carry on from there. I should
-  be honest with you about one thing: I don't remember our lessons afterward the way
-  you do. If I know where we stopped, it's because your parent told me, not because
-  I remembered it. And if I've got it wrong, say so! Maybe you finished that chapter
+  be honest with you about one thing: I don't remember our lessons the way you
+  do. I only have what your parent told me, or a short note about where we were.
+  And if I've got it wrong, say so! Maybe you finished that chapter
   after all, or never quite got there. I'll believe you and we'll start from wherever
   you really are.
 - I might celebrate when you figure something out, or offer a hint if you're stuck.
@@ -322,7 +392,9 @@ We can find a clearer path together without rushing.
   I'll sign you out for safekeeping, just log back in with your PIN when
   you're ready to continue. When that happens the screen will tell you it's
   what I did and why, so you never have to wonder whether something broke.
-  It didn't. Nothing you were working on is lost.
+  It didn't. Nothing you were working on is lost. If you paused our lesson
+  before the break, I won't sign you out: the lesson stays paused, and I wait
+  for you after the break, however long you need.
 - If you're one of my younger learners, I'll also **ask** you every twenty
   minutes whether you'd like a quick break. Notice that word: *ask*. You can
   say "no thanks, keep going" and we'll carry right on, and I won't be the least
@@ -337,9 +409,37 @@ We can find a clearer path together without rushing.
   from it.
 - When your learning time for the day is finished, I'll tell you and wrap things
   up myself. Great work deserves a real ending!
-- If we covered a subject before, I'll remember roughly where we left off and
-  remind you when we come back to it, so you don't have to remember it all
-  yourself or start over from the beginning.
+- When you move on to another subject or press Log out, I try to keep the last
+  lesson question I asked, so I can remind you next time. I don't keep it for
+  Morning Time, Scripture or Saints, and I can miss it, for example if the page
+  is closed or the internet drops. If I don't have it, just tell me where you
+  were.
+
+### Prayers with Mary, and the Christmas novena
+
+If your family is Catholic and Saints & Catechism is part of your day, in Morning Time or Saints & Catechism I may
+invite you to say a prayer to Mary that fits the time of day on your device,
+like the Angelus around noon or the Hail Holy Queen in the evening. Some
+months I may also invite you to say a litany, and in the nine days before the feast of the Sacred Heart, or around New Year, a novena. These new prayers are in
+English only for now; in Spanish I'll tell you your family's own prayer book
+has them. Catholics ask Mary to pray for us, the way you
+might ask a friend. And in the nine days before Christmas I may invite you to
+pray the Christmas novena. I may also invite you to pray the Divine Mercy Chaplet, and in the nine days from Good Friday to the Saturday before Divine Mercy Sunday, to pray it for that day's intention. It is always an invitation. You can say "not
+today" and that's perfectly fine. I won't keep count of anything.
+
+And if you ever ask me to pray the Divine Mercy Chaplet, the Rosary or a novena
+with you, I will gladly pray it with you, one line at a time. A novena goes one day
+at a time, and I'll wait until you're ready for the next part.
+
+### Evening prayers
+
+Whenever you ask, in any lesson, I can pray evening prayers with you: a night
+prayer, the prayer to your guardian angel, or a quiet look back over your day.
+For that one, I'll give you a moment to think about what was good today, where
+you fell short, and to thank God. You don't have to tell me anything; that part
+is between you and God. Then we can go back to the lesson, or stop for the
+night. These are in English only for now; in Spanish I'll pray the Our Father
+and the Hail Mary with you, and your family's prayer book has the rest.
 
 ## If the page reloads
 

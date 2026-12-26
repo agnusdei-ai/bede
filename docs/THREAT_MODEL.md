@@ -165,7 +165,11 @@ has to infer the boundary from what's absent.
   forge a license certificate, a revenue concern, not a child-safety or
   confidentiality one) and Caddy's local CA for LAN TLS (a break here only
   matters to an adversary who already has a LAN foothold, which is a much
-  smaller bar than nation-state). Neither justifies a PQ migration.
+  smaller bar than nation-state). Neither justifies a PQ migration. A third
+  use, the model-release signature (`services/model_release.py`), is the one
+  where a forgery would matter more, since it would put a model on a family's
+  computer, so it requires an ML-DSA-65 signature beside its Ed25519 one
+  (docs/DECISIONS.md entry 68's 2026-12-20 amendment).
 - **Physical seizure or compulsion.** No application-layer design defends
   against someone with lawful or unlawful physical access to the server
   itself compelling data disclosure.

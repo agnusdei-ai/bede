@@ -3,11 +3,14 @@
 // progress. The public demo supplies its own temporary, unrecorded transports
 // instead.
 import {
-  answerMapTask, answerPhonicsTask, fetchHandwritingLesson, fetchMapLesson, fetchPhonicsLesson,
-  finishHandwritingRound,
+  answerLogicTask, answerMapTask, answerMusicTask, answerPhonicsTask, answerSpellingTask, fetchHandwritingLesson,
+  fetchLogicLesson, fetchMapLesson, fetchMusicLesson, fetchPhonicsLesson, fetchSpellingLesson, finishHandwritingRound,
 } from './api'
+import type { LogicPracticeTransport } from './logicPracticeTypes'
+import type { MusicPracticeTransport } from './musicPracticeTypes'
 import type { HandwritingPracticeTransport } from './k2HandwritingTypes'
 import type { PhonicsPracticeTransport } from './k2PhonicsTypes'
+import type { SpellingPracticeTransport } from './k2SpellingTypes'
 import type { MapPracticeTransport } from './mapPracticeTypes'
 
 export function phonicsTransport(token: string, studentName: string): PhonicsPracticeTransport {
@@ -17,12 +20,36 @@ export function phonicsTransport(token: string, studentName: string): PhonicsPra
   }
 }
 
+/** Sound Time's spelling step: tile positions out, never letters or speech. */
+export function spellingTransport(token: string, studentName: string): SpellingPracticeTransport {
+  return {
+    load: () => fetchSpellingLesson(token, studentName),
+    answer: (lessonId, phase, index, tiles) => answerSpellingTask(token, studentName, lessonId, phase, index, tiles),
+  }
+}
+
 /** Letter Time: a lesson in, and "this round was finished" out. Nothing the
  * child writes is ever sent. */
 export function handwritingTransport(token: string, studentName: string): HandwritingPracticeTransport {
   return {
     load: (audio) => fetchHandwritingLesson(token, studentName, audio),
     finish: (lessonId, written) => finishHandwritingRound(token, studentName, lessonId, written),
+  }
+}
+
+/** Reasoning Practice, grades 3-12: a lesson in, one tapped choice out. */
+export function logicTransport(token: string, studentName: string): LogicPracticeTransport {
+  return {
+    load: () => fetchLogicLesson(token, studentName),
+    answer: (lessonId, phase, index, choice) => answerLogicTask(token, studentName, lessonId, phase, index, choice),
+  }
+}
+
+/** Music Practice, grades 3-12: a lesson in, one tapped choice out. */
+export function musicTransport(token: string, studentName: string): MusicPracticeTransport {
+  return {
+    load: () => fetchMusicLesson(token, studentName),
+    answer: (lessonId, phase, index, choice) => answerMusicTask(token, studentName, lessonId, phase, index, choice),
   }
 }
 

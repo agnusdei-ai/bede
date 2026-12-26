@@ -57,6 +57,29 @@ describe('AIProviderSettings — zero configured', () => {
   })
 })
 
+describe('AIProviderSettings — which local model is answering', () => {
+  it('says so in plain words on a local-only deployment, and says nothing without a chain', async () => {
+    fetchAIProviderStatus.mockResolvedValue(
+      status({
+        configured: ['local'], primary: 'local', effective_order: ['local'],
+        local_model: {
+          chain: ['gpt-oss:20b', 'ministral-3:14b'], answering: 'ministral-3:14b', using_fallback: true,
+          message: "Bede's main model, gpt-oss:20b, didn't answer, so ministral-3:14b is answering instead.",
+        },
+      }),
+    )
+    render(<AIProviderSettings token="t" />)
+    expect((await screen.findByTestId('local-model-note')).textContent).toMatch(/ministral-3:14b is answering/)
+    cleanup()
+    fetchAIProviderStatus.mockResolvedValue(
+      status({ configured: ['local'], primary: 'local', effective_order: ['local'], local_model: null }),
+    )
+    render(<AIProviderSettings token="t" />)
+    await screen.findByText(/Only one AI provider is configured/)
+    expect(screen.queryByTestId('local-model-note')).toBeNull()
+  })
+})
+
 describe('AIProviderSettings — exactly one configured', () => {
   it('renders a nudge naming the single configured provider, not the full switcher', async () => {
     fetchAIProviderStatus.mockResolvedValue(

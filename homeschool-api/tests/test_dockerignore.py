@@ -87,7 +87,7 @@ def test_the_api_image_never_receives(rel):
 
 @pytest.mark.parametrize("rel", ["main.py", "core/config.py", ".env.example", "data/consent_notice.txt",
                                  "constitution/bede.constitution.json", "scripts/issue_license.py",
-                                 "requirements.in", "models/schemas.py", "webrtcvad.py"])
+                                 "requirements.in", "models/schemas.py"])
 def test_the_api_image_still_receives(rel):
     assert not _excluded(_API / ".dockerignore", rel), f"{rel} is excluded but the API needs it"
 

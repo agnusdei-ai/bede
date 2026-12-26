@@ -281,3 +281,11 @@ export function savePage(identity: string, page: PersistedPage, options: SaveOpt
   }
   return { ok: true, bytes, nearlyFull: bytes >= CANVAS_BUDGET_BYTES * CANVAS_WARN_RATIO }
 }
+
+/** Sign-out ends the session a drawing belongs to: remove every kept page. */
+export function clearAllCanvasPages(): void {
+  try {
+    const store = window.sessionStorage
+    for (const key of Object.keys(store)) if (key.startsWith(KEY_PREFIX)) store.removeItem(key)
+  } catch { /* storage unavailable: nothing was kept */ }
+}

@@ -1,0 +1,1694 @@
+{
+ "sources": [
+  "moby: The Complete Works of William Shakespeare, MIT (shakespeare.mit.edu), public domain",
+  "gutenberg100: Project Gutenberg eBook #100, compared for wording only"
+ ],
+ "built_by": "scripts/build_shakespeare_passages.py",
+ "passages": [
+  {
+   "id": "love_all",
+   "title": "Love all, trust a few",
+   "kind": "speech",
+   "play": "All's Well That Ends Well",
+   "act": 1,
+   "scene": 1,
+   "first_line": 56,
+   "last_line": 65,
+   "speaker": "Countess",
+   "min_grade": "6",
+   "lines": [
+    "Be thou blest, Bertram, and succeed thy father",
+    "In manners, as in shape! thy blood and virtue",
+    "Contend for empire in thee, and thy goodness",
+    "Share with thy birthright! Love all, trust a few,",
+    "Do wrong to none: be able for thine enemy",
+    "Rather in power than use, and keep thy friend",
+    "Under thy own life's key: be cheque'd for silence,",
+    "But never tax'd for speech. What heaven more will,",
+    "That thee may furnish and my prayers pluck down,",
+    "Fall on thy head!"
+   ],
+   "variants": {
+    "6": [
+     "Under thy own life's key: be check'd for silence,"
+    ]
+   },
+   "corrections": [],
+   "excerpt": "the last line stops at \"Fall on thy head!\"; it goes on in the play",
+   "comparison": [
+    "words [\"cheque'd\"] vs [\"check'd\"]"
+   ],
+   "note": "A mother's blessing as her son leaves home."
+  },
+  {
+   "id": "drop_of_water",
+   "title": "A drop of water",
+   "kind": "speech",
+   "play": "The Comedy of Errors",
+   "act": 1,
+   "scene": 2,
+   "first_line": 37,
+   "last_line": 44,
+   "speaker": "Antipholus Of Syracuse",
+   "min_grade": "6",
+   "lines": [
+    "He that commends me to mine own content",
+    "Commends me to the thing I cannot get.",
+    "I to the world am like a drop of water",
+    "That in the ocean seeks another drop,",
+    "Who, falling there to find his fellow forth,",
+    "Unseen, inquisitive, confounds himself:",
+    "So I, to find a mother and a brother,",
+    "In quest of them, unhappy, lose myself."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "A traveller far from home, looking for his lost brother."
+  },
+  {
+   "id": "fear_no_more",
+   "title": "Fear no more the heat o' the sun",
+   "kind": "speech",
+   "play": "Cymbeline",
+   "act": 4,
+   "scene": 2,
+   "first_line": 327,
+   "last_line": 332,
+   "speaker": "Guiderius",
+   "min_grade": "9",
+   "lines": [
+    "Fear no more the heat o' the sun,",
+    "Nor the furious winter's rages;",
+    "Thou thy worldly task hast done,",
+    "Home art gone, and ta'en thy wages:",
+    "Golden lads and girls all must,",
+    "As chimney-sweepers, come to dust."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "spelling ['the'] ~ ['th']"
+   ],
+   "note": "The first verse of a song of farewell, sung for a friend they believe has died."
+  },
+  {
+   "id": "winter_song",
+   "title": "When icicles hang by the wall",
+   "kind": "speech",
+   "play": "Love's Labour's Lost",
+   "act": 5,
+   "scene": 2,
+   "first_line": 953,
+   "last_line": 960,
+   "speaker": "Winter",
+   "min_grade": "3",
+   "lines": [
+    "When icicles hang by the wall",
+    "And Dick the shepherd blows his nail",
+    "And Tom bears logs into the hall",
+    "And milk comes frozen home in pail,",
+    "When blood is nipp'd and ways be foul,",
+    "Then nightly sings the staring owl, Tu-whit;",
+    "Tu-who, a merry note,",
+    "While greasy Joan doth keel the pot."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "other edition adds ['who', 'tu'] after word 41",
+    "not offered as a variant: the other edition repeats the owl's call; an extra word said aloud is never counted against a child, so no variant is needed"
+   ],
+   "note": "The winter song that ends the play. \"Keel the pot\" means to stir it so it does not boil over."
+  },
+  {
+   "id": "as_mercy_does",
+   "title": "No ceremony that to great ones 'longs",
+   "kind": "speech",
+   "play": "Measure for Measure",
+   "act": 2,
+   "scene": 2,
+   "first_line": 78,
+   "last_line": 82,
+   "speaker": "Isabella",
+   "min_grade": "9",
+   "lines": [
+    "No ceremony that to great ones 'longs,",
+    "Not the king's crown, nor the deputed sword,",
+    "The marshal's truncheon, nor the judge's robe,",
+    "Become them with one half so good a grace",
+    "As mercy does."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "Isabella tells a judge that mercy becomes the powerful more than any crown."
+  },
+  {
+   "id": "search_windsor",
+   "title": "About, about",
+   "kind": "speech",
+   "play": "The Merry Wives of Windsor",
+   "act": 5,
+   "scene": 5,
+   "first_line": 54,
+   "last_line": 59,
+   "speaker": "Mistress Quickly",
+   "min_grade": "3",
+   "lines": [
+    "About, about;",
+    "Search Windsor Castle, elves, within and out:",
+    "Strew good luck, ouphes, on every sacred room:",
+    "That it may stand till the perpetual doom,",
+    "In state as wholesome as in state 'tis fit,",
+    "Worthy the owner, and the owner it."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "Dressed as the Fairy Queen, she sends the fairies to bless Windsor Castle. \"Ouphes\" are elves; \"the perpetual doom\" is the end of time."
+  },
+  {
+   "id": "sigh_no_more",
+   "title": "Sigh no more, ladies",
+   "kind": "speech",
+   "play": "Much Ado About Nothing",
+   "act": 2,
+   "scene": 3,
+   "first_line": 63,
+   "last_line": 70,
+   "speaker": "Balthasar",
+   "min_grade": "6",
+   "lines": [
+    "Sigh no more, ladies, sigh no more,",
+    "Men were deceivers ever,",
+    "One foot in sea and one on shore,",
+    "To one thing constant never:",
+    "Then sigh not so, but let them go,",
+    "And be you blithe and bonny,",
+    "Converting all your sounds of woe",
+    "Into Hey nonny, nonny."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "A song telling sad hearts to turn their sighs into cheerful singing."
+  },
+  {
+   "id": "gower_prologue",
+   "title": "To sing a song that old was sung",
+   "kind": "speech",
+   "play": "Pericles, Prince of Tyre",
+   "act": 1,
+   "scene": 0,
+   "first_line": 1,
+   "last_line": 8,
+   "speaker": "Gower",
+   "min_grade": "6",
+   "lines": [
+    "To sing a song that old was sung,",
+    "From ashes ancient Gower is come;",
+    "Assuming man's infirmities,",
+    "To glad your ear, and please your eyes.",
+    "It hath been sung at festivals,",
+    "On ember-eves and holy-ales;",
+    "And lords and ladies in their lives",
+    "Have read it for restoratives:"
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "The old poet Gower steps forward to begin the tale; the excerpt stops before the story begins."
+  },
+  {
+   "id": "mind_makes_rich",
+   "title": "'Tis the mind that makes the body rich",
+   "kind": "speech",
+   "play": "The Taming of the Shrew",
+   "act": 4,
+   "scene": 3,
+   "first_line": 173,
+   "last_line": 181,
+   "speaker": "Petruchio",
+   "min_grade": "6",
+   "lines": [
+    "For 'tis the mind that makes the body rich;",
+    "And as the sun breaks through the darkest clouds,",
+    "So honour peereth in the meanest habit.",
+    "What is the jay more precious than the lark,",
+    "Because his feathers are more beautiful?",
+    "Or is the adder better than the eel,",
+    "Because his painted skin contents the eye?",
+    "O, no, good Kate; neither art thou the worse",
+    "For this poor furniture and mean array."
+   ],
+   "variants": {},
+   "corrections": [
+    "line 5: the Moby text prints \"fathers\"; the other edition, and the sense, read \"feathers\""
+   ],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "Fine clothes matter less than a good mind and an honest heart."
+  },
+  {
+   "id": "observe_degree",
+   "title": "The heavens themselves",
+   "kind": "speech",
+   "play": "Troilus and Cressida",
+   "act": 1,
+   "scene": 3,
+   "first_line": 86,
+   "last_line": 89,
+   "speaker": "Ulysses",
+   "min_grade": "9",
+   "lines": [
+    "The heavens themselves, the planets and this centre",
+    "Observe degree, priority and place,",
+    "Insisture, course, proportion, season, form,",
+    "Office and custom, in all line of order;"
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "A Greek general argues that order holds the world together, from the stars down."
+  },
+  {
+   "id": "food_of_love",
+   "title": "If music be the food of love",
+   "kind": "speech",
+   "play": "Twelfth Night",
+   "act": 1,
+   "scene": 1,
+   "first_line": 1,
+   "last_line": 4,
+   "speaker": "Duke Orsino",
+   "min_grade": "6",
+   "lines": [
+    "If music be the food of love, play on;",
+    "Give me excess of it, that, surfeiting,",
+    "The appetite may sicken, and so die.",
+    "That strain again! it had a dying fall:"
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "The play's opening lines: a duke asks for music."
+  },
+  {
+   "id": "wind_and_rain",
+   "title": "When that I was and a little tiny boy",
+   "kind": "speech",
+   "play": "Twelfth Night",
+   "act": 5,
+   "scene": 1,
+   "first_line": 397,
+   "last_line": 400,
+   "speaker": "Clown",
+   "min_grade": "3",
+   "lines": [
+    "When that I was and a little tiny boy,",
+    "With hey, ho, the wind and the rain,",
+    "A foolish thing was but a toy,",
+    "For the rain it raineth every day."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "The first verse of Feste's closing song."
+  },
+  {
+   "id": "who_is_silvia",
+   "title": "Who is Silvia?",
+   "kind": "speech",
+   "play": "The Two Gentlemen of Verona",
+   "act": 4,
+   "scene": 2,
+   "first_line": 39,
+   "last_line": 43,
+   "speaker": "Musicians",
+   "min_grade": "3",
+   "lines": [
+    "Who is Silvia? what is she,",
+    "That all our swains commend her?",
+    "Holy, fair and wise is she;",
+    "The heaven such grace did lend her,",
+    "That she might admired be."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "The first verse of a serenade."
+  },
+  {
+   "id": "jog_on",
+   "title": "Jog on, jog on",
+   "kind": "speech",
+   "play": "The Winter's Tale",
+   "act": 4,
+   "scene": 3,
+   "first_line": 123,
+   "last_line": 126,
+   "speaker": "Autolycus",
+   "min_grade": "K",
+   "lines": [
+    "Jog on, jog on, the foot-path way,",
+    "And merrily hent the stile-a:",
+    "A merry heart goes all the day,",
+    "Your sad tires in a mile-a."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "spelling ['foot', 'path'] ~ ['footpath']"
+   ],
+   "note": "A walking song: a merry heart lasts all day."
+  },
+  {
+   "id": "spotted_snakes",
+   "title": "You spotted snakes",
+   "kind": "speech",
+   "play": "A Midsummer Night's Dream",
+   "act": 2,
+   "scene": 2,
+   "first_line": 9,
+   "last_line": 12,
+   "speaker": "Fairies",
+   "min_grade": "K",
+   "lines": [
+    "You spotted snakes with double tongue,",
+    "Thorny hedgehogs, be not seen;",
+    "Newts and blind-worms, do no wrong,",
+    "Come not near our fairy queen."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "The fairies' lullaby for their queen."
+  },
+  {
+   "id": "know_a_bank",
+   "title": "I know a bank",
+   "kind": "speech",
+   "play": "A Midsummer Night's Dream",
+   "act": 2,
+   "scene": 1,
+   "first_line": 254,
+   "last_line": 261,
+   "speaker": "Oberon",
+   "min_grade": "3",
+   "lines": [
+    "I know a bank where the wild thyme blows,",
+    "Where oxlips and the nodding violet grows,",
+    "Quite over-canopied with luscious woodbine,",
+    "With sweet musk-roses and with eglantine:",
+    "There sleeps Titania sometime of the night,",
+    "Lull'd in these flowers with dances and delight;",
+    "And there the snake throws her enamell'd skin,",
+    "Weed wide enough to wrap a fairy in:"
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "The fairy king describes where the fairy queen sleeps."
+  },
+  {
+   "id": "winter_wind",
+   "title": "Blow, blow, thou winter wind",
+   "kind": "speech",
+   "play": "As You Like It",
+   "act": 2,
+   "scene": 7,
+   "first_line": 179,
+   "last_line": 188,
+   "speaker": "Amiens",
+   "min_grade": "3",
+   "lines": [
+    "Blow, blow, thou winter wind.",
+    "Thou art not so unkind",
+    "As man's ingratitude;",
+    "Thy tooth is not so keen,",
+    "Because thou art not seen,",
+    "Although thy breath be rude.",
+    "Heigh-ho! sing, heigh-ho! unto the green holly:",
+    "Most friendship is feigning, most loving mere folly:",
+    "Then, heigh-ho, the holly!",
+    "This life is most jolly."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "A song that says an ungrateful friend is colder than winter."
+  },
+  {
+   "id": "uses_of_adversity",
+   "title": "Sweet are the uses of adversity",
+   "kind": "speech",
+   "play": "As You Like It",
+   "act": 2,
+   "scene": 1,
+   "first_line": 1,
+   "last_line": 17,
+   "speaker": "Duke Senior",
+   "min_grade": "6",
+   "lines": [
+    "Now, my co-mates and brothers in exile,",
+    "Hath not old custom made this life more sweet",
+    "Than that of painted pomp? Are not these woods",
+    "More free from peril than the envious court?",
+    "Here feel we but the penalty of Adam,",
+    "The seasons' difference, as the icy fang",
+    "And churlish chiding of the winter's wind,",
+    "Which, when it bites and blows upon my body,",
+    "Even till I shrink with cold, I smile and say",
+    "'This is no flattery: these are counsellors",
+    "That feelingly persuade me what I am.'",
+    "Sweet are the uses of adversity,",
+    "Which, like the toad, ugly and venomous,",
+    "Wears yet a precious jewel in his head;",
+    "And this our life exempt from public haunt",
+    "Finds tongues in trees, books in the running brooks,",
+    "Sermons in stones and good in every thing."
+   ],
+   "variants": {
+    "4": [
+     "Here feel we not the penalty of Adam,"
+    ]
+   },
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "words ['but'] vs ['not']",
+    "spelling ['every', 'thing'] ~ ['everything']"
+   ],
+   "note": "A banished duke finds good things in a hard life in the forest."
+  },
+  {
+   "id": "full_fathom_five",
+   "title": "Full fathom five",
+   "kind": "speech",
+   "play": "The Tempest",
+   "act": 1,
+   "scene": 2,
+   "first_line": 461,
+   "last_line": 467,
+   "speaker": "Ariel",
+   "min_grade": "3",
+   "lines": [
+    "Full fathom five thy father lies;",
+    "Of his bones are coral made;",
+    "Those are pearls that were his eyes:",
+    "Nothing of him that doth fade",
+    "But doth suffer a sea-change",
+    "Into something rich and strange.",
+    "Sea-nymphs hourly ring his knell"
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "Ariel's sea song to a prince who believes his father drowned (he did not)."
+  },
+  {
+   "id": "isle_full_of_noises",
+   "title": "Be not afeard",
+   "kind": "speech",
+   "play": "The Tempest",
+   "act": 3,
+   "scene": 2,
+   "first_line": 134,
+   "last_line": 142,
+   "speaker": "Caliban",
+   "min_grade": "6",
+   "lines": [
+    "Be not afeard; the isle is full of noises,",
+    "Sounds and sweet airs, that give delight and hurt not.",
+    "Sometimes a thousand twangling instruments",
+    "Will hum about mine ears, and sometime voices",
+    "That, if I then had waked after long sleep,",
+    "Will make me sleep again: and then, in dreaming,",
+    "The clouds methought would open and show riches",
+    "Ready to drop upon me that, when I waked,",
+    "I cried to dream again."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "spelling ['sometime'] ~ ['sometimes']",
+    "spelling ['waked'] ~ [\"wak'd\"]",
+    "spelling ['waked'] ~ [\"wak'd\"]"
+   ],
+   "note": "Caliban describes the island's music."
+  },
+  {
+   "id": "revels_ended",
+   "title": "Our revels now are ended",
+   "kind": "speech",
+   "play": "The Tempest",
+   "act": 4,
+   "scene": 1,
+   "first_line": 163,
+   "last_line": 173,
+   "speaker": "Prospero",
+   "min_grade": "9",
+   "lines": [
+    "Our revels now are ended. These our actors,",
+    "As I foretold you, were all spirits and",
+    "Are melted into air, into thin air:",
+    "And, like the baseless fabric of this vision,",
+    "The cloud-capp'd towers, the gorgeous palaces,",
+    "The solemn temples, the great globe itself,",
+    "Ye all which it inherit, shall dissolve",
+    "And, like this insubstantial pageant faded,",
+    "Leave not a rack behind. We are such stuff",
+    "As dreams are made on, and our little life",
+    "Is rounded with a sleep."
+   ],
+   "variants": {
+    "6": [
+     "Yea all which it inherit, shall dissolve"
+    ]
+   },
+   "corrections": [],
+   "excerpt": "the last line stops at \"Is rounded with a sleep.\"; it goes on in the play",
+   "comparison": [
+    "words ['ye'] vs ['yea']"
+   ],
+   "note": "Prospero ends a masque and reflects that all things pass."
+  },
+  {
+   "id": "moonlight_sleeps",
+   "title": "How sweet the moonlight sleeps",
+   "kind": "speech",
+   "play": "The Merchant of Venice",
+   "act": 5,
+   "scene": 1,
+   "first_line": 61,
+   "last_line": 69,
+   "speaker": "Lorenzo",
+   "min_grade": "9",
+   "lines": [
+    "How sweet the moonlight sleeps upon this bank!",
+    "Here will we sit and let the sounds of music",
+    "Creep in our ears: soft stillness and the night",
+    "Become the touches of sweet harmony.",
+    "Sit, Jessica. Look how the floor of heaven",
+    "Is thick inlaid with patines of bright gold:",
+    "There's not the smallest orb which thou behold'st",
+    "But in his motion like an angel sings,",
+    "Still quiring to the young-eyed cherubins;"
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "spelling ['eyed'] ~ [\"ey'd\"]"
+   ],
+   "note": "On a quiet night, Lorenzo speaks of music and the stars."
+  },
+  {
+   "id": "muse_of_fire",
+   "title": "O for a Muse of fire",
+   "kind": "speech",
+   "play": "Henry V",
+   "act": 1,
+   "scene": 0,
+   "first_line": 1,
+   "last_line": 12,
+   "speaker": "Chorus",
+   "min_grade": "6",
+   "lines": [
+    "O for a Muse of fire, that would ascend",
+    "The brightest heaven of invention,",
+    "A kingdom for a stage, princes to act",
+    "And monarchs to behold the swelling scene!",
+    "Then should the warlike Harry, like himself,",
+    "Assume the port of Mars; and at his heels,",
+    "Leash'd in like hounds, should famine, sword and fire",
+    "Crouch for employment. But pardon, and gentles all,",
+    "The flat unraised spirits that have dared",
+    "On this unworthy scaffold to bring forth",
+    "So great an object: can this cockpit hold",
+    "The vasty fields of France?"
+   ],
+   "variants": {
+    "7": [
+     "Crouch for employment. But pardon, gentles all,"
+    ],
+    "8": [
+     "The flat unraised spirits that hath dar'd"
+    ]
+   },
+   "corrections": [],
+   "excerpt": "the last line stops at \"The vasty fields of France?\"; it goes on in the play",
+   "comparison": [
+    "omits ['and'] vs []",
+    "words ['have', 'dared'] vs ['hath', \"dar'd\"]"
+   ],
+   "note": "The Chorus asks the audience to imagine a whole war on a small stage."
+  },
+  {
+   "id": "i_know_you_all",
+   "title": "I know you all",
+   "kind": "speech",
+   "play": "Henry IV, Part 1",
+   "act": 1,
+   "scene": 2,
+   "first_line": 184,
+   "last_line": 206,
+   "speaker": "Prince Henry",
+   "min_grade": "9",
+   "lines": [
+    "I know you all, and will awhile uphold",
+    "The unyoked humour of your idleness:",
+    "Yet herein will I imitate the sun,",
+    "Who doth permit the base contagious clouds",
+    "To smother up his beauty from the world,",
+    "That, when he please again to be himself,",
+    "Being wanted, he may be more wonder'd at,",
+    "By breaking through the foul and ugly mists",
+    "Of vapours that did seem to strangle him.",
+    "If all the year were playing holidays,",
+    "To sport would be as tedious as to work;",
+    "But when they seldom come, they wish'd for come,",
+    "And nothing pleaseth but rare accidents.",
+    "So, when this loose behavior I throw off",
+    "And pay the debt I never promised,",
+    "By how much better than my word I am,",
+    "By so much shall I falsify men's hopes;",
+    "And like bright metal on a sullen ground,",
+    "My reformation, glittering o'er my fault,",
+    "Shall show more goodly and attract more eyes",
+    "Than that which hath no foil to set it off.",
+    "I'll so offend, to make offence a skill;",
+    "Redeeming time when men think least I will."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "spelling ['unyoked'] ~ [\"unyok'd\"]",
+    "words ['be'] vs ['lie']",
+    "not offered as a variant: the other edition's \"lie himself\" is a slip for \"be himself\"",
+    "spelling [\"wonder'd\"] ~ [\"wond'red\"]",
+    "spelling ['behavior'] ~ ['behaviour']",
+    "spelling ['glittering'] ~ [\"glitt'ring\"]"
+   ],
+   "note": "Prince Hal promises himself he will change and surprise everyone."
+  },
+  {
+   "id": "gentle_sleep",
+   "title": "O sleep, O gentle sleep",
+   "kind": "speech",
+   "play": "Henry IV, Part 2",
+   "act": 3,
+   "scene": 1,
+   "first_line": 4,
+   "last_line": 8,
+   "speaker": "King Henry Iv",
+   "min_grade": "9",
+   "lines": [
+    "How many thousand of my poorest subjects",
+    "Are at this hour asleep! O sleep, O gentle sleep,",
+    "Nature's soft nurse, how have I frighted thee,",
+    "That thou no more wilt weigh my eyelids down",
+    "And steep my senses in forgetfulness?"
+   ],
+   "variants": {
+    "3": [
+     "That thou no more will weigh my eyelids down"
+    ]
+   },
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "spelling ['thousand'] ~ ['thousands']",
+    "spelling ['frighted'] ~ ['frightened']",
+    "words ['wilt'] vs ['will']"
+   ],
+   "note": "A troubled king cannot sleep, while his poorest subjects can."
+  },
+  {
+   "id": "circle_in_the_water",
+   "title": "Glory is like a circle in the water",
+   "kind": "speech",
+   "play": "Henry VI, Part 1",
+   "act": 1,
+   "scene": 2,
+   "first_line": 135,
+   "last_line": 137,
+   "speaker": "Joan La Pucelle",
+   "min_grade": "6",
+   "lines": [
+    "Glory is like a circle in the water,",
+    "Which never ceaseth to enlarge itself",
+    "Till by broad spreading it disperse to nought."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "Fame spreads like ripples and then disappears."
+  },
+  {
+   "id": "heart_untainted",
+   "title": "What stronger breastplate",
+   "kind": "speech",
+   "play": "Henry VI, Part 2",
+   "act": 3,
+   "scene": 2,
+   "first_line": 233,
+   "last_line": 236,
+   "speaker": "King Henry Vi",
+   "min_grade": "6",
+   "lines": [
+    "What stronger breastplate than a heart untainted!",
+    "Thrice is he armed that hath his quarrel just,",
+    "And he but naked, though lock'd up in steel",
+    "Whose conscience with injustice is corrupted."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "spelling ['armed'] ~ [\"arm'd\"]"
+   ],
+   "note": "A clear conscience protects better than armour."
+  },
+  {
+   "id": "homely_swain",
+   "title": "A happy life",
+   "kind": "speech",
+   "play": "Henry VI, Part 3",
+   "act": 2,
+   "scene": 5,
+   "first_line": 21,
+   "last_line": 26,
+   "speaker": "King Henry Vi",
+   "min_grade": "6",
+   "lines": [
+    "O God! methinks it were a happy life,",
+    "To be no better than a homely swain;",
+    "To sit upon a hill, as I do now,",
+    "To carve out dials quaintly, point by point,",
+    "Thereby to see the minutes how they run,",
+    "How many make the hour full complete;"
+   ],
+   "variants": {
+    "5": [
+     "How many makes the hour full complete;"
+    ]
+   },
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "words ['make'] vs ['makes']"
+   ],
+   "note": "A king wishes he were a shepherd, counting out the quiet hours."
+  },
+  {
+   "id": "orpheus",
+   "title": "Orpheus with his lute",
+   "kind": "speech",
+   "play": "Henry VIII",
+   "act": 3,
+   "scene": 1,
+   "first_line": 3,
+   "last_line": 8,
+   "speaker": "One of the Queen's women",
+   "min_grade": "3",
+   "lines": [
+    "Orpheus with his lute made trees,",
+    "And the mountain tops that freeze,",
+    "Bow themselves when he did sing:",
+    "To his music plants and flowers",
+    "Ever sprung; as sun and showers",
+    "There had made a lasting spring."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "A song about music strong enough to make trees bow and flowers grow."
+  },
+  {
+   "id": "gild_refined_gold",
+   "title": "To gild refined gold",
+   "kind": "speech",
+   "play": "King John",
+   "act": 4,
+   "scene": 2,
+   "first_line": 11,
+   "last_line": 16,
+   "speaker": "Salisbury",
+   "min_grade": "6",
+   "lines": [
+    "To gild refined gold, to paint the lily,",
+    "To throw a perfume on the violet,",
+    "To smooth the ice, or add another hue",
+    "Unto the rainbow, or with taper-light",
+    "To seek the beauteous eye of heaven to garnish,",
+    "Is wasteful and ridiculous excess."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "Making something already perfect \"better\" only spoils it."
+  },
+  {
+   "id": "winter_of_discontent",
+   "title": "Now is the winter of our discontent",
+   "kind": "speech",
+   "play": "Richard III",
+   "act": 1,
+   "scene": 1,
+   "first_line": 1,
+   "last_line": 8,
+   "speaker": "Gloucester",
+   "min_grade": "9",
+   "lines": [
+    "Now is the winter of our discontent",
+    "Made glorious summer by this sun of York;",
+    "And all the clouds that lour'd upon our house",
+    "In the deep bosom of the ocean buried.",
+    "Now are our brows bound with victorious wreaths;",
+    "Our bruised arms hung up for monuments;",
+    "Our stern alarums changed to merry meetings,",
+    "Our dreadful marches to delightful measures."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "spelling ['changed'] ~ [\"chang'd\"]"
+   ],
+   "note": "Richard opens the play: the war is over, and peace has come."
+  },
+  {
+   "id": "barge_she_sat_in",
+   "title": "The barge she sat in",
+   "kind": "speech",
+   "play": "Antony and Cleopatra",
+   "act": 2,
+   "scene": 2,
+   "first_line": 230,
+   "last_line": 236,
+   "speaker": "Domitius Enobarbus",
+   "min_grade": "9",
+   "lines": [
+    "The barge she sat in, like a burnish'd throne,",
+    "Burn'd on the water: the poop was beaten gold;",
+    "Purple the sails, and so perfumed that",
+    "The winds were love-sick with them; the oars were silver,",
+    "Which to the tune of flutes kept stroke, and made",
+    "The water which they beat to follow faster,",
+    "As amorous of their strokes."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "the last line stops at \"As amorous of their strokes.\"; it goes on in the play",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "Enobarbus describes Cleopatra arriving by river."
+  },
+  {
+   "id": "world_elsewhere",
+   "title": "There is a world elsewhere",
+   "kind": "speech",
+   "play": "Coriolanus",
+   "act": 3,
+   "scene": 3,
+   "first_line": 147,
+   "last_line": 162,
+   "speaker": "Coriolanus",
+   "min_grade": "9",
+   "lines": [
+    "You common cry of curs! whose breath I hate",
+    "As reek o' the rotten fens, whose loves I prize",
+    "As the dead carcasses of unburied men",
+    "That do corrupt my air, I banish you;",
+    "And here remain with your uncertainty!",
+    "Let every feeble rumour shake your hearts!",
+    "Your enemies, with nodding of their plumes,",
+    "Fan you into despair! Have the power still",
+    "To banish your defenders; till at length",
+    "Your ignorance, which finds not till it feels,",
+    "Making not reservation of yourselves,",
+    "Still your own foes, deliver you as most",
+    "Abated captives to some nation",
+    "That won you without blows! Despising,",
+    "For you, the city, thus I turn my back:",
+    "There is a world elsewhere."
+   ],
+   "variants": {
+    "10": [
+     "Making but reservation of yourselves,"
+    ]
+   },
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "spelling ['the'] ~ ['th']",
+    "words ['not'] vs ['but']"
+   ],
+   "note": "Banished by his city, Coriolanus turns the sentence around."
+  },
+  {
+   "id": "to_thine_own_self",
+   "title": "To thine own self be true",
+   "kind": "speech",
+   "play": "Hamlet",
+   "act": 1,
+   "scene": 3,
+   "first_line": 61,
+   "last_line": 83,
+   "speaker": "Lord Polonius",
+   "min_grade": "6",
+   "lines": [
+    "And these few precepts in thy memory",
+    "See thou character. Give thy thoughts no tongue,",
+    "Nor any unproportioned thought his act.",
+    "Be thou familiar, but by no means vulgar.",
+    "Those friends thou hast, and their adoption tried,",
+    "Grapple them to thy soul with hoops of steel;",
+    "But do not dull thy palm with entertainment",
+    "Of each new-hatch'd, unfledged comrade. Beware",
+    "Of entrance to a quarrel, but being in,",
+    "Bear't that the opposed may beware of thee.",
+    "Give every man thy ear, but few thy voice;",
+    "Take each man's censure, but reserve thy judgment.",
+    "Costly thy habit as thy purse can buy,",
+    "But not express'd in fancy; rich, not gaudy;",
+    "For the apparel oft proclaims the man,",
+    "And they in France of the best rank and station",
+    "Are of a most select and generous chief in that.",
+    "Neither a borrower nor a lender be;",
+    "For loan oft loses both itself and friend,",
+    "And borrowing dulls the edge of husbandry.",
+    "This above all: to thine ownself be true,",
+    "And it must follow, as the night the day,",
+    "Thou canst not then be false to any man."
+   ],
+   "variants": {
+    "1": [
+     "Look thou character. Give thy thoughts no tongue,"
+    ],
+    "5": [
+     "Grapple them unto thy soul with hoops of steel;"
+    ],
+    "10": [
+     "Give every man thine ear, but few thy voice;"
+    ],
+    "16": [
+     "Are most select and generous chief in that."
+    ]
+   },
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "words ['see'] vs ['look']",
+    "spelling ['unproportioned'] ~ [\"unproportion'd\"]",
+    "words ['to'] vs ['unto']",
+    "spelling ['unfledged'] ~ [\"unfledg'd\"]",
+    "spelling ['the'] ~ ['th']",
+    "words ['thy'] vs ['thine']",
+    "omits ['of', 'a'] vs []",
+    "spelling ['ownself'] ~ ['own', 'self']"
+   ],
+   "note": "A father's advice to his son before a journey."
+  },
+  {
+   "id": "poor_naked_wretches",
+   "title": "Poor naked wretches",
+   "kind": "speech",
+   "play": "King Lear",
+   "act": 3,
+   "scene": 4,
+   "first_line": 32,
+   "last_line": 40,
+   "speaker": "King Lear",
+   "min_grade": "9",
+   "lines": [
+    "Poor naked wretches, whereso'er you are,",
+    "That bide the pelting of this pitiless storm,",
+    "How shall your houseless heads and unfed sides,",
+    "Your loop'd and window'd raggedness, defend you",
+    "From seasons such as these? O, I have ta'en",
+    "Too little care of this! Take physic, pomp;",
+    "Expose thyself to feel what wretches feel,",
+    "That thou mayst shake the superflux to them,",
+    "And show the heavens more just."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "spelling [\"whereso'er\"] ~ [\"wheresoe'er\"]"
+   ],
+   "note": "In a storm, the old king thinks for the first time about the poor."
+  },
+  {
+   "id": "good_name",
+   "title": "Good name in man and woman",
+   "kind": "speech",
+   "play": "Othello",
+   "act": 3,
+   "scene": 3,
+   "first_line": 177,
+   "last_line": 183,
+   "speaker": "Iago",
+   "min_grade": "9",
+   "lines": [
+    "Good name in man and woman, dear my lord,",
+    "Is the immediate jewel of their souls:",
+    "Who steals my purse steals trash; 'tis something, nothing;",
+    "'Twas mine, 'tis his, and has been slave to thousands:",
+    "But he that filches from me my good name",
+    "Robs me of that which not enriches him",
+    "And makes me poor indeed."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "A good name is worth more than money. (Iago says it to deceive; the words are still true.)"
+  },
+  {
+   "id": "whats_in_a_name",
+   "title": "What's in a name?",
+   "kind": "speech",
+   "play": "Romeo and Juliet",
+   "act": 2,
+   "scene": 2,
+   "first_line": 40,
+   "last_line": 51,
+   "speaker": "Juliet",
+   "min_grade": "6",
+   "lines": [
+    "'Tis but thy name that is my enemy;",
+    "Thou art thyself, though not a Montague.",
+    "What's Montague? it is nor hand, nor foot,",
+    "Nor arm, nor face, nor any other part",
+    "Belonging to a man. O, be some other name!",
+    "What's in a name? that which we call a rose",
+    "By any other name would smell as sweet;",
+    "So Romeo would, were he not Romeo call'd,",
+    "Retain that dear perfection which he owes",
+    "Without that title. Romeo, doff thy name,",
+    "And for that name which is no part of thee",
+    "Take all myself."
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "Juliet wishes names did not matter."
+  },
+  {
+   "id": "sun_is_a_thief",
+   "title": "The sun's a thief",
+   "kind": "speech",
+   "play": "Timon of Athens",
+   "act": 4,
+   "scene": 3,
+   "first_line": 472,
+   "last_line": 476,
+   "speaker": "Timon",
+   "min_grade": "9",
+   "lines": [
+    "The sun's a thief, and with his great attraction",
+    "Robs the vast sea: the moon's an arrant thief,",
+    "And her pale fire she snatches from the sun:",
+    "The sea's a thief, whose liquid surge resolves",
+    "The moon into salt tears:"
+   ],
+   "variants": {},
+   "corrections": [],
+   "excerpt": "the last line stops at \"The moon into salt tears:\"; it goes on in the play",
+   "comparison": [
+    "identical wording"
+   ],
+   "note": "A bitter man claims everything in nature borrows from something else."
+  },
+  {
+   "id": "knit_again",
+   "title": "Knit again this scatter'd corn",
+   "kind": "speech",
+   "play": "Titus Andronicus",
+   "act": 5,
+   "scene": 3,
+   "first_line": 68,
+   "last_line": 73,
+   "speaker": "Marcus Andronicus",
+   "min_grade": "9",
+   "lines": [
+    "You sad-faced men, people and sons of Rome,",
+    "By uproar sever'd, like a flight of fowl",
+    "Scatter'd by winds and high tempestuous gusts,",
+    "O, let me teach you how to knit again",
+    "This scatter'd corn into one mutual sheaf,",
+    "These broken limbs again into one body;"
+   ],
+   "variants": {
+    "1": [
+     "By uproar sever'd, as a flight of fowl"
+    ]
+   },
+   "corrections": [],
+   "excerpt": "",
+   "comparison": [
+    "spelling ['faced'] ~ [\"fac'd\"]",
+    "spelling ['uproar'] ~ ['uproars']",
+    "words ['like'] vs ['as']",
+    "spelling [\"scatter'd\"] ~ ['scattered']"
+   ],
+   "note": "After a war, a leader asks Rome to be whole again."
+  },
+  {
+   "id": "sonnet_18",
+   "title": "Sonnet 18: Shall I compare thee to a summer's day",
+   "kind": "sonnet",
+   "play": "Sonnets",
+   "act": 0,
+   "scene": 18,
+   "first_line": 1,
+   "last_line": 14,
+   "speaker": "The poet",
+   "min_grade": "6",
+   "lines": [
+    "Shall I compare thee to a summer's day?",
+    "Thou art more lovely and more temperate:",
+    "Rough winds do shake the darling buds of May,",
+    "And summer's lease hath all too short a date:",
+    "Sometime too hot the eye of heaven shines,",
+    "And often is his gold complexion dimm'd;",
+    "And every fair from fair sometime declines,",
+    "By chance or nature's changing course untrimm'd;",
+    "But thy eternal summer shall not fade",
+    "Nor lose possession of that fair thou owest;",
+    "Nor shall Death brag thou wander'st in his shade,",
+    "When in eternal lines to time thou growest:",
+    "So long as men can breathe or eyes can see,",
+    "So long lives this and this gives life to thee."
+   ],
+   "variants": {},
+   "corrections": [],
+   "comparison": [
+    "spelling [\"dimm'd\"] ~ ['dimmed']",
+    "spelling [\"untrimm'd\"] ~ ['untrimmed']",
+    "spelling ['owest'] ~ [\"ow'st\"]",
+    "spelling [\"wander'st\"] ~ [\"wand'rest\"]",
+    "spelling ['growest'] ~ [\"grow'st\"]"
+   ],
+   "note": "Shall I compare thee to a summer's day? Poetry keeps beauty alive."
+  },
+  {
+   "id": "sonnet_29",
+   "title": "Sonnet 29: When, in disgrace with fortune and men's eyes",
+   "kind": "sonnet",
+   "play": "Sonnets",
+   "act": 0,
+   "scene": 29,
+   "first_line": 1,
+   "last_line": 14,
+   "speaker": "The poet",
+   "min_grade": "9",
+   "lines": [
+    "When, in disgrace with fortune and men's eyes,",
+    "I all alone beweep my outcast state",
+    "And trouble deaf heaven with my bootless cries",
+    "And look upon myself and curse my fate,",
+    "Wishing me like to one more rich in hope,",
+    "Featured like him, like him with friends possess'd,",
+    "Desiring this man's art and that man's scope,",
+    "With what I most enjoy contented least;",
+    "Yet in these thoughts myself almost despising,",
+    "Haply I think on thee, and then my state,",
+    "Like to the lark at break of day arising",
+    "From sullen earth, sings hymns at heaven's gate;",
+    "For thy sweet love remember'd such wealth brings",
+    "That then I scorn to change my state with kings."
+   ],
+   "variants": {},
+   "corrections": [],
+   "comparison": [
+    "spelling ['myself'] ~ ['my', 'self']",
+    "spelling [\"possess'd\"] ~ ['possessed']",
+    "spelling ['myself'] ~ ['my', 'self']",
+    "spelling [\"remember'd\"] ~ ['remembered']"
+   ],
+   "note": "A low mood lifted by remembering someone loved."
+  },
+  {
+   "id": "sonnet_30",
+   "title": "Sonnet 30: When to the sessions of sweet silent thought",
+   "kind": "sonnet",
+   "play": "Sonnets",
+   "act": 0,
+   "scene": 30,
+   "first_line": 1,
+   "last_line": 14,
+   "speaker": "The poet",
+   "min_grade": "9",
+   "lines": [
+    "When to the sessions of sweet silent thought",
+    "I summon up remembrance of things past,",
+    "I sigh the lack of many a thing I sought,",
+    "And with old woes new wail my dear time's waste:",
+    "Then can I drown an eye, unused to flow,",
+    "For precious friends hid in death's dateless night,",
+    "And weep afresh love's long since cancell'd woe,",
+    "And moan the expense of many a vanish'd sight:",
+    "Then can I grieve at grievances foregone,",
+    "And heavily from woe to woe tell o'er",
+    "The sad account of fore-bemoaned moan,",
+    "Which I new pay as if not paid before.",
+    "But if the while I think on thee, dear friend,",
+    "All losses are restored and sorrows end."
+   ],
+   "variants": {},
+   "corrections": [],
+   "comparison": [
+    "spelling [\"cancell'd\"] ~ ['cancelled']",
+    "spelling ['the'] ~ ['th']",
+    "spelling [\"vanish'd\"] ~ ['vanished']"
+   ],
+   "note": "Remembering old griefs, and a friend who makes them right."
+  },
+  {
+   "id": "sonnet_33",
+   "title": "Sonnet 33: Full many a glorious morning have I seen",
+   "kind": "sonnet",
+   "play": "Sonnets",
+   "act": 0,
+   "scene": 33,
+   "first_line": 1,
+   "last_line": 14,
+   "speaker": "The poet",
+   "min_grade": "9",
+   "lines": [
+    "Full many a glorious morning have I seen",
+    "Flatter the mountain-tops with sovereign eye,",
+    "Kissing with golden face the meadows green,",
+    "Gilding pale streams with heavenly alchemy;",
+    "Anon permit the basest clouds to ride",
+    "With ugly rack on his celestial face,",
+    "And from the forlorn world his visage hide,",
+    "Stealing unseen to west with this disgrace:",
+    "Even so my sun one early morn did shine",
+    "With all triumphant splendor on my brow;",
+    "But out, alack! he was but one hour mine;",
+    "The region cloud hath mask'd him from me now.",
+    "Yet him for this my love no whit disdaineth;",
+    "Suns of the world may stain when heaven's sun staineth."
+   ],
+   "variants": {},
+   "corrections": [],
+   "comparison": [
+    "spelling ['splendor'] ~ ['splendour']",
+    "spelling [\"mask'd\"] ~ ['masked']"
+   ],
+   "note": "A bright morning clouded over."
+  },
+  {
+   "id": "sonnet_55",
+   "title": "Sonnet 55: Not marble, nor the gilded monuments",
+   "kind": "sonnet",
+   "play": "Sonnets",
+   "act": 0,
+   "scene": 55,
+   "first_line": 1,
+   "last_line": 14,
+   "speaker": "The poet",
+   "min_grade": "9",
+   "lines": [
+    "Not marble, nor the gilded monuments",
+    "Of princes, shall outlive this powerful rhyme;",
+    "But you shall shine more bright in these contents",
+    "Than unswept stone besmear'd with sluttish time.",
+    "When wasteful war shall statues overturn,",
+    "And broils root out the work of masonry,",
+    "Nor Mars his sword nor war's quick fire shall burn",
+    "The living record of your memory.",
+    "'Gainst death and all-oblivious enmity",
+    "Shall you pace forth; your praise shall still find room",
+    "Even in the eyes of all posterity",
+    "That wear this world out to the ending doom.",
+    "So, till the judgment that yourself arise,",
+    "You live in this, and dwell in lover's eyes."
+   ],
+   "variants": {},
+   "corrections": [],
+   "comparison": [
+    "spelling [\"besmear'd\"] ~ ['besmeared']",
+    "spelling ['yourself'] ~ ['your', 'self']",
+    "spelling [\"lover's\"] ~ ['lovers']"
+   ],
+   "note": "Poetry outlasts stone monuments."
+  },
+  {
+   "id": "sonnet_60",
+   "title": "Sonnet 60: Like as the waves make towards the pebbled shore",
+   "kind": "sonnet",
+   "play": "Sonnets",
+   "act": 0,
+   "scene": 60,
+   "first_line": 1,
+   "last_line": 14,
+   "speaker": "The poet",
+   "min_grade": "9",
+   "lines": [
+    "Like as the waves make towards the pebbled shore,",
+    "So do our minutes hasten to their end;",
+    "Each changing place with that which goes before,",
+    "In sequent toil all forwards do contend.",
+    "Nativity, once in the main of light,",
+    "Crawls to maturity, wherewith being crown'd,",
+    "Crooked eclipses 'gainst his glory fight,",
+    "And Time that gave doth now his gift confound.",
+    "Time doth transfix the flourish set on youth",
+    "And delves the parallels in beauty's brow,",
+    "Feeds on the rarities of nature's truth,",
+    "And nothing stands but for his scythe to mow:",
+    "And yet to times in hope my verse shall stand,",
+    "Praising thy worth, despite his cruel hand."
+   ],
+   "variants": {},
+   "corrections": [
+    "line 7: the Moby text prints \"elipses\"; the other edition reads \"eclipses\""
+   ],
+   "comparison": [
+    "spelling [\"crown'd\"] ~ ['crowned']"
+   ],
+   "note": "Like waves to the shore, our minutes hasten on."
+  },
+  {
+   "id": "sonnet_65",
+   "title": "Sonnet 65: Since brass, nor stone, nor earth, nor boundless sea",
+   "kind": "sonnet",
+   "play": "Sonnets",
+   "act": 0,
+   "scene": 65,
+   "first_line": 1,
+   "last_line": 14,
+   "speaker": "The poet",
+   "min_grade": "9",
+   "lines": [
+    "Since brass, nor stone, nor earth, nor boundless sea,",
+    "But sad mortality o'er-sways their power,",
+    "How with this rage shall beauty hold a plea,",
+    "Whose action is no stronger than a flower?",
+    "O, how shall summer's honey breath hold out",
+    "Against the wreckful siege of battering days,",
+    "When rocks impregnable are not so stout,",
+    "Nor gates of steel so strong, but Time decays?",
+    "O fearful meditation! where, alack,",
+    "Shall Time's best jewel from Time's chest lie hid?",
+    "Or what strong hand can hold his swift foot back?",
+    "Or who his spoil of beauty can forbid?",
+    "O, none, unless this miracle have might,",
+    "That in black ink my love may still shine bright."
+   ],
+   "variants": {},
+   "corrections": [],
+   "comparison": [
+    "spelling [\"o'er\", 'sways'] ~ [\"o'ersways\"]",
+    "spelling ['wreckful'] ~ ['wrackful']",
+    "spelling ['battering'] ~ [\"batt'ring\"]"
+   ],
+   "note": "What can stand against time? Perhaps written words."
+  },
+  {
+   "id": "sonnet_73",
+   "title": "Sonnet 73: That time of year thou mayst in me behold",
+   "kind": "sonnet",
+   "play": "Sonnets",
+   "act": 0,
+   "scene": 73,
+   "first_line": 1,
+   "last_line": 14,
+   "speaker": "The poet",
+   "min_grade": "9",
+   "lines": [
+    "That time of year thou mayst in me behold",
+    "When yellow leaves, or none, or few, do hang",
+    "Upon those boughs which shake against the cold,",
+    "Bare ruin'd choirs, where late the sweet birds sang.",
+    "In me thou seest the twilight of such day",
+    "As after sunset fadeth in the west,",
+    "Which by and by black night doth take away,",
+    "Death's second self, that seals up all in rest.",
+    "In me thou see'st the glowing of such fire",
+    "That on the ashes of his youth doth lie,",
+    "As the death-bed whereon it must expire",
+    "Consumed with that which it was nourish'd by.",
+    "This thou perceivest, which makes thy love more strong,",
+    "To love that well which thou must leave ere long."
+   ],
+   "variants": {},
+   "corrections": [],
+   "comparison": [
+    "spelling [\"ruin'd\"] ~ ['ruined']",
+    "spelling [\"see'st\"] ~ ['seest']",
+    "spelling [\"nourish'd\"] ~ ['nourished']",
+    "spelling ['perceivest'] ~ [\"perceiv'st\"]"
+   ],
+   "note": "Autumn, sunset, a dying fire: love made stronger by knowing time is short."
+  },
+  {
+   "id": "sonnet_98",
+   "title": "Sonnet 98: From you have I been absent in the spring",
+   "kind": "sonnet",
+   "play": "Sonnets",
+   "act": 0,
+   "scene": 98,
+   "first_line": 1,
+   "last_line": 14,
+   "speaker": "The poet",
+   "min_grade": "9",
+   "lines": [
+    "From you have I been absent in the spring,",
+    "When proud-pied April dress'd in all his trim",
+    "Hath put a spirit of youth in every thing,",
+    "That heavy Saturn laugh'd and leap'd with him.",
+    "Yet nor the lays of birds nor the sweet smell",
+    "Of different flowers in odour and in hue",
+    "Could make me any summer's story tell,",
+    "Or from their proud lap pluck them where they grew;",
+    "Nor did I wonder at the lily's white,",
+    "Nor praise the deep vermilion in the rose;",
+    "They were but sweet, but figures of delight,",
+    "Drawn after you, you pattern of all those.",
+    "Yet seem'd it winter still, and, you away,",
+    "As with your shadow I with these did play:"
+   ],
+   "variants": {},
+   "corrections": [],
+   "comparison": [
+    "spelling [\"dress'd\"] ~ ['dressed']",
+    "spelling [\"laugh'd\"] ~ ['laughed']",
+    "spelling [\"leap'd\"] ~ ['leaped']",
+    "spelling [\"seem'd\"] ~ ['seemed']"
+   ],
+   "note": "Spring flowers seem only shadows when a friend is away."
+  },
+  {
+   "id": "sonnet_104",
+   "title": "Sonnet 104: To me, fair friend, you never can be old",
+   "kind": "sonnet",
+   "play": "Sonnets",
+   "act": 0,
+   "scene": 104,
+   "first_line": 1,
+   "last_line": 14,
+   "speaker": "The poet",
+   "min_grade": "9",
+   "lines": [
+    "To me, fair friend, you never can be old,",
+    "For as you were when first your eye I eyed,",
+    "Such seems your beauty still. Three winters cold",
+    "Have from the forests shook three summers' pride,",
+    "Three beauteous springs to yellow autumn turn'd",
+    "In process of the seasons have I seen,",
+    "Three April perfumes in three hot Junes burn'd,",
+    "Since first I saw you fresh, which yet are green.",
+    "Ah! yet doth beauty, like a dial-hand,",
+    "Steal from his figure and no pace perceived;",
+    "So your sweet hue, which methinks still doth stand,",
+    "Hath motion and mine eye may be deceived:",
+    "For fear of which, hear this, thou age unbred;",
+    "Ere you were born was beauty's summer dead."
+   ],
+   "variants": {},
+   "corrections": [],
+   "comparison": [
+    "spelling [\"turn'd\"] ~ ['turned']",
+    "spelling [\"burn'd\"] ~ ['burned']"
+   ],
+   "note": "Three years of friendship, and the friend has not aged."
+  },
+  {
+   "id": "sonnet_106",
+   "title": "Sonnet 106: When in the chronicle of wasted time",
+   "kind": "sonnet",
+   "play": "Sonnets",
+   "act": 0,
+   "scene": 106,
+   "first_line": 1,
+   "last_line": 14,
+   "speaker": "The poet",
+   "min_grade": "9",
+   "lines": [
+    "When in the chronicle of wasted time",
+    "I see descriptions of the fairest wights,",
+    "And beauty making beautiful old rhyme",
+    "In praise of ladies dead and lovely knights,",
+    "Then, in the blazon of sweet beauty's best,",
+    "Of hand, of foot, of lip, of eye, of brow,",
+    "I see their antique pen would have express'd",
+    "Even such a beauty as you master now.",
+    "So all their praises are but prophecies",
+    "Of this our time, all you prefiguring;",
+    "And, for they look'd but with divining eyes,",
+    "They had not skill enough your worth to sing:",
+    "For we, which now behold these present days,",
+    "Had eyes to wonder, but lack tongues to praise."
+   ],
+   "variants": {
+    "13": [
+     "Have eyes to wonder, but lack tongues to praise."
+    ]
+   },
+   "corrections": [],
+   "comparison": [
+    "spelling [\"express'd\"] ~ ['expressed']",
+    "spelling [\"look'd\"] ~ ['looked']",
+    "words ['had'] vs ['have']"
+   ],
+   "note": "Old poems praised beauty they had not yet seen."
+  },
+  {
+   "id": "sonnet_116",
+   "title": "Sonnet 116: Let me not to the marriage of true minds",
+   "kind": "sonnet",
+   "play": "Sonnets",
+   "act": 0,
+   "scene": 116,
+   "first_line": 1,
+   "last_line": 14,
+   "speaker": "The poet",
+   "min_grade": "9",
+   "lines": [
+    "Let me not to the marriage of true minds",
+    "Admit impediments. Love is not love",
+    "Which alters when it alteration finds,",
+    "Or bends with the remover to remove:",
+    "O no! it is an ever-fixed mark",
+    "That looks on tempests and is never shaken;",
+    "It is the star to every wandering bark,",
+    "Whose worth's unknown, although his height be taken.",
+    "Love's not Time's fool, though rosy lips and cheeks",
+    "Within his bending sickle's compass come:",
+    "Love alters not with his brief hours and weeks,",
+    "But bears it out even to the edge of doom.",
+    "If this be error and upon me proved,",
+    "I never writ, nor no man ever loved."
+   ],
+   "variants": {},
+   "corrections": [],
+   "comparison": [
+    "spelling ['wandering'] ~ [\"wand'ring\"]"
+   ],
+   "note": "True love does not change when circumstances do."
+  },
+  {
+   "id": "sonnet_130",
+   "title": "Sonnet 130: My mistress' eyes are nothing like the sun",
+   "kind": "sonnet",
+   "play": "Sonnets",
+   "act": 0,
+   "scene": 130,
+   "first_line": 1,
+   "last_line": 14,
+   "speaker": "The poet",
+   "min_grade": "9",
+   "lines": [
+    "My mistress' eyes are nothing like the sun;",
+    "Coral is far more red than her lips' red;",
+    "If snow be white, why then her breasts are dun;",
+    "If hairs be wires, black wires grow on her head.",
+    "I have seen roses damask'd, red and white,",
+    "But no such roses see I in her cheeks;",
+    "And in some perfumes is there more delight",
+    "Than in the breath that from my mistress reeks.",
+    "I love to hear her speak, yet well I know",
+    "That music hath a far more pleasing sound;",
+    "I grant I never saw a goddess go;",
+    "My mistress, when she walks, treads on the ground:",
+    "And yet, by heaven, I think my love as rare",
+    "As any she belied with false compare."
+   ],
+   "variants": {},
+   "corrections": [],
+   "comparison": [
+    "spelling [\"damask'd\"] ~ ['damasked']"
+   ],
+   "note": "A playful sonnet: real love needs no false comparisons."
+  }
+ ]
+}

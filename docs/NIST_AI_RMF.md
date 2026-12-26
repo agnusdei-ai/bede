@@ -290,8 +290,10 @@ such:
    non-agentic classification system (self_harm/violence/sexual_content/
    hate_or_harassment/prompt_injection/jailbreak_intent/
    policy_override_attempt/data_exfiltration_attempt/social_engineering),
-   explicitly designed to fail open (never block a legitimate turn on
-   its own outage) and to reuse the same underlying model rather than
+   designed to fail closed since 2026-12-05 (`docs/DECISIONS.md` entry
+   51: an outage, timeout or malformed reply stops the turn with a
+   bounded fallback rather than passing an unchecked message) and to
+   reuse the same underlying model rather than
    add a fourth AI system to categorize and secure.
 
 What's genuinely missing: none of the three is formally labeled against

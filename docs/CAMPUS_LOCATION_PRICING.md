@@ -122,7 +122,10 @@ signature alone is not hardware attestation or clone prevention**.
   entitlement, wrong location, expiry, revocation and switching licenses.
 - Establish a stated support/response contract, renewal invoicing
   owner, hardware procurement/warranty responsibility and operational
-  limits for local model concurrency.
+  limits for local model concurrency. Measured so far: four children in a lesson at the
+  same time per Mac mini (M4 Pro, 48 GB) with `gpt-oss:20b`; a fifth is asked
+  to wait ([CAPACITY.md](CAPACITY.md)). A location that needs more children at
+  once needs more machines.
 
 A green unit test proves software contract behavior, not that the
 site can handle all simultaneous learners or that payment systems are

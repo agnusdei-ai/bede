@@ -4,7 +4,7 @@
 ; repo-download / wizard-launching logic lives in that script (see its own
 ; header comment and docs/WINDOWS_INSTALLER.md) — deliberately NOT
 ; reimplemented here, the same "don't reimplement the wizard" principle
-; setup-gui.bat/.command/.sh already follow for macOS/Linux.
+; setup-gui.command/.sh already follow for macOS/Linux.
 ;
 ; Inno Setup chosen over WiX/MSI specifically for its default wizard UI
 ; (License -> Destination -> Start Menu Folder -> Additional Tasks ->
@@ -44,6 +44,11 @@ OutputDir=Output
 OutputBaseFilename=BedeSetup
 SetupIconFile=assets\bede.ico
 WizardStyle=modern
+; Resizable and at Inno Setup's own size: the modern wizard is DPI aware, and
+; at every display-scaling level Windows offers for a 1280 x 720 or larger
+; screen it fits (1366 x 768 at 125% leaves about 1093 x 574 usable; the
+; wizard needs about 596 x 463). See packaging/tests/test_installer_window_fits_the_screen.py.
+WizardResizable=yes
 WizardSmallImageFile=assets\bede-wizard-small.bmp
 UninstallDisplayIcon={app}\bede.ico
 Compression=lzma2
@@ -57,15 +62,20 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 
 [Files]
 Source: "Setup-Bede.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "BedeControl.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "assets\bede.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Bede Setup"; Filename: "powershell.exe"; Parameters: "-NoLogo -ExecutionPolicy Bypass -File ""{app}\Setup-Bede.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"
+Name: "{group}\Bede"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"
+Name: "{group}\Bede Setup"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"" -Action Setup"; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"
+Name: "{group}\Help me sign in to Bede"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"" -Action SignInHelp"; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"
+Name: "{group}\Back up Bede"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"" -Action Backup"; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"
+Name: "{group}\Restore Bede"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"" -Action Restore"; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"
 Name: "{group}\Uninstall Bede Setup"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Bede Setup"; Filename: "powershell.exe"; Parameters: "-NoLogo -ExecutionPolicy Bypass -File ""{app}\Setup-Bede.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"; Tasks: desktopicon
+Name: "{autodesktop}\Bede"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"; Tasks: desktopicon
 
 [Run]
 ; The classic Inno "launch after Finish" checkbox — unchecked by default so
 ; a family who just wants the shortcut for later isn't forced through the
 ; whole Docker Desktop/Ollama flow immediately.
-Filename: "powershell.exe"; Parameters: "-NoLogo -ExecutionPolicy Bypass -File ""{app}\Setup-Bede.ps1"""; WorkingDir: "{app}"; Description: "Launch Bede Setup now"; Flags: postinstall nowait skipifsilent unchecked
+Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"" -Action Setup"; WorkingDir: "{app}"; Description: "Launch Bede Setup now"; Flags: postinstall nowait skipifsilent unchecked

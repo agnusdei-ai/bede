@@ -107,3 +107,17 @@ async def test_poetry_note_includes_the_verbatim_text_and_instruction():
 
 async def test_poetry_note_returns_empty_string_when_nothing_matches():
     assert poetry_note(None, None, today=date(2026, 7, 15)) == ""
+
+
+async def test_poetry_note_gives_the_poem_a_finish_line():
+    """Feedback from the morning-time demo: poem talk circled endlessly (the
+    poem, competence, feelings, real-life application, repeat) with no point
+    where mastery was reached or could be attributed. The note must name the
+    beats, say when the poem is finished, and hand off via suggest_next_subject
+    rather than another question."""
+    note = poetry_note("3", GradeStage.foundations, week_salt=0, today=date(2026, 1, 5))
+    for beat in ("HEARD", "SEEN", "FELT", "LIVED", "RECALLED"):
+        assert beat in note
+    assert "finish line" in note
+    assert "suggest_next_subject" in note
+    assert "never put a\nnumber or a score" in note

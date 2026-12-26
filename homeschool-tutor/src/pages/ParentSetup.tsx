@@ -160,6 +160,9 @@ const COMPANION_MODES: Array<{
 interface StudentForm {
   student_name: string
   preferred_name: string
+  name_pronunciation: string
+  reply_depth: 'auto' | 'quicker' | 'deeper'
+  student_reply_choice: boolean
   grade: string
   grade_stage: GradeStage
   // Biological sex, not "gender identity" — see types/index.ts's
@@ -233,6 +236,9 @@ interface StudentForm {
 const blankStudent = (): StudentForm => ({
   student_name: '',
   preferred_name: '',
+  name_pronunciation: '',
+  reply_depth: 'auto',
+  student_reply_choice: true,
   grade: '',
   grade_stage: '3-5',
   sex: '',
@@ -289,6 +295,9 @@ const formFromConfig = (c: SessionConfig): StudentForm => {
     ...blank,
     student_name: c.student_name,
     preferred_name: c.preferred_name ?? '',
+    name_pronunciation: c.name_pronunciation ?? '',
+    reply_depth: c.reply_depth ?? (c.deeper_replies ? 'deeper' : 'auto'),
+    student_reply_choice: c.student_reply_choice ?? true,
     grade: c.grade,
     grade_stage: c.grade_stage,
     sex: c.sex ?? '',
@@ -408,6 +417,21 @@ export default function ParentSetup() {
       .catch(() => {})
   }, [token])
 
+  // While the model is not answering (or the first check is still running),
+  // ask again every 30 s so the strip turns green on its own once Ollama is
+  // back, with no reload. One timer at a time; none once the model is ready.
+  // A failed ask re-arms the timer too (recheckTick), so a blip during an
+  // outage cannot stop the rechecks for good.
+  const [recheckTick, setRecheckTick] = useState(0)
+  useEffect(() => {
+    const state = systemStatus?.model?.state
+    if (!token || (state !== 'not_ready' && state !== 'fallback' && state !== 'checking')) return
+    const id = window.setTimeout(() => {
+      fetchSystemStatus(token).then(setSystemStatus).catch(() => setRecheckTick((n) => n + 1))
+    }, 30_000)
+    return () => window.clearTimeout(id)
+  }, [token, systemStatus, recheckTick])
+
   const isEnrolled = (name: string) =>
     enrolledProfiles.some((p) => p.toLowerCase() === name.toLowerCase())
 
@@ -454,6 +478,10 @@ export default function ParentSetup() {
     const configs: SessionConfig[] = students.map((s) => ({
       student_name: s.student_name.trim(),
       preferred_name: s.preferred_name.trim() || undefined,
+      name_pronunciation: s.name_pronunciation.trim() || undefined,
+      reply_depth: s.reply_depth,
+      deeper_replies: s.reply_depth === 'deeper',
+      student_reply_choice: s.student_reply_choice,
       grade: s.grade.trim(),
       grade_stage: s.grade_stage,
       sex: s.sex || undefined,
@@ -590,8 +618,10 @@ export default function ParentSetup() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-parchment-50 via-parchment-50 to-navy-50/40 p-4 md:p-8">
       <div className="max-w-2xl mx-auto">
-        {/* Header */}
-        <div className="flex justify-between items-center mb-8">
+        {/* Header. pr-14 keeps Log out clear of the floating text-size button
+            (TextSizeControl, fixed top-right) whenever the column reaches the
+            edge of the screen: a phone, or a laptop at 200% zoom. */}
+        <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-3 mb-8 pr-14">
           <div>
             <div className="flex items-center gap-3">
               <img src="/bede-icon.webp" alt="Bede" className="w-9 h-9 rounded-full object-cover" />
@@ -600,7 +630,7 @@ export default function ParentSetup() {
             {parentName && <p className="text-sm font-medium text-gray-700 mt-1">{t('parentGreeting.welcomeBack', { name: parentName })}</p>}
             <p className="text-sm text-gray-500 mt-1">{t('parentSetup.subtitle')}</p>
           </div>
-          <button onClick={logout} className="text-xs text-gray-500 hover:text-gray-700 underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 rounded">
+          <button onClick={logout} className="text-xs text-gray-500 hover:text-gray-700 underline touch:min-h-[44px] touch:px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 rounded">
             {t('parentSetup.logOut')}
           </button>
         </div>
@@ -611,6 +641,8 @@ export default function ParentSetup() {
         <div className={`rounded-xl border px-4 py-3 mb-6 flex items-center gap-4 flex-wrap text-xs ${
           statusError
             ? 'border-red-200 bg-red-50 text-red-700'
+            : systemStatus && (systemStatus.model?.state === 'not_ready' || systemStatus.model?.state === 'fallback')
+            ? 'border-amber-300 bg-amber-50 text-amber-900'
             : systemStatus
             ? 'border-green-200 bg-green-50 text-green-800'
             : 'border-gray-200 bg-gray-50 text-gray-500'
@@ -620,6 +652,25 @@ export default function ParentSetup() {
           ) : systemStatus ? (
             <>
               <span className="flex items-center gap-1.5 font-medium"><Database size={13} /> {t('parentSetup.dbConnected')}</span>
+              {systemStatus.model?.state === 'not_ready' && (
+                <span role="status" className="flex items-center gap-1.5 font-semibold basis-full">
+                  <AlertTriangle size={13} />
+                  {systemStatus.model.reason === 'model_missing' || systemStatus.model.reason === 'model_not_chosen'
+                    ? t('parentSetup.modelMissing')
+                    : t('parentSetup.modelNotAnswering')}
+                </span>
+              )}
+              {systemStatus.model?.state === 'fallback' && (
+                <span role="status" className="flex items-center gap-1.5 font-semibold basis-full">
+                  <AlertTriangle size={13} /> {t('parentSetup.modelFallback')}
+                </span>
+              )}
+              {systemStatus.model?.state === 'checking' && (
+                <span className="flex items-center gap-1.5"><Loader2 size={13} className="animate-spin" /> {t('parentSetup.modelChecking')}</span>
+              )}
+              {systemStatus.model?.state === 'ready' && (
+                <span className="flex items-center gap-1.5"><CheckCircle size={13} /> {t('parentSetup.modelReady')}</span>
+              )}
               <span className="flex items-center gap-1.5"><Shield size={13} /> {systemStatus.encryption}</span>
               <span className="flex items-center gap-1.5">
                 <Users size={13} />
@@ -707,6 +758,11 @@ export default function ParentSetup() {
           >
             <Plus size={16} /> {t('parentSetup.addAnotherStudent')}
           </button>
+        )}
+        {!!systemStatus?.children_at_once && (
+          <p className="mt-2 text-xs text-navy-600" data-testid="children-at-once">
+            {t('parentSetup.childrenAtOnce', { count: systemStatus.children_at_once })}
+          </p>
         )}
 
         {/* Parent HITL consent acknowledgment */}
@@ -872,7 +928,7 @@ function StudentCard({
         {total > 1 && (
           <button
             onClick={onRemove}
-            className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+            className="p-1.5 touch:min-w-[44px] touch:min-h-[44px] flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
             title={t('parentSetup.removeStudent')}
           >
             <Trash2 size={14} />
@@ -903,6 +959,41 @@ function StudentCard({
               className="input"
             />
             <p className="text-xs text-gray-500 mt-1">{t('parentSetup.preferredNameHint')}</p>
+            <label className="label mt-3" htmlFor={`name-pronunciation-${index}`}>{t('parentSetup.namePronunciation')}</label>
+            <input
+              id={`name-pronunciation-${index}`}
+              type="text"
+              value={student.name_pronunciation}
+              onChange={(e) => onUpdate({ name_pronunciation: e.target.value })}
+              maxLength={60}
+              placeholder={t('parentSetup.namePronunciationPlaceholder')}
+              className="input"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <p className="text-xs text-gray-500 mt-1">{t('parentSetup.namePronunciationHint')}</p>
+            <label className="label mt-3" htmlFor={`reply-depth-${index}`}>{t('parentSetup.replyDepth')}</label>
+            <select
+              id={`reply-depth-${index}`}
+              className="input"
+              value={student.reply_depth}
+              onChange={(e) => onUpdate({ reply_depth: e.target.value as StudentForm['reply_depth'] })}
+            >
+              <option value="auto">{t('parentSetup.replyDepthAuto')}</option>
+              <option value="quicker">{t('parentSetup.replyDepthQuicker')}</option>
+              <option value="deeper">{t('parentSetup.replyDepthDeeper')}</option>
+            </select>
+            <p className="text-xs text-gray-500 mt-1">{t('parentSetup.replyDepthHint')}</p>
+            <label className="flex items-center gap-2 mt-2 text-sm" htmlFor={`student-reply-choice-${index}`}>
+              <input
+                id={`student-reply-choice-${index}`}
+                type="checkbox"
+                checked={student.student_reply_choice}
+                onChange={(e) => onUpdate({ student_reply_choice: e.target.checked })}
+              />
+              {t('parentSetup.studentReplyChoice', { name: student.preferred_name.trim() || student.student_name.trim() || t('parentSetup.yourChild', 'your child') })}
+            </label>
+            <p className="text-xs text-gray-500 mt-1">{t('parentSetup.studentReplyChoiceHint')}</p>
           </div>
           <div>
             <label className="label">{t('parentSetup.grade')}</label>
@@ -1095,7 +1186,7 @@ function StudentCard({
           })}
           load={getUpperRelease} />
         <div>
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 mb-2">
             <label className="label mb-0">{student.grade8_curriculum || student.upper_curriculum ? t('parentSetup.curriculumSubjects', 'Curriculum subjects') : t('parentSetup.subjects')}</label>
             <span className={`text-xs ${overSubscribedBy > 0 ? 'text-amber-700 font-medium' : 'text-gray-400'}`}>
               {t('parentSetup.minutesShort', { count: totalMin })} / {t('parentSetup.minutesShort', { count: availableStudyMin })}
@@ -1134,7 +1225,7 @@ function StudentCard({
                   aria-disabled={required || undefined}
                   title={required ? t('parentSetup.subjectAlwaysIncluded') : undefined}
                   style={{ borderLeftColor: s.color, borderLeftWidth: '4px' }}
-                  className={`flex items-center gap-2 rounded-xl border-2 pl-2 pr-3 py-2 text-left transition-all hover:scale-[1.02] active:scale-[0.98] min-w-0 ${
+                  className={`flex items-center gap-2 rounded-xl border-2 pl-2 pr-3 py-2 touch:min-h-[44px] text-left transition-all hover:scale-[1.02] active:scale-[0.98] min-w-0 ${
                     active ? 'border-navy-400 bg-navy-50 shadow-sm' : 'border-gray-200 bg-white opacity-50'
                   }`}
                 >
@@ -1164,7 +1255,7 @@ function StudentCard({
         </div>
 
         {/* Voice / accessibility */}
-        <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3 bg-gray-50 rounded-xl">
           <div>
             <p className="text-sm font-medium text-gray-700">{t('parentSetup.voiceVerification')}</p>
             <p className="text-xs text-gray-500 mt-0.5">
@@ -1191,7 +1282,7 @@ function StudentCard({
             student's sessions. For children who find open-ended
             customization a distraction magnet, choice happens here with
             the parent, not mid-lesson. */}
-        <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3 bg-gray-50 rounded-xl">
           <div>
             <p className="text-sm font-medium text-gray-700">{t('parentSetup.lockChatAppearance')}</p>
             <p className="text-xs text-gray-500 mt-0.5">
@@ -1219,7 +1310,7 @@ function StudentCard({
             may extend it, but never beyond 4 hours, and every hour of
             session time still gets its mandatory 10-minute break. */}
         <div className="p-3 bg-gray-50 rounded-xl">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div>
               <p className="text-sm font-medium text-gray-700">{t('parentSetup.sessionLength')}</p>
               <p className="text-xs text-gray-500 mt-0.5">
@@ -1245,7 +1336,7 @@ function StudentCard({
 
         {/* Screen time limit + eye-rest break */}
         <div className="p-3 bg-gray-50 rounded-xl space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div>
               <p className="text-sm font-medium text-gray-700">{t('parentSetup.limitScreenTime')}</p>
               <p className="text-xs text-gray-500 mt-0.5">
@@ -1305,7 +1396,7 @@ function StudentCard({
 
         {/* Voice enrollment */}
         {student.student_name.trim() && student.voice_required && (
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <p className="text-sm text-gray-600">
               {isEnrolled
                 ? <><CheckCircle size={13} className="inline text-navy-500 mr-1" />{t('parentSetup.voiceEnrolled')}</>
@@ -1313,7 +1404,7 @@ function StudentCard({
             </p>
             <button
               onClick={() => onUpdate({ showEnrollment: true })}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-navy-300 text-navy-700 hover:bg-navy-50 text-xs font-medium transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 touch:min-h-[44px] rounded-lg border-2 border-navy-300 text-navy-700 hover:bg-navy-50 text-xs font-medium transition-colors"
             >
               <Mic size={12} />
               {isEnrolled ? t('parentSetup.reEnrol') : t('parentSetup.enrolVoice')}
@@ -1323,7 +1414,7 @@ function StudentCard({
 
         {/* Term & mastery outcomes */}
         <div className="p-3 bg-gray-50 rounded-xl space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-sm font-medium text-gray-700">{t('parentSetup.termMasteryOutcomes')}</p>
               <p className="text-xs text-gray-500 mt-0.5">
@@ -1340,7 +1431,7 @@ function StudentCard({
                   months without knowing why. */}
               <p className="text-xs text-gray-400 mt-0.5">{t('parentSetup.termAdvanceHint')}</p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <select
                 value={student.term_schedule}
                 onChange={(e) => {
@@ -1537,7 +1628,7 @@ function StudentCard({
           {student.lesson_resume.length < student.selected_subjects.length && (
             <button
               onClick={addResume}
-              className="flex items-center gap-1.5 text-xs font-medium text-navy-600 hover:text-navy-800"
+              className="flex items-center gap-1.5 touch:min-h-[44px] text-xs font-medium text-navy-600 hover:text-navy-800"
             >
               <Plus size={13} /> {t('parentSetup.resumeAdd')}
             </button>
@@ -1549,7 +1640,7 @@ function StudentCard({
         <div>
           <button
             onClick={() => onUpdate({ expandedContext: !student.expandedContext })}
-            className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700"
+            className="flex items-center gap-1.5 touch:min-h-[44px] text-xs text-gray-500 hover:text-gray-700"
           >
             {student.expandedContext ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
             {t('parentSetup.sessionContextOptional')}
@@ -1639,7 +1730,7 @@ function StudentCard({
                         onClick={() => onUpdate({
                           learning_support: [student.learning_support, name].filter(Boolean).join(', '),
                         })}
-                        className={`text-xs px-2 py-1 rounded-full border ${
+                        className={`text-xs px-2 py-1 touch:min-h-[44px] touch:px-3 rounded-full border ${
                           already
                             ? 'bg-sage-50 border-sage-200 text-sage-500 cursor-default'
                             : 'bg-white border-sage-200 text-sage-700 hover:bg-sage-50 cursor-pointer'
@@ -1816,7 +1907,7 @@ function StudentCard({
                         onClick={() => onUpdate({
                           curriculum_resources: [student.curriculum_resources, name].filter(Boolean).join(', '),
                         })}
-                        className={`text-xs px-2 py-1 rounded-full border ${
+                        className={`text-xs px-2 py-1 touch:min-h-[44px] touch:px-3 rounded-full border ${
                           already
                             ? 'bg-navy-50 border-navy-200 text-navy-400 cursor-default'
                             : 'bg-white border-navy-200 text-navy-600 hover:bg-navy-50 cursor-pointer'
@@ -1850,7 +1941,7 @@ function StudentCard({
                         onClick={() => onUpdate({
                           character_virtues: [student.character_virtues, name].filter(Boolean).join(', '),
                         })}
-                        className={`text-xs px-2 py-1 rounded-full border ${
+                        className={`text-xs px-2 py-1 touch:min-h-[44px] touch:px-3 rounded-full border ${
                           already
                             ? 'bg-gold-50 border-gold-200 text-gold-500 cursor-default'
                             : 'bg-white border-gold-200 text-gold-700 hover:bg-gold-50 cursor-pointer'

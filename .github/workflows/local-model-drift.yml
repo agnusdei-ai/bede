@@ -1,0 +1,62 @@
+name: Local model manifest drift check (reads two small manifests, downloads no model)
+
+# Read-only. Once a week, and on demand, it asks registry.ollama.ai for the
+# manifest of each model pinned in local-model-compare.yml (a few kilobytes of
+# JSON, one request each) and says whether it is still the pinned one. It
+# requests no model file, licence, template or other layer, uses no credential
+# and no paid service, handles no learner data, and runs no model. It does not
+# touch the comparison, which stays dispatch-only and needs the owner's
+# approved commit.
+#
+# Why: the comparison run was the first thing to notice that the registry had
+# republished a manifest (run 47940674655 stopped at Ministral 3 after the
+# pull). A drift is now seen here first, as a plain line naming what moved
+# (a layer, the config, or only the manifest file), and a re-pin is a planned,
+# reviewed commit. A red result here means "look and decide", never "delete
+# this check". Exit 2 means the registry could not be asked, which is never
+# reported as "no drift".
+on:
+  schedule:
+    - cron: '43 17 * * 1'
+  workflow_dispatch:
+    inputs:
+      print_tags:
+        description: 'Optional: space-separated model tags whose manifest facts are printed to the log (manifests only, no weights). Empty runs the normal drift check.'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      ANTHROPIC_API_KEY: ""
+      OPENAI_API_KEY: ""
+      MISTRAL_API_KEY: ""
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: '3.12'
+
+      - name: Print the registry facts for the requested tags (manifest only)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.print_tags != '' }}
+        env:
+          PRINT_TAGS: ${{ inputs.print_tags }}
+        run: python3 -I scripts/qualification/print_model_manifests.py $PRINT_TAGS
+
+      - name: Compare each registry manifest with its pin (the comparison's models)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.print_tags != '') }}
+        run: python3 -I scripts/qualification/check_model_manifest_drift.py
+
+      # The reviewed lineup for a 24 or 32 GB Mac mini, in failover order
+      # (homeschool-api/data/approved_local_models.json, docs/DECISIONS.md entry
+      # 59). The script refuses to run if this list and that file disagree.
+      - name: Compare the approved local model lineup with its pins (gpt-oss, Ministral 3 14b, Gemma 4 26B-A4B)
+        if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.print_tags != '') }}
+        run: python3 -I scripts/qualification/check_model_manifest_drift.py --lineup gpt-oss:20b ministral-3:14b gemma4:26b-a4b-it-qat

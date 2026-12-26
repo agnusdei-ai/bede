@@ -272,14 +272,18 @@ def test_ttl_cleanup_reaches_every_code_scoped_demo_table():
     have to know about the same set of tables."""
     src = _DEMO_SESSION_PY.read_text()
     generate = re.search(
-        r"async def generate_code\(.*?(?=\nasync def |\ndef )", src, re.S
+        r"async def generate_code\(.*?(?=\nasync def |\ndef |\Z)", src, re.S
     )
-    assert generate, "Could not find generate_code() in core/demo_code_session.py."
-    deleted = set(re.findall(r"delete\((\w+)\)", generate.group(0)))
+    sweep = re.search(
+        r"async def _delete_older_than\(.*?(?=\nasync def |\ndef )", src, re.S
+    )
+    assert generate and sweep, "Could not find the demo sweep in core/demo_code_session.py."
+    assert "await _delete_older_than(" in generate.group(0)
+    deleted = set(re.findall(r"delete\((\w+)\)", sweep.group(0)))
     expected = _demo_models().keys() - _NOT_CODE_SCOPED
     missing = expected - deleted
     assert not missing, (
-        f"The opportunistic TTL cleanup in generate_code() does not sweep "
+        f"The demo TTL sweep (_delete_older_than) does not reach "
         f"{sorted(missing)}. A visitor who never logs out would keep that data "
         "past the 6-hour window this policy commits to."
     )

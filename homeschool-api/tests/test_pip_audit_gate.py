@@ -9,6 +9,7 @@ error text below is the line from the 2026-11-18 CI failure.
 """
 from __future__ import annotations
 
+import ast
 import json
 import os
 import subprocess
@@ -118,6 +119,50 @@ def test_an_allowlisted_advisory_passes_by_id_or_alias(tmp_path):
     assert proc.returncode == 0, summary
     argv = json.loads((tmp_path / "argv-0").read_text())
     assert argv[argv.index("--ignore-vuln") + 1] == "GHSA-8q59-q68h-6hv4"
+
+
+def test_pillow_exception_does_not_hide_another_pillow_advisory(tmp_path):
+    advisory = {"id": "CVE-2026-137940", "fix_versions": [],
+                "aliases": ["GHSA-rr9w-vmjp-9cg9"]}
+    dependency = {"name": "pillow", "version": "13.0.0", "vulns": [advisory]}
+    proc, _, summary = _run(tmp_path, [
+        ("report", {"dependencies": [dependency], "fixes": []}, 0),
+    ])
+    assert proc.returncode == 0, summary
+
+    dependency["vulns"].append({"id": "TEST-UNRELATED-PILLOW", "fix_versions": [],
+                                "aliases": []})
+    other = tmp_path / "other"
+    other.mkdir()
+    proc, calls, summary = _run(other, [
+        ("report", {"dependencies": [dependency], "fixes": []}, 1),
+    ])
+    assert (proc.returncode, calls) == (1, 1), summary
+    assert "TEST-UNRELATED-PILLOW" in summary
+    assert "CVE-2026-137940" not in summary
+
+
+def test_pillow_exception_has_no_application_imagemath_entry_point():
+    api = ROOT / "homeschool-api"
+    paths = [api / "main.py"]
+    for directory in ("core", "models", "routers", "services"):
+        paths.extend((api / directory).rglob("*.py"))
+    forbidden = {"ImageMath", "_imagingmath"}
+    for path in paths:
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = set()
+            if isinstance(node, ast.alias):
+                names.update(node.name.split("."))
+            elif isinstance(node, ast.ImportFrom):
+                names.update((node.module or "").split("."))
+            elif isinstance(node, ast.Attribute):
+                names.add(node.attr)
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                names.update(node.value.split("."))
+            assert not names & forbidden, (
+                f"{path.relative_to(ROOT)}:{node.lineno}: reassess the Pillow "
+                "GHSA-rr9w-vmjp-9cg9 exception before using ImageMath"
+            )
 
 
 def test_a_non_transient_error_is_not_retried_and_is_not_clean(tmp_path):

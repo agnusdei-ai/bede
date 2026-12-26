@@ -48,12 +48,12 @@ describe('the membership chooser', () => {
   })
 
   it.each([
-    [1, '$179.08'],
-    [2, '$89.54'],
-    [3, '$59.69'],
-    [4, '$44.77'],
-    [5, '$35.82'],
-    [6, '$29.85'],
+    [1, '$166.58'],
+    [2, '$83.29'],
+    [3, '$55.53'],
+    [4, '$41.65'],
+    [5, '$33.32'],
+    [6, '$27.76'],
   ])('with %i children it is %s per child per month on the annual plan', (n, want) => {
     slide(n)
     expect(count()).toBe(String(n))
@@ -67,7 +67,7 @@ describe('the membership chooser', () => {
     new Function(SCRIPT)()
     slide(1)
     expect(amount()).toBe('$100.00')
-    expect(SCRIPT).not.toMatch(/2149|2,149/)
+    expect(SCRIPT).not.toMatch(/1999|1,999|2149|2,149/)
   })
 
   it('chooses a plan when its card is clicked anywhere', () => {

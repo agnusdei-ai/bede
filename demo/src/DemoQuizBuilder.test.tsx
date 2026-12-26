@@ -120,12 +120,15 @@ describe('demo quiz builder', () => {
     })
   })
 
-  it('refuses a choice of files over 1 GB before anything is sent', async () => {
+  it('refuses a file over 25 MB before anything is sent, and keeps the pages already chosen', async () => {
     api.fetchDemoQuizOptions.mockResolvedValue(options({ local_available: true, cloud_provider: null, draft_provider: null }))
     render(<DemoQuizBuilder token="t" onStartQuiz={vi.fn()} />)
-    const big = (n: number) => Object.defineProperty(new File(['x'], `${n}.pdf`, { type: 'application/pdf' }), 'size', { value: 25 * 1024 * 1024 })
-    fireEvent.change(await screen.findByLabelText(/Or add photos/), { target: { files: Array.from({ length: 41 }, (_, i) => big(i)) } })
-    expect(await screen.findByText(/more than 1 GB/)).toBeTruthy()
+    const big = Object.defineProperty(new File(['x'], 'big.pdf', { type: 'application/pdf' }), 'size', { value: 26 * 1024 * 1024 })
+    const input = await screen.findByLabelText(/Or add photos/)
+    fireEvent.change(input, { target: { files: [new File(['x'], 'ok.jpg', { type: 'image/jpeg' })] } })
+    fireEvent.change(input, { target: { files: [big] } })
+    expect(await screen.findByText(/larger than 25 MB/)).toBeTruthy()
+    expect(screen.getByText('1 of 20 pages added')).toBeTruthy()
     expect(api.copyDemoQuizSource).not.toHaveBeenCalled()
   })
 
@@ -183,5 +186,59 @@ describe('demo quiz builder', () => {
     const [, started] = onStartQuiz.mock.calls[0]
     expect(started).toHaveLength(1)
     expect(started[0]).toMatchObject({ prompt: 'Which is 10 more than 35?', answer: '45!' })
+  })
+})
+
+describe('adding pages one pick at a time', () => {
+  const pg = (name: string, bytes = 4) => new File([new Uint8Array(bytes)], name, { type: 'image/png' })
+  const sized = (name: string, size: number) => Object.defineProperty(pg(name), 'size', { value: size })
+  async function open() {
+    api.fetchDemoQuizOptions.mockResolvedValue(options({ local_available: true, cloud_provider: null, draft_provider: null }))
+    render(<DemoQuizBuilder token="t" onStartQuiz={vi.fn()} />)
+    return await screen.findByLabelText(/Or add photos/) as HTMLInputElement
+  }
+
+  it('keeps the first page when a second is picked separately', async () => {
+    const input = await open()
+    fireEvent.change(input, { target: { files: [pg('a.png')] } })
+    fireEvent.change(input, { target: { files: [pg('b.png')] } })
+    expect(screen.getByText('2 of 20 pages added')).toBeTruthy()
+    expect(screen.getByText('a.png')).toBeTruthy()
+    expect(screen.getByText('b.png')).toBeTruthy()
+    // The same page picked again is kept once.
+    const again = new File([new Uint8Array(4)], 'b.png', { type: 'image/png', lastModified: 5 })
+    fireEvent.change(input, { target: { files: [again] } })
+    fireEvent.change(input, { target: { files: [new File([new Uint8Array(4)], 'b.png', { type: 'image/png', lastModified: 5 })] } })
+    expect(screen.getByText('3 of 20 pages added')).toBeTruthy()
+  })
+
+  it('stops at 20 pages and says so in plain words', async () => {
+    const input = await open()
+    fireEvent.change(input, { target: { files: Array.from({ length: 20 }, (_, i) => pg(`p${i}.png`)) } })
+    expect(screen.getByText('20 of 20 pages added')).toBeTruthy()
+    fireEvent.change(input, { target: { files: [pg('extra.png')] } })
+    expect(screen.getByText('20 of 20 pages added')).toBeTruthy()
+    expect(screen.queryByText('extra.png')).toBeNull()
+    expect(screen.getByText(/You can add up to 20 pages at a time/)).toBeTruthy()
+  })
+
+  it('removes one page, or all of them', async () => {
+    const input = await open()
+    fireEvent.change(input, { target: { files: [pg('a.png'), pg('b.png')] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove a.png' }))
+    expect(screen.getByText('1 of 20 pages added')).toBeTruthy()
+    expect(screen.queryByText('a.png')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove all pages' }))
+    expect(screen.queryByText(/of 20 pages added/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Remove all pages' })).toBeNull()
+  })
+
+  it('keeps the earlier pages when a new one breaks a size limit', async () => {
+    const input = await open()
+    fireEvent.change(input, { target: { files: [pg('a.png')] } })
+    fireEvent.change(input, { target: { files: [sized('huge.png', 26 * 1024 * 1024)] } })
+    expect(screen.getByText(/larger than 25 MB/)).toBeTruthy()
+    expect(screen.getByText('1 of 20 pages added')).toBeTruthy()
+    expect(screen.getByText('a.png')).toBeTruthy()
   })
 })

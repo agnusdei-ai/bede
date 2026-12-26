@@ -172,6 +172,37 @@ now count against the general API bucket; every credential attempt still
 counts against the sign-in bucket (`core/middleware.py`,
 `tests/test_middleware.py`).
 
+## With the real local model: four children at once on the Mac mini
+
+The stub above measures Bede itself. With the household's own model, the model
+is the limit. Measured on the sold Mac mini (M4 Pro, 48 GB, `gpt-oss:20b` in
+Ollama), 2026-12-18 and 19, with the same scripted children throughout (a turn
+taking 45 s or longer counts as missed):
+
+| Setup | 2 children | 3 children | 4 children | 6 children at once |
+|---|---|---|---|---|
+| No queue (877a102e) | 83% | 78% | 81% | 28% |
+| Bede's queue, one model slot, limit 4 | 100% | 100% | 94% | 4 taught, 2 asked to wait, no failures |
+| Bede's queue, two model slots, limit 6 | 89% | 93% | 86% | 43% |
+
+So **four children can be in a lesson at the same time** on this machine. That
+is `MAX_CHILDREN_AT_ONCE`'s default (`services/lesson_seats.py`): a fifth child
+is asked to wait a moment, after the safety check, and Setup shows the limit
+beside the children (`children_at_once` in `GET /admin/status`). It applies to
+every lesson on the installation, however many children the household or
+campus has enrolled: enrolment is the licence's count, not this one.
+
+- **One model slot.** Keep Ollama's `OLLAMA_NUM_PARALLEL` at 1 and
+  `LOCAL_MODEL_SLOTS` at 1 (`services/local_model_slots.py`). Two slots split
+  one GPU between two requests and made every turn slower.
+- **The model.** `gpt-oss:20b` uses about 3.6 billion parameters per token. A
+  dense 14-billion-parameter model (`ministral-3:14b`) read prompts about five
+  times slower and missed most turns with only two children.
+- **Caching already works.** About 93% of each lesson prompt comes from the
+  model server's cache, and reading the prompt is about a fifth of the model's
+  time; the rest is writing the reply.
+- **More children at once means more machines**, not a larger setting.
+
 ## The database pool setting
 
 `DB_POOL_SIZE` and `DB_MAX_OVERFLOW` default to 20 and 20 (owner decision

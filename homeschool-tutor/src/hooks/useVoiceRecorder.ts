@@ -66,6 +66,9 @@ interface RecordingOptions {
    *  meter and only needs the number for endpointing, so it passes false;
    *  VoiceEnrollment/VoiceVerification draw the meter and keep the default. */
   trackLevel?: boolean
+  /** true records the sound as it is, for music: the browser's noise and echo
+   *  removal are made for speech and can swallow a held note. */
+  rawSound?: boolean
 }
 
 // Below this, a recording is almost certainly an accidental micro-tap (a
@@ -82,7 +85,7 @@ const MIN_RECORDING_MS = 400
 // removed in any current browser, including iOS Safari).
 const PROCESSOR_BUFFER_SIZE = 4096
 
-export function useVoiceRecorder({ maxDurationMs = 6000, onComplete, onError, onStarted, onStopped, trackLevel = true }: RecordingOptions = {}) {
+export function useVoiceRecorder({ maxDurationMs = 6000, onComplete, onError, onStarted, onStopped, trackLevel = true, rawSound = false }: RecordingOptions = {}) {
   const [isRecording, setIsRecording] = useState(false)
   const [level, setLevelState] = useState(0) // 0–1 volume level for visualisation
   // The live level, always current, whether or not it is also mirrored into
@@ -178,8 +181,9 @@ export function useVoiceRecorder({ maxDurationMs = 6000, onComplete, onError, on
   const MIC_CONSTRAINTS = {
     sampleRate: 16000,
     channelCount: 1,
-    echoCancellation: true,
-    noiseSuppression: true,
+    echoCancellation: !rawSound,
+    noiseSuppression: !rawSound,
+    ...(rawSound ? { autoGainControl: false } : {}),
   }
 
   // iOS Safari only honors getUserMedia() when it's *initiated* directly

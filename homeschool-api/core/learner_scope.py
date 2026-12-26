@@ -2,7 +2,7 @@
 
 WHY THIS EXISTS (G1 items 3, 7, 8). Every per-learner cache in this process
 used to be keyed by the learner's display name: the unwrapped data-key cache
-in core/student_keys.py and the four read-only prompt caches in
+in core/student_keys.py and the read-only prompt caches in
 services/ai_service.py. A display name is not an identity. Two institutional
 campuses can each have a learner called the same thing, and a name-keyed
 cache would hand one campus's mastery vector, bookmark, learner profile, or
@@ -133,8 +133,8 @@ def as_scope(subject: "str | LearnerScope") -> LearnerScope:
 def evict_learner(scope: LearnerScope) -> int:
     """The one eviction entry point for revocation AND deletion.
 
-    Drops every cached entry this process holds for the learner — the four
-    read-only prompt caches and the unwrapped data key — in every
+    Drops every cached entry this process holds for the learner — every
+    read-only prompt cache (ai_service._PROMPT_CACHES) and the unwrapped data key — in every
     environment. Returns how many entries were removed. Safe to call when
     nothing is cached.
 

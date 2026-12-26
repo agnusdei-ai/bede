@@ -1,0 +1,11 @@
+check	candidate	result	utc	by	note
+build-identity	d1cdcb97d29587f6c60307c15c5a0ec3642510c6	PASS	2026-12-20T22:04:00Z	Mac session	6/6 from verify-candidate-build.sh
+installed-identity	d1cdcb97d29587f6c60307c15c5a0ec3642510c6	PASS	2026-12-20T22:04:00Z	Mac session	6/6 from verify-candidate-build.sh
+update-keeps-data	d1cdcb97d29587f6c60307c15c5a0ec3642510c6	PASS	2026-12-20T22:04:00Z	Mac session	scripted update from 877a102e; every table count and record digest unchanged
+lessons	d1cdcb97d29587f6c60307c15c5a0ec3642510c6	PASS	2026-12-20T22:04:00Z	Mac session	grade 4 science and grades 9, 10, 11 and 12; every turn finished
+recovery	d1cdcb97d29587f6c60307c15c5a0ec3642510c6	PASS	2026-12-20T22:04:00Z	Mac session	recovered at 92 s and 194 s, then stopped retrying; reinstall restored it in 11 s
+family-run	d1cdcb97d29587f6c60307c15c5a0ec3642510c6	FAIL	2026-12-20T22:04:00Z	Mac session	adding a learner was refused because the test install already held all 6 seats
+family-run	d1cdcb97d29587f6c60307c15c5a0ec3642510c6	PASS	2026-12-20T22:04:00Z	Mac session	second attempt with an existing learner; scripted, not watched by the owner
+license-keys	d1cdcb97d29587f6c60307c15c5a0ec3642510c6	PASS	2026-12-20T23:58:25Z	Mac session	20/20 scenarios; original license restored
+expired-key-refused	d1cdcb97d29587f6c60307c15c5a0ec3642510c6	PASS	2026-12-22T00:06:04Z	Mac session	5/5; refused with the 12-month license unchanged
+campus-key-refused	d1cdcb97d29587f6c60307c15c5a0ec3642510c6	PASS	2026-12-20T23:58:25Z	Mac session	4/4; location mismatch, license unchanged (time is that evening's licensing pass)

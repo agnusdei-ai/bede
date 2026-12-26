@@ -201,7 +201,10 @@ class Backend:
 
 
 def start_stub(out: Path, stub_cfg: dict, bind: str) -> subprocess.Popen:
+    # Moderation keeps the capacity run's fixed non-stream delay, so its
+    # measurements mean what they did before the stub gave it its own.
     env = dict(os.environ, STUB_NONSTREAM_DELAY_S=stub_cfg["nonstream_delay_s"],
+               STUB_MODERATION_DELAY_S=stub_cfg.get("moderation_delay_s", stub_cfg["nonstream_delay_s"]),
                STUB_FIRST_TOKEN_DELAY_S=stub_cfg["first_token_delay_s"],
                STUB_CHUNK_DELAY_S=stub_cfg["chunk_delay_s"], STUB_BIND=bind)
     (out / "stub").mkdir(exist_ok=True)

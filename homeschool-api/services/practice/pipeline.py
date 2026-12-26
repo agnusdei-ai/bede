@@ -71,7 +71,7 @@ def parent_summary(assessment: GradedAssessment, diagnosis: Diagnosis, practice:
         parts.append("Solid: " + "; ".join(s.note for s in diagnosis.strengths) + ".")
     if practice:
         parts.append(
-            f"Here is a {practice.est_minutes}-minute practice set for you to approve, with a quick re-check "
-            f"in {practice.recheck_schedule[0].lstrip('+').replace('d', ' days')}."
+            f"Here is a {practice.est_minutes}-minute practice set for you to approve. Bede does not schedule "
+            f"re-checks yet, so try new items again in {practice.recheck_schedule[0].lstrip('+').replace('d', ' days')}."
         )
     return " ".join(parts)

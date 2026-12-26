@@ -21,6 +21,7 @@ from unittest.mock import patch
 
 import pytest
 
+from turn_fallback import without_fallback
 from core.audit import AuditEvent
 from models.schemas import ChatMessage, GradeStage, SessionConfig, Subject
 from services import action_governance, ai_service
@@ -183,7 +184,7 @@ async def test_a_narration_proposed_with_no_time_left_never_reaches_the_child(au
     rounds = [(list(_tool_use_events("t0", *_NARRATION)), "end_turn")]
     chunks, _ = await _run_turn(rounds, time_remaining_seconds=30)
 
-    assert not [c for c in chunks if c["type"] == "tool"], (
+    assert not [c for c in without_fallback(chunks) if c["type"] == "tool"], (
         "the narration card was rendered despite the block being nearly over"
     )
     suppressed = [kw for e, kw in audit_calls if e == AuditEvent.TOOL_CALL_SUPPRESSED]

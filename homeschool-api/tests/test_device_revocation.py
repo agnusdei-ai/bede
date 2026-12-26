@@ -334,6 +334,25 @@ def test_admin_status_reports_device_counts(client):
     assert body["devices"]["revoked"] == 1
 
 
+def test_admin_status_reports_model_readiness_to_the_parent(client):
+    """The parent's status carries the model's readiness detail
+    (services/model_readiness.py): codes and times only, never a host,
+    address or model name."""
+    from services import model_readiness
+    model_readiness._reset_for_tests(model_readiness.Readiness(
+        state="not_ready", reason="model_server_unreachable",
+        since="2026-12-17T00:00:00+00:00", checked_at="2026-12-17T00:01:00+00:00", failures=4))
+    try:
+        token = client.post("/auth/login", json={"role": "parent", "credential": settings.parent_password,
+                                                 "device_id": "dev-1"}).json()["access_token"]
+        body = client.get("/admin/status", headers={"Authorization": f"Bearer {token}"}).json()
+    finally:
+        model_readiness._reset_for_tests()
+    assert body["model"] == {"state": "not_ready", "reason": "model_server_unreachable",
+                             "since": "2026-12-17T00:00:00+00:00",
+                             "checked_at": "2026-12-17T00:01:00+00:00", "failures": 4}
+
+
 def test_child_role_cannot_reach_the_device_admin_endpoints(client):
     child_login = client.post("/auth/login", json={"role": "child", "credential": settings.child_pin, "device_id": "tablet-1"})
     child_token = child_login.json()["access_token"]

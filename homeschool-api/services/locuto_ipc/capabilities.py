@@ -2,7 +2,12 @@
 The capability registry — bede-connector.md §4's closed vocabulary,
 enforced here as an actual closed dict rather than a comment promising one.
 
-EMPTY in this version, deliberately. `bede-connector.md`'s
+HOLDS ONE ENTRY: `PrepareUserReviewableSendDraft`, specified field for field in
+bede-ipc-spec.md §5.1 and registered under docs/DECISIONS.md entry 60. The note
+below records why the registry was empty before that, and why nothing else may
+join it without its own spec.
+
+EMPTY before that, deliberately. `bede-connector.md`'s
 `DraftReplyFromUserSelectedText`, `SummarizeUserSelectedMessages`, etc. are
 illustrative capability NAMES — none of them has an exact CBOR input/output
 schema specified anywhere yet. bede-ipc-spec.md §4 is explicit that "a new
@@ -33,7 +38,11 @@ from typing import Any, Awaitable, Callable
 # and never any other resolver in services/adapters/.
 CapabilityHandler = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
 
-CAPABILITIES: dict[str, CapabilityHandler] = {}
+from .draft_capability import NAME as _DRAFT_NAME, prepare_user_reviewable_send_draft
+
+CAPABILITIES: dict[str, CapabilityHandler] = {
+    _DRAFT_NAME: prepare_user_reviewable_send_draft,
+}
 
 
 def is_registered(name: str) -> bool:

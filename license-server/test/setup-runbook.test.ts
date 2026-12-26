@@ -14,7 +14,11 @@
  * worth asserting instead of trusting.
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { CUSTOMER_RETRY_MIN_MINUTES } from "../src/delivery";
+import { licenseDeliveryEmail } from "../src/email/resend";
+import { htmlToText } from "../src/email/layout";
+import { dollars, foundingPlan, standardPlan } from "../src/pricing";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -23,7 +27,7 @@ const RUNBOOK = readFileSync(join(ROOT, "..", "docs", "LICENSE_SERVER_SETUP.md")
 /** wrangler.jsonc is JSONC: strip whole-line and trailing `//` comments.
  * Deliberately not a general JSONC parser — this file is ours, and the one
  * thing read back is a string value, so the narrow strip is honest. */
-function wranglerConfig(): { d1_databases: { binding: string; database_name: string; database_id: string; migrations_dir?: string }[] } {
+function wranglerConfig(): { vars?: Record<string, string>; env?: Record<string, { vars?: Record<string, string> }>; d1_databases: { binding: string; database_name: string; database_id: string; migrations_dir?: string }[] } {
   const raw = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
   const stripped = raw
     .split("\n")
@@ -38,10 +42,22 @@ describe("the setup runbook matches the Worker's own D1 binding", () => {
   const migrationsDir = binding.migrations_dir;
 
   it("names the database wrangler actually binds, in every d1 command", () => {
-    const commands = [...RUNBOOK.matchAll(/wrangler d1 (?:create|execute|migrations apply) ([A-Za-z0-9._-]+)/g)];
+    // Production's database, or the staging block's own (env.staging), and
+    // the staging one only in a command that targets --env staging.
+    const raw = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8")
+      .split("\n")
+      .map((line) => line.replace(/(^|\s)\/\/.*$/, ""))
+      .join("\n");
+    const staging = (JSON.parse(raw) as { env?: { staging?: { d1_databases: { database_name: string }[] } } }).env
+      ?.staging?.d1_databases[0]?.database_name;
+    const commands = [...RUNBOOK.matchAll(/wrangler d1 (?:create|execute|migrations apply) ([A-Za-z0-9._-]+)([^\n]*)/g)];
     expect(commands.length).toBeGreaterThan(0);
     for (const match of commands) {
-      expect(match[1]).toBe(binding.database_name);
+      if (match[1] === staging && match[0].includes("migrations apply")) {
+        expect(match[2]).toContain("--env staging");
+        continue;
+      }
+      expect([binding.database_name, staging]).toContain(match[1]);
     }
     expect(binding.database_name.length).toBeGreaterThan(0);
   });
@@ -114,5 +130,109 @@ describe("the setup runbook matches the Worker's own D1 binding", () => {
     const alternatives = quoted.replace(/^\^\(|\)$/g, "").split("|");
     expect(alternatives).toContain("docs/LICENSE_SERVER_SETUP\\.md");
     expect(workflow).toContain("- 'docs/LICENSE_SERVER_SETUP.md'");
+  });
+
+  /** The schema step once said "the four tables" while migrations ran to
+   * 0007, so an operator reading it would stop after 0001 and deploy a Worker
+   * whose health check and every key delivery fail on a missing table. Every
+   * migration file is named in the runbook, read from the directory, so a
+   * new migration fails this until the runbook names it. */
+  it("names every migration file the binding will apply", () => {
+    const files = readdirSync(join(ROOT, migrationsDir ?? "")).filter((f) => f.endsWith(".sql"));
+    expect(files.length).toBeGreaterThan(1);
+    for (const file of files) expect(RUNBOOK).toContain(`\`${file}\``);
+    expect(RUNBOOK).not.toMatch(/the four tables/i);
+  });
+
+  /** A superseded price in the runbook is the one an operator compares the
+   * live page against. Every "$N,NNN" figure it states is one of the page's
+   * own printed annual figures: the founding price, the standard price, or the
+   * deposit's balance (entries 69 and 70). */
+  it("states no annual price but the ones the storefront prints", () => {
+    const allowed = [foundingPlan().amount_cents, standardPlan().amount_cents, foundingPlan().deposit?.balance_cents].map((c) => dollars(c ?? 0));
+    const figures = [...RUNBOOK.matchAll(/\$\d,\d{3}/g)].map((m) => m[0]);
+    expect(figures.length).toBeGreaterThan(0);
+    for (const figure of figures) expect(allowed).toContain(figure);
+  });
+
+  /** A repeat trial request is answered, not refused: no new key, status
+   * `already_active`, and an undelivered key is re-tried after
+   * CUSTOMER_RETRY_MIN_MINUTES. The runbook once said "refused", which
+   * contradicted its own delivery section. */
+  it("describes a repeat trial request as the route answers it", () => {
+    expect(RUNBOOK).not.toMatch(/second request for the same\s+email is refused/);
+    expect(RUNBOOK).toContain("`already_active`");
+    const words: Record<number, string> = { 1: "one", 2: "two", 3: "three", 5: "five" };
+    expect(RUNBOOK).toContain(`${words[CUSTOMER_RETRY_MIN_MINUTES]} minutes`);
+  });
+
+  /** Prices live in src/pricing.json and checkout opens per environment
+   * through the `STRIPE_CHECKOUT_LOOKUP_KEYS` var. A runbook saying "paste
+   * it into src/config.ts" sends the operator to edit source for a
+   * per-deployment value. Every `vars` key is read from wrangler.jsonc, so a
+   * new one fails this until the runbook names it. */
+  it("names every non-secret var, and never says to edit source for the price", () => {
+    // Every environment's vars, not only the top level's: a staging-only var
+    // (STRIPE_TEST_CLOCK_CHECKOUT) must be documented too.
+    const config = wranglerConfig();
+    const vars = [
+      ...new Set([
+        ...Object.keys(config.vars ?? {}),
+        ...Object.values(config.env ?? {}).flatMap((block) => Object.keys(block.vars ?? {})),
+      ]),
+    ];
+    expect(vars).toContain("STRIPE_TEST_CLOCK_CHECKOUT");
+    expect(vars).toContain("STRIPE_CHECKOUT_LOOKUP_KEYS");
+    for (const name of vars) expect(RUNBOOK).toContain(`\`${name}\``);
+    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+    for (const doc of [RUNBOOK, readme]) {
+      expect(doc).toContain("STRIPE_CHECKOUT_LOOKUP_KEYS");
+      expect(doc).not.toMatch(/paste[^.]*price/i);
+      expect(doc).not.toMatch(/(into|in|edit) `?src\/config\.ts/i);
+    }
+  });
+
+  /** The key email shows the key on its own line under the label the code
+   * writes; it no longer carries a `LICENSE_KEY=` string, which the runbook
+   * told the operator to look for in the verification step. */
+  it("describes the key email as src/email/resend.ts writes it", () => {
+    const resend = readFileSync(join(ROOT, "src", "email", "resend.ts"), "utf8");
+    expect(resend).toContain('"Your license key:"');
+    expect(RUNBOOK).toContain('"Your license key:"');
+    expect(RUNBOOK).not.toMatch(/(containing|carrying) the `LICENSE_KEY=` string/);
+    const email = licenseDeliveryEmail({ planName: "Family", licenseKey: "sample-key" });
+    expect(htmlToText(email.html)).toMatch(/Your license key:\s+sample-key/);
+    expect(htmlToText(email.html)).not.toContain("LICENSE_KEY=");
+  });
+});
+
+describe("the runbook keeps each environment's price in wrangler.jsonc", () => {
+  /** `wrangler deploy` replaces the Worker's vars with the file's, so a
+   * runbook that offers the Cloudflare dashboard as a place for the price
+   * sends the operator to a value the next deploy wipes, closing checkout. */
+  it("never offers the Cloudflare dashboard as a place to set a var, and names the staging deploy", () => {
+    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+    for (const doc of [RUNBOOK, readme]) {
+      expect(doc).not.toMatch(/or in the Cloudflare dashboard/i);
+      expect(doc).not.toMatch(/`?vars`?,? or (in )?the Cloudflare dashboard/i);
+      // Any sentence naming the Cloudflare dashboard must be saying NOT to
+      // use it for a value the next deploy would wipe.
+      for (const sentence of doc.replace(/\s+/g, " ").split(/(?<=[.!?])\s/)) {
+        if (/Cloudflare dashboard/i.test(sentence)) {
+          expect(sentence, sentence).toMatch(/\b(never|not)\b|wiped|overwrit/i);
+        }
+      }
+    }
+    expect(RUNBOOK).toContain("npx wrangler deploy --env staging");
+    expect(RUNBOOK).toContain("wrangler d1 migrations apply bede-licenses-staging --remote --env staging");
+    expect(RUNBOOK).toMatch(/Never\s+set them in the Cloudflare dashboard/);
+  });
+
+  it("subscribes the webhook to every event the adapter handles, and pins the API version", async () => {
+    const adapter = readFileSync(join(ROOT, "src", "adapters", "stripe.ts"), "utf8");
+    const handled = [...adapter.matchAll(/^\s*"([a-z_.]+)",\s*$/gm)].map((m) => m[1]!).filter((t) => t.includes("."));
+    expect(handled.length).toBeGreaterThanOrEqual(6);
+    for (const type of handled) expect(RUNBOOK).toContain(`\`${type}\``);
+    expect(RUNBOOK).toContain("2025-03-31.basil");
   });
 });

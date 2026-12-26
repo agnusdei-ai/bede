@@ -143,14 +143,52 @@ describe("Bede's voice is the only voice", () => {
     // `choice` the child tapped or anything they said. Letter Time's
     // `howLine` is the stroke-by-stroke description built from the server's
     // stroke data, and it has nothing of the child's to speak at all.
-    const allowed = new Set(['line', 'sound', "g.sound ?? ''", "display.word ?? ''", 'howLine'])
-    for (const name of ['K2PhonicsPractice.tsx', 'K2MathPractice.tsx', 'K2HandwritingPractice.tsx']) {
+    // The spelling step's feedback lines are fixed translations chosen once per
+    // render (`rightLine`, `shownLine`, `againLine`), never the child's tiles.
+    const allowed = new Set(['line', 'sound', "g.sound ?? ''", "display.word ?? ''", 'howLine',
+      'rightLine', 'shownLine', 'againLine', 'boxSound'])
+    for (const name of ['K2PhonicsPractice.tsx', 'K2SpellingPractice.tsx', 'K2MathPractice.tsx', 'K2HandwritingPractice.tsx']) {
       const src = readFileSync(resolve(__dirname, 'components', name), 'utf8')
       const args = [...src.matchAll(/speakRef\.current\?\.\(([^)]*\)?)\)/g)].map((m) => m[1].trim())
       expect(args.length, name).toBeGreaterThan(2)
       for (const arg of args) {
-        expect(allowed.has(arg) || /^t\('k2(Phonics|Math|Handwriting)\.[a-zA-Z]+'\)$/.test(arg), `${name} speaks ${arg}`).toBe(true)
+        expect(allowed.has(arg) || /^t\('k2(Phonics|Spelling|Math|Handwriting)\.[a-zA-Z]+'\)$/.test(arg), `${name} speaks ${arg}`).toBe(true)
       }
     }
+  })
+
+  it('Reasoning Practice speaks only its own server-written lines, never the choice tapped', () => {
+    // `line` is the question's own lines and question (spokenText), and
+    // `revealLine` the fixed "here it is" plus the server's reason.
+    const src = readFileSync(resolve(__dirname, 'components', 'LogicPractice.tsx'), 'utf8')
+    const args = [...src.matchAll(/speakRef\.current\?\.\(([^)]*\)?)\)/g)].map((m) => m[1].trim())
+    expect(args.length).toBeGreaterThan(2)
+    for (const arg of args) {
+      expect(['line', 'revealLine'].includes(arg) || /^t\('logicPractice\.[a-zA-Z]+'\)$/.test(arg), `speaks ${arg}`).toBe(true)
+    }
+    expect(src).toMatch(/const revealLine = `\$\{t\('logicPractice\.shown'\)\} \$\{result\.reveal\.why\}`/)
+    expect(src).toMatch(/return \[\.\.\.task\.lines, task\.question\]\.join\(' '\)/)
+    expect(src).not.toMatch(/speechSynthesis|\/tutor\/speak/)
+    const chat = readFileSync(resolve(__dirname, 'components/SocraticChat.tsx'), 'utf8')
+    expect(chat).toMatch(/<LogicPractice[\s\S]*?onSpeak=\{roundsSpeak \? speakInBedesVoice : undefined\}/)
+  })
+
+  it('Music Practice speaks only its own server-written lines, never the choice tapped, and never as music', () => {
+    const src = readFileSync(resolve(__dirname, 'components', 'MusicPractice.tsx'), 'utf8')
+    const args = [...src.matchAll(/speakRef\.current\?\.\(([^)]*\)?)\)/g)].map((m) => m[1].trim())
+    expect(args.length).toBeGreaterThan(2)
+    for (const arg of args) {
+      expect(['line', 'revealLine'].includes(arg) || /^t\('musicPractice\.[a-zA-Z]+'\)$/.test(arg), `speaks ${arg}`).toBe(true)
+    }
+    expect(src).toMatch(/const revealLine = `\$\{t\('musicPractice\.shown'\)\} \$\{result\.reveal\.why\}`/)
+    expect(src).toMatch(/return \[\.\.\.task\.lines, task\.question\]\.join\(' '\)/)
+    expect(src).not.toMatch(/speechSynthesis|\/tutor\/speak/)
+    // No audio of its own: no Web Audio, no media element, no tone.
+    for (const name of ['MusicPractice.tsx', 'MusicStaff.tsx', 'MusicKeyboard.tsx', 'MusicFigure.tsx']) {
+      expect(readFileSync(resolve(__dirname, 'components', name), 'utf8'), name)
+        .not.toMatch(/AudioContext|createOscillator|new Audio\(|<audio|speechSynthesis/)
+    }
+    const chat = readFileSync(resolve(__dirname, 'components/SocraticChat.tsx'), 'utf8')
+    expect(chat).toMatch(/<MusicPractice[\s\S]*?onSpeak=\{roundsSpeak \? speakInBedesVoice : undefined\}/)
   })
 })

@@ -14,7 +14,8 @@ import {
   type DemoPracticeSetDraft,
 } from './api'
 import DemoQuizBuilder from './DemoQuizBuilder'
-import { splitIntoParts, uploadProblem } from './uploadParts'
+import { MAX_UPLOAD_FILES, mergePickedFiles, splitIntoParts } from './uploadParts'
+import PickedFiles from './PickedFiles'
 import { withProgress, type ProgressState } from './readingProgress'
 import ReadingProgressBar from './ReadingProgressBar'
 import Diagram, { diagramMarkup, pictureWords } from './Diagram'
@@ -271,15 +272,16 @@ export default function DemoPracticeCoach({
                   multiple
                   aria-label={t('demoPractice.photos')}
                   onChange={(event) => {
-                    const picked = Array.from(event.target.files ?? [])
-                    const problem = uploadProblem(picked)
-                    setError(problem ? t(problem === 'file' ? 'demoPractice.fileTooLarge' : 'demoPractice.uploadTooLarge') : '')
-                    setFiles(problem ? [] : picked)
+                    const merged = mergePickedFiles(files, Array.from(event.target.files ?? []))
+                    setError(merged.problem ? t(merged.problem === 'file' ? 'demoPractice.fileTooLarge' : 'demoPractice.uploadTooLarge')
+                      : merged.capped ? t('uploadFiles.tooMany', { max: MAX_UPLOAD_FILES }) : '')
+                    setFiles(merged.files)
                     event.target.value = ''
                   }}
                   className="mt-1 block w-full text-xs"
                 />
               </label>
+              <PickedFiles files={files} onRemove={(i) => setFiles(files.filter((_, j) => j !== i))} onClear={() => setFiles([])} />
               <p className="text-xs text-gray-500">{t('demoPractice.photosHint')}</p>
               <button type="button" onClick={() => void read()} disabled={stage === 'reading' || !files.length || !subject || noReader || (usesCloud && !cloudConsent)} className={`${button} bg-navy-700 text-white disabled:opacity-40`}>
                 {stage === 'reading' ? t('demoPractice.reading') : t('demoPractice.read')}

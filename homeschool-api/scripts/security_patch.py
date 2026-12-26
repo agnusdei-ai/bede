@@ -75,6 +75,10 @@ from packaging.version import InvalidVersion, Version
 
 HERE = Path(__file__).resolve().parent.parent
 
+# The same recorded exceptions test.yml's pip-audit gate reads. It excuses
+# only a finding that has no fix to apply: a fix, once published, is applied.
+ALLOWLIST = HERE.parent / ".github" / "audit-allowlist.json"
+
 # Same pairing check_lockfile_consistency.py uses. requirements-mobile.in has
 # no lockfile of its own and is therefore not audited here; it is listed in
 # neither PAIRS nor the consistency gate.
@@ -273,7 +277,23 @@ def audit() -> list[Finding]:
     return sorted(findings.values(), key=lambda f: f.name)
 
 
-def report(findings: list[Finding]) -> None:
+def accepted_advisories() -> set[tuple[str, str]]:
+    """(package, advisory id) pairs the allowlist records, with their reasons."""
+    try:
+        entries = json.loads(ALLOWLIST.read_text(encoding="utf-8")).get("python", [])
+        return {(canonicalize_name(e["package"]), e["id"]) for e in entries if e["reason"].strip()}
+    except FileNotFoundError:
+        return set()
+    except Exception as exc:  # noqa: BLE001 — an unreadable list excuses nothing
+        raise AuditError(f"cannot read {ALLOWLIST.name}: {exc}") from exc
+
+
+def is_accepted(finding: Finding, accepted: set[tuple[str, str]]) -> bool:
+    name = canonicalize_name(finding.name)
+    return not finding.actionable and all((name, a) in accepted for a in finding.advisories)
+
+
+def report(findings: list[Finding], accepted: set[tuple[str, str]]) -> None:
     if not findings:
         print("CLEAN — no pinned version in any lockfile has a known advisory")
         return
@@ -284,6 +304,8 @@ def report(findings: list[Finding]) -> None:
             print(f"    {advisory}")
         if finding.actionable:
             print(f"  -> fix: {finding.current} -> {finding.fix}")
+        elif is_accepted(finding, accepted):
+            print(f"  -> ACCEPTED in {ALLOWLIST.name}, no fix to apply: {finding.blocked_by}")
         else:
             print(f"  -> NO AUTOMATIC FIX: {finding.blocked_by}")
 
@@ -296,14 +318,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        accepted = accepted_advisories()
         findings = audit()
     except AuditError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         print("Failing closed: no verdict was reached, so none is reported.", file=sys.stderr)
         return 2
 
-    report(findings)
-    if not findings:
+    report(findings, accepted)
+    if all(is_accepted(f, accepted) for f in findings):
         return 0
 
     if args.check:
@@ -311,6 +334,8 @@ def main(argv: list[str] | None = None) -> int:
 
     patched, blocked = [], []
     for finding in findings:
+        if is_accepted(finding, accepted):
+            continue
         if not finding.actionable:
             blocked.append(finding)
             continue

@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { signLicenseKey } from "../src/license/sign";
+import { isProductionSigningKey, pemToDer, publicKeyFromPrivatePem, signLicenseKey } from "../src/license/sign";
 import type { LicensePayload } from "../src/license/encode";
 import { VECTOR } from "./vectors/cross-language";
 
@@ -32,5 +32,13 @@ describe("workerd Ed25519 signing", () => {
     const [payloadPart, signaturePart] = key.split(".");
     expect(payloadPart).toBe(VECTOR.payload_json_b64url);
     expect(signaturePart).toBe(VECTOR.signature_b64url);
+  });
+
+  it("derives the public half of a private key in the Workers runtime (the staging production-key check)", async () => {
+    const spki = pemToDer(VECTOR.public_key_pem);
+    expect([...(await publicKeyFromPrivatePem(VECTOR.private_key_pem))]).toEqual([...spki.slice(spki.length - 32)]);
+    expect(await isProductionSigningKey(VECTOR.private_key_pem)).toBe(false);
+    // On staging the test key still signs: it is not production's.
+    expect(await signLicenseKey(VECTOR.private_key_pem, VECTOR_PAYLOAD, "staging")).toBe(VECTOR.license_key);
   });
 });

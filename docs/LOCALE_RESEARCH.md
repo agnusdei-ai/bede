@@ -195,7 +195,8 @@ treated as weak**: they are vendor claims about training coverage, not
 measurements of instruction-following, tool-calling, or doctrinal care at the
 7-30B sizes entry 19's hardware permits. Bede's own requirement — eleven tools
 with required fields, a ~16k-token constitution-bearing system prompt, and a
-fail-open moderation classifier running on every turn — is not what any of
+fail-closed moderation classifier running on every turn (fail-open until
+`docs/DECISIONS.md` entry 51) — is not what any of
 these numbers measures. Entry 20 already records that the model evaluation has
 not been done; a third locale multiplies it rather than inheriting it.
 

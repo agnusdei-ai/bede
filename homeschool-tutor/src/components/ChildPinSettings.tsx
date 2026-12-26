@@ -100,20 +100,20 @@ export default function ChildPinSettings({
             placeholder={t('childPin.placeholder')}
             className="input w-40"
           />
-          <button type="button" onClick={save} disabled={busy || pin.length < 6} className="text-xs px-3 py-1.5 bg-navy-500 text-white rounded-lg hover:bg-navy-600 disabled:opacity-40">
+          <button type="button" onClick={save} disabled={busy || pin.length < 6} className="text-xs touch:min-h-[44px] px-3 py-1.5 bg-navy-500 text-white rounded-lg hover:bg-navy-600 disabled:opacity-40">
             {t('childPin.save')}
           </button>
-          <button type="button" onClick={() => { setEditing(false); setPin(''); setError('') }} className="text-xs text-gray-500 hover:underline">
+          <button type="button" onClick={() => { setEditing(false); setPin(''); setError('') }} className="text-xs touch:min-h-[44px] text-gray-500 hover:underline">
             {t('childPin.cancel')}
           </button>
         </div>
       ) : (
         <div className="flex flex-wrap gap-3">
-          <button type="button" onClick={() => { setEditing(true); setMessage('') }} className="text-xs text-navy-600 hover:underline">
+          <button type="button" onClick={() => { setEditing(true); setMessage('') }} className="text-xs touch:min-h-[44px] text-navy-600 hover:underline">
             {hasPin ? t('childPin.change') : t('childPin.set')}
           </button>
           {hasPin && (
-            <button type="button" onClick={remove} disabled={busy} className="text-xs text-red-600 hover:underline">
+            <button type="button" onClick={remove} disabled={busy} className="text-xs touch:min-h-[44px] text-red-600 hover:underline">
               {t('childPin.remove')}
             </button>
           )}

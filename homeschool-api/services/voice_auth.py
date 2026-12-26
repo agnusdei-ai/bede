@@ -1,7 +1,8 @@
 """
 Speaker verification for student identity checks.
 
-Voice authentication requires the trained Resemblyzer GE2E speaker encoder.
+Voice authentication requires the trained GE2E speaker encoder (Resemblyzer's
+pretrained weights, run in NumPy by services/speaker_encoder.py — no PyTorch).
 The previous MFCC fallback is disabled: its mean-centered features produced
 near-zero embeddings and could not reliably authenticate a speaker.
 If the model is unavailable, enrollment and verification fail closed.
@@ -34,10 +35,10 @@ from core.encryption import aad_for, decrypt_json, encrypt_json
 logger = logging.getLogger(__name__)
 
 # ── Lazy trained encoder; fail closed if unavailable ──────────────────────
-# Loaded lazily, NOT at import time: constructing VoiceEncoder() loads a torch
-# model, and this module is imported (via routers/voice.py) before uvicorn can
-# accept its first request — an import-time load added the full model-load
-# latency to every API boot, even for deployments that never use voice auth.
+# Loaded lazily, NOT at import time: this module is imported (via
+# routers/voice.py) before uvicorn can accept its first request, so loading the
+# weights at import would add to every API boot, even for deployments that
+# never use voice auth.
 _encoder = None
 _encoder_load_attempted = False
 _encoder_lock = threading.Lock()
@@ -52,11 +53,14 @@ def _get_encoder():
         if _encoder is not None or _encoder_load_attempted:
             return _encoder
         try:
-            from resemblyzer import VoiceEncoder  # type: ignore
-            _encoder = VoiceEncoder()
-            logger.info("Voice auth: using resemblyzer (GE2E model)")
+            from services.speaker_encoder import SpeakerEncoder
+            _encoder = SpeakerEncoder()
+            logger.info("Voice auth: using the GE2E speaker encoder (Resemblyzer weights, NumPy)")
         except Exception:
-            logger.warning("Voice auth: speaker encoder unavailable; unqualified MFCC fallback disabled")
+            logger.warning(
+                "Voice auth: speaker encoder unavailable; unqualified MFCC fallback disabled",
+                exc_info=True,
+            )
         finally:
             _encoder_load_attempted = True
         return _encoder
@@ -112,7 +116,7 @@ def _extract_embedding_mfcc(audio: np.ndarray, sr: int = 16000) -> np.ndarray:
 
 
 def _extract_embedding(audio: np.ndarray) -> np.ndarray:
-    """Blocking (torch/librosa inference) — only call from a worker thread."""
+    """Blocking (NumPy/librosa inference) — only call from a worker thread."""
     encoder = _get_encoder()
     if encoder is None:
         raise RuntimeError("Voice encoder unavailable; biometric verification disabled")

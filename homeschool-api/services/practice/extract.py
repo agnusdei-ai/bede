@@ -20,6 +20,7 @@ a name, school, teacher or date (models/practice.py).
 """
 from __future__ import annotations
 
+from core.constitution_gate import exempt
 import asyncio
 import json
 import logging
@@ -438,16 +439,17 @@ async def _ask_reader(client, subject: str, pages: list[tuple[str, str]], note: 
     blocks = [{"type": "image", "source": {"type": "base64", "media_type": m, "data": d}} for m, d in pages]
     blocks.append({"type": "text", "text": note})
     try:
-        response = await asyncio.wait_for(
-            client.messages.create(
-                model=settings.tutor_model,
-                max_tokens=8000,
-                temperature=0,
-                system=_prompt(subject),
-                messages=[{"role": "user", "content": blocks}],
-            ),
-            timeout=READ_TIMEOUT_SECONDS,
-        )
+        with exempt("page_reader"):
+            response = await asyncio.wait_for(
+                client.messages.create(
+                    model=settings.tutor_model,
+                    max_tokens=8000,
+                    temperature=0,
+                    system=_prompt(subject),
+                    messages=[{"role": "user", "content": blocks}],
+                ),
+                timeout=READ_TIMEOUT_SECONDS,
+            )
     except asyncio.TimeoutError as exc:
         raise ReadingFailed("Reading the pages took too long; please try again.") from exc
     except Exception as exc:  # provider errors: never log the request, it holds the photos

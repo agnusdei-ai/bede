@@ -17,7 +17,10 @@ from pathlib import Path
 import pytest
 from PIL import Image
 from pypdf import PdfWriter
-from pypdf.generic import BooleanObject, DecodedStreamObject, DictionaryObject, FloatObject, NameObject, NumberObject
+from pypdf.generic import (
+    ArrayObject, BooleanObject, DecodedStreamObject, DictionaryObject, FloatObject, NameObject, NumberObject,
+    TextStringObject,
+)
 
 from models.practice import PhotoPage, ReadPhotosRequest
 from services.practice import extract, upload_safety
@@ -109,6 +112,22 @@ def make_pdf(kinds=("jpeg", "raw"), mutate=None, content: bytes = PLAIN_SCAN, se
     return out.getvalue()
 
 
+def add_document_js(writer, code: str) -> None:
+    """Add document-level JavaScript, as pypdf 6's PdfWriter.add_js did.
+
+    pypdf 7.0 removed add_js. This builds the same structure by hand (a
+    /Names /JavaScript name tree holding a /JavaScript action), so the
+    fixture does not depend on a pypdf helper that may move again.
+    """
+    action = writer._add_object(DictionaryObject({
+        NameObject("/Type"): NameObject("/Action"),
+        NameObject("/S"): NameObject("/JavaScript"),
+        NameObject("/JS"): TextStringObject(code),
+    }))
+    names = DictionaryObject({NameObject("/Names"): ArrayObject([TextStringObject("bede-sample-js"), action])})
+    writer._root_object[NameObject("/Names")] = DictionaryObject({NameObject("/JavaScript"): writer._add_object(names)})
+
+
 async def prep(*raws: bytes):
     return await upload_safety.prepare_pages([b64(r) for r in raws])
 
@@ -128,7 +147,7 @@ async def test_a_valid_two_page_pdf_yields_two_png_pages():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("name,mutate", [
-    ("javascript", lambda w: w.add_js("app.alert(1);")),
+    ("javascript", lambda w: add_document_js(w, "app.alert(1);")),
     ("embedded file", lambda w: w.add_attachment("x.txt", b"payload")),
     ("open action", lambda w: w._root_object.update({NameObject("/OpenAction"): DictionaryObject(
         {NameObject("/S"): NameObject("/Launch")})})),
@@ -143,7 +162,7 @@ async def test_active_content_encryption_and_attachments_are_rejected(name, muta
 
 @pytest.mark.asyncio
 async def test_a_hex_escaped_name_does_not_hide_active_content():
-    raw = make_pdf(("jpeg",), lambda w: w.add_js("app.alert(1);"))
+    raw = make_pdf(("jpeg",), lambda w: add_document_js(w, "app.alert(1);"))
     assert b"/JavaScript" in raw
     with pytest.raises(PhotoRejected):
         await prep(raw.replace(b"/JavaScript", b"/J#61vaScript"))
@@ -152,7 +171,7 @@ async def test_a_hex_escaped_name_does_not_hide_active_content():
 @pytest.mark.asyncio
 async def test_active_content_inside_an_object_stream_is_found_by_the_graph_walk():
     """The raw-byte scan cannot see inside a compressed object stream; the walk can."""
-    raw = make_pdf(("jpeg",), lambda w: w.add_js("app.alert(1);"))
+    raw = make_pdf(("jpeg",), lambda w: add_document_js(w, "app.alert(1);"))
     from pypdf import PdfReader
     reader = PdfReader(io.BytesIO(raw))
     with pytest.raises(PhotoRejected):
@@ -537,7 +556,7 @@ async def test_no_temporary_file_is_ever_created(monkeypatch):
 async def test_rejections_and_acceptances_log_nothing_that_comes_from_the_upload(caplog):
     marker = b"LEARNER-FILENAME-SECRET"
     caplog.set_level("DEBUG")
-    for bad in (marker + b"junk", make_pdf(("jpeg",), lambda w: w.add_js(marker.decode()))):
+    for bad in (marker + b"junk", make_pdf(("jpeg",), lambda w: add_document_js(w, marker.decode()))):
         with pytest.raises(PhotoRejected):
             await prep(bad)
     await prep(png_bytes() + marker)  # accepted: the trailing bytes are dropped

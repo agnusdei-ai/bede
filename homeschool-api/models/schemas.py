@@ -1,3 +1,4 @@
+import re
 from pydantic import model_validator, field_validator, BaseModel, EmailStr, Field
 from typing import Dict, List, Optional, Literal
 from enum import Enum
@@ -428,6 +429,21 @@ def clean_display_name(value: str) -> str:
     return " ".join(kept.split())[:50]
 
 
+#: The longest name respelling kept (voice-service/server.py's MAX_SAY_CHARS).
+NAME_PRONUNCIATION_MAX_CHARS = 60
+
+
+def clean_name_pronunciation(value) -> str:
+    """How to say a name, as a plain respelling ("mah-TAY-oh"). Clean, never
+    reject: only letters, hyphens between syllables, spaces between words and
+    an apostrophe are kept; anything else is dropped, runs of hyphens or
+    spaces are joined, and anything past the cap is cut."""
+    kept = "".join(ch if (ch.isalpha() or ch in "-'’") else " " if ch.isspace() else ""
+                   for ch in str(value or ""))
+    words = [re.sub(r"-{2,}", "-", w).strip("-'’") for w in kept.split()]
+    return " ".join(w for w in words if w)[:NAME_PRONUNCIATION_MAX_CHARS].strip(" -'’")
+
+
 #: The learning sprint lengths an adult can pick (mirrored in gradeTimer.ts).
 SPRINT_MINUTES_OPTIONS = (20, 30, 60)
 
@@ -492,6 +508,41 @@ class SessionConfig(BaseModel):
         """How the learner is addressed in greetings, lessons, feedback and
         summaries: the preferred name when an adult set one, else student_name."""
         return self.preferred_name or self.student_name
+
+    # How Bede's VOICE should say the learner's name, as a plain respelling an
+    # adult types ("mah-TAY-oh"). Optional, cleaned never rejected. Used only
+    # by the voice when it speaks that name (the app sends it with each
+    # /tutor/speak line); it never reaches a prompt or anything stored about
+    # the child beyond this saved plan. See docs/VOICE_SETUP.md.
+    name_pronunciation: str = Field(default="", max_length=NAME_PRONUNCIATION_MAX_CHARS)
+    # How long Bede thinks before each reply (services/reasoning_policy.py),
+    # read only by a local reasoning model and never above medium. "auto"
+    # chooses turn by turn; "quicker" is low for every reply; "deeper" is
+    # medium for every reply, except that a sitting whose replies run slow
+    # drops to low until they are quick again. deeper_replies is the earlier
+    # on/off form of "deeper" and is kept in step with it.
+    reply_depth: Literal["auto", "quicker", "deeper"] = "auto"
+    deeper_replies: bool = False
+    # Whether the learner may choose "Answer faster" or "Think longer" for
+    # their own sitting, which then outranks reply_depth. On by default.
+    student_reply_choice: bool = True
+
+    @field_validator("reply_depth", mode="before")
+    @classmethod
+    def _clean_reply_depth(cls, v):
+        return v if v in ("auto", "quicker", "deeper") else "auto"
+
+    @model_validator(mode="after")
+    def _sync_deeper_replies(self):
+        if self.deeper_replies and self.reply_depth == "auto":
+            self.reply_depth = "deeper"
+        self.deeper_replies = self.reply_depth == "deeper"
+        return self
+
+    @field_validator("name_pronunciation", mode="before")
+    @classmethod
+    def _clean_name_pronunciation(cls, v):
+        return clean_name_pronunciation(v)
     grade: str = Field(..., description="e.g. '3' or 'K'")
     grade_stage: GradeStage
     # Biological sex, not a separate "gender identity" concept — consistent
@@ -1047,6 +1098,13 @@ class TutorRequest(BaseModel):
     # sandbox, in which case Bede just doesn't adjust its greeting/prayer
     # framing for time of day.
     local_time_of_day: Optional[Literal["morning", "afternoon", "evening"]] = None
+    # The device clock's hour (0-23) at the START of the session, read once
+    # alongside local_time_of_day (sessionStore.ts's deriveLocalHour). Only
+    # services/devotions_catalog.py reads it, to tell the traditional Angelus
+    # hours (about 6, 12 and 18) apart from the three coarse buckets above,
+    # and only for a family that named a Catholic tradition. Never the
+    # server's clock. None for older clients and the sandbox: nothing changes.
+    local_hour: Optional[int] = Field(default=None, ge=0, le=23)
     # The child's device calendar date at login (see sessionStore.ts's
     # deriveLocalDate) — used so the weekly poetry/prayer rotation
     # (services/poetry_catalog.py, services/prayer_catalog.py) picks the
@@ -1062,6 +1120,15 @@ class TutorRequest(BaseModel):
     # rather than the student. Absent from older clients and the sandbox,
     # in which case there is simply nothing to accumulate into.
     session_id: Optional[str] = Field(default=None, max_length=64)
+    # The learner's own choice for this sitting: "quicker" or "deeper" (never
+    # above medium). Ignored unless the saved plan allows it
+    # (SessionConfig.student_reply_choice). Anything else reads as no choice.
+    reply_depth: Optional[str] = Field(default=None, max_length=16)
+
+    @field_validator("reply_depth", mode="before")
+    @classmethod
+    def _clean_child_reply_depth(cls, v):
+        return v if v in ("quicker", "deeper") else None
     # Minted client-side once per child turn (services/api.ts's
     # streamTutorChat) and reused by every retry of that same turn, so the
     # server lets exactly one attempt record the child's work — see
@@ -1108,6 +1175,21 @@ class NarrationUploadRequest(BaseModel):
 
 class SpeakRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=2000)
+    # The learner's name and how the voice should say it (the saved plan's
+    # display name and name_pronunciation). Optional; both are cleaned, never
+    # rejected, and passed only to the local voice for this one line.
+    name: str = Field(default="", max_length=200)
+    name_pronunciation: str = Field(default="", max_length=200)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _clean_name(cls, v):
+        return clean_display_name(v)
+
+    @field_validator("name_pronunciation", mode="before")
+    @classmethod
+    def _clean_say(cls, v):
+        return clean_name_pronunciation(v)
 
 
 class SandboxChatRequest(BaseModel):
@@ -1586,6 +1668,27 @@ class RecordMusicEvidenceInput(WorkScoreFields):
     outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
 
 
+class RecordPictureStudyEvidenceInput(WorkScoreFields):
+    """Server-side validation of the silent record_picture_study_evidence
+    tool's input, see services/diagnostic/picture_study.py: what a child
+    knows about a picture or sculpture, never how they responded to it, their
+    taste, or their own drawing. Same unvalidated-domain reasoning as its
+    siblings: apply_evidence degrades an unrecognized domain to a no-op."""
+    domain:  str = Field(..., max_length=40)
+    outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
+
+
+class RecordLogicEvidenceInput(WorkScoreFields):
+    """Server-side validation of the silent record_logic_evidence tool's
+    input, see services/diagnostic/logic.py: what a student knows and can do
+    in reasoning, never whether they agree with any conclusion or anything
+    about their faith or character. `domain` is checked against the grade's
+    band by the recorder (logic.is_recordable), not here, for the same
+    reason as its siblings."""
+    domain:  str = Field(..., max_length=40)
+    outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
+
+
 class RecordScienceEvidenceInput(WorkScoreFields):
     """Server-side validation of the silent record_science_evidence tool's
     input, see services/diagnostic/science.py: what a child knows and can do
@@ -1603,6 +1706,44 @@ class RecordNatureStudyEvidenceInput(WorkScoreFields):
     quality of a drawing. Same unvalidated-domain reasoning as its siblings."""
     domain:  str = Field(..., max_length=40)
     outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
+
+
+class RecordHistoryEvidenceInput(WorkScoreFields):
+    """Server-side validation of the silent record_history_evidence tool's
+    input, see services/diagnostic/history.py: how well a child thinks
+    historically and what they know of the period, never their opinions,
+    sympathies, patriotism or faith. Same unvalidated-domain reasoning as
+    its siblings; the recorder refuses a domain the grade does not record."""
+    domain:  str = Field(..., max_length=40)
+    outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
+
+
+class RecordClassicalLanguageEvidenceInput(WorkScoreFields):
+    """Server-side validation of the silent record_classical_language_evidence
+    tool's input, see services/diagnostic/classical_languages.py: what a
+    student knows and can do in Latin or Greek, never anything about their
+    faith. The language must be the lesson's own and the domain one the
+    grade's band records; ai_service's recorder checks both before any write."""
+    language: Literal["latin", "greek"]
+    domain:   str = Field(..., max_length=40)
+    outcome:  Literal["correct", "partial", "incorrect", "hint_dependent"]
+class RecordGrade8CourseEvidenceInput(WorkScoreFields):
+    """Server-side validation of the three silent Grade 8 course tools
+    (record_spanish_course_evidence, record_computing_evidence,
+    record_health_literacy_evidence), see services/diagnostic/course_engine.py.
+    The recorder refuses a domain the grade 8 course does not teach before
+    either write; same unvalidated-domain reasoning as the siblings here.
+    `speed` is always dropped: these tools do not offer it (an ease-or-effort
+    note on health knowledge is the physical-effort judgment owner ruling
+    2026-12-08 forbids, and neither language nor computing course sets a
+    speed), so a value sent anyway is never stored."""
+    domain:  str = Field(..., max_length=40)
+    outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
+
+    @field_validator("speed", mode="before")
+    @classmethod
+    def _never_speed(cls, _value):
+        return None
 
 
 class RecordLanguageEvidenceInput(WorkScoreFields):

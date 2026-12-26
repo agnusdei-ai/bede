@@ -197,5 +197,16 @@ def always_record() -> EvidenceGate:
     return EvidenceGate(None)
 
 
+class _RecordNothing(EvidenceGate):
+    """For a turn about which nothing may be kept (services/devotional_privacy.py)."""
+
+    async def claim(self, name: str) -> Claim:
+        return Claim(self, name, allowed=False)
+
+
+def record_nothing() -> EvidenceGate:
+    return _RecordNothing(None)
+
+
 def _reset_for_tests() -> None:
     _turns.clear()

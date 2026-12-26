@@ -105,4 +105,5 @@ def test_the_change_filter_covers_this_guard():
     workflow = (ROOT / ".github/workflows/test.yml").read_text()
     line = next(l for l in workflow.splitlines() if "grep -qE" in l)
     alternatives = line.split("'")[1].strip("^()").split("|")
-    assert r"site/index\.html" in alternatives and "homeschool-api/" in alternatives
+    # The cards live on the FAQ (site/faq/index.html), which the filter names.
+    assert "site/faq/" in alternatives and "homeschool-api/" in alternatives

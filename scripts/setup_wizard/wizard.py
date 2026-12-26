@@ -3,7 +3,7 @@
 Bede's browser-based setup wizard — the non-technical alternative to
 setup.sh's terminal prompts. Runs inside a small Docker container (see
 Dockerfile in this directory); a launcher script on the host (setup-gui.command
-/ setup-gui.sh / setup-gui.bat, repo root) starts this container, opens the
+/ setup-gui.sh, or packaging/windows/BedeControl.ps1) starts this container, opens the
 parent's browser to it, waits for it to exit, then runs the actual
 `docker compose up -d --build` on the host — this container's only job is to
 collect answers and write a correct .env file to the mounted repo directory.
@@ -37,6 +37,7 @@ from urllib.parse import parse_qs
 _CONTAINER_PATH = "/app/homeschool-api"
 _REPO_PATH = str(Path(__file__).resolve().parent.parent.parent / "homeschool-api")
 sys.path.insert(0, _CONTAINER_PATH if os.path.isdir(_CONTAINER_PATH) else _REPO_PATH)
+from core.env_secret import hash_env_secret, matches_env_secret  # noqa: E402,F401
 from core.pin_policy import (  # noqa: E402
     is_published_credential,
     pin_is_strong,
@@ -90,6 +91,26 @@ SUGGESTED_CHILD_PIN = suggest_pin()
 
 DEPLOYMENT_CONTEXT = os.environ.get("BEDE_INSTALL_CONTEXT", "homeschool").strip()
 APPROVED_CAMPUS_ID = os.environ.get("BEDE_CAMPUS_ID", "").strip()
+# Where a family without a license key gets one: the license server's trial
+# page, which emails a key automatically (no one has to issue it by hand).
+# test_wizard.py fails if it is ever emptied or pointed at a test host.
+CUSTOMER_ONBOARDING_URL = "https://licensing.agnusdei.ai/"
+# What a family reads: the same address without the scheme or the query.
+CUSTOMER_ONBOARDING_LABEL = "licensing.agnusdei.ai"
+LICENSE_KEY_PREFIX = "LICENSE_KEY="
+
+
+def normalize_license_key(text: str) -> str:
+    """The key as a family pastes it: trimmed, without a leading LICENSE_KEY=.
+
+    Welcome emails before 1.0 told families to paste the whole line, prefix
+    included, and this form then refused it as unreadable. Both forms are the
+    same key, so both are accepted; routers/admin.py does the same for a key
+    pasted in Parent Setup."""
+    key = text.strip()
+    if key.startswith(LICENSE_KEY_PREFIX):
+        key = key[len(LICENSE_KEY_PREFIX):].strip()
+    return key
 REPO_DIR = "/repo"
 ENV_PATH = os.path.join(REPO_DIR, ".env")
 PORT = int(os.environ.get("WIZARD_PORT", "8765"))
@@ -99,7 +120,7 @@ LAN_IP = os.environ.get("HOST_LAN_IP", "").strip()
 # when the family chose "run AI on this computer" at its own prompt and the
 # launcher already installed Ollama + pulled a model on the host — see
 # docs/WINDOWS_INSTALLER.md. Absent for every other launch path
-# (setup.sh/setup-gui.command/.sh, or the .bat/.ps1 flow when the family
+# (setup.sh/setup-gui.command/.sh, or the Windows window when the family
 # chose a cloud provider instead), so this is purely additive: nothing here
 # changes for anyone who never touches the Windows installer's local-AI path.
 LOCAL_AI_MARKER_NAME = "local-ai.json"
@@ -149,48 +170,72 @@ _PAGE_HEAD = """\
 <title>Welcome to Bede</title>
 <link rel="icon" type="image/png" href="/bede-icon.png">
 <style>
-  .bede-brand { display:flex; gap:18px; align-items:center; margin:0 0 24px; }
-  .bede-brand img { width:78px; height:78px; border-radius:13px; object-fit:cover; }
+  /* One page that adapts to the space it has: phone, tablet, laptop or
+     desktop. Sizes are in rem so a person's own browser or system text size
+     applies, the column stays a readable width on a wide screen, and on a
+     narrow or short screen the spacing tightens instead of the page
+     scrolling sideways (scripts/adaptive_layout_check.cjs measures it). */
+  *, *::before, *::after { box-sizing: border-box; }
+  .bede-brand { display:flex; gap:1.125rem; align-items:center; margin:0 0 1.5rem; }
+  .bede-brand img { width:4.875rem; height:4.875rem; flex-shrink:0; border-radius:0.8rem; object-fit:cover; }
   .bede-brand h1 { font-family:Georgia,serif; margin:0; }
-  .bede-brand p { margin:4px 0 0; color:#65716a; }
+  .bede-brand p { margin:0.25rem 0 0; color:#65716a; }
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-         background: #f7f3ec; color: #24382e; max-width: 640px; margin: 0 auto;
-         padding: 32px 20px; line-height: 1.5; }
-  h1 { font-size: 24px; margin-bottom: 4px; }
-  .sub { color: #6b7280; margin-top: 0; margin-bottom: 28px; }
-  label { display: block; font-weight: 600; margin-top: 20px; margin-bottom: 6px; }
-  .hint { font-weight: 400; color: #6b7280; font-size: 13px; margin-top: 2px; }
+         background: #f7f3ec; color: #24382e; max-width: 42rem; margin: 0 auto;
+         padding: 2rem 1.25rem; line-height: 1.5; overflow-wrap: anywhere; }
+  h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+  .sub { color: #6b7280; margin-top: 0; margin-bottom: 1.75rem; }
+  label { display: block; font-weight: 600; margin-top: 1.25rem; margin-bottom: 0.375rem; }
+  .hint { font-weight: 400; color: #6b7280; font-size: 0.8125rem; margin-top: 0.125rem; }
+  /* 1rem (16px) keeps a phone from zooming the page when a field is tapped. */
   input[type=text], input[type=password] {
-    width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 15px;
-    border: 1px solid #d1d5db; border-radius: 8px;
+    width: 100%; min-height: 2.75rem; padding: 0.625rem 0.75rem; font-size: 1rem;
+    border: 1px solid #d1d5db; border-radius: 0.5rem;
   }
-  .choice { border: 2px solid #e5e7eb; border-radius: 10px; padding: 14px 16px;
-            margin-top: 10px; cursor: pointer; }
+  input[type=radio], input[type=checkbox] { width: 1.125rem; height: 1.125rem; vertical-align: -0.125rem; }
+  .choice { border: 2px solid #e5e7eb; border-radius: 0.625rem; padding: 0.875rem 1rem;
+            margin-top: 0.625rem; cursor: pointer; }
   .choice.selected { border-color: #4b6555; background: #eef2f8; }
-  .choice input { margin-right: 8px; }
+  .choice input { margin-right: 0.5rem; }
   .choice-title { font-weight: 600; }
-  .choice-desc { color: #6b7280; font-size: 13px; margin-top: 2px; }
-  button { margin-top: 28px; width: 100%; padding: 14px; font-size: 16px;
+  .choice-desc { color: #6b7280; font-size: 0.8125rem; margin-top: 0.125rem; }
+  button { margin-top: 1.75rem; width: 100%; min-height: 2.75rem; padding: 0.875rem; font-size: 1rem;
            font-weight: 600; color: white; background: #4b6555; border: none;
-           border-radius: 10px; cursor: pointer; }
+           border-radius: 0.625rem; cursor: pointer; }
   button:hover { background: #1f3a63; }
-  .cancel-setup { margin-top: 12px; background: transparent; color: #4b6555;
+  .cancel-setup { margin-top: 0.75rem; background: transparent; color: #4b6555;
                   border: 1px solid #a6b1c1; }
   .cancel-setup:hover { background: #eef2f8; }
   .error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;
-           padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; }
-  .success { text-align: center; padding: 40px 20px; }
+           padding: 0.75rem 1rem; border-radius: 0.5rem; margin-bottom: 1rem; }
+  .success { text-align: center; padding: 2.5rem 1.25rem; }
   a { color: #4b6555; }
-  .narration-bar { display: none; align-items: center; gap: 10px; flex-wrap: wrap;
-                    background: #eef2f8; border-radius: 10px; padding: 10px 14px;
-                    margin-bottom: 20px; }
-  .narration-btn, .mic-btn { padding: 8px 14px; font-size: 14px; font-weight: 600;
-    border: 1px solid #4b6555; border-radius: 20px; background: white;
+  pre { white-space: pre-wrap; max-width: 100%; }
+  #consent-notice { max-height: min(21rem, 55vh); }
+  .narration-bar { display: none; align-items: center; gap: 0.625rem; flex-wrap: wrap;
+                    background: #eef2f8; border-radius: 0.625rem; padding: 0.625rem 0.875rem;
+                    margin-bottom: 1.25rem; }
+  .narration-btn, .mic-btn { width: auto; min-height: 2.75rem; margin-top: 0;
+    padding: 0.5rem 0.875rem; font-size: 0.875rem; font-weight: 600;
+    border: 1px solid #4b6555; border-radius: 1.25rem; background: white;
     color: #4b6555; cursor: pointer; }
   .narration-btn:hover, .mic-btn:hover { background: #e0e7f2; }
   .mic-btn.on { background: #4b6555; color: white; }
-  .mic-status { font-size: 13px; color: #6b7280; flex-basis: 100%; }
-  .voice-hint { font-size: 12px; color: #6b7280; flex-basis: 100%; }
+  .mic-status { font-size: 0.8125rem; color: #6b7280; flex-basis: 100%; }
+  .voice-hint { font-size: 0.75rem; color: #6b7280; flex-basis: 100%; }
+  /* A phone: less padding around the page, a smaller emblem. */
+  @media (max-width: 30rem) {
+    body { padding: 1.25rem 1rem; }
+    .bede-brand { gap: 0.75rem; }
+    .bede-brand img { width: 3.5rem; height: 3.5rem; }
+    .success { padding: 1.5rem 0.25rem; }
+  }
+  /* A phone turned sideways: little height, so less space above and below. */
+  @media (max-height: 30rem) {
+    body { padding-top: 1rem; padding-bottom: 1rem; }
+    .bede-brand { margin-bottom: 1rem; }
+    .bede-brand img { width: 3rem; height: 3rem; }
+  }
 </style>
 </head>
 <body>
@@ -380,7 +425,7 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
     local_ai = _read_local_ai_marker()
     provider = v.get("provider", "local_auto" if local_ai else "anthropic")
     body = []
-    body.append('<div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>Welcome to Bede</h1><p>Prepare Bede for your pilot.</p></div></div>')
+    body.append('<div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>Welcome to Bede</h1><p>' + ("Prepare Bede for your pilot." if DEPLOYMENT_CONTEXT == "campus" else "Prepare Bede for your family.") + '</p></div></div>')
     body.append(_narration_block("welcome", enable_mic=True))
     body.append('<p class="sub">Choose your settings. Bede will guide you through the rest.</p>')
     if banner:
@@ -602,14 +647,12 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
     """)
 
     if DEPLOYMENT_CONTEXT == "campus":
-        body.append('<label>Create your administrator password</label>')
-        body.append('<div class="hint">Set a strong temporary administrator recovery password (12 or more characters) until owner passkey enrollment is available. Teachers sign in separately with approved passkeys.</div>')
-        body.append('<input type="password" name="parent_password">')
+        body.append('<label>Administrator sign-in</label>')
+        body.append('<div class="hint">No password to create. When Bede starts, a page opens on this computer where you choose a PIN and set up your fingerprint, face or authenticator app. Teachers sign in separately with approved passkeys.</div>')
         body.append(f'<input type="hidden" name="child_pin" value="{SUGGESTED_CHILD_PIN}">')
     else:
-        body.append('<label>Parent password</label>')
-        body.append('<div class="hint">Use a unique parent recovery password of at least 12 characters. Passwordless parent access is not yet supported.</div>')
-        body.append('<input type="password" name="parent_password">')
+        body.append('<label>Your sign-in</label>')
+        body.append('<div class="hint">No password to create. When Bede starts, a page opens on this computer where you choose a PIN and set up your fingerprint, face or authenticator app.</div>')
         body.append('<label>Student PIN</label>')
         body.append(f'<div class="hint">At least 6 digits. You can use this randomly generated suggestion: {SUGGESTED_CHILD_PIN}.</div>')
         body.append(f'<input type="text" name="child_pin" value="{html.escape(v.get("child_pin", ""))}" placeholder="{SUGGESTED_CHILD_PIN}">')
@@ -619,8 +662,17 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
         body.append('<div class="hint">This code identifies your approved school or campus and must match your Bede pilot activation.</div>')
         body.append(f'<input type="text" name="location_id" readonly value="{html.escape(v.get("location_id", ""))}">')
 
-    body.append('<label>Bede activation code</label>')
-    body.append('<div class="hint">Enter the activation code provided for your Bede pilot. If you do not have one yet, choose Cancel setup and return when it arrives. The code can be verified without an internet connection.</div>')
+    if DEPLOYMENT_CONTEXT == "campus":
+        body.append('<label>Bede activation code</label>')
+        body.append('<div class="hint">Enter the activation code provided for your Bede pilot. If you do not have one yet, choose Cancel setup and return when it arrives. The code can be verified without an internet connection.</div>')
+    else:
+        onboarding = html.escape(CUSTOMER_ONBOARDING_URL, quote=True)
+        body.append('<label>Activate Bede</label>')
+        body.append(
+            '<div class="hint">Enter the license key from your Bede welcome email.</div>'
+            f'<div class="hint">Need a license? Visit <a href="{onboarding}" target="_blank" rel="noopener">{html.escape(CUSTOMER_ONBOARDING_LABEL)}</a>.</div>'
+            '<div class="hint">Already received your email? Copy the complete license key and paste it below.</div>'
+        )
     body.append(f'<input type="text" name="license_key" value="{html.escape(v.get("license_key", ""))}" placeholder="eyJ...">')
 
     body.append('<button type="submit">Set up Bede</button>')
@@ -756,8 +808,8 @@ def render_consent(error: str = "") -> str:
           f"<h1>{CONSENT_HEADING}</h1></div></div>"
         + err
         + f"<p><strong>{html.escape(CONSENT_ASSURANCE)}</strong></p>"
-        + '<pre id="consent-notice" style="white-space:pre-wrap;background:#f6f4ee;'
-          f'padding:14px;border-radius:8px;max-height:340px;overflow:auto">{notice}</pre>'
+        + '<pre id="consent-notice" style="background:#f6f4ee;'
+          f'padding:0.875rem;border-radius:0.5rem;overflow:auto">{notice}</pre>'
         + '<form method="POST" action="/consent">'
           '<label><input type="checkbox" name="agree" value="yes"> '
           f"{html.escape(CONSENT_CHECKBOX)}</label>"
@@ -803,7 +855,7 @@ _DECIDED_BY_THE_WIZARD = frozenset({
     "TRANSCRIPTION_PROVIDER", "BEDE_DEPLOYMENT",
     # Decided by "Keep everything on this computer?": a re-run answering No
     # drops both lines rather than carrying them over.
-    "BEDE_OFFLINE_INSTALLATION", "UVICORN_LOOP",
+    "BEDE_OFFLINE_INSTALLATION", "UVICORN_LOOP", "BEDE_PASSWORDLESS_SETUP",
 })
 
 
@@ -860,6 +912,9 @@ def build_env_file(fields: dict) -> str:
             f"LOCAL_LLM_BASE_URL={local_ai['base_url']}\n"
             f"LOCAL_LLM_MODEL={local_ai['model']}\n"
         )
+        picture = local_ai.get("picture_model")
+        if isinstance(picture, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}", picture):
+            provider_lines += f"LOCAL_LLM_PICTURE_MODEL={picture}\n"
     else:
         provider_lines = f"BEDE_ADAPTER_ORDER={provider}\n" + _PROVIDER_ENV_LINES[provider](fields)
 
@@ -899,8 +954,10 @@ def build_env_file(fields: dict) -> str:
         f"{voice_lines}"
         f"SECRET_KEY={secret_key}\n"
         f"MASTER_SECRET={master_secret}\n"
-        f"PARENT_PASSWORD={fields['parent_password']}\n"
-        f"CHILD_PIN={fields['child_pin']}\n"
+        f"PARENT_PASSWORD={hash_env_secret(fields['parent_password'])}\n"
+        + ("BEDE_PASSWORDLESS_SETUP=true\n" if fields.get("passwordless") == "yes" else "")
+        +
+        f"CHILD_PIN={hash_env_secret(fields['child_pin'])}\n"
         f"DATABASE_URL={database_url}\n"
         f"{db_lines}"
         f"CORS_ORIGINS={cors}\n"
@@ -943,9 +1000,13 @@ _PROVIDER_LABELS = {
 
 def license_preflight_error(license_key: str, context: str, campus_id: str) -> str:
     """Give actionable expiry/context feedback without claiming signature trust."""
-    parts = license_key.strip().split(".")
+    campus = context == "campus"
+    parts = normalize_license_key(license_key).split(".")
     if len(parts) != 2 or not all(parts):
-        return "Activation code format is invalid. Request a new Bede pilot activation code."
+        if campus:
+            return "Activation code format is invalid. Request a new Bede pilot activation code."
+        return ("This license key's format is invalid. Copy the complete license key "
+                "from your Bede welcome email and paste it again.")
     try:
         payload_bytes = base64.urlsafe_b64decode(parts[0] + "=" * (-len(parts[0]) % 4))
         if len(payload_bytes) > 8192:
@@ -957,15 +1018,30 @@ def license_preflight_error(license_key: str, context: str, campus_id: str) -> s
         if expiration is not None:
             expiry = date.fromisoformat(expiration)
             if expiry < date.today():
-                return f"This Bede pilot activation code expired on {expiry.isoformat()}. Request a renewed pilot code."
+                if campus:
+                    return f"This Bede pilot activation code expired on {expiry.isoformat()}. Request a renewed pilot code."
+                return (f"This license key expired on {expiry.isoformat()}. "
+                        f"Get a current one at {CUSTOMER_ONBOARDING_LABEL}.")
         if context == "campus":
             if payload.get("tier") != "campus_location":
                 return "This activation code is not for a campus installation. Request a campus pilot code."
             if payload.get("location_id") != campus_id:
                 return "This activation code belongs to a different campus. Check your approved campus ID."
     except (ValueError, TypeError, KeyError, OverflowError, UnicodeDecodeError):
-        return "Activation code could not be read. Request a valid Bede pilot activation code."
+        if campus:
+            return "Activation code could not be read. Request a valid Bede pilot activation code."
+        return ("This license key could not be read. Copy the complete license key "
+                "from your Bede welcome email and paste it again.")
     return ""
+
+
+def add_unused_password(fields: dict) -> None:
+    """The form asks for no parent password. The API still refuses to start
+    without one, so make a random one that nobody is told, and have password
+    sign-in closed (BEDE_PASSWORDLESS_SETUP)."""
+    if not fields.get("parent_password"):
+        fields["parent_password"] = secrets.token_urlsafe(32)
+        fields["passwordless"] = "yes"
 
 
 def validate(fields: dict) -> str:
@@ -1167,7 +1243,7 @@ class Handler(BaseHTTPRequestHandler):
                 _PAGE_HEAD
                 + '<div class="success"><div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>Setup stopped</h1></div></div>'
                 + "<p>No new configuration was saved. Close this tab and return "
-                  "the Bede installer when you have an approved license key.</p></div>"
+                  "to the Bede installer when you have your license key.</p></div>"
                 + _PAGE_TAIL
             )
             # Let the browser receive the confirmation before signaling exit.
@@ -1210,6 +1286,9 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length).decode("utf-8")
         parsed = parse_qs(raw)
         fields = {k: v[0] for k, v in parsed.items()}
+        if "license_key" in fields:
+            fields["license_key"] = normalize_license_key(fields["license_key"])
+        add_unused_password(fields)
         fields.setdefault("db_choice", "local")
         fields.setdefault("provider", "anthropic")
 

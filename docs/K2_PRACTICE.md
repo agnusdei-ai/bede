@@ -517,10 +517,42 @@ The existing look-say-cover-write-check, turned into something the child does:
 parent uploaded (Practice Coach), or the pattern bank. Approval is decision
 40(d).
 
-**Records:** a ledger row as in §3. Bede has no K-2 spelling estimate today;
-whether to add one is decision 40(e). The recommendation is the ledger only for
-now, with a measured K-2 spelling skill added later as its own reviewed change,
-since a skill id is permanent once stored.
+**Records:** a ledger row as in §3, and (built 2026-12-08, decision 40(e)) an
+observation in the reading-and-spelling record's K-2 spelling domain,
+`literacy`/`k2_spelling`, for kindergarten to grade 2, at the weights in 40(b).
+
+**Kindergarten (built 2026-12-10, owner requirement: "an early spelling
+foundation is key there as well for 5 yr olds").** Sound-to-letter encoding,
+never conventional spelling. A lesson asks one of four kinds, chosen from its
+seed so Watch shows exactly what the child will do: the letter for a sound
+heard (`letter_for_sound`); the letter a pictured word starts with
+(`beginning_letter`, three letters) or ends with (`ending_letter`, two
+letters); or **sound boxes** (`sound_boxes`: three boxes for a three-sound
+word, tap a box to hear its sound, then choose its letter from the word's
+letters and one more). Every letter and sound is one the phonics domains
+already teach (`phonics.K_LETTER_SOUNDS` is read from the consonant sounds of
+letter sounds and the simple-word list, never retyped), no choice shares a
+sound with the right one ("c" and "k" are never offered against each other),
+and every step is finishable by tapping alone. It is the same route, the same
+lesson id, the same weights and the same one-round-per-sign-in as grades 1 and
+2, writing to the same `k2_spelling` record (decision 40(e)'s 2026-12-10
+amendment). Not in the public demo.
+
+**What is built (2026-12-08), and what is not yet.** Sound Time's last step for
+grades 1 and 2, **Spell some words** (`services/k2_practice/phonics.py`'s
+`build_spelling_*`, `routers/k2_practice.py`'s `/spelling/` routes,
+`components/K2SpellingPractice.tsx`): Bede says a word from the authored
+decodable lists (grade 1 simple words, grade 2 blends, digraphs and the
+common long-vowel patterns; plural and -ed endings stay in lessons and marked
+quizzes, since a picture cannot show them) and shows
+its picture; the child taps letter tiles (the word's own graphemes plus
+distractor letters that share none of its letters) into order. Watch shows it
+spelled, Together speaks each tile's sound, Your turn has two tries; the answer
+is tile positions checked in code. It is offered only when Bede's voice can
+speak, since a picture alone can name two words. Not built yet: the
+look-say-cover-write-check order with the word visible first, the canvas
+option, parent-approved word lists (40(d)), Practice Coach misses as rounds,
+the K-2 pattern bank, and the public demo.
 
 ### 5.5 Copying a sentence (early composition)
 

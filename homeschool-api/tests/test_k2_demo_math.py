@@ -74,8 +74,13 @@ def test_demo_lesson_uses_server_resolved_grade_and_closed_topic(client, grade, 
     from services.k2_practice.demo_math import LESSON_TTL_SECONDS
 
     _, headers = _session(client, grade=grade)
-    created_at = int(time.time())
+    # The server stamps the lesson with the whole second it issues it in, which
+    # is some second from just before the request to just after the reply. The
+    # first version compared against the second before the request only, so a
+    # request that crossed a second boundary read as one second too long.
+    before = int(time.time())
     response = _lesson(client, headers, topic="add")
+    after = int(time.time())
     assert response.status_code == 200, response.text
     lesson = response.json()
     assert lesson["level"] == level
@@ -90,7 +95,43 @@ def test_demo_lesson_uses_server_resolved_grade_and_closed_topic(client, grade, 
         headers["Authorization"].split(" ", 1)[1],
     )
     assert claims["exp"] <= auth["exp"]
-    assert claims["exp"] <= created_at + LESSON_TTL_SECONDS
+    assert before + LESSON_TTL_SECONDS <= claims["exp"] <= after + LESSON_TTL_SECONDS
+
+
+class _Clock:
+    """A clock the test sets: wall time for the lesson's expiry, and the
+    process's own monotonic time for the in-memory copy, moved together."""
+
+    def __init__(self, wall: float):
+        self.start, self.offset = wall, 0.0
+
+    def time(self) -> float:
+        return self.start + self.offset
+
+    def monotonic(self) -> float:
+        return 5_000.0 + self.offset
+
+
+@pytest.mark.parametrize(("offset", "status"), [
+    (0, 200),                      # just issued
+    (899.999, 200),                # the last moment before the boundary
+    (900, 404),                    # at the boundary: expired
+    (900.5, 404),                  # after it
+])
+def test_a_demo_lesson_lasts_exactly_its_lifetime(client, monkeypatch, offset, status):
+    """A lesson issued at second T expires at T + LESSON_TTL_SECONDS: usable
+    up to that second and refused from it, never longer."""
+    import time
+    from services.k2_practice import demo_math
+
+    _, headers = _session(client, grade="K")
+    clock = _Clock(int(time.time()) + 0.25)   # mid-second, as a real request is
+    monkeypatch.setattr(demo_math, "time", clock)
+    lesson = _lesson(client, headers).json()
+    assert _lesson_claims(headers, lesson)["exp"] == int(clock.start) + demo_math.LESSON_TTL_SECONDS
+    clock.offset = offset - (clock.start - int(clock.start))   # offset from the issued second
+    choice = lesson["together"][0]["choices"][0]
+    assert _answer(client, headers, lesson["lesson_id"], choice=choice).status_code == status
 
 
 def test_demo_rejects_non_k2_grade_and_unknown_topic(client):

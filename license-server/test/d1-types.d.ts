@@ -32,3 +32,21 @@ declare interface D1Database {
 declare interface D1DatabaseSession {
   prepare(query: string): D1PreparedStatement;
 }
+
+/** The scheduled-handler surface src/index.ts uses, mirrored for the same
+ * reason, so test/scheduled.test.ts can drive the real handler. */
+declare interface ScheduledController {
+  readonly scheduledTime: number;
+  readonly cron: string;
+  noRetry(): void;
+}
+
+declare interface ExecutionContext {
+  waitUntil(promise: Promise<unknown>): void;
+  passThroughOnException(): void;
+}
+
+declare interface ExportedHandler<Env = unknown> {
+  fetch?(request: Request, env: Env, ctx: ExecutionContext): Response | Promise<Response>;
+  scheduled?(controller: ScheduledController, env: Env, ctx: ExecutionContext): void | Promise<void>;
+}

@@ -49,7 +49,12 @@ SLEEP_SECONDS="${SLEEP_SECONDS:-30}"
 
 # Header names declared under the `/*` rule. Indented, `Name: value`, and not
 # a comment.
-mapfile -t EXPECTED < <(
+# A read loop, not `mapfile`: mapfile needs bash 4, and macOS's own /bin/bash
+# is 3.2, where it stops this script with "command not found" (exit 127).
+EXPECTED=()
+while IFS= read -r _header; do
+  EXPECTED+=("$_header")
+done < <(
   awk '
     /^[^[:space:]#]/ { inrule = ($0 ~ /^\/\*/) ; next }
     inrule && /^[[:space:]]*#/ { next }

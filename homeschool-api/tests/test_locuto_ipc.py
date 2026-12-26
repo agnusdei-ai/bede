@@ -168,13 +168,12 @@ def test_unavailable_refused_error_helpers_produce_the_right_outcome():
 
 
 def test_hello_ack_body_serializes_all_four_fields():
-    ack = HelloAckBody(protocol_version=1, server_identity="bede", policy_hash="abc", adapter_identity="local:m")
-    body = ack.to_body()
-    assert body == {
-        "protocol_version": 1,
-        "server_identity": "bede",
-        "policy_hash": "abc",
-        "adapter_identity": "local:m",
+    ack = HelloAckBody(server="bede", adapter="local", version=1, policy_hash=b"\x01" * 32)
+    assert ack.to_body() == {
+        "server": "bede",
+        "adapter": "local",
+        "version": 1,
+        "policy_hash": b"\x01" * 32,
     }
 
 
@@ -206,12 +205,11 @@ def test_default_allowed_uids_is_just_this_process():
 
 # ── capabilities.py ─────────────────────────────────────────────────────
 
-def test_registry_is_empty_in_v1():
-    """The whole point of this version — see the package's own docstring.
-    A future PR registering a real capability is expected to change this;
-    if it fails unexpectedly, that's a signal this test needs a deliberate
-    update, not silent breakage."""
-    assert capabilities_module.CAPABILITIES == {}
+def test_registry_holds_only_the_one_specified_capability():
+    """docs/DECISIONS.md entry 60: the registry holds exactly the capability
+    bede-ipc-spec.md §5.1 specifies. Adding another is a new spec on Locuto's
+    side first, then a new decision entry; this test fails until both exist."""
+    assert set(capabilities_module.CAPABILITIES) == {"PrepareUserReviewableSendDraft"}
 
 
 def test_is_registered_false_for_any_name_in_v1():
@@ -224,9 +222,21 @@ def test_get_handler_returns_none_for_an_unregistered_capability():
 
 # ── server.py — end-to-end over a real Unix socket ─────────────────────────
 
+# A Unix socket path is limited to about 104 bytes on macOS (108 on Linux).
+# pytest's tmp_path on a Mac sits under /private/var/folders/.../pytest-of-<user>/
+# pytest-N/<test name>/, which is already longer, so the server could not
+# bind ("AF_UNIX path too long"). Use a short directory of our own instead.
+_SOCKET_PATH_LIMIT = 100
+
+
 @pytest.fixture
-def socket_path(tmp_path):
-    return str(tmp_path / "sub" / "locuto.sock")
+def socket_path():
+    base = "/tmp" if os.path.isdir("/tmp") else tempfile.gettempdir()
+    with tempfile.TemporaryDirectory(prefix="lc", dir=base) as short:
+        path = os.path.join(short, "sub", "locuto.sock")
+        # The policy-hash test also binds path + ".2".
+        assert len(os.path.realpath(path)) + 2 <= _SOCKET_PATH_LIMIT, path
+        yield path
 
 
 @pytest.fixture(autouse=True)
@@ -278,7 +288,7 @@ async def _recv(reader):
 
 
 async def _handshake(reader, writer):
-    await _send(writer, MsgType.HELLO, {"protocol_version": 1, "client_identity": "test"})
+    await _send(writer, MsgType.HELLO, {"client": "test", "version": 1})
     return await _recv(reader)
 
 
@@ -320,10 +330,11 @@ async def test_hello_gets_a_hello_ack_with_all_four_fields(socket_path):
         reader, writer = await _connect(socket_path)
         msg_type, body = await _handshake(reader, writer)
         assert msg_type == MsgType.HELLO_ACK
-        assert body["protocol_version"] == 1
-        assert body["server_identity"] == server_module.SERVER_IDENTITY
-        assert "policy_hash" in body
-        assert "adapter_identity" in body
+        assert set(body) == {"server", "adapter", "version", "policy_hash"}
+        assert body["version"] == 1
+        assert body["server"] == server_module.SERVER_IDENTITY
+        assert body["adapter"] == "local"
+        assert isinstance(body["policy_hash"], bytes) and len(body["policy_hash"]) == 32
         writer.close()
     finally:
         task.cancel()
@@ -558,29 +569,40 @@ async def test_a_handler_that_raises_an_unexpected_error_becomes_outcome_error(s
 
 
 @pytest.mark.asyncio
-async def test_adapter_identity_reports_unavailable_when_local_is_not_configured(monkeypatch, socket_path):
-    from core.config import Settings
-
-    monkeypatch.setattr(settings, "local_llm_base_url", "")
+@pytest.mark.parametrize("configured", [False, True])
+async def test_handshake_adapter_is_always_local_and_never_names_the_model(monkeypatch, socket_path, configured):
+    """A non-local adapter value is a boundary violation to Locuto, and the
+    model name is operator information. Reachability is answered per request."""
+    monkeypatch.setattr(settings, "local_llm_base_url", "http://gpu-box.lan:8000/v1" if configured else "")
+    monkeypatch.setattr(settings, "local_llm_model", "Qwen/Qwen3-Coder-30B-A3B-Instruct" if configured else "")
     task = await _run_server(socket_path)
     try:
         reader, writer = await _connect(socket_path)
         _msg_type, body = await _handshake(reader, writer)
-        assert body["adapter_identity"] == "unavailable"
+        assert body["adapter"] == "local"
+        assert "Qwen" not in repr(body) and "gpu-box" not in repr(body)
         writer.close()
     finally:
         task.cancel()
 
 
 @pytest.mark.asyncio
-async def test_adapter_identity_names_the_local_model_when_configured(monkeypatch, socket_path):
-    monkeypatch.setattr(settings, "local_llm_base_url", "http://gpu-box.lan:8000/v1")
-    monkeypatch.setattr(settings, "local_llm_model", "Qwen/Qwen3-Coder-30B-A3B-Instruct")
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"protocol_version": 1, "client_identity": "x"},
+        {"client": "locuto", "version": 1, "extra": 1},
+        {"client": "locuto"},
+        {"client": 7, "version": 1},
+        {"client": "locuto", "version": 2},
+    ],
+)
+async def test_malformed_or_unsupported_hello_closes_the_connection(socket_path, bad):
     task = await _run_server(socket_path)
     try:
         reader, writer = await _connect(socket_path)
-        _msg_type, body = await _handshake(reader, writer)
-        assert body["adapter_identity"] == "local:Qwen/Qwen3-Coder-30B-A3B-Instruct"
+        await _send(writer, MsgType.HELLO, bad)
+        assert await reader.read() == b""  # closed without a HelloAck
         writer.close()
     finally:
         task.cancel()

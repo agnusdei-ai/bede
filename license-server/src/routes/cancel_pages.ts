@@ -35,7 +35,7 @@
 
 import type { Env } from "../types";
 import type { SlidingWindowLimiter } from "../ratelimit";
-import { pageHeaders } from "./storefront";
+import { licensingLayout, pageHeaders } from "./storefront";
 import { formatInstantUtc } from "../email/resend";
 import {
   handleCancelConfirm,
@@ -64,41 +64,10 @@ function esc(text: string): string {
 }
 
 function page(title: string, body: string, status = 200): Response {
+  // The same layout as every other licensing page (agnusdei.ai's header,
+  // stylesheets and footer), so cancelling looks like the rest of the site.
   return new Response(
-    `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="robots" content="noindex" />
-<title>${esc(title)} — Bede</title>
-<style>
-  :root { color-scheme: light }
-  body { margin: 0; padding: 2rem 1rem; font: 16px/1.6 ui-serif, Georgia, serif;
-         background: #f6f1e7; color: #1b2a41 }
-  main { max-width: 34rem; margin: 0 auto }
-  h1 { font-size: 1.5rem; line-height: 1.3; margin: 0 0 1rem }
-  h2 { font-size: 1.1rem; margin: 2rem 0 .5rem }
-  dl { margin: 1rem 0 ; display: grid; grid-template-columns: auto 1fr; gap: .25rem 1rem }
-  dt { color: #4a5a72 } dd { margin: 0 }
-  form { margin: 1.5rem 0 }
-  label { display: block; margin: .75rem 0 .25rem; color: #4a5a72 }
-  input { width: 100%; box-sizing: border-box; padding: .6rem; font: inherit;
-          border: 1px solid #c9bda6; border-radius: .25rem; background: #fff }
-  button { margin-top: 1rem; padding: .7rem 1.2rem; font: inherit; cursor: pointer;
-           border: 0; border-radius: .25rem; background: #1b2a41; color: #f6f1e7;
-           min-height: 44px }
-  button.secondary { background: transparent; color: #1b2a41; border: 1px solid #1b2a41 }
-  .note { background: #fffdf7; border: 1px solid #c9bda6; border-radius: .25rem;
-          padding: .75rem 1rem; margin: 1.5rem 0 }
-  .ref { font-family: ui-monospace, monospace; font-size: .9em; word-break: break-all }
-  a { color: #1b2a41 }
-</style>
-</head>
-<body><main>
-${body}
-</main></body>
-</html>`,
+    licensingLayout({ title: `${esc(title)} | Bede`, path: "none", body: `\n${body}\n` }),
     { status, headers: pageHeaders() },
   );
 }
@@ -107,6 +76,10 @@ ${body}
  * Reachable with no credential at all, so it is also the page a customer can
  * be sent to from anywhere. */
 export function cancelEntryPage(): string {
+  return licensingLayout({ title: "Cancel a Bede subscription | Bede", path: "none", body: cancelEntryBody() });
+}
+
+function cancelEntryBody(): string {
   return `<h1>Cancel a Bede subscription</h1>
 <p>Choose whichever of these you can do. Any of them works on its own.</p>
 

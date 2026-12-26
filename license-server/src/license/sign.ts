@@ -49,12 +49,74 @@ export async function importPrivateKeyPem(pem: string): Promise<CryptoKey> {
   );
 }
 
+/**
+ * PRODUCTION's public key: a copy of PUBLIC_KEY_PEM in
+ * homeschool-api/core/licensing.py, which every installed Bede verifies
+ * against. test/license/production-key.test.ts fails if the two drift.
+ *
+ * A staging Worker must never hold the matching private key: anything it
+ * signed would unlock a real install. With BEDE_ENVIRONMENT=staging, signing
+ * refuses that key and /v1/health's signing_key check fails.
+ */
+export const PRODUCTION_PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAef0DjgUiPeg/2VsMLua/zi9uuIm1tQmE4htIvj/f0vQ=
+-----END PUBLIC KEY-----`;
+
+/** What isProductionSigningKey compares against. An object so a test can
+ * point it at a throwaway keypair's public key; nothing in src/ writes it. */
+export const PRODUCTION_SIGNING: { publicKeyPem: string } = { publicKeyPem: PRODUCTION_PUBLIC_KEY_PEM };
+
+/** Thrown when a staging Worker is asked to sign with production's key. The
+ * message names the private key. */
+export class ProductionKeyInStagingError extends Error {
+  constructor() {
+    super("the staging private key is production's signing key; refusing to sign");
+    this.name = "ProductionKeyInStagingError";
+  }
+}
+
+function b64urlDecode(text: string): Uint8Array {
+  const b64 = text.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((text.length + 3) % 4);
+  const binary = atob(b64);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+  return out;
+}
+
+/** The raw 32-byte Ed25519 public key a PKCS#8 private key belongs to. */
+export async function publicKeyFromPrivatePem(pem: string): Promise<Uint8Array> {
+  const key = await crypto.subtle.importKey("pkcs8", pemToDer(pem) as BufferSource, "Ed25519", true, ["sign"]);
+  const jwk = (await crypto.subtle.exportKey("jwk", key)) as { x?: string };
+  if (typeof jwk.x !== "string") throw new Error("private key export carried no public half");
+  return b64urlDecode(jwk.x);
+}
+
+/** Whether this private key is production's (its public half equals
+ * PRODUCTION_PUBLIC_KEY_PEM's). */
+export async function isProductionSigningKey(privateKeyPem: string): Promise<boolean> {
+  const derived = await publicKeyFromPrivatePem(privateKeyPem);
+  const spki = pemToDer(PRODUCTION_SIGNING.publicKeyPem);
+  const production = spki.slice(spki.length - 32);
+  return derived.length === 32 && derived.every((byte, i) => byte === production[i]);
+}
+
+/** Refuse production's key on a staging deployment. */
+export async function assertSigningKeyAllowed(privateKeyPem: string, environment: string | undefined): Promise<void> {
+  if (environment === "staging" && (await isProductionSigningKey(privateKeyPem))) {
+    throw new ProductionKeyInStagingError();
+  }
+}
+
 /** Sign the payload and emit the exact wire string: unpadded base64url of the
- * canonical payload JSON, ".", unpadded base64url of the 64-byte signature. */
+ * canonical payload JSON, ".", unpadded base64url of the 64-byte signature.
+ * `environment` is the deployment's BEDE_ENVIRONMENT: on staging,
+ * production's key is refused. */
 export async function signLicenseKey(
   privateKeyPem: string,
   payload: LicensePayload,
+  environment?: string,
 ): Promise<string> {
+  await assertSigningKeyAllowed(privateKeyPem, environment);
   const key = await importPrivateKeyPem(privateKeyPem);
   const payloadJson = canonicalDumps(payload);
   const payloadBytes = new TextEncoder().encode(payloadJson);

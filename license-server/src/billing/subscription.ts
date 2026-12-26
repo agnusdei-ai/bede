@@ -19,9 +19,10 @@
  * that will do nothing.
  */
 
-import Stripe from "stripe";
+import type Stripe from "stripe";
+import { stripeClient, stripeKeyAllowed } from "../stripe_client";
 import type { Env } from "../types";
-import type { BillingCadence } from "../license/entitlements";
+import type { BillingCadence } from "../pricing";
 import type {
   BillingPhase,
   Money,
@@ -59,14 +60,10 @@ export interface InvoiceSnapshot {
  * deployment that cannot cancel, and saying so up front is the honest answer
  * — the same shape as checkout's 503 rather than a screen that fails on
  * submit after the customer has committed to the action. */
-export function providerConfigured(env: Pick<Env, "STRIPE_SECRET_KEY">): boolean {
-  return typeof env.STRIPE_SECRET_KEY === "string" && env.STRIPE_SECRET_KEY.trim().length > 0;
-}
-
-export function stripeClient(env: Pick<Env, "STRIPE_SECRET_KEY">): Stripe {
-  return new Stripe(env.STRIPE_SECRET_KEY, {
-    httpClient: Stripe.createFetchHttpClient(), // Workers' fetch — design §5
-  });
+export function providerConfigured(env: Pick<Env, "STRIPE_SECRET_KEY" | "BEDE_ENVIRONMENT">): boolean {
+  // A key in the other mode from this deployment cannot be used
+  // (src/stripe_client.ts), so it is the same as no key here.
+  return stripeKeyAllowed(env);
 }
 
 function instantFromUnix(seconds: number | null): string | null {
@@ -220,7 +217,7 @@ function toSnapshot(sub: Stripe.Subscription): SubscriptionSnapshot {
 
 /** The real provider. Deliberately thin: everything interesting is in the
  * pure functions above, which is what makes them testable. */
-export function stripeProvider(env: Pick<Env, "STRIPE_SECRET_KEY">): BillingProvider {
+export function stripeProvider(env: Pick<Env, "STRIPE_SECRET_KEY" | "BEDE_ENVIRONMENT">): BillingProvider {
   const stripe = stripeClient(env);
   return {
     async read(subscriptionId) {

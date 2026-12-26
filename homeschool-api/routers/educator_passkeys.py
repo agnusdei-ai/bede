@@ -62,7 +62,7 @@ class EnrollVerifyRequest(EnrollOptionsRequest):
 
 
 def _require_strong_admin(auth: dict) -> None:
-    if auth.get("role") != "parent" or auth.get("auth_method") != "webauthn_uv":
+    if auth.get("role") != "parent" or auth.get("auth_method") not in ("webauthn_uv", "totp_pin"):
         raise HTTPException(status_code=403, detail="A fresh Bede administrator passkey session is required")
 
 

@@ -134,6 +134,7 @@ export default function VoiceVerification({ studentName, token, onVerified }: Pr
           <div className="text-center space-y-4">
             <button
               onClick={() => { setStep('recording'); setTimeout(startRecording, 300) }}
+              aria-label="Start recording" title="Start recording"
               className="w-24 h-24 rounded-full bg-navy-500 hover:bg-navy-600 text-white flex items-center justify-center mx-auto shadow-xl transition-all active:scale-95"
             >
               <Mic size={40} />
@@ -162,6 +163,7 @@ export default function VoiceVerification({ studentName, token, onVerified }: Pr
             </div>
             <button
               onClick={stopRecording}
+              aria-label="Stop recording" title="Stop recording"
               className="w-24 h-24 rounded-full bg-red-500 text-white flex items-center justify-center mx-auto shadow-xl animate-pulse"
             >
               <div className="w-10 h-10 bg-white rounded-sm" />

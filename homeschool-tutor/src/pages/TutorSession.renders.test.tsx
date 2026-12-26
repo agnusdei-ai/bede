@@ -78,6 +78,7 @@ describe('TutorSession and the streamed chat', () => {
   it('still sends the live conversation when a parent ends the session', async () => {
     seed('parent')
     const header = renderSession()
+    useSessionStore.setState({ currentSubject: 'mathematics' })
     // Added after the page rendered, so only a call-time read can see it.
     act(() => {
       useSessionStore.getState().addUserMessage('Sample late answer')
@@ -92,5 +93,21 @@ describe('TutorSession and the streamed chat', () => {
     const body = String(call[1]?.body)
     expect(body).toContain('Sample late answer')
     expect(body).toContain('Sample late reply')
+  })
+
+  it('sends nothing said in a faith subject for the summary', async () => {
+    seed('parent')
+    const header = renderSession()
+    act(() => {
+      useSessionStore.getState().addUserMessage('Sample prayer')
+      useSessionStore.getState().appendAssistantChunk('Sample answer to it')
+      useSessionStore.getState().finalizeAssistantMessage()
+    })
+    fireEvent.click(within(header).getByRole('button', { name: en.tutorSession.more }), { detail: 1 })
+    const more = within(header).getByRole('group', { name: en.tutorSession.more })
+    fireEvent.click(within(more).getByRole('button', { name: en.tutorSession.endSessionTooltip }), { detail: 1 })
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/tutor/summary'))).toBe(true))
+    const call = fetchMock.mock.calls.find(([u]) => String(u).endsWith('/tutor/summary'))!
+    expect(JSON.parse(String(call[1]?.body)).conversation_history).toEqual([])
   })
 })

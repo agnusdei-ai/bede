@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { MapCell, MapLesson, MapPracticeTransport, MapReveal, MapTask } from '../services/mapPracticeTypes'
-import MapScene, { KNOWN_SYMBOLS, SideView, cellLabel } from './MapScene'
+import MapScene, { KNOWN_SYMBOLS, SideView, formatLat, formatLon, squareLabel } from './MapScene'
 import RoutineShell, { type RoutineStep } from './routine/RoutineShell'
 import { PrintPracticeButton, mapPrintItems, printPractice } from './k2PrintSheet'
 
 /**
- * Map-reading practice for K-2: Watch, Together, Your turn.
+ * Map-reading practice, K-12: Watch, Together, Your turn.
  *
  * The server builds each map and works out every answer
  * (homeschool-api/services/map_practice.py); this screen draws what it is
@@ -15,14 +15,21 @@ import { PrintPracticeButton, mapPrintItems, printPractice } from './k2PrintShee
  * nothing after it closes, and it never asks for or sends a real place.
  */
 
-const WORDS = ['above', 'below', 'left_of', 'right_of', 'north', 'south', 'east', 'west', 'land', 'water']
+const WORDS = [
+  'above', 'below', 'left_of', 'right_of', 'north', 'south', 'east', 'west', 'land', 'water',
+  'northeast', 'southeast', 'southwest', 'northwest',
+]
 
 /** The words of a question, from its key and the ids the server sent. */
 export function promptText(t: TFunction, prompt: MapTask['prompt']): string {
   const args: Record<string, string | number> = {}
   for (const [name, value] of Object.entries(prompt.args)) {
     if (Array.isArray(value)) continue
-    if (typeof value === 'string' && KNOWN_SYMBOLS.includes(value)) {
+    if (name === 'lat' && typeof value === 'number') {
+      args[name] = formatLat(t, value)
+    } else if (name === 'lon' && typeof value === 'number') {
+      args[name] = formatLon(t, value)
+    } else if (typeof value === 'string' && KNOWN_SYMBOLS.includes(value)) {
       args[`${name}The`] = t(`mapPractice.symbolThe.${value}`)
       args[`${name}Of`] = t(`mapPractice.symbolOf.${value}`)
     } else if (typeof value === 'string' && WORDS.includes(value)) {
@@ -37,6 +44,9 @@ export function promptText(t: TFunction, prompt: MapTask['prompt']): string {
 export function choiceText(t: TFunction, choice: string): string {
   if (KNOWN_SYMBOLS.includes(choice)) return t(`mapPractice.symbol.${choice}`)
   if (WORDS.includes(choice)) return t(`mapPractice.word.${choice}`)
+  // A latitude and longitude, "ll:20:-30", written out as "20°N, 30°W".
+  const latlong = /^ll:(-?\d+):(-?\d+)$/.exec(choice)
+  if (latlong) return `${formatLat(t, Number(latlong[1]))}, ${formatLon(t, Number(latlong[2]))}`
   return choice
 }
 
@@ -253,7 +263,7 @@ export default function MapPractice({
         {feedback?.kind === 'shown' && (
           <span className="text-navy-700">
             {feedback.reveal.cell
-              ? t('mapPractice.shownSquare', { square: cellLabel(feedback.reveal.cell) })
+              ? t('mapPractice.shownSquare', { square: squareLabel(t, task.scene, feedback.reveal.cell) })
               : t('mapPractice.shownChoice')}
           </span>
         )}

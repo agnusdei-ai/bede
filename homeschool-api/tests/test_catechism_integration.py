@@ -31,11 +31,13 @@ def test_saints_context_omits_faith_and_life_note_for_kindergarten():
     assert "Faith and Life" not in context
 
 
-def test_saints_context_skipped_entirely_once_parent_sets_current_unit():
-    """Matches every other subject's existing behavior — an explicit
-    current_unit means the catalog/catechism note would be redundant."""
-    context = _get_catalog_context(_config("5", current_unit="Confirmation prep"), Subject.saints)
-    assert context == ""
+def test_saints_context_is_kept_when_the_parent_sets_a_current_unit():
+    """A current_unit is one note for the whole day and usually belongs to
+    one subject, so it no longer empties every subject's own plan; the
+    prompt tells Bede to lead with the note only where it belongs
+    (ai_service._DAY_NOTE_SCOPE, tests/test_subject_switch_and_day_notes.py)."""
+    with_unit = _get_catalog_context(_config("5", current_unit="Confirmation prep"), Subject.saints)
+    assert with_unit == _get_catalog_context(_config("5"), Subject.saints) != ""
 
 
 def test_other_subjects_never_get_the_faith_and_life_note():

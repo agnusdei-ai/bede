@@ -282,6 +282,55 @@ list as items are closed.
 
 ## Closed gaps
 
+- **Bede's constitution is checked on every session and every model call, and
+  nothing can turn that off — closed in code 2026-12-13 (owner requirement).**
+  Before this, the constitution was verified once, at process start, and the
+  list of prompts that carry it was kept by a test that reads the source. Now
+  three things hold at run time, on the household app and the public demo
+  alike (`bede-demo-api`, `demo_code` sessions, and the demo's openai, mistral
+  and anthropic failover providers):
+  1. **Every session start re-reads the file.** `core/constitution.py`'s
+     `verify_for_session()` checks the file's bytes against the digest pinned
+     in code at every login, at every `POST /auth/demo-code`, and at the first
+     turn of each session id (every turn when a client sends no id). A
+     mismatch refuses the session with one fixed line ("Bede can't start right
+     now because a safety check did not pass. Please let a grown-up know."),
+     writes `AuditEvent.CONSTITUTION_INTEGRITY`, and alerts the parent on the
+     first occurrence. No turn is served.
+  2. **The model-call choke point refuses a call without it.**
+     `core/constitution_gate.py` is installed on every adapter client
+     `services/adapters/router.py` builds (Anthropic, and the one
+     OpenAI-compatible client behind openai, mistral and the local server), so
+     the failover, named, local-only and default clients all pass through it.
+     A call whose `system` does not contain the full rendered preamble is
+     never sent, never retried on another provider, audited as
+     `AuditEvent.CONSTITUTION_REFUSED` (first occurrence alerts), and the child
+     gets the turn's ordinary fixed "something went wrong on my end" line.
+     The only calls that skip it are the named classifiers and page readers in
+     `core/constitution_gate.EXEMPT`, each wrapped in `exempt(<name>)` at its
+     call site; an unknown name raises. `tests/test_constitution_on_every_prompt.py`
+     still scans every call site by AST.
+  3. **No switch exists.** No setting, environment variable, header, parent
+     field, custom instruction or retrieved text reaches the gate, and
+     `tests/test_constitution_gate.py` scans `core/config.py`, both
+     `.env.example` files, `render.yaml`, compose and `deploy/demo/` for one.
+     The demo image copies `homeschool-api/` whole, so it carries the gate and
+     the constitution file unchanged.
+
+  **What this is, plainly:** the repository is public, so none of this is
+  hidden. It is tamper-evident and fail-closed: the digest is pinned in code,
+  the file is re-checked while the app runs, and a build that drops the gate
+  has to change reviewed, tested code. Someone who can rewrite the constitution
+  file, the pinned digest and the gate together can still build something
+  different; the trust boundary remains repository review and change control.
+  A follow-up, not done here: pinning the digest a second time at image build.
+
+  **What it does not cover:** the gate checks what Bede SENDS. A local model
+  server whose context window is too small can silently drop the start of the
+  prompt on its own side, and the constitution is at the start. PR #1011 fixes
+  the Ollama default, and PR #1016's context guard is the stricter check; this
+  gate does not replace either.
+
 - **The API connected to its database as the schema owner — closed in code
   2026-11-29 (release finding, `docs/release/PILOT_V1_RELEASE_DECISION.md`,
   "Agent reviews").** On local Postgres the API used `sage`, the user the
@@ -454,6 +503,64 @@ list as items are closed.
   nothing claims otherwise. `tests/test_file_safety.py`, each guard verified
   by breaking it.
 
+- **Contextual safeguarding remains open (#1035).** The household tutor's
+  deterministic check runs before its current-message-only moderation
+  classifier; a matching educational or historical discussion can therefore
+  reach the crisis response and alert without a contextual decision. A
+  local probe matched both sample educational wording and a direct disclosure;
+  that demonstrates the limitation, not the cause of the reported Ask Bede
+  exchange. Signed-in parent `/sandbox/chat` calls neither check, so its
+  reported response has not been reproduced or explained.
+
+  Current route inventory: `/tutor/chat` uses that check and classifier;
+  `/sandbox/educator-chat` and `/sandbox/demo-chat` use the deterministic
+  check; parent `/sandbox/chat` uses neither. Essay Studio coaching and
+  proposal generation and Orator's Studio own-passage submission use the
+  deterministic check. Orator's Studio comparisons and Shakespeare recitation
+  attempts compare text directly without that check. The sample campus tutor
+  has its own deterministic check and local-only classifier, which fails
+  closed. These paths do not yet share a contextual decision; actual-model
+  discrimination, cross-route transitions and alert side effects remain
+  unverified. In particular, the household classifier currently fails open
+  on errors or malformed output, contrary to the requested availability
+  behavior.
+
+  On the issue branch, safeguarding audit details in the household tutor
+  and demo sandbox no longer include message excerpts. Classifier exception
+  logs omit exception payloads, and moderation audit categories are
+  allowlisted. Role, learner, request metadata and non-content trigger
+  information remain. This does **not** remove excerpts from the existing
+  safeguarding alert delivery: its inputs, routing and deduplication are
+  unchanged. The privacy change can be reverted independently; doing so
+  restores the prior audit-log exposure and does not resolve contextual
+  safeguarding.
+
+  PRs #1015 and #1019 remain unmerged, overlapping work; neither was
+  incorporated. An alert about a child implicating their parent currently
+  routes to that parent in household mode. The owner has directed that an
+  implicated or unverified recipient must not receive the alert, but that
+  protection has not yet been connected to delivery. Adult planning routes
+  do not establish a learner or an alert recipient; a configured address
+  alone is not evidence that it is safe to notify.
+
+  Disclosure can also travel through saved lesson transcripts, parent
+  exports, model-generated summaries and summary emails, and model-derived
+  assessment fields. Protecting only the chat route would leave those paths
+  open. Existing saved records and household administrator access need
+  separate consideration; no historical cleanup or access change is claimed.
+
+  Two standalone contracts are present but **not connected to any route**.
+  `services/contextual_safety.py` bounds conversation input, separates it
+  from classifier instructions, uses only the local adapter, and reports
+  classifier failure as unavailable. It does not choose a response or send
+  a notification. `services/safeguarding_recipient_policy.py` evaluates
+  supplied reviewed records without resolving or delivering to a recipient.
+  Neither contract changes the legacy behavior described above. Completing
+  this work still requires integrating the decision and recipient checks,
+  protecting the other disclosure paths, and verifying their side effects.
+  Removing these unused modules reverts the partial implementation without
+  changing current safeguarding behavior.
+
 - **A picture safety alert could repeat, go to the wrong place, or fail
   unseen — closed 2026-11-14 (owner direction).** The chat's crisis email
   was sent fire-and-forget straight to `PARENT_EMAIL`: a retried turn (the
@@ -497,7 +604,7 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   moderated when the text is sent rather than at upload. A lesson picture
   showing self-harm or sexual content takes the chat's crisis path
   (`safeguarding_response`, `AuditEvent.SAFEGUARDING` with detail
-  `trigger(picture):[picture: <label>]`, and an immediate
+  `trigger=picture category=<label>`, and an immediate
   `send_distress_alert` whose email says a picture was sent, what it was
   flagged as possibly showing, and that it was not kept; routing, duplicate
   suppression and delivery are now the entry above), owner rulings 2026-11-11. A child
@@ -1721,9 +1828,29 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   vendor or a second model to host — `docs/LOCALIZATION.md` had explicitly
   flagged that exact tradeoff as the reason a "parallel safety-classifier
   model" was out of scope for that work; this closes it without introducing
-  either objection. Fails open twice over (inside `classify_child_message`
-  itself, and again at the router call site) so a classifier outage never
-  blocks a legitimate tutoring turn. **Real cost/latency tradeoff, stated
+  either objection. **Fails closed** (owner ruling 2026-12-05,
+  `docs/DECISIONS.md` entry 51; it failed open until then): a timeout, a
+  provider error or a reply that is not exactly the documented shape is
+  `status="unavailable"` with `flagged=None` and `should_block=True`, never
+  a clean result. `routers/tutor.py` stops that turn before the tutor sees
+  the message, records `AuditEvent.MODERATION_UNAVAILABLE`
+  (`reason=<timeout|error|malformed> streak=<n>`, never the message) and
+  `AI_BACKEND_FAILURE` (`cause=moderation_<reason>`, so three in ten minutes
+  email the parent), and answers with a fixed line in the session's language.
+  After three unchecked messages in a row for one learner the line asks the
+  child to let a grown-up know instead of trying again; a classified message
+  ends that streak, a `[START]`/`[CONTINUE]` sentinel does not. The unchecked
+  message is also kept out of later turns' history, since the app resends it
+  and only the newest message is classified (`services/moderation_fallback.py`,
+  by SHA-256 digest, 30-minute TTL, in memory). **The same check outside a
+  lesson turn** (owner direction 2026-12-05, `docs/DECISIONS.md` entry 54):
+  Essay Studio coaching and the reading for the parent, the parent test chat,
+  the teacher test chat and the demo test chat ran only the deterministic
+  check, or nothing. `services/safety_gate.py` now runs both checks there with
+  the same audit events and the same fail-closed rule; each route words its
+  own answer (a child's redirect, safeguarding line or bounded fallback; for a
+  parent or teacher testing Bede, what a child would have seen and why, with
+  988 offered in case the words are their own). **Real cost/latency tradeoff, stated
   plainly**: this adds one Haiku call (roughly 200–500ms, real API cost)
   to every tutoring turn except `[START]`/`[CONTINUE]` sentinels and turns
   the free regex already caught. Covered by `tests/test_moderation.py`

@@ -79,6 +79,9 @@ afterEach(() => { cleanup(); vi.useRealTimers() })
 const SCORE_WORDS = /\b(score|points?|streak|timer|seconds?|wrong|incorrect|fail(ed)?|percent|%)\b/i
 const frameCount = () => document.querySelectorAll('[data-testid="math-build-frame"] [data-full]').length
 
+// RoutineShell's way back is held at 56 px only on a very narrow header (200% text on a phone); that one container-query class is not a fixed-pixel target.
+const CAPPED_AT_200 = /\[@container\(max-width:16rem\)\]:\S+/g
+
 describe('K2MathPractice', () => {
   it('walks Watch, Together, Your turn, speaking every line, and finishes', async () => {
     reduceMotion = true
@@ -286,7 +289,7 @@ describe('K2MathPractice', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Let’s try one' }))
     for (const button of screen.getAllByRole('button')) {
       expect(button.className, button.outerHTML).toMatch(/min-h-1[46]/)
-      expect(button.className, button.outerHTML).not.toMatch(/\b(min-)?[hw]-\[\d+px\]/)
+      expect(button.className.replace(CAPPED_AT_200, ''), button.outerHTML).not.toMatch(/\b(min-)?[hw]-\[\d+px\]/)
     }
     expect(screen.getByRole('button', { name: 'Check' }).className).toContain('min-h-16')
     const source = readFileSync(join(__dirname, 'K2MathPractice.tsx'), 'utf8')

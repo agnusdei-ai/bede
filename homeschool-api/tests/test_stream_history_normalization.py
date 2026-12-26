@@ -14,7 +14,7 @@ import pytest
 from anthropic.types import RawContentBlockDeltaEvent, RawContentBlockStartEvent, RawContentBlockStopEvent
 
 from models.schemas import ChatMessage, GradeStage, SessionConfig, Subject
-from services import ai_service
+from services import ai_service, discovery_feedback
 
 
 class _FakeStream:
@@ -118,8 +118,9 @@ async def test_a_normal_alternating_history_is_sent_unchanged():
             pass
 
     sent = captured["messages"]
+    # History is untouched; the app's note rides on the child's own message.
     assert sent == [
         {"role": "user", "content": "Hi"},
         {"role": "assistant", "content": "Hello"},
-        {"role": "user", "content": "What happens next?"},
+        {"role": "user", "content": "What happens next?" + discovery_feedback.turn_note(None)},
     ]

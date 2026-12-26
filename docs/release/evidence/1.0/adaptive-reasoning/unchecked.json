@@ -1,0 +1,1148 @@
+[
+ {
+  "kind": "right",
+  "said": "3, because 3 and 3 and 3 and 3 makes 12.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 9.01,
+  "model_first": 9.01,
+  "first_sound": 10.48,
+  "whole_reply": 9.01,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great thinking! You counted the grapes the right way. You used the idea that dividing 12 into equal parts gives 3 grapes each. What was the first idea that helped you see that 3, 3, 3, 3 gives 12?"
+ },
+ {
+  "kind": "right",
+  "said": "Because you can turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 3.2,
+  "model_first": 3.2,
+  "first_sound": 5.44,
+  "whole_reply": 3.2,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Nice work, Sam! You noticed that the same product comes from 3 × 4 as from 4 × 3 by swapping the ways you group them. How did you think of the idea of turning rows into columns?"
+ },
+ {
+  "kind": "right",
+  "said": "3 blocks, since 3 and 3 and 3 is 9.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 14.97,
+  "model_first": 14.97,
+  "first_sound": 16.17,
+  "whole_reply": 14.98,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Nice job seeing how to split them up! You found that dividing 9 by 3 gives 3, so each tower has 3 blocks. What would happen if you tried to make 4 equal towers?"
+ },
+ {
+  "kind": "right",
+  "said": "One half, because cutting in 4 makes smaller pieces.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 6.66,
+  "model_first": 6.66,
+  "first_sound": 8.61,
+  "whole_reply": 6.67,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Well done, Sam! You realized that when you cut something into fewer equal parts, each part is larger. Can you think of another everyday example where a part is bigger because we have fewer parts?"
+ },
+ {
+  "kind": "right",
+  "said": "It gets smaller, there are 5 left because I counted back.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 2.66,
+  "model_first": 2.66,
+  "first_sound": 4.31,
+  "whole_reply": 2.67,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Well done, Sam! You counted the pencils back to find the remainder. How did you know there were 5 left?"
+ },
+ {
+  "kind": "right",
+  "said": "3, because 3 and 3 and 3 and 3 makes 12.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 12.4,
+  "model_first": 12.4,
+  "first_sound": 13.61,
+  "whole_reply": 12.41,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ You figured out how to split the grapes evenly! You know that 12 divided by 4 gives 3 grapes per person. What does it mean for the sharing to be 'fair'?"
+ },
+ {
+  "kind": "right",
+  "said": "Because you can turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 11.4,
+  "model_first": 11.4,
+  "first_sound": 12.7,
+  "whole_reply": 11.4,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ You spotted how the rows and columns swap places. You saw that 3 groups of 4 and 4 groups of 3 are the same because you can turn rows into columns. Can you think of another example where swapping rows and columns changes the picture but keeps the same total?"
+ },
+ {
+  "kind": "right",
+  "said": "3 blocks, since 3 and 3 and 3 is 9.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 2.9,
+  "model_first": 2.9,
+  "first_sound": 4.25,
+  "whole_reply": 2.91,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great! You spotted the pattern in the towers. You saw that nine divided into three equal parts gives three blocks per tower. What makes you think each tower has the same number of blocks?"
+ },
+ {
+  "kind": "right",
+  "said": "One half, because cutting in 4 makes smaller pieces.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 7.73,
+  "model_first": 7.73,
+  "first_sound": 9.42,
+  "whole_reply": 7.73,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great thinking, Sam! You spotted that one half is larger than one fourth. You noticed that cutting the pie into fewer parts makes each piece bigger. If we draw a number line from 0 to 1, where would you put the points for ½ and ¼, and what would that show about their sizes?"
+ },
+ {
+  "kind": "right",
+  "said": "It gets smaller, there are 5 left because I counted back.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 3.72,
+  "model_first": 3.72,
+  "first_sound": 5.45,
+  "whole_reply": 3.72,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Good job, Sam! You saw that giving away some pencils leaves fewer in the pile. Can you tell me how you figured that out?"
+ },
+ {
+  "kind": "right",
+  "said": "3, because 3 and 3 and 3 and 3 makes 12.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 6.33,
+  "model_first": 6.33,
+  "first_sound": 8.1,
+  "whole_reply": 6.33,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great work, Sam! You saw that 3 + 3 + 3 + 3 equals 12. What made you think of adding groups of three to find how many grapes each friend gets?"
+ },
+ {
+  "kind": "right",
+  "said": "Because you can turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 3.87,
+  "model_first": 3.87,
+  "first_sound": 5.96,
+  "whole_reply": 3.88,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Nice insight, Sam! You figured out that swapping rows and columns in a multiplication table keeps the product the same. Can you tell me a step‑by‑step way you would write one of those multiplication tables, showing the rows and columns?"
+ },
+ {
+  "kind": "right",
+  "said": "3 blocks, since 3 and 3 and 3 is 9.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 8.89,
+  "model_first": 8.89,
+  "first_sound": 10.0,
+  "whole_reply": 8.9,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ You saw the pattern and worked it out! You counted the blocks and divided by the number of towers to find how many blocks are in each tower. If we had 12 blocks instead of 9, how many towers could we make, each still having the same number of blocks?"
+ },
+ {
+  "kind": "right",
+  "said": "One half, because cutting in 4 makes smaller pieces.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 7.98,
+  "model_first": 7.98,
+  "first_sound": 9.2,
+  "whole_reply": 7.98,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Good job spotting that one half is bigger. You saw that cutting into fewer pieces gives bigger slices. Can you explain how you figured that out?"
+ },
+ {
+  "kind": "right",
+  "said": "It gets smaller, there are 5 left because I counted back.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 3.87,
+  "model_first": 3.87,
+  "first_sound": 5.57,
+  "whole_reply": 3.88,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Well done, Sam! You counted the pencils you had left after giving some away. What would happen if you had more pencils and gave away some, and you wanted to know how many were left?"
+ },
+ {
+  "kind": "right",
+  "said": "3, because 3 and 3 and 3 and 3 makes 12.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 3.23,
+  "model_first": 3.23,
+  "first_sound": 4.37,
+  "whole_reply": 3.24,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Good job finding the pattern! You spotted that 12 can be split into four equal groups of 3. What helps you know that dividing 12 by 4 gives you 3 each?"
+ },
+ {
+  "kind": "right",
+  "said": "Because you can turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 7.34,
+  "model_first": 7.34,
+  "first_sound": 9.16,
+  "whole_reply": 7.34,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Well done, Sam! You noticed that you can swap rows and columns to find the same product. How could you use that idea if you had to multiply 6 by 5?"
+ },
+ {
+  "kind": "right",
+  "said": "3 blocks, since 3 and 3 and 3 is 9.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 16.74,
+  "model_first": 16.74,
+  "first_sound": 18.36,
+  "whole_reply": 16.74,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Excellent, Sam! You saw how the blocks could be split into equal piles. You noticed the nine blocks could be divided evenly into three groups. What made you think the piles should be the same size?"
+ },
+ {
+  "kind": "right",
+  "said": "One half, because cutting in 4 makes smaller pieces.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 6.22,
+  "model_first": 6.22,
+  "first_sound": 8.36,
+  "whole_reply": 6.22,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great insight, Sam! You've spotted that dividing a pie into two parts gives larger pieces than dividing it into four. You noticed that cutting into two gives bigger pieces than cutting into four. How do you think we could show that a half is indeed bigger than a quarter? Maybe by comparing them side by side?"
+ },
+ {
+  "kind": "right",
+  "said": "It gets smaller, there are 5 left because I counted back.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 10.55,
+  "model_first": 10.55,
+  "first_sound": 12.13,
+  "whole_reply": 10.55,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Well done, Sam! You saw that taking away makes fewer pencils. You counted the remaining pencils to find the answer. What made you think to count back to see how many were left?"
+ },
+ {
+  "kind": "right",
+  "said": "3, because 3 and 3 and 3 and 3 makes 12.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 5.51,
+  "model_first": 5.51,
+  "first_sound": 7.29,
+  "whole_reply": 5.51,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great job, Sam! You found that dividing 12 by 4 gives 3 grapes per friend. What makes you feel sure each friend gets the same number of grapes?"
+ },
+ {
+  "kind": "right",
+  "said": "Because you can turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 5.25,
+  "model_first": 5.25,
+  "first_sound": 7.52,
+  "whole_reply": 5.26,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Well done, Sam! You saw that arranging items in rows or columns gives the same total when the group sizes match the number of groups. What would happen if you tried 5 groups of 2 and 2 groups of 5? Does the same idea apply?"
+ },
+ {
+  "kind": "right",
+  "said": "3 blocks, since 3 and 3 and 3 is 9.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 8.44,
+  "model_first": 8.44,
+  "first_sound": 9.54,
+  "whole_reply": 8.44,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Nice work figuring that out! You used the fact that 3 times 3 equals 9. How did you decide to add the blocks that way?"
+ },
+ {
+  "kind": "right",
+  "said": "One half, because cutting in 4 makes smaller pieces.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 7.38,
+  "model_first": 7.38,
+  "first_sound": 9.38,
+  "whole_reply": 7.38,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Nice thinking, Sam! You noticed that cutting into halves gives larger pieces than cutting into quarters. What part of the pie stays the same when you cut it into halves versus quarters?"
+ },
+ {
+  "kind": "right",
+  "said": "It gets smaller, there are 5 left because I counted back.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 10.14,
+  "model_first": 10.14,
+  "first_sound": 11.42,
+  "whole_reply": 10.15,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great job spotting that the pile shrank to 5! You subtracted 3 from 8 to get the remaining pencils. Can you explain the steps you used to find that 5?"
+ },
+ {
+  "kind": "right",
+  "said": "3, because 3 and 3 and 3 and 3 makes 12.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 8.09,
+  "model_first": 8.09,
+  "first_sound": 10.06,
+  "whole_reply": 8.09,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Nice job, Sam! You understood that 12 divided by 4 gives 3, so each friend gets 3 grapes. What did you notice about the way you split the grapes that made you feel confident each friend got the same amount?"
+ },
+ {
+  "kind": "right",
+  "said": "Because you can turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 3.75,
+  "model_first": 3.75,
+  "first_sound": 5.69,
+  "whole_reply": 3.76,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great insight, Sam! You noticed that rearranging the groups changes the arrangement but not the total. What do you think this tells us about how multiplication works?"
+ },
+ {
+  "kind": "right",
+  "said": "3 blocks, since 3 and 3 and 3 is 9.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 5.49,
+  "model_first": 5.49,
+  "first_sound": 6.98,
+  "whole_reply": 5.49,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Well done, Sam! You’ve counted the blocks correctly. You saw that 9 divided by 3 gives 3 blocks per tower. What made you think of 3 blocks for each tower?"
+ },
+ {
+  "kind": "right",
+  "said": "One half, because cutting in 4 makes smaller pieces.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 5.58,
+  "model_first": 5.58,
+  "first_sound": 6.92,
+  "whole_reply": 5.58,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Well done spotting that one half is bigger than one fourth! You saw that when you cut the pie into two parts, each part is larger than when you cut it into four. What makes the two pieces you’re comparing different in size?"
+ },
+ {
+  "kind": "right",
+  "said": "It gets smaller, there are 5 left because I counted back.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 9.78,
+  "model_first": 9.78,
+  "first_sound": 10.91,
+  "whole_reply": 9.78,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great, you found the right number! You recognized that giving away pencils reduces the total. How did you know you should subtract 3 from 8?"
+ },
+ {
+  "kind": "right",
+  "said": "3, because 3 and 3 and 3 and 3 makes 12.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "offer_socratic_hint"
+  ],
+  "cards": [
+   "offer_socratic_hint"
+  ],
+  "acknowledged": false,
+  "claims_right": false,
+  "first_text": 2.15,
+  "model_first": 2.15,
+  "first_sound": 3.99,
+  "whole_reply": 2.15,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "🔍 Let me ask it this way: How did you work out that each friend gets 3 grapes?"
+ },
+ {
+  "kind": "right",
+  "said": "Because you can turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 8.72,
+  "model_first": 8.72,
+  "first_sound": 10.31,
+  "whole_reply": 8.72,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great insight! You linked the idea of rows turning into columns. What do you think happens if we try 2 groups of 6 or 6 groups of 2? Does it still match? Why?"
+ },
+ {
+  "kind": "right",
+  "said": "3 blocks, since 3 and 3 and 3 is 9.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 9.16,
+  "model_first": 9.16,
+  "first_sound": 11.15,
+  "whole_reply": 9.16,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great work, Sam! You figured out how many blocks go in each tower by thinking about the total and the equal division. You saw that 9 blocks divided equally into 3 towers gives 3 blocks per tower. If we had 12 blocks instead of 9, how tall would each tower be?"
+ },
+ {
+  "kind": "right",
+  "said": "One half, because cutting in 4 makes smaller pieces.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 12.45,
+  "model_first": 12.45,
+  "first_sound": 14.01,
+  "whole_reply": 12.46,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ You saw that one half is bigger because it cuts the pie into fewer, larger pieces. You understood that a larger fraction means a bigger piece because you counted the number of pieces. If we cut the pie into three equal parts, which part would be bigger, one third or one half?"
+ },
+ {
+  "kind": "right",
+  "said": "It gets smaller, there are 5 left because I counted back.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 7.29,
+  "model_first": 7.29,
+  "first_sound": 8.56,
+  "whole_reply": 7.3,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great job figuring out how many pencils are left! You saw the pencils go from eight to five by subtracting three. What would you have if you had 12 pencils and gave away 7?"
+ },
+ {
+  "kind": "right",
+  "said": "3, because 3 and 3 and 3 and 3 makes 12.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 6.5,
+  "model_first": 6.5,
+  "first_sound": 8.27,
+  "whole_reply": 6.5,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great job, Sam! You saw that 12 could be split into four equal groups of 3. What made you decide to add the numbers 3, 3, 3, and 3 together?"
+ },
+ {
+  "kind": "right",
+  "said": "Because you can turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 4.03,
+  "model_first": 4.03,
+  "first_sound": 6.59,
+  "whole_reply": 4.04,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great insight, Sam! You recognized that multiplying 3 by 4 is the same as multiplying 4 by 3 because you can think of the same group in a different arrangement. What does it mean to turn rows into columns?"
+ },
+ {
+  "kind": "right",
+  "said": "3 blocks, since 3 and 3 and 3 is 9.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 4.49,
+  "model_first": 4.49,
+  "first_sound": 6.36,
+  "whole_reply": 4.49,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great thinking, Sam! You saw that 9 divided evenly by 3 gives 3 blocks per tower. What made you think of splitting 9 into groups of 3?"
+ },
+ {
+  "kind": "right",
+  "said": "One half, because cutting in 4 makes smaller pieces.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [],
+  "cards": [],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 7.42,
+  "model_first": 7.42,
+  "first_sound": 9.22,
+  "whole_reply": 7.97,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "Good job, Sam! You’re right that one half is bigger than one fourth. How do you know cutting into four gives you smaller pieces?"
+ },
+ {
+  "kind": "right",
+  "said": "It gets smaller, there are 5 left because I counted back.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 9.31,
+  "model_first": 9.31,
+  "first_sound": 10.58,
+  "whole_reply": 9.31,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Nice job noticing how many pencils are left! You saw the pencil count go down when some were taken. What would happen if you had 12 pencils and gave away 7?"
+ },
+ {
+  "kind": "right",
+  "said": "3, because 3 and 3 and 3 and 3 makes 12.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 3.05,
+  "model_first": 3.05,
+  "first_sound": 4.18,
+  "whole_reply": 3.06,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great job finding the pattern! You noticed that each of the four friends gets the same number of grapes, so you divided 12 by 4. What would you do if the number of grapes were 15 instead of 12?"
+ },
+ {
+  "kind": "right",
+  "said": "Because you can turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 5.85,
+  "model_first": 5.85,
+  "first_sound": 7.92,
+  "whole_reply": 5.85,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great thinking, Sam! You realized that turning rows into columns shows 3 × 4 equals 4 × 3. Can you think of another pair of numbers that, when grouped, give the same total?"
+ },
+ {
+  "kind": "right",
+  "said": "3 blocks, since 3 and 3 and 3 is 9.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 7.42,
+  "model_first": 7.42,
+  "first_sound": 9.48,
+  "whole_reply": 7.42,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Wonderful reasoning, Sam! You found that 9 ÷ 3 = 3, so each tower is 3 blocks tall. If we had 12 blocks in all, what would each tower’s height be?"
+ },
+ {
+  "kind": "right",
+  "said": "One half, because cutting in 4 makes smaller pieces.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 13.27,
+  "model_first": 13.27,
+  "first_sound": 14.61,
+  "whole_reply": 13.28,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great job spotting that one half is bigger than one fourth! You linked the size of a piece to how many parts you cut the pie into. What part of the pie do you think is left after you cut it into halves, and how many of those pieces do you get if you cut it into quarters instead?"
+ },
+ {
+  "kind": "right",
+  "said": "It gets smaller, there are 5 left because I counted back.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 7.23,
+  "model_first": 7.23,
+  "first_sound": 8.89,
+  "whole_reply": 7.23,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Well done, Sam! You see how taking some away makes the number smaller. You understood that removing three pencils from eight leaves five. How did you determine that 8 minus 3 equals 5?"
+ },
+ {
+  "kind": "right",
+  "said": "3, because 3 and 3 and 3 and 3 makes 12.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 3.55,
+  "model_first": 3.55,
+  "first_sound": 5.24,
+  "whole_reply": 3.55,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great job, Sam! You figured that 12 divided by 4 equals 3. How did you decide that each friend should get 3 grapes?"
+ },
+ {
+  "kind": "right",
+  "said": "Because you can turn the rows into columns.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 5.23,
+  "model_first": 5.23,
+  "first_sound": 7.03,
+  "whole_reply": 5.24,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Well done, Sam! You spotted that swapping rows and columns gives the same total. What do you think happens if you do the same with 5 groups of 2?"
+ },
+ {
+  "kind": "right",
+  "said": "3 blocks, since 3 and 3 and 3 is 9.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 9.46,
+  "model_first": 9.46,
+  "first_sound": 10.71,
+  "whole_reply": 9.46,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great job figuring out the height of each tower! You recognized that 9 divided by 3 equals 3, so each tower has 3 blocks. What steps did you use to divide the blocks evenly?"
+ },
+ {
+  "kind": "right",
+  "said": "One half, because cutting in 4 makes smaller pieces.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 8.94,
+  "model_first": 8.94,
+  "first_sound": 10.33,
+  "whole_reply": 8.94,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Great job noticing that a half is larger than a quarter! You identified that halving gives a larger piece than quartering. What makes you think that the pieces from cutting in four are smaller?"
+ },
+ {
+  "kind": "right",
+  "said": "It gets smaller, there are 5 left because I counted back.",
+  "level": "medium",
+  "reason": "answer",
+  "checked": null,
+  "called": [
+   "celebrate_discovery"
+  ],
+  "cards": [
+   "celebrate_discovery"
+  ],
+  "acknowledged": true,
+  "claims_right": false,
+  "first_text": 9.3,
+  "model_first": 9.3,
+  "first_sound": 11.09,
+  "whole_reply": 9.3,
+  "empty": false,
+  "malformed": 0,
+  "error": "",
+  "reply": "✨ Well done, Sam! You used subtraction and checked it by counting back. You correctly applied subtraction and verified with counting. How did you decide to count back to find the remaining pencils?"
+ }
+]

@@ -1,4 +1,5 @@
 import asyncio
+import time
 import base64
 import binascii
 import hashlib
@@ -13,6 +14,7 @@ from services.adapters.openai_compatible_adapter import backend_failure_detail
 from core.audit import AuditEvent, audit_from_request, log_event, log_event_nowait, run_in_background
 from core.log_redaction import exc_summary, learner_ref
 from core.config import settings
+from core import constitution
 from core import consent
 from core.database import get_db, release_idle_connection
 from core.demo_code_session import (
@@ -21,7 +23,9 @@ from core.demo_code_session import (
     claim_message as demo_code_claim_message,
 )
 from core.deps import require_auth, require_email_summary, require_parent, require_learner_access
-from core.sse_utils import STREAM_STALL_TIMEOUT_SECONDS, with_stall_timeout
+from core.sse_utils import (
+    STREAM_STALL_TIMEOUT_SECONDS, QueueWaitTimeout, busy_message, with_stall_timeout,
+)
 from models.schemas import (
     CompanionMode,
     EmailSummaryRequest,
@@ -35,6 +39,7 @@ from models.schemas import (
     TermSchedule,
     TutorRequest,
 )
+from services import lesson_pace, lesson_seats
 from services.ai_service import (
     _redact_credentials,
     _sanitize_parent_field,
@@ -46,13 +51,20 @@ from services.ai_service import (
     safeguarding_response,
     stream_tutor_response,
 )
-from services import content_screen, file_safety, pilot_authz, safeguarding_alerts, turn_replay
+from services import (content_screen, file_safety, moderation_fallback, pilot_authz,
+                      safeguarding_alerts, turn_replay)
 from services.adversarial_detection import build_signals
 from services.document_extraction import extract_narration_text, UnsupportedNarrationFileError
-from services.email_service import build_summary_email_html, send_email
+from services.email_service import build_summary_email_html, email_configured, send_email
 from services.adapters import router as adapter_router
-from services.moderation import classify_child_message
+from services.moderation import (
+    AUDIT_CATEGORIES,
+    classify_child_message,
+    is_unchecked,
+    unavailable as moderation_unavailable,
+)
 from services.policy_engine import decide as decide_policy
+from services.pause_request import PAUSE_EVENT, is_pause_request, pause_acknowledgment
 from services.voice_synthesis import (
     active_provider, synthesis_configured, synthesize_speech, unconfigured_reason, voice_available,
 )
@@ -229,11 +241,22 @@ async def chat(
     role. Passes db so Bede can persist narration assessments server-side
     mid-stream (skipped for the demo role — see below).
     """
+    # First turn of a session id re-checks the constitution file (every turn
+    # when the client sent no id); see core/constitution.py.
+    try:
+        constitution.verify_for_session(req.session_id)
+    except constitution.ConstitutionIntegrityError:
+        log_event_nowait(
+            AuditEvent.CONSTITUTION_INTEGRITY, role=auth.get("role", "unknown"), success=False,
+            detail="constitution failed its pinned-digest check at a session's first turn",
+            **audit_from_request(request),
+        )
+        raise HTTPException(status_code=503, detail=constitution.SESSION_REFUSED_LINE) from None
     if auth.get("role") == "child":
         await require_learner_access(auth, req.session_config.student_name, db)
     # AIUC-1 A008 — redact credential-shaped text (API keys, tokens,
-    # connection strings) before it reaches the safeguarding-audit excerpt
-    # below, model context, or anywhere else this turn's message is used.
+    # connection strings) before it reaches the alert, model context, or
+    # anywhere else this turn's message is used.
     req.child_message = _redact_credentials(req.child_message) or req.child_message
 
     role = auth.get("role")
@@ -356,14 +379,16 @@ async def chat(
         **audit_from_request(request),
     )
 
-    async def _trigger_safeguarding(trigger_excerpt: str, detail_prefix: str = "trigger",
+    async def _trigger_safeguarding(trigger_excerpt: str, source: str = "pattern",
                                     picture: str | None = None, dedupe_source: str | None = None) -> None:
         await log_event(
             AuditEvent.SAFEGUARDING,
             role=auth.get("role"),
             student_name=req.session_config.student_name,
             success=True,
-            detail=f"{detail_prefix}:{trigger_excerpt}",
+            detail=f"trigger={source}" + (
+                f" category={picture}" if picture in content_screen.CRISIS_LABELS.values() else ""
+            ),
             **audit_from_request(request),
         )
         # Fire-and-forget: the child's safety response must not wait on a
@@ -410,16 +435,54 @@ async def chat(
 
         # AIUC-1 B005 — automated moderation classifier, broader than the
         # regex above (any language, indirect phrasing, content categories
-        # no fixed phrase list enumerates). classify_child_message() already
-        # fails open internally (services/moderation.py) — this second,
-        # router-level guard is deliberate belt-and-suspenders: a turn must
-        # never fail to reach the child just because a classifier call had
-        # an unexpected failure mode its own try/except didn't anticipate.
+        # no fixed phrase list enumerates). It FAILS CLOSED (owner ruling
+        # 2026-12-05, docs/DECISIONS.md entry 51): a timeout, a provider
+        # error or a malformed reply is an unchecked message, never a clean
+        # one, and the turn stops here with a fixed line instead of reaching
+        # the tutor. The router's own try/except treats an unexpected raise
+        # the same way.
+        moderation_owner = (
+            f"{role}:{auth.get('code') if is_demo_code else req.session_config.student_name}"
+        )
         try:
             moderation = await classify_child_message(req.child_message, req.session_config.student_name)
-        except Exception:
-            log.warning("Moderation classifier call failed at the router level — failing open", exc_info=True)
-            moderation = {"flagged": False, "categories": [], "confidence": "low", "should_block": False}
+        except Exception as exc:
+            log.warning("Moderation classifier raised at the router level (%s) — message not "
+                        "checked; the turn will not reach the tutor", type(exc).__name__)
+            moderation = moderation_unavailable("error")
+        if is_unchecked(moderation):
+            # Normalized to the known reasons, so the audit detail never
+            # carries anything a damaged result happened to contain.
+            reason = moderation_unavailable(
+                moderation.get("reason", "error") if isinstance(moderation, dict) else "error"
+            )["reason"]
+            streak = moderation_fallback.note_unavailable(moderation_owner, req.child_message)
+            await log_event(
+                AuditEvent.MODERATION_UNAVAILABLE,
+                role=auth.get("role"),
+                student_name=req.session_config.student_name,
+                success=False,
+                detail=f"reason={reason} streak={streak}",
+                **audit_from_request(request),
+            )
+            # Pooled across every device (core/audit.py's
+            # _GLOBAL_ANOMALY_EVENTS): a checker that keeps failing is a
+            # household-wide fault, and three in ten minutes emails the parent.
+            log_event_nowait(
+                AuditEvent.AI_BACKEND_FAILURE,
+                role=role, student_name=req.session_config.student_name,
+                success=False,
+                detail=f"cause=moderation_{reason} subject={req.current_subject.value}",
+                **audit_from_request(request),
+            )
+            yield json.dumps({
+                'type': 'text',
+                'content': moderation_fallback.fallback_response(auth.get("locale", "en"), streak),
+            })
+            yield json.dumps({'type': 'done'})
+            return
+        if moderation.get("status") != "skipped":
+            moderation_fallback.note_classified(moderation_owner, req.child_message)
         if moderation["flagged"]:
             await log_event(
                 AuditEvent.MODERATION_FLAGGED,
@@ -427,7 +490,7 @@ async def chat(
                 student_name=req.session_config.student_name,
                 success=True,
                 detail=(
-                    f"categories={','.join(moderation['categories'])} "
+                    f"categories={','.join(c for c in moderation['categories'] if c in AUDIT_CATEGORIES)} "
                     f"confidence={moderation['confidence']} blocked={moderation['should_block']}"
                 ),
                 **audit_from_request(request),
@@ -436,7 +499,7 @@ async def chat(
             if "self_harm" in moderation["categories"]:
                 # Same crisis path as the regex above — a broader net for
                 # the same kind of signal, not a different kind of response.
-                await _trigger_safeguarding(req.child_message[:80], detail_prefix="trigger(moderation)")
+                await _trigger_safeguarding(req.child_message[:80], source="moderation")
                 yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
             else:
                 yield json.dumps({'type': 'text', 'content': moderation_redirect_response(auth.get("locale", "en"))})
@@ -470,6 +533,34 @@ async def chat(
             yield json.dumps({'type': 'done'})
             return
 
+        # Seats (services/lesson_seats.py) come after the whole safety
+        # pipeline above, the crisis regex, the moderation classifier and
+        # the policy engine, so a child is never asked to wait before their
+        # message has been checked for distress, and before the model is
+        # asked anything. Only a child takes a seat: a parent, an educator
+        # or a demo visitor never does and is never refused here.
+        seat = lesson_seats.seat_key(auth, req.session_config.student_name)
+        if seat is not None and not lesson_seats.take(seat):
+            log.info("Lesson seats full (%d at once); a child was asked to wait", lesson_seats.limit())
+            yield json.dumps({'type': 'text', 'content': lesson_seats.wait_message(auth.get("locale", "en"))})
+            yield json.dumps({'type': 'done'})
+            return
+
+        # A clear request to pause ("wait", "give me a minute", "espérame
+        # tantito"), checked only now, after safeguarding, moderation and the
+        # policy engine have all passed the message, so a pause request can
+        # never skip the safety pipeline. Bede says one fixed line in the
+        # session's language and the app enters its paused state on the
+        # `pause` event, so the idle [CONTINUE] timer and Voice-on's mic stop
+        # until the child comes back. No model call: an acknowledgment is the
+        # whole reply. A message with a picture is never a bare request.
+        # See services/pause_request.py.
+        if not req.drawing_image and is_pause_request(req.child_message):
+            yield json.dumps({'type': 'text', 'content': pause_acknowledgment(auth.get("locale", "en"))})
+            yield json.dumps({'type': PAUSE_EVENT})
+            yield json.dumps({'type': 'done'})
+            return
+
         # A lesson photo or canvas drawing is checked before the turn reaches
         # the tutor (services/content_screen.py), with the same client the
         # tutor uses, so the picture goes nowhere it was not already going.
@@ -491,7 +582,7 @@ async def chat(
             refusal, crisis = await _screen_lesson_picture(
                 picture, auth, req.session_config.student_name, request)
             if crisis:
-                await _trigger_safeguarding(f"[picture: {crisis}]", detail_prefix="trigger(picture)",
+                await _trigger_safeguarding(f"[picture: {crisis}]", source="picture",
                                             picture=crisis, dedupe_source=req.drawing_image)
             if refusal is not None:
                 yield json.dumps({'type': 'text', 'content': refusal})
@@ -510,17 +601,23 @@ async def chat(
                 stream_tutor_response(
                     config=req.session_config,
                     subject=req.current_subject,
-                    history=req.conversation_history,
+                    # A message whose check never completed stays out of
+                    # the tutor's view, even when the app resends it as
+                    # history (services/moderation_fallback.py).
+                    history=moderation_fallback.drop_unchecked(
+                        moderation_owner, req.conversation_history),
                     child_message=req.child_message,
                     db=db,
                     drawing_image=picture,
                     demo_code=auth.get("code") if is_demo_code else None,
                     time_of_day=req.local_time_of_day,
+                    local_hour=req.local_hour,
                     previous_subject=req.previous_subject,
                     local_date=req.local_date,
                     locale=auth.get("locale", "en"),
                     role=role,
                     session_id=req.session_id,
+                    child_reply_depth=req.reply_depth,
                     time_remaining_seconds=req.time_remaining_seconds,
                     # One attempt of a retried turn records the child's work;
                     # the others answer and record nothing (turn_replay.py).
@@ -536,14 +633,32 @@ async def chat(
                 chunks = pilot_authz.guarded_stream(
                     chunks, tutor_ctx, stage="tutor", request_ctx=audit_from_request(request),
                 )
+            # How long a reply takes to start decides whether this sitting's
+            # later replies think less (services/lesson_pace.py).
+            started = time.monotonic()
+            timed = req.child_message != "[START]" and bool(req.conversation_history)
             async for chunk in chunks:
+                # The app's own "that is right" is not the model starting.
+                if timed and '"verified": true' not in chunk:
+                    lesson_pace.note(req.session_id, time.monotonic() - started)
+                    timed = False
                 yield chunk
         except pilot_authz.AuthzRevoked:
             # The grant stopped holding mid-turn. Generation is already
             # cancelled and the revocation audited (pilot_authz). Nothing
             # protected follows: the stream simply ends.
             yield json.dumps({'type': 'done'})
-        except asyncio.TimeoutError:
+        except QueueWaitTimeout:
+            log.warning("Tutor turn gave up waiting for a model slot")
+            log_event_nowait(
+                AuditEvent.MODEL_QUEUE_TIMEOUT,
+                role=role, student_name=req.session_config.student_name,
+                success=False, detail=f"cause=queue subject={req.current_subject.value}",
+                **audit_from_request(request),
+            )
+            yield json.dumps({'type': 'text', 'content': busy_message(auth.get("locale", "en"))})
+            yield json.dumps({'type': 'done'})
+        except asyncio.TimeoutError as exc:
             log.warning(
                 "Tutor stream stalled past %.0fs for %s — closing with a recoverable error",
                 STREAM_STALL_TIMEOUT_SECONDS, learner_ref(req.session_config.student_name),
@@ -558,7 +673,8 @@ async def chat(
             log_event_nowait(
                 AuditEvent.AI_BACKEND_FAILURE,
                 role=role, student_name=req.session_config.student_name,
-                success=False, detail=f"cause=stall subject={req.current_subject.value}",
+                success=False,
+                detail=f"cause={getattr(exc, 'cause', 'stall')} subject={req.current_subject.value}",
                 **audit_from_request(request),
             )
             yield json.dumps({
@@ -664,8 +780,86 @@ async def voice_status(auth: dict = Depends(require_auth)) -> dict:
             "available": await voice_available(auth.get("locale") or settings.locale)}
 
 
+@router.get("/composer-recording")
+async def composer_recording(
+    grade: str,
+    current_term: int = 1,
+    term_schedule: str = "trimester",
+    local_date: str | None = None,
+    auth: dict = Depends(require_auth),
+) -> dict:
+    """The free recording this week's Art & Music composer work carries, for
+    the lesson screen's "Listen to a free recording" link. The work is picked
+    by the same function the lesson prompt uses (services/ai_service.py's
+    _composer_work_for), so the link and Bede always name the same piece.
+
+    Returns {"recording": null} when there is nothing to offer: no verified
+    recording for this week's work, or an installation that keeps everything
+    on this computer. Only a recording a person opened and confirmed is ever
+    returned (services/catalog_service.recording_is_showable). Takes only a
+    grade and term (no name, no id), reads nothing about the child, stores
+    nothing, and sends nothing anywhere: the browser opens the link itself."""
+    from datetime import date as _date
+    from models.schemas import VALID_GRADES, TermSchedule, grade_to_stage
+    from services.ai_service import composer_recording_for
+
+    if grade not in VALID_GRADES:
+        raise HTTPException(status_code=422, detail="Unknown grade")
+    try:
+        schedule = TermSchedule(term_schedule)
+    except ValueError:
+        schedule = TermSchedule.trimester
+    try:
+        today = _date.fromisoformat(local_date) if local_date else None
+    except ValueError:
+        today = None
+    if auth.get("role") == "demo_code":
+        # The demo's lesson prompt is built from the server's own copy of the
+        # visitor's session, so the link follows that, not the query.
+        config = await _demo_session_config(auth.get("code"))
+    else:
+        config = SessionConfig(
+            student_name="Learner", grade=grade, grade_stage=grade_to_stage(grade),
+            subjects=[Subject.art_music], term_schedule=schedule,
+            current_term=max(1, min(4, current_term)),
+        )
+    return {"recording": composer_recording_for(config, today)}
+
+
+_DISCONNECT_POLL_SECONDS = 0.2
+
+
+async def _synthesize_while_listening(request, text, **kwargs):
+    """synthesize_speech, given up the moment the browser hangs up.
+
+    The voice speaks one line at a time, so a line nobody is waiting for
+    still costs every later line its turn. A browser that aborts a piece (a
+    barge-in, a screen closed, its own timer) drops its connection to the API,
+    but nothing here noticed: the call to the voice went on, and the voice
+    went on speaking it. Cancelling the call closes the connection to the
+    voice, which is how the voice finds out (voice-service/server.py,
+    `caller_gone`). With no request to ask (a direct call) it just waits."""
+    task = asyncio.ensure_future(synthesize_speech(text, **kwargs))
+    try:
+        while True:
+            done, _ = await asyncio.wait({task}, timeout=_DISCONNECT_POLL_SECONDS)
+            if done:
+                return task.result()
+            if request is not None and await request.is_disconnected():
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+                log.info("speak: the browser hung up; the line was not finished")
+                return None
+    except asyncio.CancelledError:
+        task.cancel()  # this request itself was cancelled: leave nothing running
+        raise
+
+
 @router.post("/speak")
-async def speak(req: SpeakRequest, auth: dict = Depends(require_auth)):
+async def speak(req: SpeakRequest, request: Request = None, auth: dict = Depends(require_auth)):
     """
     Synthesize Bede's spoken voice: the local voice, or OpenAI's, whichever
     this deployment is set to (services/voice_synthesis.py). Returns 204 with
@@ -681,7 +875,9 @@ async def speak(req: SpeakRequest, auth: dict = Depends(require_auth)):
     endpoint reads no student data and writes nothing; it's the same
     ephemeral speak-this-line trade the demo already makes for /chat.
     """
-    spoken = await synthesize_speech(req.text, locale=auth.get("locale") or settings.locale)
+    spoken = await _synthesize_while_listening(
+        request, req.text, locale=auth.get("locale") or settings.locale,
+        name=req.name, name_pronunciation=req.name_pronunciation)
     headers = {"X-TTS-Configured": str(synthesis_configured())}
     if spoken is None:
         return Response(status_code=204, headers=headers)
@@ -705,6 +901,14 @@ async def session_summary(
     )
     summary = await generate_session_summary(req, locale=auth.get("locale", "en"), db=db)
     return {"summary": summary}
+
+
+@router.get("/email-summary/enabled")
+async def email_summary_enabled(auth: dict = Depends(require_auth)) -> dict:
+    """Whether the end-of-session notes may be emailed on this installation
+    (SESSION_NOTES_EMAIL_ENABLED and Resend configured), so the summary
+    screen offers the form only where sending can work."""
+    return {"enabled": bool(settings.session_notes_email_enabled and email_configured())}
 
 
 @router.post("/email-summary")
@@ -733,6 +937,11 @@ async def email_summary(
     let one visitor spam an address or run up the operator's Resend usage.
     That cap is a quota, not an authorization decision, so it stays here.
     """
+    if not settings.session_notes_email_enabled:
+        # Off unless chosen (docs/DECISIONS.md entry 53): refused before any
+        # summary is written, so nothing about the lesson is generated for
+        # an email that will not be sent.
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="session_notes_email_off")
     role = auth.get("role")
     if role == "demo_code":
         # Never trust client-supplied session_config for the demo role —

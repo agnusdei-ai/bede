@@ -503,7 +503,9 @@ describe('useVoiceRecorder never leaves the microphone running without an owner'
     try {
       await act(async () => { result.current.startHold(); await vi.advanceTimersByTimeAsync(0) })
       await act(async () => { result.current.release(); await vi.advanceTimersByTimeAsync(0) })
-      expect(result.current.micError).toBe('unavailable')
+      // Let go before the mic was listening: the child is told to wait for
+      // "Talk now", not that the microphone is broken (2026-12-02).
+      expect(result.current.micError).toBe('mic-not-ready')
       await act(async () => { result.current.startHold(); await vi.advanceTimersByTimeAsync(0) })
       expect(source).toHaveBeenCalledExactlyOnceWith(nextStream)
       await act(async () => { rejectOld(new DOMException('Sample old denial', 'NotAllowedError')); await vi.advanceTimersByTimeAsync(0) })

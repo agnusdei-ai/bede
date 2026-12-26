@@ -104,7 +104,7 @@ _VOICE_STREAM_SESSION_PATH = re.compile(r"/voice/stream/[^/]+/(chunk|finish|even
 # back to sign-in by a 429 on their own session check (found by the
 # capacity smoke run, docs/CAPACITY.md). GET only: every credential attempt
 # (POST /auth/login, /auth/elevate, /auth/educator-login, ...) stays in "auth".
-_AUTH_READ_ONLY_STATUS_PATH = re.compile(r"/auth/(validate|locales|educator-mode|elevate)$")
+_AUTH_READ_ONLY_STATUS_PATH = re.compile(r"/auth/(validate|locales|educator-mode|elevate|adult/status)$")
 
 
 def _sweep_idle_windows(now: float) -> None:

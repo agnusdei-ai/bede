@@ -37,7 +37,7 @@ import type { SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
 import { describe, describeOutcome, alternativeRouteMayAsk } from "../cancellation";
 import { ADOPTED_PROMISES, type PromiseAuthorisation, mayPromise } from "../promises";
-import { cancellationConfirmedEmail, createResendClient } from "../email/resend";
+import { cancellationConfirmedEmail, createResendClient, sendFailureReason } from "../email/resend";
 import { storefrontUrl } from "../config";
 import type { OriginalExpiryRule, RemainingTrialAccess } from "../cancellation";
 import { maskEmail, record as recordBillingEvent } from "../audit/billing_events";
@@ -427,7 +427,7 @@ export async function handleCancelConfirm(
     });
     const client = deps.sendConfirmation
       ? { send: deps.sendConfirmation }
-      : createResendClient(env.RESEND_API_KEY, env.RESEND_FROM_ADDRESS);
+      : createResendClient(env);
     await client.send({ to: ref.email, subject, html });
     confirmationEmailSent = true;
     await env.DB.prepare(
@@ -438,8 +438,7 @@ export async function handleCancelConfirm(
   } catch (err) {
     // Visible as the real gap it is, and nothing more than that.
     console.error(
-      `[license-server] cancellation ${recordId} confirmed; confirmation email FAILED`,
-      err,
+      `[license-server] cancellation ${recordId} confirmed; confirmation email FAILED (${sendFailureReason(err)})`,
     );
   }
 

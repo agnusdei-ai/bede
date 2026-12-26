@@ -2,6 +2,10 @@
  * POST /v1/trial — the self-serve, no-card trial (spec "Trial flow"):
  *
  *   200 {"status":"trial_issued","expires":"YYYY-MM-DD"} — key minted + emailed
+ *   200 {"status":"trial_created_email_delayed","expires":"YYYY-MM-DD"} — key
+ *        minted and stored, but the mail provider did not accept the message.
+ *        The server retries on a backoff and a second request re-tries too;
+ *        nothing is lost (src/delivery.ts)
  *   200 {"status":"already_active","expires":"YYYY-MM-DD"} — one ACTIVE trial
  *        per email; nothing re-sent (the operator API's resend re-delivers,
  *        so a third party can't be email-bombed by re-posting their address)
@@ -28,8 +32,10 @@ import type { SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
 import { decodeLicensePayload } from "../license/encode";
 import { TRIAL_DAYS, mintTrialLicenseKey, upsertCustomer, utcDate } from "../license/issue";
-import { createResendClient, trialDeliveryEmail } from "../email/resend";
+import { trialDeliveryEmail } from "../email/resend";
 import { storefrontUrl } from "../config";
+import { checkoutAvailable } from "./storefront";
+import { CUSTOMER_RETRY_MIN_MINUTES, deliverWithLedger, getDelivery } from "../delivery";
 
 /** Plausible-email check — deliberately simple: something@something.tld,
  * no whitespace. Delivery failure — the only truth that matters —
@@ -100,18 +106,36 @@ async function trialCore(req: Request, env: Env): Promise<Response> {
   // prior trial carries (the authority the instance honors offline).
   const priorTrials = await db
     .prepare(
-      `select l.license_key as license_key
+      `select l.id as id, l.license_key as license_key
        from licenses l join customers c on c.id = l.customer_id
        where c.email = ? and l.tier = 'trial'`,
     )
     .bind(email)
-    .all<{ license_key: string }>();
-  const priorExpiries = (priorTrials.results ?? []).map((row) => trialExpiresDate(row.license_key));
+    .all<{ id: string; license_key: string }>();
+  const priorRows = priorTrials.results ?? [];
+  const priorExpiries = priorRows.map((row) => trialExpiresDate(row.license_key));
   if (hasActiveTrial(priorExpiries, todayIso)) {
     const activeExpiry = priorExpiries
       .filter((date): date is string => date !== null && date >= todayIso)
       .sort()
       .at(-1)!;
+    // The key may exist without ever having reached the customer (the mail
+    // provider was down when it was issued). Asking again is the customer's
+    // recovery path, so re-try THAT delivery — and only that one: a key the
+    // provider already accepted is never re-sent by a repeat request, which
+    // keeps a third party from using this endpoint to mail someone else.
+    const activeRow = priorRows.find((row) => trialExpiresDate(row.license_key) === activeExpiry);
+    const delivery = activeRow ? await getDelivery(db, activeRow.id) : null;
+    if (activeRow && delivery && delivery.status !== "sent") {
+      const waitUntil = Date.parse(delivery.last_attempt_at) + CUSTOMER_RETRY_MIN_MINUTES * 60_000;
+      if (Date.now() >= waitUntil) {
+        const outcome = await deliverTrialKey(env, activeRow.id, email, activeRow.license_key);
+        if (outcome === "sent") {
+          return Response.json({ status: "trial_issued", expires: activeExpiry });
+        }
+      }
+      return Response.json({ status: "trial_created_email_delayed", expires: activeExpiry });
+    }
     return Response.json({ status: "already_active", expires: activeExpiry });
   }
 
@@ -142,6 +166,7 @@ async function trialCore(req: Request, env: Env): Promise<Response> {
     privateKeyPem: env.ED25519_PRIVATE_KEY,
     licenseId,
     customerEmail: email,
+    environment: env.BEDE_ENVIRONMENT,
   });
   const customerId = await upsertCustomer(db, email, nowIso);
   // ON CONFLICT DO NOTHING + migration 0002's partial unique index: a
@@ -177,18 +202,38 @@ async function trialCore(req: Request, env: Env): Promise<Response> {
     return Response.json({ status: "already_active", expires: winnerExpiry ?? utcDate(TRIAL_DAYS) });
   }
 
-  // Deliver — the same Resend vendor, trial template. Failures propagate:
-  // the row exists, the operator API's resend re-delivers it.
+  // Deliver through the ledger (src/delivery.ts). The row already exists, so a
+  // provider failure must not turn into a 500 and a lost key: it is recorded,
+  // retried on a backoff, and answered honestly as "created, email delayed".
   const expiresIso = trialExpiresDate(licenseKey)!;
+  const outcome = await deliverTrialKey(env, licenseId, email, licenseKey);
+  if (outcome === "sent") {
+    return Response.json({ status: "trial_issued", expires: expiresIso });
+  }
+  return Response.json({ status: "trial_created_email_delayed", expires: expiresIso });
+}
+
+/** Send a stored trial key through the delivery ledger. */
+async function deliverTrialKey(
+  env: Env,
+  licenseId: string,
+  email: string,
+  licenseKey: string,
+): Promise<"sent" | "failed" | "busy" | "refused"> {
   const template = trialDeliveryEmail({
-    expiresDate: expiresIso,
+    expiresDate: trialExpiresDate(licenseKey) ?? "unknown",
     licenseKey,
     storefrontUrl: storefrontUrl(env),
+    checkoutOpen: checkoutAvailable(env),
   });
-  const client = createResendClient(env.RESEND_API_KEY, env.RESEND_FROM_ADDRESS);
-  await client.send({ to: email, subject: template.subject, html: template.html });
-
-  return Response.json({ status: "trial_issued", expires: expiresIso });
+  const outcome = await deliverWithLedger(env, {
+    licenseId,
+    planName: null,
+    to: email,
+    subject: template.subject,
+    html: template.html,
+  });
+  return outcome.status;
 }
 
 function invalidRequest(): Response {

@@ -16,6 +16,9 @@ import { useSessionStore } from '../store/sessionStore'
 import type { SessionConfig } from '../types'
 
 const fetchSummary = vi.fn().mockResolvedValue(null)
+// The picture-study summary is the switchable one: 'off' only when a family
+// has switched the newer evidence engines off (they are on by default).
+const fetchSwitchable = vi.fn().mockResolvedValue(null)
 
 vi.mock('../services/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/api')>()
@@ -25,12 +28,25 @@ vi.mock('../services/api', async (importOriginal) => {
     fetchLearnerProfile: vi.fn().mockResolvedValue(null),
     fetchLearnerBehaviorCheck: vi.fn().mockResolvedValue(null),
     fetchMasteryProfileSummary: (...a: unknown[]) => fetchSummary(...a),
+    fetchSwitchableMasterySummary: (...a: unknown[]) => fetchSwitchable(...a),
     fetchStudentUsage: vi.fn().mockResolvedValue(null),
     fetchStudentActivity: vi.fn().mockResolvedValue(null),
     fetchSubjectCoverage: vi.fn().mockResolvedValue(null),
     fetchPodActivity: vi.fn().mockResolvedValue(null),
     isFeedbackEnabled: vi.fn().mockResolvedValue(false),
   }
+})
+
+// Counts mounts, so a second load (which unmounts the page body while it
+// reloads) shows up as a remount of a card a parent may be using.
+let essayCardMounts = 0
+vi.mock('../components/EssayStudioParentCard', async () => {
+  const { useEffect } = await import('react')
+  function CountingEssayCard() {
+    useEffect(() => { essayCardMounts += 1 }, [])
+    return <div data-testid="essay-parent-card" />
+  }
+  return { default: CountingEssayCard }
 })
 
 import Progress from './Progress'
@@ -41,6 +57,8 @@ const student = (name: string, grade: string, stage: string) =>
 beforeEach(() => {
   i18n.changeLanguage('en')
   fetchSummary.mockClear()
+  fetchSwitchable.mockReset()
+  fetchSwitchable.mockResolvedValue(null)
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 404 })))
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); act(() => useSessionStore.getState().logout()) })
@@ -76,6 +94,63 @@ describe('Progress for grades 9-12', () => {
     expect(areasAsked()).toContain('nature_study')
     expect(screen.getByText(en.mastery.areaScience)).toBeTruthy()
     expect(screen.getByText(en.mastery.areaNatureStudy)).toBeTruthy()
+  })
+
+  it('leaves out the picture study row and the Art & Music sentence when the new engines are switched off', async () => {
+    fetchSwitchable.mockResolvedValue('off')
+    await show([student('Wren', '10', '6-8')])
+    expect(fetchSwitchable.mock.calls.map((c) => c[2])).toContain('picture_study')
+    expect(screen.queryByText(en.mastery.areaPictureStudy)).toBeNull()
+    expect(screen.getByTestId('upper-school-note').textContent).not.toContain(en.progress.upperSchoolNoteArtMusic)
+    // Music K-8 is not behind the flag: its row stays.
+    expect(areasAsked()).toContain('music_knowledge')
+    expect(screen.getByText(en.mastery.areaMusic)).toBeTruthy()
+  })
+
+  // Whether picture study is switched off is learned inside the one load,
+  // never in an effect of its own: an answer that changed state the load
+  // depends on would reload the page and remount the Essay Studio card
+  // mid-use (the #1045 failure).
+  for (const answer of ['off', null] as const) {
+    it(`loads once and never remounts the Essay Studio card (picture study answer ${JSON.stringify(answer)})`, async () => {
+      essayCardMounts = 0
+      fetchSwitchable.mockResolvedValue(answer)
+      await show([student('Wren', '10', '6-8')])
+      expect(screen.getByTestId('essay-parent-card')).toBeTruthy()
+      const mountsAfterLoad = essayCardMounts
+      await act(async () => { await new Promise((r) => setTimeout(r, 80)) })
+      // One load: every area asked for once, the switchable one included.
+      expect(fetchSwitchable).toHaveBeenCalledTimes(1)
+      expect(areasAsked().filter((a) => a === 'music_knowledge')).toHaveLength(1)
+      // And nothing after it remounts the card a parent is using.
+      expect(essayCardMounts).toBe(mountsAfterLoad)
+    })
+  }
+
+  it('shows the picture study row and the Art & Music sentence by default', async () => {
+    await show([student('Wren', '10', '6-8')])
+    expect(screen.getByText(en.mastery.areaPictureStudy)).toBeTruthy()
+    expect(screen.getByTestId('upper-school-note').textContent).toContain(en.progress.upperSchoolNoteArtMusic)
+  })
+
+  it('shows the picture study row for a K-8 learner by default, never the 9-12 sentence', async () => {
+    await show([student('Cal', '4', '3-5')])
+    expect(screen.getByText(en.mastery.areaPictureStudy)).toBeTruthy()
+    expect(screen.queryByTestId('upper-school-note')).toBeNull()
+  })
+
+  it('has the picture study wording in both languages, and it never measures liking or drawing', () => {
+    expect(en.mastery.areaPictureStudy).toBe('Picture study')
+    expect(es.mastery.areaPictureStudy).toBe('Estudio de obras de arte')
+    for (const text of [en.progress.noPictureStudyMasteryData, es.progress.noPictureStudyMasteryData,
+      en.progress.pictureStudyMasteryCalibration_one, en.progress.pictureStudyMasteryCalibration_other,
+      es.progress.pictureStudyMasteryCalibration_one, es.progress.pictureStudyMasteryCalibration_other]) {
+      expect(text).toContain('{{name}}')
+    }
+    expect(en.progress.noPictureStudyMasteryData).toMatch(/Never whether they liked it or how well they draw/)
+    expect(es.progress.noPictureStudyMasteryData).toMatch(/Nunca si le gustó ni qué tan bien dibuja/)
+    expect(en.progress.upperSchoolNoteArtMusic).toMatch(/fine arts course/)
+    expect(es.progress.upperSchoolNoteArtMusic).toMatch(/bellas artes/)
   })
 
   for (const grade of ['9', '11', '12']) {

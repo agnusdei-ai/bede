@@ -1,0 +1,59 @@
+"""The Recovery Kit record, for the backup and restore actions on this computer.
+
+    public   "<public key> <Kit ID>", "old" for a Kit too short to seal
+             backups, or nothing when sign-in has no Kit
+    export   the stored record (hashes and public key, never the Kit)
+    set_up   "yes" when an adult has set up passwordless sign-in, which is
+             known without the Kit record (so a missing or damaged record on
+             such a computer is not mistaken for a fresh install)
+    import   read a record on stdin and make it this computer's Kit, so that
+             restoring an older backup does not bring back an older Kit
+"""
+import asyncio
+import json
+import sys
+
+from core import recovery_kit
+from core.database import AsyncSessionLocal
+from routers import adult_signin
+from routers.adult_signin import _KIT, _read, _write
+
+
+async def run(db, command: str, given: str = "") -> str:
+    if command == "mark_set_up":
+        # Restore replaces the database; this carries "sign-in was set up" across it,
+        # as the Kit record is carried, so an older backup cannot reopen the password.
+        await adult_signin._write(db, adult_signin._CLOSED, {"closed": True})
+        return ""
+    if command == "set_up":
+        return "yes" if await adult_signin.enrolled(db) else ""
+    if command == "import":
+        record = json.loads(given)
+        if not (isinstance(record, dict) and record.get("hash") and record.get("salt")):
+            raise ValueError("not a Recovery Kit record")
+        await _write(db, _KIT, record)
+        return ""
+    record = await _read(db, _KIT)
+    if record is None:
+        return ""
+    if not (isinstance(record, dict) and record.get("hash") and record.get("salt")):
+        # A record is there but is not a Kit: report it, never treat it as "no Kit".
+        raise ValueError("the stored Recovery Kit record is damaged")
+    if command == "export":
+        return json.dumps(record)
+    public = record.get("public")
+    return f"{public} {recovery_kit.kit_id(public)}" if public else "old"
+
+
+async def _main() -> None:
+    command = sys.argv[1] if len(sys.argv) > 1 else ""
+    if command not in ("public", "export", "import", "set_up", "mark_set_up"):
+        sys.exit("usage: python -m scripts.kit_state public|export|import|set_up|mark_set_up")
+    async with AsyncSessionLocal() as db:
+        said = await run(db, command, sys.stdin.read() if command == "import" else "")
+    if said:
+        print(said)
+
+
+if __name__ == "__main__":
+    asyncio.run(_main())

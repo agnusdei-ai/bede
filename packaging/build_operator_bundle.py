@@ -35,8 +35,23 @@ doc["services"]["caddy"]["ports"] = ["127.0.0.1:80:80", "127.0.0.1:443:443"]
 (out / "compose.yaml").write_text(yaml.safe_dump(doc, sort_keys=False))
 shutil.copy2(root / "Caddyfile", out / "Caddyfile")
 shutil.copy2(root / "packaging" / "bundle" / "compose.lan.yaml", out / "compose.lan.yaml")
+# One-click full snapshot and restore, and the page saying what Bede protects.
+for source in ("scripts/snapshot/snapshot.sh", "scripts/snapshot/bede_snapshot.py",
+               "packaging/bundle/Back up Bede.command", "packaging/bundle/Restore Bede.command",
+               "docs/PROTECTING_YOUR_BEDE.md",
+               # Erasing a leased Mac after Bede is removed: shipped with the
+               # software, never in the installer app.
+               "packaging/bundle/lease-return-erase.sh",
+               "packaging/bundle/Erase This Mac for Lease Return.command",
+               "docs/LEASED_MAC_ERASURE.md"):
+    shutil.copy2(root / source, out / Path(source).name)
 shutil.copy2(root / "packaging" / "bundle" / "TWO_MAC_TEACHER_PILOT.md", out / "TWO_MAC_TEACHER_PILOT.md")
 shutil.copy2(root / "packaging" / "bundle" / "start.sh", out / "start.sh")
+# start.sh, Verify-Bede.command and the Linux installer all source it, so
+# "ready" means the same thing in each: the API can reach its model.
+shutil.copy2(root / "packaging" / "bundle" / "model-readiness.sh", out / "model-readiness.sh")
+# start.sh opens Docker Desktop, if it is the selected engine, and waits.
+shutil.copy2(root / "packaging" / "bundle" / "docker-ready.sh", out / "docker-ready.sh")
 # start.sh brings an existing .env up to the current database users before
 # every start, so an update needs no manual step.
 shutil.copy2(root / "scripts" / "db_runtime_role_env.sh", out / "db_runtime_role_env.sh")

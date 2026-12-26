@@ -204,3 +204,42 @@ CONSTITUTION = _load_and_verify()
 def get_constitution() -> Any:
     """Returns the verified, recursively read-only constitution data."""
     return CONSTITUTION
+
+
+# ── Per-session re-verification ──────────────────────────────────────────────
+#
+# Import-time verification proves the file was intact when the process booted.
+# A long-running API can outlive that moment, so the file's bytes are checked
+# again against the same pinned digest at every session start (every login,
+# and the first turn of each session id). The check reads the file fresh and
+# never trusts the in-memory copy; a mismatch raises ConstitutionIntegrityError
+# and the caller refuses the session.
+
+_VERIFIED_SESSIONS_MAX = 2048
+_verified_sessions: "dict[str, None]" = {}
+
+
+def reverify() -> None:
+    """Re-read the constitution file and check it against the pinned digest
+    and structure. Raises ConstitutionIntegrityError on any difference."""
+    _load_and_verify(_CONSTITUTION_PATH, _PINNED_SHA256)
+
+
+def verify_for_session(session_key: "str | None" = None) -> None:
+    """Re-verify at a session start. With a session key, a session already
+    verified in this process is not re-read on its later turns; with no key
+    (a login, or an older client that sends no session id) it re-reads every
+    time. Only a successful check is remembered."""
+    if session_key and session_key in _verified_sessions:
+        return
+    reverify()
+    if session_key:
+        if len(_verified_sessions) >= _VERIFIED_SESSIONS_MAX:
+            _verified_sessions.pop(next(iter(_verified_sessions)))
+        _verified_sessions[session_key] = None
+
+
+SESSION_REFUSED_LINE = (
+    "Bede can't start right now because a safety check did not pass. "
+    "Please let a grown-up know."
+)

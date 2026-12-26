@@ -64,6 +64,10 @@ export default function LicenseSettings({ token }: { token: string }) {
   // Name the deadline instead of only its existence: "needs attention" tells
   // a parent to click, and a day count tells them whether to click now.
   const days = status.days_remaining
+  // A timed trial ends at an instant; its UTC date can be tomorrow here.
+  const ends = status.expires_at
+    ? new Date(status.expires_at).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })
+    : status.expires
   const chipLabel =
     urgency === 'expired'
       ? 'expired'
@@ -93,9 +97,9 @@ export default function LicenseSettings({ token }: { token: string }) {
     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm mb-6">
       <button
         onClick={() => setExpanded((v) => !v)}
-        className="w-full flex items-center justify-between px-5 py-4"
+        className="w-full flex items-center justify-between gap-2 px-5 py-4 text-left"
       >
-        <span className="flex items-center gap-2 text-sm font-semibold text-gray-800">
+        <span className="flex flex-wrap items-center gap-2 min-w-0 text-sm font-semibold text-gray-800">
           <ScrollText size={16} className="text-navy-500" /> License
           {needsAttention ? (
             <span
@@ -113,7 +117,7 @@ export default function LicenseSettings({ token }: { token: string }) {
             </span>
           )}
         </span>
-        {expanded ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
+        {expanded ? <ChevronUp size={16} className="text-gray-400 shrink-0" /> : <ChevronDown size={16} className="text-gray-400 shrink-0" />}
       </button>
 
       {expanded && (
@@ -134,8 +138,8 @@ export default function LicenseSettings({ token }: { token: string }) {
               <p className="text-xs text-gray-500">
                 {status.expires
                   ? status.is_expired
-                    ? `Expired ${status.expires}.`
-                    : `Renews by ${status.expires} (${status.days_remaining} days left).`
+                    ? `Expired ${ends}.`
+                    : `${status.expires_at ? 'Trial ends' : 'Renews by'} ${ends} (${days === 1 ? '1 day' : `${days} days`} left).`
                   : 'Does not expire.'}
               </p>
             </div>

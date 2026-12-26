@@ -136,8 +136,10 @@ is on a network with no internet access, publishes no port, runs read-only
 from a copy it makes there), and downloads nothing at run time.
 
 - **The voice.** `bm_fable` at speed 0.8, English read with lang `en-gb` and
-  Spanish with lang `es`, in the same voice. The owner listened to samples and
-  chose it on 2026-11-30. **Greek is never spoken**: Greek-script text is left
+  Spanish with lang `es-419` (Latin American Spanish, since the app's Spanish
+  is Mexican: `es` gave the Spain "th" in cielo, gracia and López), in the same
+  voice. The owner listened to samples and chose it on 2026-11-30; the Spanish
+  dialect moved on 2026-12-06 (`docs/DECISIONS.md` entry 46). **Greek is never spoken**: Greek-script text is left
   out of what is spoken and stays on screen, so the voice never reads out
   letter names or character codes (a line that is only Greek is silent). Latin
   is spoken like any other text.
@@ -200,8 +202,9 @@ is still busy with it.
 the local voice could not make inside the app's 20-second limit for one
 request, so it would have been silent. The app splits what it speaks into
 sentence-sized pieces (the first at most 120 characters, so the first sound
-comes soon; the rest at most 220), asks for them in order, fetches the next
-piece while the current one plays, and plays them back to back at the child's
+comes soon; the rest at most 220; since 2026-12-02 a sentence is cut only
+when it alone is longer than that), asks for them in order, fetches the next
+two pieces while the current one plays, and plays them back to back at the child's
 chosen speed with the pitch kept. A piece that fails is skipped and the rest
 goes on; stopping Bede (the mic, a new turn) drops the pieces still being
 fetched. Measured in real Chromium against the real API and the real voice on a 4-core x86-64 machine: a 1,531-character reply in 10 pieces, first sound 3.2 s after the reply appeared, 8 to 14 ms between pieces, all 10 played, the whole reply spoken in 133 s. The public demo's hook
@@ -215,9 +218,10 @@ chat used to call the voice only once the whole reply had streamed, so the
 first sound waited for the last word. Now both apps feed each streamed chunk
 to the voice hook (`openSpeechStream()` in `useTextToSpeech`, chunked by
 `createSpeechChunker` in `speechPieces.ts`): the first piece is the reply's
-first clause (at least 6 words ending at a comma, semicolon, colon or
-sentence end, or 12 words, whichever comes first), and each later piece ends
-at a sentence end or at about 40 words. The next piece is still fetched while
+first whole sentence (joined to the next when it is under 6 words), and
+each later piece is whole sentences, joined until it has at least 12 words (see "Keeping Bede's voice smooth on a slow
+connection" below; until 2026-12-02 the first piece was the first clause,
+which could cut a sentence in two). The next pieces are still fetched while
 one plays; the child's speed and pitch apply to every piece; markers, cards'
 emoji and *stage directions* are never spoken (a piece is never cut inside a
 stage direction); Greek is still left out by the voice. A barge-in, a new
@@ -229,7 +233,7 @@ been heard; before this change, nothing of that turn was spoken). Because one
 reply is now several `/tutor/speak` requests, speech has its own rate-limit
 bucket, `RATE_LIMIT_SPEAK_PER_MINUTE` (default 240 a minute per IP).
 
-Measured 2026-11-30 in real Chromium against the real API (its real
+Measured 2026-11-30 (before the 2026-12-02 change below) in real Chromium against the real API (its real
 middleware and `/tutor/speak`, demo profile, so AAC) and the real voice
 (Kokoro `bm_fable` 0.7, two threads), with a 1,448-character reply streamed at
 about 60 tokens a second (5.9 s to stream): before, the first sound came
@@ -244,6 +248,456 @@ about 60 tokens a second (5.9 s to stream): before, the first sound came
 The tests are `homeschool-api/tests/test_local_voice.py`, which drive the
 real server over HTTP with a stand-in voice, and
 `homeschool-api/tests/test_deployment_profiles.py`.
+
+### Keeping Bede's voice smooth on a slow connection
+
+Reported on the public demo, 2026-12-02: on a phone with a weak connection,
+right at the start of a session, the text rolled on but Bede's voice
+stuttered and split, mid-sentence, until it could not be followed. Three
+causes were measured, and this change addresses each (owner direction
+2026-12-02). Nothing about the microphone, the voice itself, where it runs,
+its sound quality or the speed control changed.
+
+1. **A sentence was cut in two.** The first piece of a reply used to end at
+   the first comma after six words, or at twelve words. Each piece is made
+   as its own clip, so a sentence cut in two was heard as two clips with a
+   pause in the middle of a thought, and the voice read each half without
+   the other half's context (see "Words spelled alike and said differently"
+   below). Now every piece is whole sentences (`speechPieces.ts`, the same in
+   both apps): the first piece is the first sentence, and later pieces join
+   sentences until they have at least 12 words, so a reply has fewer joins.
+   A first sentence under 6 words ("Good morning, Ada!") is joined to the
+   next: on its own it plays for about a second, less than the next piece
+   takes to arrive on a slow connection, and the first measured run left a
+   two-second pause right after it.
+   A full stop after an abbreviation (St., Mr., e.g.) or an initial (J. S.
+   Bach) is not a sentence end. Only a sentence longer than 30 words is cut,
+   at its last comma or other clause break, and never inside a word.
+2. **The next piece was asked for too late.** Bede fetched only one piece
+   ahead of the one playing, so on a slow connection a piece that took
+   longer to download than the one before it took to play left a silence.
+   Now up to two pieces are fetched ahead (`PREFETCH_AHEAD`), never more;
+   the first piece of a reply is still asked for on its own so the first
+   sound is not slowed. Every piece ahead belongs to the turn it was asked
+   for: stopping Bede (the mic, a new turn, muting, leaving the screen)
+   cancels every one of them, and a piece that answers after that never
+   plays. A piece that fails is skipped and the next plays, as before.
+3. **Silence added by the demo's audio format.** The demo sends speech as
+   AAC to keep it small. Measured on real Kokoro clips, decoded both by
+   FFmpeg and by real Chromium, AAC put about 43 ms of encoder silence
+   before each clip (one 1,024-sample frame) and up to another frame after
+   it, on top of the quiet Kokoro already leaves at each end: about 140 to
+   150 ms of silence at each join, against about 80 to 95 ms for the same
+   clips as WAV. The voice service now drops the inaudible samples (quieter
+   than -60 dBFS) at each end of a clip before encoding it, never more than
+   one frame at each end, so the encoder's own padding takes their place:
+   the same joins measure about 80 to 95 ms as AAC, matching WAV. No sample
+   at or above that level is touched (the speech measured the same length
+   to within a millisecond), and the codec, bitrate, voice and speed are
+   unchanged. A product install sends WAV and is not changed.
+
+Measured 2026-12-02. Join silence, real Kokoro clips (3 sentences), lead +
+trail silence at -50 dBFS, decoded by real Chromium:
+
+| Clip join | WAV | AAC before | AAC after |
+| --- | --- | --- | --- |
+| 1 → 2 | 81 ms | 151 ms | 82 ms |
+| 2 → 3 | 96 ms | 138 ms | 94 ms |
+
+Playback, measured in real Chromium (CDP network throttling) with the same
+1,448-character reply streamed at about 60 tokens a second, every piece
+answered with real Kokoro audio made for it (AAC, as the demo sends it) after
+a fixed 2.1 s (the demo's measured median `/tutor/speak` time; a longer piece
+takes longer to make on a real server, which this does not model). Two runs
+each; the silence between pieces is from the end of one piece to the start of
+the next, on top of the audio's own edge silence above:
+
+| Network | Before: first sound | Before: longest silence | After: first sound | After: longest silence |
+| --- | --- | --- | --- | --- |
+| Not throttled | 2.29 s, 2.29 s | 294 ms, 352 ms | 2.63 s, 2.66 s | 14 ms, 31 ms |
+| Slow 3G (DevTools preset) | 5.05 s, 5.02 s | 1,419 ms, 1,410 ms | 5.81 s, 5.80 s | 14 ms, 14 ms |
+| EDGE-like (240 kb/s, 840 ms) | 4.51 s, 4.51 s | 2,107 ms, 2,091 ms | 5.76 s, 5.77 s | 14 ms, 21 ms |
+
+Before, the long silence came after a short piece ("What do you think?"),
+which ended before the next piece had arrived; every other gap was 8 to 51
+ms. After, every gap in every run was 8 to 31 ms. The first sound now comes
+0.3 to 1.3 s later, because the first piece is two whole sentences
+("Good morning, Ada!" joined to the next) rather than half of one: the price
+of not pausing mid-sentence. A phone has not been measured (see below).
+
+**Reading the voice timing lines.** In the debug panel (on the demo: More,
+Grown-ups, Parent controls, "Show debug panel"), each piece Bede speaks adds
+lines with numbers only, never the words:
+
+- `TTS piece fetched gen=3 idx=1 chars=121 ms=2480 bytes=48210 ok`: piece 1
+  of the turn, 121 characters long, took 2,480 ms to arrive and was 48 KB.
+  `dropped` means it was cancelled (the turn ended); `failed=...` and
+  `status=...` mean it did not arrive and was skipped.
+- `TTS backend playback STARTED gen=3 idx=1 gap_ms=40 ahead=2`: piece 1
+  started 40 ms after the piece before it finished (`first` for a turn's
+  first piece), with 2 pieces already on their way. A gap of a few tens of
+  milliseconds is normal; a gap of a second or more means the piece was
+  still downloading, and `ms=` on its `fetched` line shows how long it took.
+
+**Testing it on a phone.** These steps are for a person with the phone in
+hand; nothing here can be checked from a server.
+
+1. On the phone (iPhone Safari first, then an Android phone with Chrome),
+   open the demo and sign in. Leave the speed at Normal.
+2. Open More, Grown-ups, Parent controls, and turn on "Show debug panel".
+3. Use a slow connection: one bar of signal, or turn on Low Data Mode, or
+   stand where the connection is known to be weak.
+4. Start a lesson and let Bede give a long reply without touching anything.
+   Listen: every sentence should be spoken whole, with no break in the middle
+   of a sentence. A short pause between sentences is normal.
+5. In the debug panel, look at the `STARTED` lines: `gap_ms` should stay
+   small. Write down any gap over 500 ms and the `ms=` on the `fetched` line
+   for the same `idx`.
+6. Press the mic while Bede is speaking: Bede should stop at once and no
+   further sentence of that reply should be spoken.
+7. Ask Bede to say "We went to a live show. This is how I like to live."
+   and listen for "live" said two different ways.
+
+### Words spelled alike and said differently
+
+Some words are spelled the same and said differently depending on the
+sentence: "a live show" and "where I live", "I read" now and "I read"
+yesterday, "lead" the way and a "lead" pipe, the "wind" blows and "wind" the
+clock, a "record" and to "record", "close" the door and "close" by. Bede's voice turns text into sounds with
+espeak-ng before Kokoro speaks it, so where a word goes wrong was checked at
+that step, for the whole sentence and for the exact piece Bede hands the
+voice (2026-12-02, `voice-service/pronunciation_cases.json`):
+
+- **Cut-off sentences were the cause for "live" and "record".** In a whole
+  sentence espeak-ng reads them right. When the old chunker cut a sentence
+  just before the word, the piece "live." on its own was read as in "a live
+  show", and "record the bird songs today." as the noun. Keeping sentences
+  whole (above) fixes these.
+- **Many readings espeak-ng gets wrong even in a whole sentence.** The first
+  check found three ("read" in the past, "lead" the metal, "wind" a clock).
+  A wider one (2026-12-06, at the owner's request to cover every heteronym a
+  lesson is likely to meet) measured 280 sentences, both readings of every
+  such word, and found espeak-ng wrong on about one in three of them,
+  including "Please close the door", "Lead is a soft gray metal", "Take a
+  bow", "Let me present the poem", "She wound the yarn", "Metals conduct
+  heat", "Separate the red beads", and the old "-ed" words of prayer and
+  Scripture: "Blessed art thou among women", "Blessed are the poor in
+  spirit", "my beloved Son", "a learned man". The Lord's Prayer's "lead us
+  not" was already right. The voice service now settles each of these one
+  word at a time, by a small rule about the words next to it
+  (`voice-service/server.py`, "Words spelled alike and said differently"):
+  - **meaning pairs**: read, lead, wind, wound, close, bow, minute, dove,
+    bass, lives, sow, does (deer), use, excuse, produce, combine;
+  - **stress pairs**, where the verb is said differently from the noun
+    (present, record, object, project, contract, permit, conduct, conflict,
+    contest, convict, insult, progress, protest, rebel, suspect, increase,
+    decrease, export, import, transport, survey, extract, attribute,
+    separate, estimate): the verb reading is used only where the words
+    around make it a verb (after "will", "can", "to", "not", "I" or "we",
+    "let me", the old "doth" and "wilt"; at the start of a command, "Present
+    your work"; after a plural subject, "Metals conduct heat"), never after
+    "a" or "the";
+  - **old "-ed" adjectives**: blessed, beloved, learned, aged ("Blessed art
+    thou", "Jesus blessed the bread"; "a learned man", "a learned
+    behavior").
+  Only the sounds handed to the voice change; the words on screen and in the
+  transcript never do, and no word is replaced everywhere it appears. Where
+  the neighboring words do not settle it, the word is left to espeak-ng: for
+  example "I read it" with nothing else in the sentence to say when, or "The
+  lead is ours" (the front of a race, or the metal?). The 280 sentences are
+  `voice-service/pronunciation_cases.json`; 114 of them were written after
+  the rules to check them, and Bede's own prayer, poetry and Shakespeare
+  texts were read through them too ("So long lives this", "Bow themselves",
+  "Who doth permit"), which is how eight rules were corrected.
+  - **"lead" the metal (owner report 2026-12-11).** Bede read the lead of a
+    pencil as "leed", as in leading a prayer. espeak-ng says "leed" for every
+    "lead", so each metal "lead" needs a rule, and the first rule covered only
+    a few cases ("lead pipes", "made of lead", "lead is a soft metal"). It now
+    also settles "the lead in a pencil", "pencil lead", "a lead sinker",
+    "lead-free", "set in lead", "used lead to join pipes", "Graphite, not
+    lead, is in a pencil", "lead in the soil" and "pencil leads" (said
+    "ledz"). The lead that leads stays "leed" and is checked beside it: "Lead
+    us in prayer", "to lead", "will lead", "You lead", "the lead actor", "the
+    lead singer", "took the lead in the race", "The lead is two points".
+    A lead role, a lead singer or "lead on" is never the metal, whatever else
+    the sentence mentions. Still left to espeak-ng, because the words around
+    it do not say which: "The lead is heavy" with nothing else about metal.
+  - **The same check on the other pairs (2026-12-11).** About 230 more
+    sentences, a noun and a verb for each of read, wind, wound, close, bow,
+    tear, live, sow, bass, dove, minute, object, present, record, project,
+    desert, refuse, row and content, were run through the rules and espeak-ng.
+    Fixed: "The book I read was long" (past), "I wound it up", "the ship's
+    bow" and "a deep bow", "Long live the king", "The duck dove for fish" and
+    "She dove", "The bass swam under the dock" (more fishing words), "Did
+    anyone object?" and "Some people object to homework", "Garbage and
+    refuse" (the noun), "They had a loud row" (a quarrel), "I am content"
+    and "happy and content", and a command that begins "Tear it in half".
+    Already right and left alone: close, sow, minute, present, record,
+    project, desert, tear ("a tear on her cheek", "Don't tear it"), and the
+    rest of read, wind, bow, live and bass. Known limits, left to espeak-ng:
+    "Once I read it, I cried" (the tense depends on the sentence after it),
+    and "refuse" or "row" with nothing nearby to say which sense.
+    Measured with espeak-ng en-gb, the phonemizer Kokoro uses; Kokoro itself
+    (kokoro-onnx) could not be run in this sandbox, so no audio was listened
+    to, and the physical check on the pilot Mac is the owner's.
+- **Sound Time's letter sounds.** espeak-ng read the held sounds Sound Time
+  uses as letter names ("sss" as "ess ess ess", "zzz" as "zed zed zed", "shh"
+  as "ess aitch aitch", "ks" as "kay ess") and three vowel sounds as other
+  vowels ("ih" as "eye", "ay" as "eye", "eh" as "ay"), so a child tapping a
+  letter heard the wrong sound. Each now gets its sound: a held sound is that
+  sound for about half a second. A vowel sound that is also a word ("ah",
+  "eh") is treated as a sound only beside another sound or on its own, so
+  "Ah, I see" is unchanged. Nobody has listened to these yet; they are checked
+  by the sounds handed to the voice.
+- **Math signs, fractions and abbreviations** are said in words before the
+  line is split into pieces: "3 x 4" as "3 times 4" (it was "three ex four"),
+  "1/2" as "one half" and "3/4" as "three fourths" (it was "one slash two"),
+  "Mt." as "Mount"; a date such as 3/4/2026 is left alone. In Spanish, "×" and
+  "÷" as "por" and "entre" (espeak dropped them, so "3 × 4 = 12" was "tres
+  cuatro igual doce"), "1/2" as "un medio", "Sto."/"Sta." as "Santo"/"Santa",
+  and the Mexican place names whose "x" is a "j" sound (Oaxaca, Xalapa,
+  Xavier, Texas). México and Xochimilco were already right.
+- **Latin and Greek.** Read by the English voice, Latin came out as English
+  ("Fides" as "fydz", "Ora et labora" as "OR-uh et LAY-buh-ruh"), the Greek
+  terms as English words ("agapē" as "AG-ape"), and the respellings Bede gives
+  for both ("say it: ah-GAH-pay") letter by letter, because espeak-ng spells a
+  capitalized syllable ("GAH" as G, A, H). Now:
+  - a respelling is said as its syllables, the capitalized one stressed;
+  - a catalog term or vocabulary word ("Caritas", "agapē", "Deus") is said as
+    the catalog's own respelling, which is what Bede is told to teach;
+  - other Latin the catalogs quote, and common liturgical Latin ("Agnus Dei,
+    qui tollis peccata mundi", "Gloria in excelsis Deo"), is said in Church
+    pronunciation: "Agnus" as AH-nyoos, "caeli" as CHAY-lee, "excelsis" as
+    ek-SHEL-sis, "ecce" as ET-che, the h silent, "ti" before a vowel as
+    "tsee". Stress follows the usual Latin rule, and a short list, taken from
+    the accents printed in liturgical books, gives the words whose stress the
+    spelling does not show (Regína, labóra, María, peccáta);
+  - a Latin word that is also an ordinary English or Spanish word ("in",
+    "via", "Maria", "Jesus"; "ora", "mente", "ave") is Latin only beside other
+    Latin, so "back in a minute" and "Ora por nosotros" are unchanged.
+  Latin in a Spanish lesson gets the same Church pronunciation. What the voice
+  knows comes from the Latin and Greek catalogs, copied into `server.py` by
+  `scripts/voice/build_classical_words.py`; a test fails when that copy goes
+  stale. Greek letters themselves are still never spoken.
+- **Shakespeare** was already mostly right ('Tis, o'er, wherefore, scatter'd,
+  strain'd and the names); "lour'd" (Richard III) is now said "lowered".
+- **Spanish is spoken as Latin American Spanish** (lang `es-419`, see "The
+  voice" above), and a double "l" between vowels is one sound ("calle"; the
+  `es-419` reading doubled it). The English word rules are English only.
+
+Checked with the real voice (`scripts/voice/check_pronunciation.py`, run by
+hand): every case in the fixture is handed to the voice with the right
+sounds, and for "live", "lead" and "wind" the audio itself was compared with
+each reading spoken alone and matched the right one. For "read" and "record"
+that audio comparison could not tell the two readings apart even on the
+sentences that were never changed, so those are confirmed by the sounds
+handed to the voice only. A speech recognizer was not run (its model could
+not be downloaded from the sandbox), and would spell both readings the same
+anyway.
+
+### The pronunciation harness
+
+A child heard "bullied" said like "bull-id", so it was hard to tell from
+"bulled", and a learner named Mateo heard his name as "Ma-tee-yo" (owner
+report, 2026-12-10). Rules for words people happened to hear catch only those
+words, so Bede now checks every word it is likely to say.
+
+What was wrong, measured with the voice's own phonemizer (kokoro-onnx 0.6.1,
+espeak-ng from espeakng-loader 0.2.4, British English):
+
+| Word | espeak-ng said | Bede now says |
+|---|---|---|
+| bully | bˈʊlɪ | bˈʊli |
+| bullied | bˈʊlɪd | bˈʊlid |
+| bullies | bˈʊlɪz | bˈʊliz |
+| bullying | bˈʊlɪɪŋ | bˈʊliɪŋ |
+| bulled | bˈʊld | bˈʊld (unchanged: already right, and now clearly different from bullied) |
+| Mateo | mɐtˈeɪəʊ | matˈeɪˌəʊ |
+
+espeak-ng ends some "-y" words with the short vowel of "bit" instead of the
+"ee" of "carried" (kˈaɹid), so "bullied" came out as "bull" plus "-id". For
+Mateo it reduced the first vowel to "muh" and ran "ay" straight into "oh";
+the voice heard the middle of that as the vowel of "ear" and swallowed the
+"oh". The new reading keeps "mah", stresses "TAY" and gives "oh" its own
+syllable.
+
+**How it works.** `scripts/voice/pronunciation_audit.py` (run by hand, in the
+voice service's own environment) reads every word in Bede's catalogs, year
+plans, picture and composer study, the K-2 word lists and the app's English
+strings, adds every "-s", "-ed", "-ing", "-ies", "-ied", "-er" and "-est" form
+of them, and reads each through exactly the phonemizer `server.py` uses. It
+compares each reading with the CMU Pronouncing Dictionary (from the PyPI
+`cmudict` package's data file; the dictionary data is under CMU's BSD-style
+licence, the package's Python code, which the script does not call, is
+GPL-3.0-or-later). The dictionary is American and the voice British, so
+accent differences (no "r" after a vowel, "dahnce" for "dance", "ri-move")
+are not counted. What is left is a word espeak-ng reads as a different word.
+The "bit" vowel at the end of a "-y" word is reported on its own, as
+`happy_vowel`.
+
+```
+pip install cmudict          # in the voice service's environment, with kokoro-onnx
+python scripts/voice/pronunciation_audit.py                      # Bede's words
+python scripts/voice/pronunciation_audit.py --everything         # every dictionary word
+python scripts/voice/pronunciation_audit.py --words bully,Mateo  # just these
+python scripts/voice/pronunciation_audit.py --markdown report.md --suggest proposals.json
+python scripts/voice/pronunciation_audit.py --check-lexicon      # every correction, checked
+```
+
+On 2026-12-10 it read 11,470 words (10,422 in the dictionary): 574 read
+differently, 62 of them now corrected. Every happy-vowel word in Bede's own
+material is corrected; most of the rest are accent differences the comparison
+cannot settle, words from other languages, or words that change with their
+sentence (those are the rules above).
+
+**Corrections live in `voice-service/lexicon.json`,** never as a blanket
+replacement. Each entry is one word (or name) with the reading Bede speaks
+(`phonemes`), what espeak-ng said when it was measured (`espeak`), its `kind`
+(`word`, `proper_name` or `given_name`) and `why`. There are English and
+Spanish sections. An entry applies to the whole word only, in any case, with
+a possessive "'s" kept ("Mateo's"), never inside another word, and only to
+what is spoken; the words on screen do not change. A word one of the rules
+above settles keeps that rule. Today it holds 251 English entries (the bully
+family and other "-y" words, catechism, archangel, hast, Aquinas, Plato,
+Rembrandt and other names from the catalogs, and 67 children's given
+names, many Spanish and Latin American) and 9 Spanish ones (English and
+Mexican names the Spanish voice misreads).
+
+**To add a correction:**
+
+1. Run the audit (or `--words` for the word you heard) and note what
+   espeak-ng says.
+2. Add the word to `voice-service/lexicon.json` with the reading you want,
+   espeak-ng's reading, the kind and why. Use only symbols Kokoro knows; a
+   test checks.
+3. Add a sentence with the word to `voice-service/pronunciation_cases.json`
+   (the measured case set), with espeak-ng's reading of the word in that
+   sentence.
+4. Run `python scripts/voice/pronunciation_audit.py --check-lexicon`: it
+   fails unless espeak-ng still says what you recorded, Bede now says your
+   reading on its own and inside a sentence, and an English word matches the
+   dictionary. Then run `homeschool-api/tests/test_voice_lexicon.py` and
+   `test_voice_pronunciation.py`.
+
+**A learner's own name.** A parent can write how a name sounds in Parent
+Setup, next to the preferred name ("How to say this name", for example
+`mah-TAY-oh`, with a hyphen between syllables and the stressed one in
+capitals; in Spanish, `ma-TE-o`). The app sends that name and its respelling
+with each line Bede's voice speaks, and the voice says the name that way in
+that line only; it keeps nothing. The respelling wins over the lexicon. It is
+never put in anything Bede is told (a test checks that only the voice path
+reads it), and a cloud voice (the public demo's revert) is never sent it.
+
+## A small server falls behind
+
+Reported 2026-12-11 on the public demo (Render logs, 04:18 to 04:24 UTC): each
+`/tutor/speak` piece took 3.3 to 12.2 s (about 2 to 4 s before the plan went
+down to one CPU on 2026-12-09), many requests ended with status 499 (the phone
+gave up after 1 to 20 s), and then the API logged "Local voice timed out after
+30.0s" and answered 204, silence, after exactly 30 s.
+
+**What was happening.** The voice makes one line at a time. A line the browser
+had already given up on was still made, so a backlog built, and every later
+line waited behind old work until the API's 30 s limit ended it in silence.
+Reading ahead (two pieces, so three requests in flight) and two onnxruntime
+threads on one CPU made it worse.
+
+**Measured** (`scripts/voice/bench_voice_load.py`, run by hand, the real Kokoro
+files, the voice process pinned to one core with `taskset -c 0` at `nice 10`;
+twelve fixed lines, three of each kind in English and Spanish; this sandbox's
+core is not Render's, so compare the rows, not the seconds):
+
+| Setting | Twelve lines, in order, wall time | Mean time per line | Peak memory |
+| --- | --- | --- | --- |
+| 1 thread, 1 request at a time | 66.3, 66.2, 66.7 s | 5.5 s | 1.25 GB |
+| 2 threads, 1 request at a time | 85.6, 83.6, 81.2 s | 7.0 s | 1.26 GB |
+| 1 thread, 3 requests at a time | 67.9, 64.8, 64.9 s | 13.8 s | 1.30 GB |
+| 2 threads, 3 requests at a time | 82.7, 83.1, 83.6 s | 17.6 s | 1.30 GB |
+
+Three at a time does the same work in the same time and makes every line wait
+about two and a half times longer: the voice has one lock, so extra requests
+only queue. Two threads on one core are about 25% slower and use no less memory.
+
+Three long lines are sent, their clients hang up, and a short line is sent:
+before the change it took **25.1, 26.1 and 25.8 s** with one thread (32.8, 33.8
+and 33.8 s with two). After the change, with one thread: **8.2, 9.4 and 9.3 s**. The two abandoned lines that had not begun are skipped; the short line still waits for the one that was already being made (about 8 s for a 200-character line on this core).
+
+**What changed** (each kept only because it measured or tested as helping):
+
+- `BEDE_VOICE_THREADS=1` in `render.yaml` for the one-CPU plan (KEEP: faster,
+  same memory). Go back to 2 only if the plan has two CPUs again, and measure.
+- The voice no longer begins a line whose caller has hung up, and a long line
+  stops between its pieces (`speak_line`, `caller_gone`). The audio it makes
+  for a caller who stays is byte for byte what it was (the same four real lines
+  hashed the same before and after).
+- `/tutor/speak` cancels its call to the voice the moment the browser hangs up
+  (`_synthesize_while_listening`), which is how the voice finds out. A line
+  that timed out is still never asked for again.
+- The apps choose how many pieces to ask for ahead (`governor` in
+  `speechCache.ts`) by whether the voice keeps up with the audio it makes, not
+  by how long one piece took (corrected 2026-12-11, see "The owner's trace"
+  below): never fewer than one while pieces keep arriving, none only after a
+  failed, timed out or silent (204) piece, and two only while synthesis is
+  clearly faster than the speech. A piece dropped by `stop()` does not count,
+  and a cached line does not count.
+- Spoken lines are kept for the session (below).
+
+**The owner's trace, and what the first read-ahead got wrong (2026-12-11).** On
+the live demo (Safari, one CPU) the voice made four pieces in 6.7, 7.6, 10.4
+and 9.0 seconds, and each played for 8.0, 9.4, 14.5 and 9.4 seconds. That is
+slow, but the voice made speech about as fast as it was spoken, so asking for
+one piece ahead gives continuous speech. The first governor dropped to no
+read-ahead after any piece over 6 seconds, so the next piece was asked for only
+when the last one ended, and the child heard 9 to 10 seconds of silence
+between pieces (`gap_ms=10528` and `9090`, `ahead=0`). The rule now compares
+the time a piece took with the length of the audio it made (estimated from its
+size: AAC at 56 kbps is about 7,000 bytes a second, WAV 48,000; under one second
+of audio the estimate is not trusted and the old 6 second limit applies):
+
+| What happened to the piece | Read-ahead afterward |
+| --- | --- |
+| Made faster than 60% of its audio length, three times in a row | 2 |
+| Made in no more than its audio length | stays as it is |
+| Took longer than its audio length (a backlog is building) | 2 goes to 1, never below 1 |
+| Failed, timed out, or answered silent (204) | 0 |
+| Two ok pieces after 0 | 1 |
+
+`useTextToSpeech.trace.test.ts` (both apps) replays the owner's exact timings
+through the real hook with a stand-in voice that makes one piece at a time: each
+silence between pieces stays under 1.5 seconds, and each piece is asked for
+before the one before it ends. The old rule gives the 10.4 second gap again
+when put back (checked by breaking it). **The first piece is not made
+shorter:** it already stops at the first whole sentence of at most 120
+characters, and splitting a sentence to start sooner is exactly what the owner
+ruled out on 2026-12-02 (a cut sentence is heard with a pause mid-thought and
+read wrongly); first sound on a one-CPU server stays about 6 to 7 seconds for a
+103-character sentence.
+
+**The two time limits.** The browser gives each piece 20 s
+(`SPEAK_REQUEST_TIMEOUT_MS`); the API gives the voice 30 s. A browser that
+gives up at 20 s while the API keeps waiting to 30 s used to leave the voice
+working on a line nobody wanted for 10 more seconds. With the hang-up change
+that gap no longer costs anything, so the two numbers were left alone. If they
+are ever changed, keep the API's limit above the browser's, so a slow line is
+ended by the browser (which then hangs up and frees the voice) rather than by
+a silent 204.
+
+**Not measured here:** the demo's real Render CPU, the real phone network, and
+the effect of the adaptive read-ahead on a real phone (it is covered by tests
+that drive the real hook, not by a timing on a device).
+
+### Spoken lines are kept in memory for the session
+
+Owner ruling 2026-12-11. Bede's spoken lines are kept in the browser's memory
+(`homeschool-tutor/src/utils/speechCache.ts`, the demo's copy is byte for byte
+the same) so a line said again, such as Orator's Studio "hear it again" or a
+repeated prayer, plays at once and asks the server for nothing. They are
+never written to localStorage, sessionStorage, IndexedDB, the Cache API or a
+service worker, never sent anywhere, and gone at sign-out, session end, forced
+or idle sign-out, idle sleep, and when the page is hidden for good. The most
+recently used 200 lines or 24 MB are kept. A line is found again only under the
+same sign-in, at the same speed, with the same exact words. A silent, failed or
+dropped request is never kept. The server keeps nothing: it has no cache.
 
 ## Bede's voice during installation
 
@@ -2162,6 +2616,57 @@ hard to reason about from first principles alone, and "native also probably
 needs this" is a hypothesis, not a finding, until an actual trace confirms
 which specific call it was racing against.
 
+## Troubleshooting: the mic takes seconds to open, and short presses are lost
+
+**Symptom (owner's iPhone test of the demo, 2026-12-02).** Every press logged
+`getStream() resolved in 3180ms` up to `9252ms`, while each hold lasted 1.5 to
+2.5 seconds. The release arrived before the microphone was listening, so it
+went to `stop() (cancel)` and the child's words were never captured. The
+child was then told "I didn't quite catch that. Try holding the mic and
+talking a bit closer", which blamed them for something the microphone did.
+
+**What the timestamps show.** Each `getStream()` line names when its request
+was made: subtract the duration from the line's time. The first two (3180 ms,
+3873 ms) were prewarms made the moment the mic went idle, while Bede's
+previous reply was still playing on the shared audio element (it played on
+until 524004 ms; see "Bede keeps talking after the child presses the mic").
+The later ones overlapped: requests made at about 508530, 510430 and 512313 ms
+were all still waiting at once and each took 7 to 9 seconds. Two causes are
+consistent with this, and neither is proven without a device: iOS switching
+the audio session to recording while a reply is still playing, and several
+`getUserMedia()` requests queued at once.
+
+**What changed.**
+
+- The screen tells the truth about the mic. While it opens, a line of text
+  just above the chat box says **Wait… the mic is getting ready.** and the
+  button turns solid navy with a spinner; only once audio is flowing does the
+  line say **Talk now. Let go when you're done.** (just **Talk now.** in
+  Voice on mode) and the button switch to its brightest, pulsing look
+  (`useHybridVoiceInput`'s `isMicLive`, `micStatus.ts`, both apps). The line
+  is visible at every screen width and text size, meets 4.5:1 contrast, and
+  is a polite live region that is always on the page, so a screen reader
+  hears each change. The first version showed these words only in a tooltip
+  (which a phone never shows) and the box's pale placeholder, and its pale
+  amber button looked switched off. A `mic listening Nms
+  after the press` debug line records how long that took.
+- A press that ends before the mic listened, or an empty turn where the mic
+  listened for less than 1.2 seconds, is the new `mic-not-ready` result: "The
+  mic wasn't ready yet. Keep holding until it says Talk now." Not "talk
+  closer", and not "something's wrong with the microphone".
+- Every microphone message is now one or two short sentences a young child
+  can follow, in English and Mexican Spanish (`micMessages.test.ts` in the
+  demo checks both apps and both locales).
+- The barge-in fix on PR #987 makes sure Bede's audio is really paused before
+  the mic is asked for, which removes the first suspected cause.
+
+**Not built: one `getUserMedia()` request at a time.** Letting a new press
+join a request still in flight would stop requests piling up, but on iOS a
+`getUserMedia()` call can also never settle, and a press that joined one
+would then wait forever: voice would be dead for the session. A safe version
+needs a bounded race and a change to the existing tests that require a fresh
+request per press, so it is left for a decision with device evidence.
+
 ## Troubleshooting: "I didn't quite catch that" on short holds, especially on cellular
 
 Caught from a real debug-panel capture on a phone, and the most damaging
@@ -2295,6 +2800,50 @@ be hypothesis 2 and specific to barge-in, the fix is almost certainly
 awaiting the audio-session switch (or at least a short buffer/delay) before
 `startRecording()` runs when `isSpeaking` was true at `holdStart` — but that
 is a plan for once the diagnostic confirms it, not a fix shipped blind.
+
+## Troubleshooting: Bede keeps talking after the child presses the mic
+
+**Symptom (owner's iPhone test of the demo, 2026-12-02).** The child pressed
+the mic six times while Bede was still speaking. Every press logged
+`TTS stop() gen=…` and `holdStart … isSpeaking=false`, yet Bede's reply went
+on for about 35 seconds and finished on its own with
+`TTS backend playback ENDED gen=40`, a generation several stops old.
+
+**What the trace proves.** `stop()` pauses the element only through the
+hook's own record of what is playing, and it detaches the playing piece's
+`ended` handler when it does. That handler was still attached when the
+reply ended naturally, so no `stop()` ever reached the element: the hook had
+already counted the piece as finished (hence `isSpeaking=false`) while the
+element kept playing. The trace does not show which event ended the piece's
+wait early. Three are possible on a real browser, and the fix covers each: an
+`error` event left over from the source the piece replaced (in real
+Chromium, firing one mid-piece then pressing stop reproduces exactly this
+trace: still audible, `isSpeaking=false`), a `play()` that is refused while
+the element plays anyway, and a platform resuming the element after the
+audio session is interrupted (iOS switching to recording is such an
+interruption).
+
+**Not a regression.** The same six tests fail against `main`'s hook, and the
+pause path is unchanged by the prefetch work; it predates it.
+
+**The fix (both apps' `useTextToSpeech`).** Stopping works on the element,
+never only on the hook's record:
+
+- `silenceSharedAudio()` pauses the one shared element whenever it is
+  playing or asked to play, and releases the piece still waiting on it.
+  `stop()`, every new line in the demo, and leaving a screen (only that
+  screen's own audio) go through it.
+- `audibleUrl` is the one source allowed to be heard. A `play` or `playing`
+  event for anything else is paused at once and logged as
+  `TTS superseded audio tried to play: paused`.
+- A `play()` that resolves after `stop()` pauses itself and is never logged
+  as STARTED.
+- An `error` event with no error on the element, and a refused `play()` while
+  the element is playing, no longer end the piece's wait.
+
+`useTextToSpeech.bargeIn.test.ts` (each app) holds all six; each was
+verified by breaking it. WebKit could not be installed in the build
+environment, so the iPhone behaviour itself is for a device test.
 
 ## Diagnosing a reported speech "echo"
 
@@ -2716,6 +3265,60 @@ too early, raise `TRAILING_SILENCE_MS` first, then lower `SILENCE_LEVEL`; if
 they never end, raise `SILENCE_LEVEL`. Everything stays bounded by the 120s
 safety timeout regardless, so a badly tuned threshold degrades to the old
 behaviour rather than to something worse.
+
+## Pausing the lesson: Bede stays quiet, and so does the mic
+
+Reported by the owner: a child asked Bede to pause, by voice or by typing,
+Bede answered, and about a minute later Bede started talking again on its
+own. There was no paused state. The 60-second silence timer sent the hidden
+`[CONTINUE]` message whatever Bede had just said, and in **Voice on** mode the
+mic started listening again the moment Bede finished speaking.
+
+There is now a real pause, the same in the app and the demo:
+
+- **How a child pauses.** The **Pause** button at the start of the chat bar,
+  labelled with the word (not an icon alone), which works with no words at
+  all. It is one toggle: paused, the same button reads **Resume** and keeps
+  keyboard focus. Or by saying or typing a clear request: "pause,"
+  "wait," "hold on," "give me a minute," "pausa," "espera," "espérame
+  tantito," "un momento," "detente un rato" and similar. The server
+  recognizes these from a fixed list (`homeschool-api/services/pause_request.py`),
+  only when the whole message is the request, and only after the usual
+  safety checks have passed it. "Why did they pause the game?" is lesson
+  talk and is not a pause. Bede answers with one short line in the
+  session's language and the app enters the paused state.
+- **What Pause stops, at once:** Bede's voice (the shared audio element is
+  paused unconditionally, every queued piece is dropped and every piece
+  still being fetched is aborted, its debug line reading `dropped`; a fetch
+  or a `play()` that resolves late belongs to an old generation and never
+  plays, the same guarantees as the mic's barge-in), a reply still
+  arriving, and a mic that is listening, getting ready or prewarmed.
+- **While paused:** no `[CONTINUE]`, no mic prewarm, the mic stops calling
+  for the child (no pulse), and in **Voice on** mode it does not start on
+  its own. A calm notice above the chat box says "Paused. Bede will wait for
+  you." in an always-present polite live region, and the chat scrolls so
+  Bede's last words stay in view.
+- **How it ends.** Only by the child: tapping **Resume**, sending a message,
+  or pressing the mic. **Resume sends nothing and starts nothing** (owner
+  ruling 2026-12-02): no request, no voice, no mic, no prewarm, and no
+  `[CONTINUE]` later, until the child talks, types or presses the mic. The
+  interrupted line is not replayed and audio never resumes mid-sentence.
+  The idle `[CONTINUE]` timer arms again only after Bede's next reply ends,
+  as it always does. In **Voice on** mode, after a pause or Resume, a tap on
+  the mic is what starts listening again. Choosing another subject ends the
+  pause too. (An earlier draft had a separate "Keep going" button that sent
+  a hidden `[RESUME]` message so Bede spoke first; it was removed with its
+  prompt rule.) The mic's own interrupt still works: pressing it while Bede
+  speaks silences him, but Pause is the control that does not depend on the
+  mic.
+- **What a pause does not change.** The mandatory hourly break, the session
+  cap, the 5-minute break-inactivity logout and the 30-minute idle logout all
+  work exactly as before. A paused lesson is idle, so a pause longer than 30
+  minutes with nobody touching the tablet does not sign a CHILD out: the
+  tablet goes to sleep (dark, silent, mic off, nothing sent), and a tap wakes
+  it, still paused, after the sign-in is checked. Parents, educators and an
+  unpaused child still sign out at 30 minutes. In the demo, a paused lesson
+  left that long signs the visitor out with a warning first.
 
 ## Feature: continuous "Voice on" mode (opt-in, hold-to-talk stays the default)
 

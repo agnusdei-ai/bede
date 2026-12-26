@@ -1,0 +1,515 @@
+# Deploy, or roll back, the licence server (the `bede-license-server`
+# Cloudflare Worker behind licensing.agnusdei.ai). MANUAL ONLY.
+#
+# This workflow has exactly one trigger, `workflow_dispatch`, and it must keep
+# it that way: a person chooses a commit and presses the button. Starting it is
+# the go-ahead: there is no second approval step (owner decision 2026-12-22), so
+# once the checks pass it deploys. Manual-only is the interim policy.
+# Unattended production deploys (on push, on a schedule, or chained from
+# another workflow) need a separate, explicit owner decision first, and are
+# refused by homeschool-api/tests/test_license_deploy_workflow.py until then.
+#
+# MAIN ONLY IS ENFORCED BY THE ENVIRONMENT, NOT BY THIS FILE. A dispatch from
+# another branch runs that branch's copy of this YAML, which can delete any
+# check written here. The control is the `bede-licensing-production` environment's
+# deployment-branch policy ("Selected branches", `main` only), a REQUIRED
+# prerequisite. The `refs/heads/main` check below only gives a clear message.
+#
+# What each job may touch:
+#   inputs     no secrets. Checks the inputs and that the commit is on main.
+#   verify     no secrets. The exact commit's tests and both type checks.
+#   preflight  the Cloudflare token, read only in effect: the checkout-shut
+#              check, dry-run build, secret NAMES, the current version (the
+#              rollback target) and the unapplied migrations.
+#   deploy     the Cloudflare token: migrations first, then the Worker, then
+#              a check that the new version serves, then a smoke check.
+#   rollback   the Cloudflare token: `wrangler rollback`, then the same
+#              checkout-shut checks against the live site.
+#
+# The only credential here is CLOUDFLARE_LIC_API_TOKEN, passed to wrangler steps
+# through `env:` and never on a command line or into a summary. The licence
+# server's own secrets (Stripe, Resend, the Ed25519 signing key, the operator
+# token) live in Cloudflare and are never given to this workflow.
+# docs/LICENSE_SERVER_SETUP.md, "Deploying with the manual workflow".
+
+name: License server deploy (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: "Full 40-character commit SHA on main to deploy (or to check out for a rollback)"
+        required: true
+        type: string
+      action:
+        description: "deploy, or rollback to an earlier Worker version"
+        required: true
+        type: choice
+        options:
+          - deploy
+          - rollback
+        default: deploy
+      rollback_version_id:
+        description: "For rollback only: the rollback target a deploy run's preflight summary recorded. Check it against that summary before starting."
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# One licence-server deploy at a time, and never cancel one halfway through
+# its migrations.
+concurrency:
+  group: license-server-deploy
+  cancel-in-progress: false
+
+jobs:
+  inputs:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check the inputs
+        env:
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+          DEPLOY_ACTION: ${{ inputs.action }}
+          ROLLBACK_VERSION_ID: ${{ inputs.rollback_version_id }}
+          RUN_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          # A message, not the control: the environment's deployment-branch
+          # policy is what keeps other branches out (see the header).
+          if [ "$RUN_REF" != "refs/heads/main" ]; then
+            echo "::error::Run this workflow from main, not $RUN_REF."
+            exit 1
+          fi
+          if ! printf '%s' "$COMMIT_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::commit_sha must be a full 40-character lowercase commit SHA."
+            exit 1
+          fi
+          case "$DEPLOY_ACTION" in
+            deploy) ;;
+            rollback)
+              if ! printf '%s' "$ROLLBACK_VERSION_ID" | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'; then
+                echo "::error::A rollback needs rollback_version_id, a Worker version id (a UUID)."
+                exit 1
+              fi
+              ;;
+            *)
+              echo "::error::action must be deploy or rollback."
+              exit 1
+              ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require the commit to be on main
+        env:
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --quiet origin main
+          if ! git cat-file -e "${COMMIT_SHA}^{commit}" 2>/dev/null; then
+            echo "::error::$COMMIT_SHA is not a commit in this repository."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$COMMIT_SHA" origin/main; then
+            echo "::error::$COMMIT_SHA is not reachable from origin/main. Only merged commits are deployed."
+            exit 1
+          fi
+          echo "$COMMIT_SHA is on main."
+
+  verify:
+    needs: inputs
+    if: inputs.action == 'deploy'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.commit_sha }}
+          persist-credentials: false
+      - name: Verify HEAD is the requested commit
+        env:
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$COMMIT_SHA"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+      - name: Install dependencies
+        working-directory: license-server
+        run: npx -p npm@11 npm ci
+      - name: Run the tests
+        working-directory: license-server
+        run: npm test
+      - name: Type-check (source)
+        working-directory: license-server
+        run: npx tsc --noEmit -p tsconfig.json
+      - name: Type-check (tests)
+        working-directory: license-server
+        run: npx tsc --noEmit -p tsconfig.test.json
+
+  preflight:
+    needs: verify
+    if: inputs.action == 'deploy'
+    runs-on: ubuntu-24.04
+    environment: bede-licensing-production
+    outputs:
+      rollback_version_id: ${{ steps.current.outputs.version_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.commit_sha }}
+          persist-credentials: false
+      - name: Verify HEAD is the requested commit
+        env:
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$COMMIT_SHA"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+      - name: Install dependencies
+        working-directory: license-server
+        run: npx -p npm@11 npm ci
+      - name: Refuse unless checkout stays shut
+        # `wrangler deploy` replaces the Worker's vars with wrangler.jsonc's
+        # top-level block (no --var is ever passed here, and keep_vars must
+        # not be set), so that block IS the configuration this deploy sets.
+        working-directory: license-server
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("fs");
+            const ts = require("typescript");
+            const parsed = ts.parseConfigFileTextToJson("wrangler.jsonc", fs.readFileSync("wrangler.jsonc", "utf8"));
+            if (parsed.error) { console.error("::error::wrangler.jsonc did not parse"); process.exit(1); }
+            const cfg = parsed.config;
+            const vars = cfg.vars || {};
+            const problems = [];
+            if (cfg.name !== "bede-license-server") problems.push("the Worker name is not bede-license-server");
+            if (cfg.keep_vars === true) problems.push("keep_vars is set, so dashboard vars would survive the deploy and this check would not see them");
+            if ((vars.STRIPE_CHECKOUT_LOOKUP_KEYS ?? "").trim() !== "") problems.push("STRIPE_CHECKOUT_LOOKUP_KEYS is not empty, so this deploy would open checkout");
+            if ((vars.FAMILY_DEPOSIT_CHECKOUT ?? "").trim() !== "") problems.push("FAMILY_DEPOSIT_CHECKOUT is not empty");
+            if ("STRIPE_TEST_CLOCK_CHECKOUT" in vars) problems.push("STRIPE_TEST_CLOCK_CHECKOUT is set at the top level");
+            if (vars.BEDE_ENVIRONMENT !== "production") problems.push("BEDE_ENVIRONMENT is not production");
+            const pricingTs = fs.readFileSync("src/pricing.ts", "utf8");
+            if (!/export const DEPOSIT_PURCHASE_OPEN = false;/.test(pricingTs)) problems.push("DEPOSIT_PURCHASE_OPEN is not false in src/pricing.ts");
+            const pricing = JSON.parse(fs.readFileSync("src/pricing.json", "utf8"));
+            const founding = pricing.plans.find((p) => p.founding === true);
+            if (!founding || founding.offer_restrictions?.eligibility_rules_decided !== false) problems.push("the founding eligibility gate is no longer refusing (eligibility_rules_decided is not false)");
+            if (problems.length) {
+              for (const p of problems) console.error("::error::" + p);
+              console.error("::error::Opening checkout is an owner decision. This workflow deploys only with checkout shut.");
+              process.exit(1);
+            }
+            console.log("Checkout stays shut: STRIPE_CHECKOUT_LOOKUP_KEYS empty, DEPOSIT_PURCHASE_OPEN false, founding eligibility undecided, keep_vars unset.");
+          '
+      - name: Dry-run build
+        working-directory: license-server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/dry-run"
+      - name: Check the Worker's secrets (names only)
+        # A secret named like a checkout var survives every deploy and
+        # overrides the var, so it would reopen checkout behind the check above.
+        working-directory: license-server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx wrangler secret list --format json > "$RUNNER_TEMP/secret-names.json"
+          node -e '
+            const raw = require("fs").readFileSync(process.argv[1], "utf8");
+            let names;
+            try { names = JSON.parse(raw.slice(raw.indexOf("["))).map((s) => String(s.name)); }
+            catch { console.error("::error::wrangler secret list did not return a readable list"); process.exit(1); }
+            console.log("Secrets set on the Worker (names only): " + names.sort().join(", "));
+            const required = ["ED25519_PRIVATE_KEY", "RESEND_API_KEY", "RESEND_FROM_ADDRESS"];
+            const missing = required.filter((n) => !names.includes(n));
+            if (missing.length) { console.error("::error::Missing required Worker secrets: " + missing.join(", ")); process.exit(1); }
+            const forbidden = ["STRIPE_CHECKOUT_LOOKUP_KEYS", "FAMILY_DEPOSIT_CHECKOUT", "STRIPE_TEST_CLOCK_CHECKOUT"];
+            const shadowing = forbidden.filter((n) => names.includes(n));
+            if (shadowing.length) { console.error("::error::These are set as secrets and would override the checkout-shut vars: " + shadowing.join(", ") + ". Delete them with wrangler secret delete."); process.exit(1); }
+          ' "$RUNNER_TEMP/secret-names.json"
+          rm -f "$RUNNER_TEMP/secret-names.json"
+      - name: Record the current version (the rollback target)
+        id: current
+        working-directory: license-server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx wrangler deployments list --json > "$RUNNER_TEMP/deployments.json"
+          # Production is serving, so a version must be readable. Failing here
+          # is deliberate: deploying without a known rollback target is not
+          # allowed.
+          version_id="$(node -e '
+            const raw = require("fs").readFileSync(process.argv[1], "utf8");
+            let list;
+            try { list = JSON.parse(raw.slice(raw.indexOf("["))); } catch { list = null; }
+            if (!Array.isArray(list) || list.length === 0) process.exit(2);
+            list.sort((a, b) => String(a.created_on).localeCompare(String(b.created_on)));
+            const versions = list[list.length - 1].versions || [];
+            const full = versions.find((v) => Number(v.percentage) === 100) || versions[0];
+            const id = full ? String(full.version_id) : "";
+            if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) process.exit(3);
+            process.stdout.write(id);
+          ' "$RUNNER_TEMP/deployments.json")" || {
+            echo "::error::Could not read the version serving now from wrangler deployments list. Refusing to deploy without a rollback target."
+            rm -f "$RUNNER_TEMP/deployments.json"
+            exit 1
+          }
+          rm -f "$RUNNER_TEMP/deployments.json"
+          echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Licence server preflight"
+            echo
+            echo "Rollback target (the version serving now): \`$version_id\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: List unapplied migrations
+        working-directory: license-server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx wrangler d1 migrations list bede-licenses --remote | tee "$RUNNER_TEMP/migrations.txt"
+          {
+            echo
+            echo "Unapplied migrations (applied by the deploy job before the code):"
+            echo
+            echo '```'
+            grep -Eo '[0-9]{4}_[A-Za-z0-9_]+\.sql' "$RUNNER_TEMP/migrations.txt" || echo "none"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: preflight
+    if: inputs.action == 'deploy'
+    runs-on: ubuntu-24.04
+    environment: bede-licensing-production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.commit_sha }}
+          persist-credentials: false
+      - name: Verify HEAD is the requested commit
+        env:
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$COMMIT_SHA"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+      - name: Install dependencies
+        working-directory: license-server
+        run: npx -p npm@11 npm ci
+      - name: Apply migrations
+        # Before the code: the new code reads 0008's columns and 0009/0010's
+        # tables. Migrations only add, and a rollback does not reverse them.
+        working-directory: license-server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler d1 migrations apply bede-licenses --remote
+      - name: Deploy the Worker
+        working-directory: license-server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+        run: npx wrangler deploy --message "manual deploy of $COMMIT_SHA"
+      - name: Confirm the new version is serving
+        working-directory: license-server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          ROLLBACK_TARGET: ${{ needs.preflight.outputs.rollback_version_id }}
+        run: |
+          set -euo pipefail
+          npx wrangler deployments list --json > "$RUNNER_TEMP/deployments.json"
+          serving="$(node -e '
+            const raw = require("fs").readFileSync(process.argv[1], "utf8");
+            let list;
+            try { list = JSON.parse(raw.slice(raw.indexOf("["))); } catch { list = null; }
+            if (!Array.isArray(list) || list.length === 0) process.exit(2);
+            list.sort((a, b) => String(a.created_on).localeCompare(String(b.created_on)));
+            const versions = list[list.length - 1].versions || [];
+            const full = versions.find((v) => Number(v.percentage) === 100);
+            if (!full) process.exit(3);
+            process.stdout.write(String(full.version_id));
+          ' "$RUNNER_TEMP/deployments.json")" || { echo "::error::Could not read the serving version after the deploy."; exit 1; }
+          rm -f "$RUNNER_TEMP/deployments.json"
+          if [ "$serving" = "$ROLLBACK_TARGET" ]; then
+            echo "::error::The version serving is still the old one ($serving). The deploy did not take."
+            exit 1
+          fi
+          echo "Serving version: $serving (was $ROLLBACK_TARGET)."
+          echo "New serving version: \`$serving\` (rollback target \`$ROLLBACK_TARGET\`)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke check the live site
+        env:
+          ROLLBACK_TARGET: ${{ needs.preflight.outputs.rollback_version_id }}
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+        run: |
+          set -uo pipefail
+          base="https://licensing.agnusdei.ai"
+          page="$RUNNER_TEMP/storefront.html"
+          health="$RUNNER_TEMP/health.json"
+          failures=""
+          ok=0
+          for attempt in 1 2 3 4 5 6; do
+            failures=""
+            code="$(curl -s -o "$page" -w '%{http_code}' --max-time 20 "$base/")"
+            [ "$code" = "200" ] || failures="$failures storefront_status=$code"
+            grep -q "Founding families" "$page" || failures="$failures storefront_missing_founding_price"
+            grep -q "Paid membership is not open yet" "$page" || failures="$failures storefront_missing_not_open"
+            checkout="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base/checkout/family-annual")"
+            [ "$checkout" = "503" ] || failures="$failures checkout_status=$checkout"
+            curl -s -o "$health" --max-time 20 "$base/v1/health" || true
+            if ! node -e '
+              let h;
+              try { h = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); } catch { console.log("unreadable"); process.exit(1); }
+              const c = h.checks || {};
+              const bad = [];
+              for (const k of ["database", "delivery_ledger", "signing_key", "schema_0008", "schema_0009", "schema_0010"]) if (c[k] !== true) bad.push(k);
+              if ("stripe_prices" in c || "offer_restrictions_enforced" in c) bad.push("checkout_open");
+              if ((h.info || {}).deposit_checkout !== "off") bad.push("deposit_checkout");
+              if (bad.length) { console.log(bad.join(" ")); process.exit(1); }
+            ' "$health" > "$RUNNER_TEMP/health-problems.txt" 2>&1; then
+              failures="$failures health:$(tr '\n' ' ' < "$RUNNER_TEMP/health-problems.txt")"
+            fi
+            if [ -z "$failures" ]; then ok=1; break; fi
+            echo "Attempt $attempt:$failures"
+            sleep 10
+          done
+          # /v1/health never returns a value, only booleans and labels.
+          health_ok="$(node -e 'try { const h = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); const failing = Object.entries(h.checks || {}).filter(([, v]) => !v).map(([k]) => k); process.stdout.write(h.ok ? "ok" : "failing: " + failing.join(", ")); } catch { process.stdout.write("unreadable"); }' "$health")"
+          {
+            echo "## Licence server deploy of \`$COMMIT_SHA\`"
+            echo
+            echo "/v1/health: $health_ok"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$health_ok" != "ok" ]; then
+            echo "::warning::/v1/health is not ok ($health_ok). The smoke check fails on the database, delivery ledger, signing key, schema and checkout checks only; read docs/LICENSE_SERVER_SETUP.md section 5b for the rest."
+          fi
+          if [ "$ok" != "1" ]; then
+            echo "::error::Smoke check failed:$failures"
+            echo "To roll back, run this workflow again with action=rollback, commit_sha=$COMMIT_SHA and rollback_version_id=$ROLLBACK_TARGET"
+            echo "(equivalent to: npx wrangler rollback $ROLLBACK_TARGET from license-server/). Migrations are not reversed."
+            {
+              echo
+              echo "**Smoke check failed:**$failures"
+              echo
+              echo "Roll back: \`npx wrangler rollback $ROLLBACK_TARGET\` (or rerun this workflow with action=rollback). Migrations are not reversed."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Smoke check passed."
+
+  rollback:
+    needs: inputs
+    if: inputs.action == 'rollback'
+    runs-on: ubuntu-24.04
+    # Whoever starts a rollback checks rollback_version_id against the
+    # rollback target a deploy run's preflight summary recorded.
+    environment: bede-licensing-production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.commit_sha }}
+          persist-credentials: false
+      - name: Verify HEAD is the requested commit
+        env:
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$COMMIT_SHA"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+      - name: Install dependencies
+        working-directory: license-server
+        run: npx -p npm@11 npm ci
+      - name: Require the version to belong to this Worker
+        working-directory: license-server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          ROLLBACK_VERSION_ID: ${{ inputs.rollback_version_id }}
+        run: |
+          set -euo pipefail
+          npx wrangler versions list --json > "$RUNNER_TEMP/versions.json"
+          node -e '
+            const raw = require("fs").readFileSync(process.argv[1], "utf8");
+            let list;
+            try { list = JSON.parse(raw.slice(raw.indexOf("["))); } catch { console.error("::error::wrangler versions list did not return a readable list"); process.exit(1); }
+            if (!Array.isArray(list) || !list.some((v) => String(v.id) === process.env.ROLLBACK_VERSION_ID)) {
+              console.error("::error::" + process.env.ROLLBACK_VERSION_ID + " is not a version of bede-license-server.");
+              process.exit(1);
+            }
+          ' "$RUNNER_TEMP/versions.json"
+          rm -f "$RUNNER_TEMP/versions.json"
+      - name: Roll back the Worker
+        # Rolls back the code and its vars to that version. D1 migrations only
+        # add tables and columns and are NOT reversed.
+        working-directory: license-server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LIC_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          ROLLBACK_VERSION_ID: ${{ inputs.rollback_version_id }}
+        run: npx wrangler rollback "$ROLLBACK_VERSION_ID" --message "manual rollback" --yes
+      - name: Smoke check the live site
+        # An older version may not carry today's storefront wording, so this
+        # checks what every version must do: answer, and keep checkout shut.
+        env:
+          ROLLBACK_VERSION_ID: ${{ inputs.rollback_version_id }}
+        run: |
+          set -uo pipefail
+          base="https://licensing.agnusdei.ai"
+          health="$RUNNER_TEMP/health.json"
+          failures=""
+          for attempt in 1 2 3 4 5 6; do
+            failures=""
+            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base/")"
+            [ "$code" = "200" ] || failures="$failures storefront_status=$code"
+            checkout="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base/checkout/family-annual")"
+            [ "$checkout" = "503" ] || failures="$failures checkout_status=$checkout"
+            curl -s -o "$health" --max-time 20 "$base/v1/health" || true
+            if ! node -e '
+              // An unreadable answer does not show the service is unhealthy,
+              // and it cannot show the rollback recovered either, so it fails.
+              let h;
+              try { h = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); } catch { console.log("unreadable"); process.exit(1); }
+              if (!h || typeof h !== "object" || typeof h.checks !== "object" || h.checks === null) { console.log("unreadable"); process.exit(1); }
+              const c = h.checks;
+              if ("stripe_prices" in c || "offer_restrictions_enforced" in c) { console.log("checkout_open"); process.exit(1); }
+            ' "$health" > "$RUNNER_TEMP/health-problems.txt" 2>&1; then
+              failures="$failures health:$(tr '\n' ' ' < "$RUNNER_TEMP/health-problems.txt")"
+            fi
+            [ -z "$failures" ] && break
+            echo "Attempt $attempt:$failures"
+            sleep 10
+          done
+          {
+            echo "## Licence server rollback to \`$ROLLBACK_VERSION_ID\`"
+            echo
+            echo "Migrations were not reversed. Code from before migration 0008 ignores hold_reason, so a held licence acts as active on it."
+            echo
+            if [ -z "$failures" ]; then
+              echo "Rollback health verification passed: the storefront answers, checkout answers 503 and health reports no open checkout."
+            else
+              echo "**Rollback health verification failed. Recovery unverified:**$failures"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$failures" ]; then
+            echo "::error::Rollback health verification failed. Recovery unverified:$failures"
+            exit 1
+          fi
+          echo "Rollback health verification passed: the storefront answers, checkout answers 503 and health reports no open checkout."

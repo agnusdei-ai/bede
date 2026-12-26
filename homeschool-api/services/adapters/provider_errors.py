@@ -93,6 +93,8 @@ def classify(exc: BaseException) -> ProviderProblem:
         return problem("needs_workspace")
     if any(word in lowered for word in _PLAN_WORDS):
         return problem("model_not_on_plan")
+    if status == 402:
+        return problem("no_credit")
     if status == 429 or name == "RateLimitError":
         return problem("rate_limited")
     if status == 401 or name == "AuthenticationError":
@@ -104,6 +106,8 @@ def classify(exc: BaseException) -> ProviderProblem:
     if isinstance(exc, (ConnectionError, TimeoutError)) or name in (
         "APIConnectionError", "APITimeoutError",
     ):
+        return problem("unreachable")
+    if isinstance(status, int) and status >= 500:
         return problem("unreachable")
     if status == 400 or name == "BadRequestError":
         return problem("refused")

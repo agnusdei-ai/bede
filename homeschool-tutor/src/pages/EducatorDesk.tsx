@@ -190,10 +190,10 @@ export default function EducatorDesk() {
           <div className="educator-welcome-copy">
             <p className="text-xs uppercase tracking-widest text-sage-700 mb-2">Bede · Classical learning</p>
             <h1 className="text-2xl font-display font-bold text-gray-900">Your Classroom</h1>
-            <button type="button" onClick={() => navigate('/lesson-planner')} className="mt-2 text-sm font-semibold text-navy-800 underline">Plan with Bede</button>
+            <button type="button" onClick={() => navigate('/lesson-planner')} className="mt-2 text-sm font-semibold text-navy-800 underline touch:min-h-[44px]">Plan with Bede</button>
             <p className="text-sm text-gray-600 mt-1">A calm place to guide your learners, see their growth, and review Bede’s suggestions.</p>
           </div>
-          <button type="button" className="flex items-center gap-2 text-sm text-gray-700" onClick={() => {
+          <button type="button" className="flex items-center gap-2 text-sm text-gray-700 touch:min-h-[44px]" onClick={() => {
             logout()
             navigate('/')
           }}><LogOut size={16}/> Sign out</button>
@@ -202,7 +202,7 @@ export default function EducatorDesk() {
         {/* Account management is available on demand, not a competing classroom step. */}
         <section className="rounded-xl border bg-white p-3 space-y-3" aria-label="Account security">
           <button type="button" onClick={() => setShowPasskeys(value => !value)}
-            className="text-sm font-semibold text-navy-800 underline">
+            className="text-sm font-semibold text-navy-800 underline touch:min-h-[44px]">
             {showPasskeys ? 'Hide passkey settings' : 'Manage my passkeys'}
           </button>
           {showPasskeys && (

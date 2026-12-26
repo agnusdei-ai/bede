@@ -238,3 +238,52 @@ async def test_generate_code_cleans_up_stale_unit_notes():
     await demo_code_session.generate_code()
 
     assert await demo_code_session.get_current_unit("111111") is None
+
+
+async def _seed_every_demo_table(code, age_hours):
+    from datetime import datetime, timedelta, timezone
+    from core.database import (
+        AsyncSessionLocal, DemoCodeActivityLog, DemoCodeFaithNote,
+        DemoCodeParentConfig, DemoCodeSession, DemoCodeUnitNote,
+    )
+
+    tables = (DemoCodeSession, DemoCodeUnitNote, DemoCodeFaithNote, DemoCodeActivityLog, DemoCodeParentConfig)
+    when = datetime.now(timezone.utc) - timedelta(hours=age_hours)
+    async with AsyncSessionLocal() as db:
+        for table in tables:
+            required = {
+                c.name: (b"x" if c.type.python_type is bytes else "x")
+                for c in table.__table__.columns
+                if not c.nullable and c.default is None and c.server_default is None and c.name != "code"
+            }
+            db.add(table(**{**required, "code": code, "created_at": when}))
+        await db.commit()
+    return tables
+
+
+async def _codes_left(tables):
+    from sqlalchemy import select
+    from core.database import AsyncSessionLocal
+
+    async with AsyncSessionLocal() as db:
+        return {t.__tablename__: sorted((await db.execute(select(t.code))).scalars()) for t in tables}
+
+
+async def test_the_periodic_purge_deletes_expired_sessions_with_no_new_visitor():
+    """Driven through the function main.py's background task calls."""
+    from services.interaction_signals import purge_old_signals
+
+    tables = await _seed_every_demo_table("111111", 7)
+    await _seed_every_demo_table("222222", 1)
+    assert await purge_old_signals() == len(tables)
+    assert await _codes_left(tables) == {t.__tablename__: ["222222"] for t in tables}
+
+
+async def test_once_the_demo_has_closed_the_purge_leaves_no_session(monkeypatch):
+    from core import public_demo_beta
+    from services.interaction_signals import purge_old_signals
+
+    tables = await _seed_every_demo_table("333333", 1)
+    monkeypatch.setattr(public_demo_beta, "PUBLIC_DEMO_CLOSES_AT", public_demo_beta.utc_now())
+    await purge_old_signals()
+    assert await _codes_left(tables) == {t.__tablename__: [] for t in tables}

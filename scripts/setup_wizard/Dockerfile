@@ -1,6 +1,7 @@
 # Tiny, short-lived container that serves the browser-based setup wizard,
 # then exits once wizard.py's form has been submitted successfully — the
-# launcher script (setup-gui.command / .sh / .bat, repo root) waits for this
+# launcher script (setup-gui.command / .sh at the repo root, or
+# packaging/windows/BedeControl.ps1) waits for this
 # container to exit as its signal to proceed with `docker compose up`.
 #
 # Build context is the REPO ROOT (not this directory) so this can copy
@@ -10,7 +11,7 @@
 FROM python:3.12-alpine
 
 WORKDIR /app
-COPY homeschool-api/core/pin_policy.py homeschool-api/core/offline_boundary.py homeschool-api/core/__init__.py /app/homeschool-api/core/
+COPY homeschool-api/core/pin_policy.py homeschool-api/core/offline_boundary.py homeschool-api/core/env_secret.py homeschool-api/core/__init__.py /app/homeschool-api/core/
 COPY scripts/setup_wizard/wizard.py /app/wizard.py
 # Parental-consent notice shown first; its hash is written to .env. wizard.py
 # refuses to start without it.

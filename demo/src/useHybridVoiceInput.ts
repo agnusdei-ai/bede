@@ -179,7 +179,13 @@ type Mode = 'idle' | 'recording' | 'transcribing'
 // 'network' is deliberately separate from 'unavailable': the microphone
 // itself is fine, the request to open a transcription session never reached
 // the server. See isNetworkFailure above.
-export type MicError = 'permission-denied' | 'unavailable' | 'no-speech-heard' | 'network'
+//
+// 'mic-not-ready' is the turn that ended before the microphone was really
+// listening (owner's iPhone test, 2026-12-02: the mic took 3 to 9 seconds to
+// open, and every short press ended first). Nothing failed and the child did
+// nothing wrong, so it gets its own plain message rather than "talk closer"
+// or "something's wrong with the microphone".
+export type MicError = 'permission-denied' | 'unavailable' | 'no-speech-heard' | 'network' | 'mic-not-ready'
 
 export function useHybridVoiceInput({ token, onFinal, language = 'en-US', endpointOnSilence = false, onSilentTimeout }: Options) {
   const [mode, _setMode] = useState<Mode>('idle')
@@ -198,6 +204,9 @@ export function useHybridVoiceInput({ token, onFinal, language = 'en-US', endpoi
     _setMode(m)
   }, [])
   const holdStartedAtRef = useRef(0)
+  // When this turn's microphone actually started listening (0 = not yet).
+  const micLiveAtRef = useRef(0)
+  const [micLive, setMicLive] = useState(false)
   // Set at release() (or the hold-safety timeout that calls the same
   // function) — lets the success/failure log below report processing
   // time separately from the full hold. heldMs already existed and mixes
@@ -284,6 +293,15 @@ export function useHybridVoiceInput({ token, onFinal, language = 'en-US', endpoi
     chunkTimerRef.current = null
   }, [])
 
+  /** Why a turn that produced no words did: the mic was not listening for
+   *  long enough to hear anything (it opened late, or not at all), or it
+   *  listened and heard nothing. */
+  const emptyTurnError = useCallback((): MicError => {
+    const liveAt = micLiveAtRef.current
+    const endedAt = releasedAtRef.current || Date.now()
+    return liveAt && endedAt - liveAt >= MIN_HOLD_MS_FOR_NO_SPEECH_FEEDBACK ? 'no-speech-heard' : 'mic-not-ready'
+  }, [])
+
   const recorder = useVoiceRecorder({
     maxDurationMs: MAX_RECORDING_MS,
     onError: (reason) => {
@@ -355,7 +373,7 @@ export function useHybridVoiceInput({ token, onFinal, language = 'en-US', endpoi
       // the normal release path gives nothing captured: silent for a brief
       // tap, the microphone message otherwise. Not the connection message;
       // no request was ever made.
-      if (heldMs >= MIN_HOLD_MS_FOR_NO_SPEECH_FEEDBACK) setMicError('unavailable')
+      if (heldMs >= MIN_HOLD_MS_FOR_NO_SPEECH_FEEDBACK) setMicError(micLiveAtRef.current ? 'unavailable' : 'mic-not-ready')
       return
     }
     if (text === null) {
@@ -364,12 +382,12 @@ export function useHybridVoiceInput({ token, onFinal, language = 'en-US', endpoi
     }
     const trimmed = text.trim()
     if (trimmed) {
-      logDebug(`one-shot transcription delivered "${trimmed.slice(0, 40)}${trimmed.length > 40 ? '…' : ''}"`)
+      logDebug(`one-shot transcription delivered chars=${trimmed.length}`)
       onFinal?.(trimmed)
     } else if (heldMs >= MIN_HOLD_MS_FOR_NO_SPEECH_FEEDBACK) {
-      setMicError('no-speech-heard')
+      setMicError(emptyTurnError())
     }
-  }, [token, language, onFinal, setMode, clearHoldSafety])
+  }, [token, language, onFinal, setMode, clearHoldSafety, emptyTurnError])
 
   const canFallBack = useCallback((): boolean => {
     if (!token) return false
@@ -531,17 +549,18 @@ export function useHybridVoiceInput({ token, onFinal, language = 'en-US', endpoi
       // transcription was invisible in the debug panel. processingMs is
       // release() to final text specifically, isolating server/network time
       // from how long the child was actually still talking.
-      logDebug(`voice stream delivered "${text.slice(0, 40)}${text.length > 40 ? '…' : ''}" — ${processingMs}ms after release (${heldMs}ms total hold)`)
+      logDebug(`voice stream delivered chars=${text.length} — ${processingMs}ms after release (${heldMs}ms total hold)`)
       onFinal?.(text)
     } else if (heldMs >= MIN_HOLD_MS_FOR_NO_SPEECH_FEEDBACK) {
       // A real, multi-second turn produced literally nothing. Confirmed via
       // a real debug-panel trace in the native-SpeechRecognition era: this
       // used to just silently send nothing, leaving the child's whole
       // answer lost with no sign anything went wrong.
-      logDebug(`voice stream produced nothing after a ${heldMs}ms turn — surfacing to the user`)
-      setMicError('no-speech-heard')
+      const reason = emptyTurnError()
+      logDebug(`voice stream produced nothing after a ${heldMs}ms turn (${reason}) — surfacing to the user`)
+      setMicError(reason)
     }
-  }, [token, onFinal, clearHoldSafety, clearChunkTimer, recorder, stopRecorder, setMode, failTurn])
+  }, [token, onFinal, clearHoldSafety, clearChunkTimer, recorder, stopRecorder, setMode, failTurn, emptyTurnError])
 
   // Shared entry point for both start() and startHold() — functionally
   // identical now (see the KNOWN GAP note above for why start()'s own
@@ -559,6 +578,8 @@ export function useHybridVoiceInput({ token, onFinal, language = 'en-US', endpoi
     releasedAtRef.current = 0
     logDebug(`_start() attempt=${attempt}`)
     holdStartedAtRef.current = Date.now()
+    micLiveAtRef.current = 0
+    setMicLive(false)
     sessionIdRef.current = null
     setInterim('')
     // A fresh press means a fresh attempt — don't let a previous failure's
@@ -589,6 +610,13 @@ export function useHybridVoiceInput({ token, onFinal, language = 'en-US', endpoi
       recorderStartRef.current = started
       void started.then(() => {
         if (recorderStartRef.current === started) recorderStartRef.current = null
+        // The microphone is listening from here (a start that failed has
+        // already ended the turn, and one cancelled belongs to an old turn).
+        if (turnRef.current === turn && modeRef.current === 'recording' && !micLiveAtRef.current) {
+          micLiveAtRef.current = Date.now()
+          setMicLive(true)
+          logDebug(`mic listening ${micLiveAtRef.current - holdStartedAtRef.current}ms after the press`)
+        }
       })
     }
     // stopRecording clears its shared PCM buffers after AudioContext.close.
@@ -789,8 +817,12 @@ export function useHybridVoiceInput({ token, onFinal, language = 'en-US', endpoi
     // produced a transcript of literally nothing, every single time.
     const finalWavBlob = recorder.snapshotPcmDelta()
     if (!finalWavBlob && !recorder.isRecording && !uploadedAudioRef.current) {
+      // Let go before the microphone was listening. Nothing was heard, so
+      // there is nothing to send; the child is told to wait for "Talk now".
+      const reason: MicError = micLiveAtRef.current ? 'unavailable' : 'mic-not-ready'
+      logDebug(`release() before the mic was listening (${reason}) after ${Date.now() - holdStartedAtRef.current}ms`)
       stopRef.current()
-      setMicError('unavailable')
+      setMicError(reason)
       return
     }
     // Diagnostic for exactly the ambiguity a "produced nothing" result
@@ -875,6 +907,10 @@ export function useHybridVoiceInput({ token, onFinal, language = 'en-US', endpoi
 
   return {
     isListening: mode === 'recording',
+    // True only once audio is really flowing: the screen says "Talk now"
+    // then, and "Wait" before, so a child is never told to speak into a
+    // microphone that is not listening yet.
+    isMicLive: mode === 'recording' && micLive,
     isTranscribing: mode === 'transcribing',
     interim,
     micError,

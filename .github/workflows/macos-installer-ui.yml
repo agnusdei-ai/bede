@@ -4,6 +4,7 @@ on:
     paths:
       - 'packaging/macos/**'
       - 'packaging/tests/test_macos_uninstall_contract.py'
+      - 'packaging/tests/test_lease_return_erase.py'
       - 'scripts/pilot/**'
       - 'scripts/setup_wizard/**'
       - 'packaging/tests/test_installer_wizard_ui_journeys.py'
@@ -15,6 +16,7 @@ on:
     branches: [main]
     paths:
       - 'packaging/macos/**'
+      - 'packaging/bundle/**'
       - 'scripts/mac/**'
       - '.github/workflows/macos-installer-ui.yml'
 permissions:
@@ -83,6 +85,10 @@ jobs:
           python-version: '3.12'
       - name: Verify scoped installation cleanup with mocked Docker
         run: python -m unittest -v packaging/tests/test_macos_uninstall_contract.py
+      # The leased-Mac erase tool, under the Mac's own bash 3.2 and BSD tools,
+      # with stand-in system commands so nothing is ever erased.
+      - name: Leased-Mac erase tool contract
+        run: python packaging/tests/test_lease_return_erase.py -v
       # The G3 evidence collector runs only on the owner's Mac, so its secret
       # scan, license reading and lockfile filter are exercised here under the
       # Mac's own bash 3.2, BSD sed/grep and base64.

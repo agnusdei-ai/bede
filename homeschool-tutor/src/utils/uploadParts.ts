@@ -15,6 +15,8 @@ export const PART_MAX_FILES = 6
 export const PART_MAX_BYTES = 24 * 1024 * 1024
 export const FILE_MAX_BYTES = 25 * 1024 * 1024
 export const UPLOAD_MAX_BYTES = 1024 * 1024 * 1024
+/** Most files one selection holds. A limit of the screen, not of the server. */
+export const MAX_UPLOAD_FILES = 20
 /** How much copied-out source a quiz draft reads (models/practice.py). */
 export const SOURCE_TEXT_MAX_CHARS = 60_000
 
@@ -40,4 +42,31 @@ export function splitIntoParts<T extends { size: number }>(files: T[]): T[][] {
   }
   if (part.length) parts.push(part)
   return parts
+}
+
+type PickedFile = { name: string; size: number; lastModified: number }
+
+const sameFile = (a: PickedFile, b: PickedFile) =>
+  a.name === b.name && a.size === b.size && a.lastModified === b.lastModified
+
+/**
+ * Adds newly picked files to the ones already chosen. A file picked twice
+ * (same name, size and date) is kept once, and the selection stops at
+ * MAX_UPLOAD_FILES. When the result would break a byte limit the earlier
+ * selection is returned unchanged, with the reason in `problem`.
+ */
+export function mergePickedFiles<T extends PickedFile>(
+  current: T[],
+  picked: T[],
+  check: (files: T[]) => 'total' | 'file' | null = uploadProblem,
+): { files: T[]; problem: 'total' | 'file' | null; capped: boolean } {
+  const merged = [...current]
+  for (const file of picked) {
+    if (!merged.some((m) => sameFile(m, file))) merged.push(file)
+  }
+  const capped = merged.length > MAX_UPLOAD_FILES
+  const files = capped ? merged.slice(0, MAX_UPLOAD_FILES) : merged
+  const problem = check(files)
+  if (problem) return { files: current, problem, capped: false }
+  return { files, problem: null, capped }
 }

@@ -38,7 +38,15 @@
  * costs a conversion, an open one costs an unauthorized charge.
  */
 
-import type { BillingCadence, EntitlementConfig } from "./license/entitlements";
+import type { BillingCadence } from "./pricing";
+
+/** The plan a disclosure is resolved against: the price it must be, its
+ * declared cadence and its name. */
+export interface DeclaredPrice {
+  readonly priceId: string;
+  readonly cadence: BillingCadence;
+  readonly planName: string;
+}
 
 /** Hours of notice required before a card may be requested. Decision 36 §3:
  * a pre-card notice, not a pre-charge reminder. */
@@ -92,7 +100,7 @@ export type TermsResolution =
  * when anything is absent or inconsistent.
  */
 export function resolveRecurringTerms(
-  entitlement: EntitlementConfig,
+  entitlement: DeclaredPrice,
   price: PriceSnapshot | null,
 ): TermsResolution {
   const missing: string[] = [];

@@ -325,10 +325,17 @@ describe('teacher quiz copy', () => {
     const input = await screen.findByLabelText(/PDF of the quiz/)
     const page = (mb: number, i: number) => new File([new Uint8Array(mb * 1024 * 1024)], `p${i}.jpg`, { type: 'image/jpeg' })
     fireEvent.change(input, { target: { files: Array.from({ length: 13 }, (_, i) => page(1, i)) } })
-    expect(screen.getByText('13 file(s) added')).toBeTruthy()
-    fireEvent.change(input, { target: { files: [page(20, 1), page(20, 2)] } })
+    expect(screen.getByText('13 of 20 pages added')).toBeTruthy()
+    fireEvent.change(input, { target: { files: [page(20, 101), page(20, 102)] } })
     expect(screen.getByRole('alert').textContent).toMatch(/more than 24 MB together.*paste the quiz/)
-    expect(screen.queryByText(/file\(s\) added/)).toBeNull()
+    // The pages already chosen stay.
+    expect(screen.getByText('13 of 20 pages added')).toBeTruthy()
+    // More pages add to them, up to 20.
+    fireEvent.change(input, { target: { files: Array.from({ length: 10 }, (_, i) => page(0.1, 200 + i)) } })
+    expect(screen.getByText('20 of 20 pages added')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toMatch(/up to 20 pages at a time/)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove all pages' }))
+    expect(screen.queryByText(/of 20 pages added/)).toBeNull()
   })
 })
 

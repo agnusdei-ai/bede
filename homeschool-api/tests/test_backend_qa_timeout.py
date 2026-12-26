@@ -4,7 +4,7 @@ scripts/qa/runner.py kills a test command after --timeout seconds (default
 900) and reports it as a failure. The full backend suite reached about 14
 minutes on a hosted runner, so a slower runner killed a suite that was
 passing (#851, Backend regression tests run 43791656138, "timed out after 900
-seconds"). The step passes 1800. A limit at or below the suite's own run time
+seconds"). It took 27 minutes on 2026-12-24, so the step passes 2700. A limit at or below the suite's own run time
 turns runner speed into a red check, which is exactly what a timeout must not
 do.
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 import yaml
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/test.yml"
-MIN_SECONDS = 1800
+MIN_SECONDS = 2700
 
 
 def _backend_runner_step() -> str:
@@ -27,7 +27,7 @@ def _backend_runner_step() -> str:
     raise AssertionError("no backend QA runner step in test.yml")
 
 
-def test_the_backend_suite_gets_at_least_thirty_minutes():
+def test_the_backend_suite_gets_at_least_forty_five_minutes():
     run = _backend_runner_step()
     match = re.search(r"--timeout\s+(\d+)", run)
     assert match, "the backend QA step relies on the runner's 900 s default"

@@ -114,8 +114,13 @@ def _blend(prior: float, observed: float, weight: float) -> float:
     science, music, nature study, language exposure, composition): move the
     prior ``weight`` of the way toward the observation, clamped to [0, 1].
     One copy, so the engines cannot drift apart. bayesian_update below uses
-    a different clamp (POSTERIOR_FLOOR/CEILING) and does not use this."""
-    return max(0.0, min(1.0, prior + weight * (observed - prior)))
+    a different clamp (POSTERIOR_FLOOR/CEILING) and does not use this.
+
+    A cold-start ``weight`` above 1 reaches the observation sooner but never
+    passes it: one "partial" (0.65) once read as 0.80, secure."""
+    moved = prior + weight * (observed - prior)
+    low, high = sorted((prior, observed))
+    return max(0.0, min(1.0, max(low, min(high, moved))))
 
 
 def calibration_weight_for(evidence_count: int, threshold: int = CALIBRATION_THRESHOLD) -> float:

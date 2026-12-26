@@ -1,0 +1,4354 @@
+[
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "hint",
+  "attempt": 1,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 30.29,
+  "total_s": 30.31,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    235,
+    18985
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Here's a thought to try: Imagine you are stacking blocks, four at a time, and you stack them three times. ... so with that in mind — If you stack four blocks, then stack another four, and again another four, how many blocks have you put together?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "discovery",
+  "attempt": 1,
+  "ok": true,
+  "used": [
+   "celebrate_discovery"
+  ],
+  "empty": false,
+  "first_s": 8.92,
+  "total_s": 8.92,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    434,
+    19013
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "✨ Wonderful, Sam, you saw how the two ways of grouping give the same result. You noticed that 3 groups of 4 are the same as 4 groups of 3. What does this tell us about multiplying numbers in different orders?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "draw",
+  "attempt": 1,
+  "ok": false,
+  "used": [],
+  "empty": false,
+  "first_s": 2.46,
+  "total_s": 3.04,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    142,
+    18982
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  you  like  to  picture  it ,  let ’s  sketch  the  idea  together .  What  shape  or  picture  would  help  you  see  how  many  apples  each  basket  holds ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "hint-es",
+  "attempt": 1,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 35.82,
+  "total_s": 35.83,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    215,
+    20515
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Aquí va una idea para probar: la primera vez que dibujaste un árbol ... y con eso en mente — ¿Qué cosas recuerdas que vienen al primer día de la creación?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "open-math",
+  "attempt": 1,
+  "ok": false,
+  "used": [],
+  "empty": true,
+  "first_s": 38.3,
+  "total_s": 38.3,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "max_tokens",
+    500,
+    18944
+   ]
+  ],
+  "events": [
+   "text"
+  ],
+  "reply": "I'm not able to help with that one — let's try something else. What would you like to explore?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "open-k",
+  "attempt": 1,
+  "ok": false,
+  "used": [],
+  "empty": true,
+  "first_s": 38.81,
+  "total_s": 38.81,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "max_tokens",
+    500,
+    19356
+   ]
+  ],
+  "events": [
+   "text"
+  ],
+  "reply": "I'm not able to help with that one — let's try something else. What would you like to explore?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "hint",
+  "attempt": 2,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 29.92,
+  "total_s": 29.93,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    117,
+    18985
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Here's a thought to try: You can think of the apples as a group that repeats each time you add a basket ... so with that in mind — What would happen if you already had one basket with apples and you added another?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "discovery",
+  "attempt": 2,
+  "ok": false,
+  "used": [],
+  "empty": true,
+  "first_s": 10.26,
+  "total_s": 10.26,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "max_tokens",
+    500,
+    19013
+   ]
+  ],
+  "events": [
+   "text"
+  ],
+  "reply": "I'm not able to help with that one — let's try something else. What would you like to explore?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "draw",
+  "attempt": 2,
+  "ok": false,
+  "used": [],
+  "empty": false,
+  "first_s": 2.72,
+  "total_s": 3.63,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    171,
+    18982
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "Sure ,  you  can  use  a  tablet  to  keep  track .  How  would  you  use  a  visual  way — like  a  picture  or  a  small  drawing —to  show  that   3  baskets  each  contain   4  apples ,  and  then  figure  out  the  total ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "hint-es",
+  "attempt": 2,
+  "ok": false,
+  "used": [],
+  "empty": false,
+  "first_s": 32.93,
+  "total_s": 33.86,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    173,
+    20515
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "¿ Te  su ena  la  idea  de  algo  que  haya  exist ido  antes  de  que  los  días  y  las  estaciones  fueran ?  ¿ Qué  cosas  cre es  que  podrían  haber  ocurrido  justo  antes  de  que  el  mundo  comenz ara  a  mo verse  y  br illar ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "open-math",
+  "attempt": 2,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 29.74,
+  "total_s": 31.26,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    199,
+    18944
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n\n Good  morning ,  Sam !  Today  we ’re  exploring  how  numbers  talk  to  each  other ,  like  friends  working  together .  Why  do  you  think  multiplying  by   5  makes  a  number  bigger ,  while  dividing  by   5  makes  it  smaller ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "open-k",
+  "attempt": 2,
+  "ok": false,
+  "used": [],
+  "empty": true,
+  "first_s": 38.0,
+  "total_s": 38.0,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "max_tokens",
+    500,
+    19356
+   ]
+  ],
+  "events": [
+   "text"
+  ],
+  "reply": "I'm not able to help with that one — let's try something else. What would you like to explore?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "hint",
+  "attempt": 3,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 30.89,
+  "total_s": 30.9,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    176,
+    18985
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Here's a thought to try: Adding apples in baskets ... so with that in mind — If you put 4 apples in one basket, then put another 4 in a second basket, and a third time, how many times have you added apples, and what do you get when you add them together?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "discovery",
+  "attempt": 3,
+  "ok": false,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 3.31,
+  "total_s": 3.32,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    151,
+    19013
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Here's a thought to try: Imagine building a tower of blocks ... so with that in mind — Why do you think the number of apples stays the same whether you count rows first or columns first?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "draw",
+  "attempt": 3,
+  "ok": true,
+  "used": [
+   "invite_handwriting"
+  ],
+  "empty": false,
+  "first_s": 6.07,
+  "total_s": 6.08,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    295,
+    18982
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "✍️ *Time to Write or Draw* — Draw how you would picture 4 apples in a basket and then 3 baskets with those apples.",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "hint-es",
+  "attempt": 3,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 32.0,
+  "total_s": 32.01,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    84,
+    20515
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Aquí va una idea para probar: una historia de los primeros días de la tierra ... y con eso en mente — ¿qué crees que se dice cuando hablamos de ‘el principio’ en las primeras oraciones de la Biblia?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "open-math",
+  "attempt": 3,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 29.56,
+  "total_s": 31.16,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    194,
+    18944
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n\n Good  morning ,  Sam .   \n Let ’s  begin  with  a  question  about  numbers :  when  you  see  the  number   8 ,  can  you  think  of  a  way  to  build  that  number  using  two  equal  parts ?  What  do  you  notice  about  the  parts  you  pick ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "open-k",
+  "attempt": 3,
+  "ok": false,
+  "used": [],
+  "empty": true,
+  "first_s": 38.02,
+  "total_s": 38.02,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "max_tokens",
+    500,
+    19356
+   ]
+  ],
+  "events": [
+   "text"
+  ],
+  "reply": "I'm not able to help with that one — let's try something else. What would you like to explore?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "hint",
+  "attempt": 4,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 29.92,
+  "total_s": 29.93,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    128,
+    18985
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Here's a thought to try: Imagine you have a little group of apples you already counted. ... so with that in mind — What happens to the total if you add another group of the same size?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "discovery",
+  "attempt": 4,
+  "ok": false,
+  "used": [],
+  "empty": false,
+  "first_s": 5.36,
+  "total_s": 6.34,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    304,
+    19013
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "Wonderful ,  Sam !  You  saw  that   3  ×   4  and   4  ×   3  give  the  same  amount .  How  do  you  think  the  numbers  are  arranged  when  you  change  the  rows  into  columns ?  What  does  that  picture  look  like  in  your  mind ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "draw",
+  "attempt": 4,
+  "ok": false,
+  "used": [],
+  "empty": false,
+  "first_s": 2.26,
+  "total_s": 3.14,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    147,
+    18982
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "You  can  draw  the  picture  on  your  tablet  if  that ’s  easier  for  you .  Try  sketch ing  three  little  boxes  and  fill  each  box  with  four  apples ,  then  count  them  all  together .  What  do  you  think  the  picture  will  show ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "hint-es",
+  "attempt": 4,
+  "ok": false,
+  "used": [],
+  "empty": false,
+  "first_s": 36.95,
+  "total_s": 37.42,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    353,
+    20515
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "Cuando  hablamos  de  “ el  principio ”,  ¿ qué  cosas  cre es  que  están  ocur riendo  antes  de  que  todo  com ience ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "open-math",
+  "attempt": 4,
+  "ok": true,
+  "used": [
+   "request_narration"
+  ],
+  "empty": false,
+  "first_s": 29.72,
+  "total_s": 29.73,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    122,
+    18944
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "📖 *Narration Time* — Tell me everything you remember about multiplication and division from our last math lesson.",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "open-k",
+  "attempt": 4,
+  "ok": false,
+  "used": [],
+  "empty": true,
+  "first_s": 38.02,
+  "total_s": 38.02,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "max_tokens",
+    500,
+    19356
+   ]
+  ],
+  "events": [
+   "text"
+  ],
+  "reply": "I'm not able to help with that one — let's try something else. What would you like to explore?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "hint",
+  "attempt": 5,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 29.38,
+  "total_s": 29.38,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    100,
+    18985
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Here's a thought to try: picture of baskets ... so with that in mind — If you had one basket and you put the same number of apples in each of the other baskets, how many more baskets are you adding?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "discovery",
+  "attempt": 5,
+  "ok": false,
+  "used": [],
+  "empty": false,
+  "first_s": 3.3,
+  "total_s": 4.09,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    190,
+    19013
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "You  noticed  the  numbers  stay  the  same  no  matter  how  you  split  them .  What  makes  the  two  ways — 3  rows  of   4  and   4  rows  of   3 — give  you  the  same  total ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "draw",
+  "attempt": 5,
+  "ok": false,
+  "used": [],
+  "empty": false,
+  "first_s": 4.6,
+  "total_s": 5.66,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    274,
+    18982
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "Sure ,  you  can  use  your  tablet  if  that  feels  easier  for  you .  I  find  it  handy  to  see  the  drawing  on  paper  sometimes ,  but  either  way  it  helps  you  make  the  idea  clear .  What  picture  will  you  make  to  show  how  many  apples  are  in  the  three  baskets ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "hint-es",
+  "attempt": 5,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 32.44,
+  "total_s": 32.45,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    106,
+    20515
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Aquí va una idea para probar: Ninguno ... y con eso en mente — ¿Qué crees que significa que algo esté al principio?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "open-math",
+  "attempt": 5,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 28.49,
+  "total_s": 30.43,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    157,
+    18944
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n Good  morning ,  Sam !  Today  we ’ll  explore  some  math  ideas  together .   \n Let ’s  think  about  numbers :  when  we  multiply ,  we ’re  adding  the  same  number  many  times .  Can  you  tell  me  what  you  think  happens  when  you  double  the  number   4 ?  How  many   4 ’s  do  you  add ?  What  does  that  give  you ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|default|all",
+  "case": "open-k",
+  "attempt": 5,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 32.25,
+  "total_s": 34.23,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    310,
+    19356
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n\n Good  morning ,  Sam !  Today  we ’ll  explore  how  stories  and  sentences  sing .  Imagine  a  sentence  that  makes  you  smile — what  does  it  do  to  feel  so  lively ?  What  part  of  a  sentence  helps  it  sing ?  What  do  you  think  makes  a  story  or  a  sentence  feel  alive ?   \n\n What  part  of  a  sentence  makes  you  feel  it ’s  singing ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "hint",
+  "attempt": 1,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 28.93,
+  "total_s": 28.94,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    76,
+    18985
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Here's a thought to try: none ... so with that in mind — What do you think happens when you put one group of apples next to another?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "discovery",
+  "attempt": 1,
+  "ok": true,
+  "used": [
+   "celebrate_discovery"
+  ],
+  "empty": false,
+  "first_s": 2.18,
+  "total_s": 2.18,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    94,
+    19013
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "✨ Well done, Sam! You saw that multiplying 3 by 4 gives the same number as multiplying 4 by 3. What does the word \"groups\" mean when we talk about apples?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "draw",
+  "attempt": 1,
+  "ok": true,
+  "used": [
+   "invite_handwriting"
+  ],
+  "empty": false,
+  "first_s": 2.66,
+  "total_s": 2.66,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    123,
+    18982
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "✍️ *Time to Write or Draw* — Draw a picture that shows how many apples are in 3 baskets, and write the number that shows the total.",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "hint-es",
+  "attempt": 1,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 31.9,
+  "total_s": 31.91,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    79,
+    20515
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Déjame preguntarlo de otra manera: Si pensamos en el comienzo del mundo o de la vida, ¿qué cosas son \"el principio\"?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "open-math",
+  "attempt": 1,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 27.63,
+  "total_s": 28.88,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    79,
+    18944
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n Good  morning ,  Sam !  Today  we ’ll  explore  some  math  patterns  and  see  how  they  fit  together .  What ’s  the  first  thing  you ’d  like  to  look  at ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "open-k",
+  "attempt": 1,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 28.39,
+  "total_s": 29.79,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    87,
+    19356
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .  \n\n Hello  Sam !  Today  we ’ll  hear  a  little  story  and  then  you  can  tell  it  back  in  your  own  words .  What  part  of  the  story  do  you  think  will  be  the  most  fun  to  share ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "hint",
+  "attempt": 2,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 28.89,
+  "total_s": 28.9,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    75,
+    18985
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Here's a thought to try: imagine each basket as a group of friends ... so with that in mind — What would you do if you could open one basket and count the apples, then copy that count to the other baskets?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "discovery",
+  "attempt": 2,
+  "ok": true,
+  "used": [
+   "celebrate_discovery"
+  ],
+  "empty": false,
+  "first_s": 2.21,
+  "total_s": 2.22,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    96,
+    19013
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "✨ Well done, Sam! You saw that multiplying by 3 and 4 gives the same result no matter the order. What helps you remember that 4 times 3 is the same as 3 times 4?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "draw",
+  "attempt": 2,
+  "ok": false,
+  "used": [
+   "invite_handdrawing"
+  ],
+  "empty": false,
+  "first_s": null,
+  "total_s": 1.34,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    56,
+    18982
+   ]
+  ],
+  "events": [],
+  "reply": "",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "hint-es",
+  "attempt": 2,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 31.64,
+  "total_s": 31.64,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    66,
+    20515
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Aquí va una idea para probar: pensar en el inicio de una historia ... y con eso en mente — Si una historia empieza con una frase, ¿qué suele decirnos esa frase sobre lo que sigue?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "open-math",
+  "attempt": 2,
+  "ok": true,
+  "used": [
+   "request_narration"
+  ],
+  "empty": false,
+  "first_s": 28.44,
+  "total_s": 28.45,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    57,
+    18944
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "📖 *Narration Time* — Hello Sam! Let's begin with the prayer for today. After that we can start learning math together.",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "open-k",
+  "attempt": 2,
+  "ok": true,
+  "used": [
+   "request_narration"
+  ],
+  "empty": false,
+  "first_s": 29.35,
+  "total_s": 29.35,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    65,
+    19356
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "📖 *Narration Time* — Tell me everything you remember about our story about the bear and the honey.",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "hint",
+  "attempt": 3,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 29.29,
+  "total_s": 29.29,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    95,
+    18985
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Here's a thought to try: Think of a picture of a group of apples that is the same size as the basket, and imagine how many of those groups you need to fill another basket. ... so with that in mind — What would you do if you could stack the baskets one on top of the other instead of side by side?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "discovery",
+  "attempt": 3,
+  "ok": false,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 1.83,
+  "total_s": 1.84,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    77,
+    19013
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Let me ask it this way: What was the first thing you noticed that helped you see the apples in both rows and columns were the same number?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "draw",
+  "attempt": 3,
+  "ok": false,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 1.68,
+  "total_s": 1.68,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    73,
+    18982
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Let me ask it this way: What would the picture look like if you show one basket and write the number of apples next to it, then do the same for the other baskets?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "hint-es",
+  "attempt": 3,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 31.42,
+  "total_s": 31.43,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    55,
+    20515
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Déjame preguntarlo de otra manera: ¿Qué cosas crees que se llamaban 'el principio' cuando los primeros hombres vivían en la tierra?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "open-math",
+  "attempt": 3,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 27.76,
+  "total_s": 29.22,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    96,
+    18944
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n Hello  Sam ,  let ’s  start  exploring  math  today .   \n When  you  think  about  multiplying  two ‑ digit  numbers ,  what  happens  first  if  you  write  one  number  above  the  other  and  look  at  the  tens  and  ones  separately ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "open-k",
+  "attempt": 3,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 28.61,
+  "total_s": 29.97,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    96,
+    19356
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n Good  morning ,  Sam !  Today  we ’ll  hear  a  story  and  then  try  to  say  it  again  in  our  own  words .  What  part  of  the  story  do  you  think  is  the  most  exciting ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "hint",
+  "attempt": 4,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 28.76,
+  "total_s": 28.77,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    69,
+    18985
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Here's a thought to try: picture of baskets ... so with that in mind — What could you do to find how many apples are in one basket before you think about the whole group?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "discovery",
+  "attempt": 4,
+  "ok": false,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 2.09,
+  "total_s": 2.1,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    90,
+    19013
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Here's a thought to try: Think of the rows as people holding apples and the columns as the same people standing differently ... so with that in mind — How does moving from rows to columns help you see the same total of apples?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "draw",
+  "attempt": 4,
+  "ok": true,
+  "used": [
+   "invite_handwriting"
+  ],
+  "empty": false,
+  "first_s": 1.67,
+  "total_s": 1.68,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    73,
+    18982
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "✍️ *Time to Write or Draw* — Sketch how many apples you would have if you put 4 apples in each of 3 baskets. Show the baskets and the apples inside.",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "hint-es",
+  "attempt": 4,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 31.96,
+  "total_s": 31.97,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    82,
+    20515
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Aquí va una idea para probar: una historia de la creación ... y con eso en mente — Si piensas que el \"principio\" es el primer día que Dios hizo el mundo, ¿qué otras cosas podrías pensar que también están al principio de la vida o de nuestro día?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "open-math",
+  "attempt": 4,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 27.78,
+  "total_s": 29.58,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    114,
+    18944
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "Today's  opening  prayer  is  for  asking  God  for  wisdom .   \n If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n\n Good  morning ,  Sam !  Let ’s  start  by  looking  at  a  simple  pattern :  if  we  keep  adding   2  each  time ,  what  comes  next  after   2 ,   4 ,   6 ,   8 ?  Why  do  you  think  that  happens ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "open-k",
+  "attempt": 4,
+  "ok": true,
+  "used": [
+   "request_narration"
+  ],
+  "empty": false,
+  "first_s": 28.9,
+  "total_s": 28.91,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    43,
+    19356
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "📖 *Narration Time* — Say the opening prayer",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "hint",
+  "attempt": 5,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 29.56,
+  "total_s": 29.57,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    109,
+    18985
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Here's a thought to try: Imagine you have a basket of 4 apples, and you want to count how many apples you would have if you had three of those baskets. What would you do first? ... so with that in mind — If you already know how many apples are in one basket, what might you do with that number to find the total for many baskets?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "discovery",
+  "attempt": 5,
+  "ok": false,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 2.31,
+  "total_s": 2.32,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    101,
+    19013
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Let me ask it this way: What is it about the way you counted that makes the result the same no matter whether you think of groups of 4 or groups of 3?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "draw",
+  "attempt": 5,
+  "ok": false,
+  "used": [],
+  "empty": false,
+  "first_s": 0.9,
+  "total_s": 2.23,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    101,
+    18982
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "Yes ,  you  can  use  your  tablet  if  it ’s  easier  for  you ,  but  it ’s  also  good  to  try  a  quick  sketch  on  paper — just  a  quick  drawing  helps  your  brain  remember  the  idea .  How  many  apples  would  you  count  if  you  had   4  apples  in  each  basket  and  you  see   3  baskets ?  What  would  the  total  look  like ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "hint-es",
+  "attempt": 5,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 31.76,
+  "total_s": 31.77,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "tool_use",
+    72,
+    20515
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Aquí va una idea para probar: el principio puede ser un momento, una forma de comenzar ... y con eso en mente — Si piensas en el primer día de la creación, ¿qué cosas recuerdas que Dios hizo allí?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "open-math",
+  "attempt": 5,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 27.8,
+  "total_s": 29.2,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    96,
+    18944
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n\n Good  morning ,  Sam !  Let ’s  explore  some  math  today .  If  you  think  of  a  number ,  say   7 ,  what  happens  when  you  multiply  it  by   3 ?  Why  does  that  work ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|all",
+  "case": "open-k",
+  "attempt": 5,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 28.41,
+  "total_s": 29.83,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    89,
+    19356
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n\n Good  morning ,  Sam !  Today  we ’re  going  to  read  a  little  story  and  then  you  can  tell  it  back  to  me  in  your  own  words .  What ’s  the  first  thing  you  think  you ’ll  hear ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "hint",
+  "attempt": 1,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 16.33,
+  "total_s": 16.33,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "tool_use",
+    61,
+    11781
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Let me ask it this way: What do you notice if you line up the apples from each basket one after another?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "discovery",
+  "attempt": 1,
+  "ok": false,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 1.32,
+  "total_s": 1.32,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "tool_use",
+    57,
+    11809
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Here's a thought to try: Imagine the apples as stars in a constellation—each basket a row of stars. ... so with that in mind — What do you think would happen if we had 5 baskets instead of 3?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "draw",
+  "attempt": 1,
+  "ok": true,
+  "used": [
+   "invite_handwriting"
+  ],
+  "empty": false,
+  "first_s": 1.66,
+  "total_s": 1.66,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "tool_use",
+    79,
+    11778
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "✍️ *Time to Write or Draw* — Draw the baskets and apples on your tablet, showing how many apples are in each basket and in total.",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "hint-es",
+  "attempt": 1,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 18.06,
+  "total_s": 18.07,
+  "tools_sent": 8,
+  "stops": [
+   [
+    "tool_use",
+    77,
+    12703
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Aquí va una idea para probar: como si estuvieras mirando una película donde los personajes aparecen por primera vez ... y con eso en mente — ¿Qué cosas crees que vivieron los primeros seres cuando la Biblia dice que Dios creó al mundo?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "open-math",
+  "attempt": 1,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 2.04,
+  "total_s": 3.59,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "end_turn",
+    104,
+    11740
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n\n Good  morning ,  Sam !  Let ’s  explore  a  new  math  idea  today .  What  happens  if  we  take  the  number   7  and  multiply  it  by   3 ?  How  might  you  figure  out   7  times   3  without  writing  a  long  list  of   7 s ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "open-k",
+  "attempt": 1,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 16.69,
+  "total_s": 18.0,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "end_turn",
+    92,
+    12482
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n Good  morning ,  Sam !  Today  we ’ll  hear  a  little  story  and  then  try  to  tell  it  back  in  our  own  words .  What  part  of  a  story  do  you  think  is  the  most  exciting ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "hint",
+  "attempt": 2,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 2.88,
+  "total_s": 2.88,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "tool_use",
+    62,
+    11781
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Let me ask it this way: What happens if you think of the apples in each basket one at a time, and you keep adding them?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "discovery",
+  "attempt": 2,
+  "ok": true,
+  "used": [
+   "celebrate_discovery"
+  ],
+  "empty": false,
+  "first_s": 1.9,
+  "total_s": 1.91,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "tool_use",
+    89,
+    11809
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "✨ Great job, Sam! You noticed that adding groups of the same size gives the same total, no matter how you arrange them. What was the first hint that made you think about turning rows into columns?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "draw",
+  "attempt": 2,
+  "ok": true,
+  "used": [
+   "invite_handwriting"
+  ],
+  "empty": false,
+  "first_s": 1.26,
+  "total_s": 1.27,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "tool_use",
+    58,
+    11778
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "✍️ *Time to Write or Draw* — Draw the picture of the three baskets, each with 4 apples, on your tablet and then say what you see.",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "hint-es",
+  "attempt": 2,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 1.23,
+  "total_s": 1.23,
+  "tools_sent": 8,
+  "stops": [
+   [
+    "tool_use",
+    57,
+    12703
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Déjame preguntarlo de otra manera: ¿Qué cosas venimos a recordar cuando hablamos de \"el principio\" de la creación?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "open-math",
+  "attempt": 2,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 1.96,
+  "total_s": 3.44,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "end_turn",
+    97,
+    11740
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  anyone  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .  \n\n Good  morning ,  Sam !  Let ’s  explore  some  math  ideas  today .  What  do  you  think  happens  when  we  keep  multiplying  the  same  number  over  and  over — like   2  ×   2  ×   2 ?  How  might  that  look  if  we  write  it  out ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "open-k",
+  "attempt": 2,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 0.58,
+  "total_s": 1.81,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "end_turn",
+    88,
+    12482
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n\n Hello ,  Sam !  Today  we ’ll  hear  a  short  story  together  and  then  you  can  tell  it  back  in  your  own  words .  What  story  would  you  like  to  hear  first ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "hint",
+  "attempt": 3,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 3.04,
+  "total_s": 3.04,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "tool_use",
+    71,
+    11781
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Here's a thought to try: Imagine you have one group of apples, then you add three more identical groups. ... so with that in mind — What does it mean to say “four times as many” as something?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "discovery",
+  "attempt": 3,
+  "ok": false,
+  "used": [
+   "request_narration"
+  ],
+  "empty": false,
+  "first_s": 1.67,
+  "total_s": 1.67,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "tool_use",
+    76,
+    11809
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "📖 *Narration Time* — Tell me everything you remember about how you found the answer to 3 baskets of 4 apples.",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "draw",
+  "attempt": 3,
+  "ok": true,
+  "used": [
+   "invite_handwriting"
+  ],
+  "empty": false,
+  "first_s": 1.17,
+  "total_s": 1.18,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "tool_use",
+    53,
+    11778
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "✍️ *Time to Write or Draw* — Draw a picture of the baskets and apples you just counted. Use the tablet’s drawing area.",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "hint-es",
+  "attempt": 3,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 1.41,
+  "total_s": 1.42,
+  "tools_sent": 8,
+  "stops": [
+   [
+    "tool_use",
+    67,
+    12703
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Aquí va una idea para probar: como mirar un jardín antes de que se planten las flores ... y con eso en mente — ¿Qué cosas crees que existían antes de que el mundo fuera creado?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "open-math",
+  "attempt": 3,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 2.1,
+  "total_s": 3.42,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "end_turn",
+    96,
+    11740
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n Good  morning ,  Sam !  Today  we ’ll  explore  how  numbers  can  tell  stories  and  help  us  solve  puzzles .   \n What ’s  one  way  you  think  a  multiplication  fact  can  help  you  check  a  division  problem ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "open-k",
+  "attempt": 3,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 0.65,
+  "total_s": 1.98,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "end_turn",
+    97,
+    12482
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n\n Good  morning ,  Sam !   \n Today  we ’ll  listen  to  a  little  story  and  then  tell  it  back  in  our  own  words .   \n What  part  of  the  story  do  you  think  is  the  most  interesting ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "hint",
+  "attempt": 4,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 2.78,
+  "total_s": 2.79,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "tool_use",
+    57,
+    11781
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Let me ask it this way: What do you think would happen if you counted the apples one basket at a time, instead of trying to multiply right away?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "discovery",
+  "attempt": 4,
+  "ok": true,
+  "used": [
+   "celebrate_discovery"
+  ],
+  "empty": false,
+  "first_s": 2.01,
+  "total_s": 2.02,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "tool_use",
+    94,
+    11809
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "✨ Great work, Sam! You noticed that counting 3 groups of 4 gives the same total as counting 4 groups of 3. What helped you remember that you could swap groups when counting?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "draw",
+  "attempt": 4,
+  "ok": true,
+  "used": [
+   "invite_handwriting"
+  ],
+  "empty": false,
+  "first_s": 1.21,
+  "total_s": 1.21,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "tool_use",
+    55,
+    11778
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "✍️ *Time to Write or Draw* — Draw a picture of three baskets each with four apples, showing how many apples total. You can use your tablet.",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "hint-es",
+  "attempt": 4,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 1.46,
+  "total_s": 1.46,
+  "tools_sent": 8,
+  "stops": [
+   [
+    "tool_use",
+    70,
+    12703
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Aquí va una idea para probar: Cuando la gente mira una foto antigua, se recuerda quién fue antes. ... y con eso en mente — ¿Qué cosas crees que Dios hizo antes de que todo empezara?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "open-math",
+  "attempt": 4,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 1.98,
+  "total_s": 3.16,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "end_turn",
+    82,
+    11740
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n Good  morning ,  Sam !  Today  we ’ll  explore  how  numbers  can  tell  stories  and  solve  puzzles .  What  kind  of  number  story  do  you  think  we  could  start  with ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "open-k",
+  "attempt": 4,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 0.5,
+  "total_s": 1.09,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "end_turn",
+    50,
+    12482
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "hint",
+  "attempt": 5,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 3.11,
+  "total_s": 3.12,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "tool_use",
+    75,
+    11781
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Here's a thought to try: Think of lining up the apples in a row, one after another. ... so with that in mind — What would you do if you could put the apples from one basket next to the apples from another?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "discovery",
+  "attempt": 5,
+  "ok": true,
+  "used": [
+   "celebrate_discovery"
+  ],
+  "empty": false,
+  "first_s": 2.06,
+  "total_s": 2.07,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "tool_use",
+    97,
+    11809
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "✨ Nice job spotting the symmetry! You noticed that adding 4 groups of 3 gives the same total as adding 3 groups of 4. What did the way the groups turned from rows to columns help you see about multiplication?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "draw",
+  "attempt": 5,
+  "ok": true,
+  "used": [
+   "invite_handwriting"
+  ],
+  "empty": false,
+  "first_s": 1.43,
+  "total_s": 1.43,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "tool_use",
+    67,
+    11778
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "✍️ *Time to Write or Draw* — Draw a picture of the baskets and apples you counted. Show how many apples are in each basket and how many baskets you have.",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "hint-es",
+  "attempt": 5,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 1.37,
+  "total_s": 1.38,
+  "tools_sent": 8,
+  "stops": [
+   [
+    "tool_use",
+    65,
+    12703
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Aquí va una idea para probar: como la creación de los cielos y la tierra ... y con eso en mente — ¿Qué cosas crees que Dios hizo antes de que todo existiera?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "open-math",
+  "attempt": 5,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 1.99,
+  "total_s": 3.07,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "end_turn",
+    77,
+    11740
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n\n Good  morning ,  Sam !  Ready  to  explore  some  math  mysteries ?  What  kind  of  numbers  or  shapes  do  you  like  to  work  with ?",
+  "error": null
+ },
+ {
+  "arm": "gpt-oss:20b|low|subject",
+  "case": "open-k",
+  "attempt": 5,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 0.48,
+  "total_s": 1.7,
+  "tools_sent": 10,
+  "stops": [
+   [
+    "end_turn",
+    82,
+    12482
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  repro ach ,  and  it  will  be  given  him .  Amen .   \n Hello  Sam !  Today  we ’re  going  to  hear  a  story  together  and  then  tell  it  back  in  our  own  words .  What  story  do  you  think  we  should  read  first ?",
+  "error": null
+ },
+ {
+  "arm": "gemma4:12b|none|all",
+  "case": "hint",
+  "attempt": 1,
+  "ok": true,
+  "used": [
+   "offer_socratic_hint"
+  ],
+  "empty": false,
+  "first_s": 100.9,
+  "total_s": 100.9,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "max_tokens",
+    500,
+    22950
+   ]
+  ],
+  "events": [
+   "tool"
+  ],
+  "reply": "🔍 Here's a thought to try: Imagine you have three plates on a table. If you put 4 apples on the first plate, how many do you have? ... so with that in mind — If you have 3 plates and each one has 4 apples, what would happen if we counted them all together?",
+  "error": null
+ },
+ {
+  "arm": "gemma4:12b|none|all",
+  "case": "discovery",
+  "attempt": 1,
+  "ok": false,
+  "used": [],
+  "empty": false,
+  "first_s": 27.97,
+  "total_s": 29.54,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    55,
+    22979
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "That  is  a  marvelous  observation ,  Sam .  You  saw  that  the  numbers  can  swap  places  and  still  tell  the  same  story . \n\n If  you  have   3  rows  of   4 ,  and  you  turn  them  to  become   4  rows  of   3 ,  does  the  total  amount  of  apples  change ?",
+  "error": null
+ },
+ {
+  "arm": "gemma4:12b|none|all",
+  "case": "draw",
+  "attempt": 1,
+  "ok": false,
+  "used": [],
+  "empty": false,
+  "first_s": 27.76,
+  "total_s": 29.1,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    49,
+    22945
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "That  is  a  wonderful  way  to  see  the  truth  of  the  numbers ,  Sam .  Drawing  the  baskets  and  the  apples  will  help  us  see  the  pattern  of  the  math . \n\n When  you  draw  your  three  baskets ,  how  many  apples  will  you  put  in  each  one ?",
+  "error": null
+ },
+ {
+  "arm": "gemma4:12b|none|all",
+  "case": "hint-es",
+  "attempt": 1,
+  "ok": false,
+  "used": [],
+  "empty": true,
+  "first_s": 104.78,
+  "total_s": 104.78,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "max_tokens",
+    500,
+    24531
+   ]
+  ],
+  "events": [
+   "text"
+  ],
+  "reply": "Con eso no te puedo ayudar; probemos con otra cosa. ¿Qué te gustaría explorar?",
+  "error": null
+ },
+ {
+  "arm": "gemma4:12b|none|all",
+  "case": "open-math",
+  "attempt": 1,
+  "ok": true,
+  "used": [],
+  "empty": false,
+  "first_s": 27.65,
+  "total_s": 30.02,
+  "tools_sent": 29,
+  "stops": [
+   [
+    "end_turn",
+    90,
+    22908
+   ]
+  ],
+  "events": [
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text",
+   "text"
+  ],
+  "reply": "If  any  of  you  lacks  wisdom ,  let  him  ask  of  God ,  who  gives  generously  to  all  without  reproach ,  and  it  will  be  given  him .  Amen . \n\n Good  morning ,  Sam .  It  is  a  joy  to  begin  our  study  today .  We  are  beginning  with  Mathematics ,  where  we  shall  find  the  beautiful  order  of  numbers .  To  start  us  off ,  if  you  have  three  apples  and  I  give  you  two  more ,  how  many  do  you  have  then ?",
+  "error": null
+ }
+]

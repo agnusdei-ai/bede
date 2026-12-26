@@ -85,7 +85,8 @@ def probes_for_skill(skill_id: str) -> list[str]:
 
 
 def outcome_to_score(outcome: str) -> float:
-    """correct=1.0, partial=0.5, hint_dependent=0.25, incorrect=0.0.
+    """correct=1.0, partial=0.65, hint_dependent=0.35, incorrect=0.0 (see
+    _OUTCOME_SCORES above and docs/ASSESSMENT_METHODS.md).
     Unknown outcome strings score 0.0 rather than raising — mirrors
     q_row's degrade-to-empty contract for untrusted model output."""
     return _OUTCOME_SCORES.get(outcome, 0.0)

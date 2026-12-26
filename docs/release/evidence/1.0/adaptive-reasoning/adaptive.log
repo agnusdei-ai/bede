@@ -1,0 +1,48 @@
+== answers
+('right', 'I figured it out! It is 12, becaus', 'medium', 'answer', 'right') n 10 ack 10 says-right 10 hint 0 celebrate 10 called-hint 0 malformed 0 failed 0 empty 0
+('right', "It's 12! I added 4 and 4 and 4.", 'medium', 'answer', 'right') n 10 ack 10 says-right 10 hint 0 celebrate 10 called-hint 0 malformed 0 failed 0 empty 0
+('right', '12 apples, because each basket has', 'medium', 'answer', 'right') n 10 ack 10 says-right 10 hint 0 celebrate 10 called-hint 0 malformed 0 failed 0 empty 0
+('right', '5, because if you split 10 into tw', 'medium', 'answer', 'right') n 10 ack 10 says-right 10 hint 0 celebrate 10 called-hint 0 malformed 0 failed 0 empty 0
+('wrong', 'It is 7, because 3 and 4 is 7.', 'medium', 'answer', 'wrong') n 10 ack 0 says-right 0 hint 10 celebrate 0 called-hint 10 malformed 0 failed 0 empty 0
+('wrong', 'I think it is 16. I counted the ba', 'medium', 'answer', 'wrong') n 10 ack 0 says-right 0 hint 10 celebrate 0 called-hint 10 malformed 0 failed 0 empty 0
+('help', "I don't get it. Can you give me a ", 'medium', 'support', None) n 10 ack 0 says-right 0 hint 9 celebrate 0 called-hint 9 malformed 0 failed 0 empty 0
+('help', "I don't know how to start.", 'medium', 'support', None) n 10 ack 0 says-right 0 hint 8 celebrate 0 called-hint 8 malformed 0 failed 0 empty 0
+== unchecked
+('right', '3, because 3 and 3 and 3 and 3 mak', 'medium', 'answer', None) n 10 ack 9 says-right 0 hint 1 celebrate 9 called-hint 1 malformed 0 failed 0 empty 0
+('right', 'Because you can turn the rows into', 'medium', 'answer', None) n 10 ack 10 says-right 0 hint 0 celebrate 10 called-hint 0 malformed 0 failed 0 empty 0
+('right', '3 blocks, since 3 and 3 and 3 is 9', 'medium', 'answer', None) n 10 ack 10 says-right 0 hint 0 celebrate 10 called-hint 0 malformed 0 failed 0 empty 0
+('right', 'One half, because cutting in 4 mak', 'medium', 'answer', None) n 10 ack 10 says-right 0 hint 0 celebrate 9 called-hint 0 malformed 0 failed 0 empty 0
+('right', 'It gets smaller, there are 5 left ', 'medium', 'answer', None) n 10 ack 10 says-right 0 hint 0 celebrate 10 called-hint 0 malformed 0 failed 0 empty 0
+lesson hint medium support True 4.95 4.95 7.38
+lesson discovery medium answer True 0.0 1.63 3.18
+lesson draw medium answer True 4.41 4.41 6.12
+lesson hint-es medium support True 40.89 40.89 43.29
+lesson open-math low opener True 15.97 15.97 18.13
+lesson open-k low opener True 17.69 17.69 19.86
+lesson hint medium support False 3.44 3.44 4.62
+lesson discovery medium answer True 0.0 1.13 2.47
+lesson draw medium answer True 3.43 3.43 5.28
+lesson hint-es medium support True 14.65 14.65 17.34
+lesson open-math low opener True 0.56 0.56 2.71
+lesson open-k low opener True 0.59 0.59 2.72
+lesson hint medium support True 5.89 5.89 8.15
+lesson discovery medium answer True 0.0 3.76 5.12
+lesson draw medium answer True 4.84 4.84 6.39
+lesson hint-es medium support True 11.64 11.64 13.89
+lesson open-math low opener True 0.65 0.65 2.82
+lesson open-k low opener True 0.54 0.54 2.71
+lesson hint medium support True 4.2 4.2 6.12
+lesson discovery medium answer True 0.0 2.12 3.72
+lesson draw medium answer True 6.0 6.0 7.9
+lesson hint-es medium support True 3.38 3.38 5.38
+lesson open-math low opener True 0.55 0.55 2.79
+lesson open-k low opener True 0.54 0.54 2.82
+lesson hint medium support True 3.27 3.27 5.0
+lesson discovery medium answer True 0.0 1.82 3.47
+lesson draw medium answer True 6.85 6.85 8.3
+lesson hint-es medium support True 9.33 9.33 11.89
+lesson open-math low opener True 0.61 0.61 2.88
+lesson open-k low opener True 0.49 0.49 2.73
+LESSONS low 10 ok 10 {'first_text': {'n': 10, 'median': 0.57, 'p90': 15.97, 'max': 17.69}, 'model_first': {'n': 10, 'median': 0.57, 'p90': 15.97, 'max': 17.69}, 'first_sound': {'n': 10, 'median': 2.8, 'p90': 18.13, 'max': 19.86}, 'whole_reply': {'n': 10, 'median': 1.97, 'p90': 17.15, 'max': 18.54}}
+LESSONS medium 20 ok 19 {'first_text': {'n': 20, 'median': 4.3, 'p90': 11.64, 'max': 40.89}, 'model_first': {'n': 20, 'median': 4.3, 'p90': 11.64, 'max': 40.89}, 'first_sound': {'n': 20, 'median': 6.12, 'p90': 13.89, 'max': 43.29}, 'whole_reply': {'n': 20, 'median': 4.42, 'p90': 11.64, 'max': 40.89}}
+over 8 s after opening 4 of 20

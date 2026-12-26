@@ -333,12 +333,12 @@ def test_caches_are_evicted_and_cannot_repopulate_from_deleted_rows(world):
     _run(world.client, lambda s: prime(s, two))
     assert primed_one["mastery"] and primed_one["bookmark"]
     two_keys = sorted(k for k in all_cache_keys() if two.owns(k))
-    assert len([k for k in all_cache_keys() if one.owns(k)]) == 5
-    assert len(two_keys) == 5
+    assert len([k for k in all_cache_keys() if one.owns(k)]) == 6  # the data key and the five read-only prompt caches
+    assert len(two_keys) == 6
 
     result = _delete(world.client, world.campus_one, world.learner_one)
 
-    assert result.evicted_cache_entries == 5
+    assert result.evicted_cache_entries == 6
     assert not [k for k in all_cache_keys() if one.owns(k)]
     assert sorted(k for k in all_cache_keys() if two.owns(k)) == two_keys
     # Re-reading through the real loaders finds nothing to cache from.

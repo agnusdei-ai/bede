@@ -30,6 +30,37 @@ npm run build       # tsc + vite build — type errors fail the build
 npx tsc --noEmit    # type-check without building
 ```
 
+### One build for every screen (adaptive layout)
+
+The app and the setup wizard are one build that adapts to the space it has:
+a phone either way up, a tablet, a laptop or a desktop. Layout uses
+Tailwind's width breakpoints (`sm`/`md`/`lg`), the `short:` screen (a phone
+held sideways, under 500px tall), the `touch:` screen (`any-pointer: coarse`:
+compact controls grow to a 44px target on a touch screen, so a desktop page
+stays dense) and rem units, so the in-app text size (87.5-200%) and the
+browser's own text size both apply. There is no user-agent check and no
+separate mobile build. Setting rows that hold a label and a control use
+`flex-wrap`, so at large text on a phone the control moves under its label
+instead of off the side of the screen.
+
+jsdom does no layout, so the rendering is measured in real Chromium by hand:
+
+```bash
+(cd homeschool-tutor && npx vite --port 5301 --host 127.0.0.1)
+APP_URL=http://127.0.0.1:5301 node scripts/adaptive_layout_check.cjs
+```
+
+It checks the wizard's pages (rendered by `wizard.py` itself) and the main app
+screens with every API mocked, at 360x740 to 2560x1440 (phones both ways up,
+tablets, laptops, desktops), at 100/150/200% in-app text and at 200% browser
+zoom on a 1366x768 laptop. It fails on the page scrolling sideways, a control
+outside the screen that nothing scrolls to, a control covered by another, or a
+dialog taller than the screen that does not scroll; small tap targets, clipped
+text and over-long lines are listed for review. `ONLY=wizard`, `SCREENS=`,
+`VPS=`, `SCALES=` and `OUT=report.json` narrow or record a run. The classes
+that make it work are pinned by `src/adaptiveLayout.test.tsx` and
+`scripts/setup_wizard/test_wizard.py`.
+
 ### Native iOS wrapper security updates
 
 After updating `@capacitor/ios`, run `npm run build` and `npm run cap:sync`

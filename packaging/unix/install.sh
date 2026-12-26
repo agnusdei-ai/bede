@@ -31,26 +31,15 @@ die()  { printf '    \033[1;31m%s\033[0m\n' "$1" >&2; exit 1; }
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
-# ── Which local AI model lineup to install ──────────────────────────────────
-# docs/DECISIONS.md entry 43: the default lineup comes from developers based
-# outside China (Mistral AI in France, IBM in the US). The Qwen 3 lineup stays available as an
-# explicit choice, never the default:
-#   BEDE_MODEL_FAMILY=qwen bash install.sh
-#   bash install.sh --model-family qwen
-#   curl -fsSL .../install.sh | bash -s -- --model-family qwen
+# ── Which local AI model to install ─────────────────────────────────────────
+# docs/DECISIONS.md entry 63: one model per hardware size, no model families.
+# A computer with room for it (24 GB or more on Apple silicon, or a 20 GB+
+# graphics card) gets gpt-oss:20b; smaller ones keep a smaller model.
 # Everything between the two "region" lines below is pure (no I/O beyond
 # reading a file it is handed) so homeschool-api/tests/test_local_model_default.py
 # can run it on its own. Keep it that way.
 
 # region local-model-tiers
-resolve_model_family() {  # <value or empty> -> default | qwen (non-zero if unknown)
-  case "$1" in
-    ""|default) echo "default" ;;
-    qwen)       echo "qwen" ;;
-    *) return 1 ;;
-  esac
-}
-
 hardware_tier() {  # <vram_mb, empty if no NVIDIA GPU> <ram_gb>
   if [ -n "$1" ]; then
     if [ "$1" -ge 20000 ]; then echo "gpu20"; return; fi
@@ -62,22 +51,35 @@ hardware_tier() {  # <vram_mb, empty if no NVIDIA GPU> <ram_gb>
   if [ "$2" -ge 16 ]; then echo "ram16"; else echo "ram_small"; fi
 }
 
-ollama_model_for_tier() {  # <family> <tier> — same table as Setup-Bede.ps1's $OllamaModelTiers
-  case "$1:$2" in
-    default:gpu20)     echo "mistral-small3.2:24b" ;;
-    default:gpu10)     echo "ministral-3:14b" ;;
-    default:gpu5)      echo "granite3.3:8b" ;;
-    default:gpu_small) echo "ministral-3:3b" ;;
-    default:ram16)     echo "ministral-3:3b" ;;
-    default:ram_small) echo "granite3.3:2b" ;;
-    qwen:gpu20)        echo "qwen3:32b" ;;
-    qwen:gpu10)        echo "qwen3:14b" ;;
-    qwen:gpu5)         echo "qwen3:8b" ;;
-    qwen:gpu_small)    echo "qwen3:4b" ;;
-    qwen:ram16)        echo "qwen3:4b" ;;
-    qwen:ram_small)    echo "qwen3:1.7b" ;;
+apple_silicon_tier() {  # <ram_gb> — a Mac with Apple silicon, whose memory is shared with its GPU
+  # nvidia-smi finds nothing on a Mac, so hardware_tier alone put every one of
+  # them on the RAM tiers: a 64 GB Mac Studio got the same 3B model as a 16 GB
+  # Mac mini. Sized for each model's weights PLUS its 32K context (Bede's
+  # first turn is about 19,000 tokens, services/adapters/ollama_context.py),
+  # inside the share of memory macOS lets the GPU use (about two thirds up to
+  # 36 GB, three quarters above), with room left for macOS and Bede's own
+  # containers. Same tier names as a graphics card: from 24 GB up, gpu20.
+  if [ "$1" -ge 24 ]; then echo "gpu20"; return; fi
+  if [ "$1" -ge 16 ]; then echo "ram16"; else echo "ram_small"; fi
+}
+
+ollama_model_for_tier() {  # <tier> — same table as Setup-Bede.ps1's $OllamaModelTiers
+  case "$1" in
+    gpu20)     echo "gpt-oss:20b" ;;
+    gpu10)     echo "ministral-3:14b" ;;
+    gpu5)      echo "granite3.3:8b" ;;
+    gpu_small) echo "ministral-3:3b" ;;
+    ram16)     echo "ministral-3:3b" ;;
+    ram_small) echo "granite3.3:2b" ;;
     *) return 1 ;;
   esac
+}
+
+picture_model_for() {  # <apple silicon: 1 or 0> <ram_gb> <tutor model>
+  # docs/DECISIONS.md entry 63: gpt-oss takes text only, so beside it goes a
+  # model that can see. The two loaded took 27.5 GB, measured on a 48 GB Mac;
+  # nothing smaller, and no graphics card, has been measured.
+  if [ "$1" = "1" ] && [ "$2" -ge 48 ] && [ "$3" = "gpt-oss:20b" ]; then echo "gemma4:12b"; fi
 }
 
 configured_local_model() {  # <.env path> — the LOCAL_LLM_MODEL an earlier setup wrote, if any
@@ -98,7 +100,6 @@ model_to_keep() {  # <configured model> <installed model names, one per line>
 }
 # endregion local-model-tiers
 
-MODEL_FAMILY_REQUESTED="${BEDE_MODEL_FAMILY:-}"
 MODEL_CUSTOM="${BEDE_MODEL:-}"
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -106,19 +107,12 @@ while [ "$#" -gt 0 ]; do
       [ "$#" -ge 2 ] || die "--model needs an Ollama model name (for example llama3.1:8b)."
       MODEL_CUSTOM="$2"; shift 2 ;;
     --model=*) MODEL_CUSTOM="${1#*=}"; shift ;;
-    --model-family)
-      [ "$#" -ge 2 ] || die "--model-family needs a value (default or qwen)."
-      MODEL_FAMILY_REQUESTED="$2"; shift 2 ;;
-    --model-family=*) MODEL_FAMILY_REQUESTED="${1#*=}"; shift ;;
-    *) die "Unknown option: $1 (options: --model-family default|qwen, --model <ollama model name>)." ;;
+    *) die "Unknown option: $1 (options: --model <ollama model name>)." ;;
   esac
 done
-MODEL_FAMILY="$(resolve_model_family "$MODEL_FAMILY_REQUESTED")" \
-  || die "Unknown model family '$MODEL_FAMILY_REQUESTED' — use 'default' or 'qwen'."
 if [ -n "$MODEL_CUSTOM" ]; then
   valid_ollama_model_name "$MODEL_CUSTOM" \
     || die "'$MODEL_CUSTOM' is not a model name Ollama can pull (letters, digits and . _ : / - only)."
-  [ -z "$MODEL_FAMILY_REQUESTED" ] || die "Use either --model-family or --model, not both."
 fi
 
 # ── OS / distro / architecture detection ────────────────────────────────────
@@ -181,6 +175,14 @@ install_docker_linux() {
   fi
 }
 
+require_signed_app() {  # <app bundle>
+  # A download that was tampered with is how ransomware arrives. Only an app
+  # that is intact and notarized by Apple for its maker reaches /Applications.
+  if ! { codesign --verify --deep --strict "$1" >/dev/null 2>&1 && spctl --assess --type execute "$1" >/dev/null 2>&1; }; then
+    die "The downloaded $(basename "$1") is not signed and notarized, so it was not installed."
+  fi
+}
+
 install_docker_macos() {
   local dmg_arch dmg_url mount_point work_dir dmg_path
   dmg_arch="$([ "$ARCH" = "arm64" ] && echo arm64 || echo amd64)"
@@ -207,6 +209,7 @@ install_docker_macos() {
   step "Installing Docker Desktop (you may see a macOS permission prompt — approve it)"
   mount_point="$(hdiutil attach "$dmg_path" -nobrowse | tail -1 | awk -F'\t' '{print $NF}')"
   [ -d "$mount_point/Docker.app" ] || die "The downloaded Docker disk image did not contain Docker.app — not installing it."
+  require_signed_app "$mount_point/Docker.app"
   cp -R "$mount_point/Docker.app" /Applications/
   hdiutil detach "$mount_point" >/dev/null
 
@@ -272,6 +275,7 @@ install_ollama_macos() {
   step "Installing Ollama"
   unzip -oq "$zip_path" -d "$work_dir/extracted"
   [ -d "$work_dir/extracted/Ollama.app" ] || die "The downloaded Ollama archive did not contain Ollama.app — not installing it."
+  require_signed_app "$work_dir/extracted/Ollama.app"
   rm -rf /Applications/Ollama.app
   cp -R "$work_dir/extracted/Ollama.app" /Applications/
 
@@ -305,7 +309,13 @@ recommended_ollama_model() {
     ram_bytes=$(( $(grep MemTotal /proc/meminfo | awk '{print $2}') * 1024 ))
   fi
   ram_gb=$(( (ram_bytes + 536870912) / 1073741824 ))
-  ollama_model_for_tier "$MODEL_FAMILY" "$(hardware_tier "$vram_mb" "$ram_gb")"
+  # Apple silicon, asked of the hardware rather than of `uname -m`, which
+  # says x86_64 in a terminal running under Rosetta.
+  if [ "$OS" = "macos" ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ]; then
+    ollama_model_for_tier "$(apple_silicon_tier "$ram_gb")"
+    return
+  fi
+  ollama_model_for_tier "$(hardware_tier "$vram_mb" "$ram_gb")"
 }
 
 installed_ollama_models() {
@@ -320,22 +330,19 @@ choose_model_interactively() {
   if [ -n "$tty" ]; then :
   elif [ -t 0 ]; then tty=/dev/stdin; elif [ -r /dev/tty ] && (: </dev/tty) 2>/dev/null; then tty=/dev/tty; fi
   [ -n "$tty" ] || return 0
-  local rec qw
+  local rec
   rec="$(recommended_ollama_model)"
-  qw="$(MODEL_FAMILY=qwen recommended_ollama_model)"
   echo "" >&2
   echo "  Which open-weight model should run Bede on this computer?" >&2
-  echo "    1) Recommended for this computer: $rec (Mistral AI / IBM)   [default]" >&2
-  echo "    2) Qwen: $qw (Alibaba), advanced" >&2
-  echo "    3) Another open-weight model, advanced: you name it (for example llama3.1:8b, gemma3:12b, phi4)" >&2
+  echo "    1) Recommended for this computer: $rec   [default]" >&2
+  echo "    2) Another open-weight model, advanced: you name it (for example llama3.1:8b, gemma3:12b, phi4)" >&2
   echo "  Bede needs a model that supports tool calling; if unsure, choose 1." >&2
   local pick name
   exec 3< "$tty"
-  printf '  Choose 1, 2 or 3 [1]: ' >&2
+  printf '  Choose 1 or 2 [1]: ' >&2
   read -r -u 3 pick || pick=""
   case "$pick" in
-    2) MODEL_FAMILY_REQUESTED="qwen"; MODEL_FAMILY="qwen" ;;
-    3)
+    2)
       printf '  Ollama model name: ' >&2
       read -r -u 3 name || name=""
       if valid_ollama_model_name "$name"; then MODEL_CUSTOM="$name"
@@ -358,15 +365,15 @@ setup_local_ai() {
 
   local model=""
   # Re-running this on an existing installation keeps the model that
-  # installation already uses, unless a model or family was asked for
+  # installation already uses, unless a model was asked for
   # explicitly. Nothing here re-pulls, switches or deletes a family's model.
-  if [ -z "$MODEL_FAMILY_REQUESTED" ] && [ -z "$MODEL_CUSTOM" ]; then
+  if [ -z "$MODEL_CUSTOM" ]; then
     model="$(model_to_keep "$(configured_local_model "$APP_DIR/.env")" "$(installed_ollama_models)")"
   fi
   # Nothing asked for and nothing to keep: someone is at the keyboard, so
   # let them choose. Without a terminal (curl | bash with no tty, CI) the
-  # default lineup is used exactly as before.
-  if [ -z "$model" ] && [ -z "$MODEL_FAMILY_REQUESTED" ] && [ -z "$MODEL_CUSTOM" ]; then
+  # recommended model is used.
+  if [ -z "$model" ] && [ -z "$MODEL_CUSTOM" ]; then
     choose_model_interactively
   fi
   if [ -n "$model" ]; then
@@ -382,8 +389,21 @@ setup_local_ai() {
   # machine on Windows/Mac; on Linux the api container gets the same
   # mapping via docker-compose.yml's extra_hosts (host-gateway) — see that
   # file's own comment. Same URL works everywhere either way.
+  local picture="" apple=0 ram_gb=0
+  if [ "$OS" = "macos" ]; then
+    apple="$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)"
+    ram_gb=$(( ($(sysctl -n hw.memsize 2>/dev/null || echo 0) + 536870912) / 1073741824 ))
+    picture="$(picture_model_for "$apple" "$ram_gb" "$model")"
+  fi
+  if [ -n "$picture" ]; then
+    step "Downloading the $picture AI model, which reads photos and drawings (several GB)"
+    ollama pull "$picture" \
+      || die "Downloading the $picture model failed. Check your internet connection, then run this again."
+  fi
+
   local marker="$APP_DIR/$LOCAL_AI_MARKER_NAME"
-  printf '{"base_url":"http://host.docker.internal:11434/v1","model":"%s"}' "$model" > "$marker"
+  printf '{"base_url":"http://host.docker.internal:11434/v1","model":"%s","picture_model":"%s"}' \
+    "$model" "$picture" > "$marker"
   step "Local AI ready ($model)"
 }
 

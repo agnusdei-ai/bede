@@ -20,6 +20,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from anthropic.types import RawContentBlockDeltaEvent, RawContentBlockStartEvent, RawContentBlockStopEvent
 
+from turn_fallback import without_fallback
 from core.audit import AuditEvent
 from models.schemas import GradeStage, SessionConfig, Subject
 from services import ai_service
@@ -334,4 +335,6 @@ async def test_silent_evidence_tools_never_extend_the_loop(audit_calls):
             chunks2.append(_json.loads(chunk))
 
     assert state["i"] == 1, "a silent evidence tool must never grow a second round"
-    assert not [c for c in chunks2 if c["type"] not in ("done",)], "nothing but 'done' should ever be emitted for this tool"
+    assert not [c for c in without_fallback(chunks2) if c["type"] != "done"], "this tool must emit nothing"
+    # ...and the child, who got no words from the model, still gets something.
+    assert len(chunks2) - len(without_fallback(chunks2)) == 1

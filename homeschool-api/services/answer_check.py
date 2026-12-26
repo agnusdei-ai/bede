@@ -9,8 +9,9 @@ verdict would tell a child a right answer is wrong, so None is the safe side.
 "Not correct" is said, and the model's own judgment overruled, only when both
 sides are bare: Bede's whole turn is nothing but the sum, in a small closed set
 of English and Spanish wordings, and the child's whole message is nothing but a
-number ("7", "it's 7"). Anything else is left to the model. An instruction
-given in an earlier turn is not seen. Giving praise from a verdict records nothing about mastery. Pure: no I/O.
+number ("7", "it's 7"). Anything else is left to the model. Bede's turn runs
+back to the child's last message that was nothing but a number; an instruction
+given before that is not seen. Giving praise from a verdict records nothing about mastery. Pure: no I/O.
 """
 from __future__ import annotations
 
@@ -106,6 +107,19 @@ def _digits(text: str, *, spanish: bool) -> str:
     return re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)  # 1,200 is one number
 
 
+def is_bare_answer(said: str) -> bool:
+    """Whether the whole message is nothing but a number ("7", "it's seven")."""
+    said = said or ""
+    return bool(_BARE_ANSWER.fullmatch(_digits(said, spanish=bool(_SPANISH.search(said))).strip()))
+
+
+def states_a_number(said: str) -> bool:
+    """Whether the message gives a number as something other than a question."""
+    said = (said or "").strip()
+    return not said.endswith("?") and bool(
+        re.search(r"\d", _digits(said, spanish=bool(_SPANISH.search(said)))))
+
+
 def _bare_sum(turn: str) -> Optional[Fraction]:
     """The answer, when Bede's whole turn is nothing but the sum."""
     text = _digits(turn, spanish=bool(_SPANISH.search(turn))).strip()
@@ -186,8 +200,8 @@ def _without_restatement(said: str, tutor: str) -> str:
 def check(tutor_said: Optional[str], child_said: str, *, turn: Optional[str] = None) -> Optional[Verdict]:
     """A verdict on the child's answer to the tutor's last question, or None.
 
-    turn is everything Bede said since the child's last answer, when that is
-    more than the last message.
+    turn is everything Bede said since the child's last number-only answer, when
+    that is more than the last message.
     """
     bare = _bare_sum(turn or tutor_said or "")
     expected = bare if bare is not None else _expected(tutor_said or "")

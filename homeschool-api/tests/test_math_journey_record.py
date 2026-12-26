@@ -130,3 +130,19 @@ async def test_a_drawing_with_no_words_still_records(db):
 async def test_a_drawn_answer_after_a_hint_is_not_on_their_own(db):
     await _turn(db, "[Drawing]", AFTER_HINT, "correct", "t-1", drawing="data:image/png;base64,iVBORw0KGgo=")
     assert await _assistance(db) == {"with_help": 1}
+
+
+@pytest.mark.parametrize("said", ["what?", "ok", "I don't get the ten part", "help, what's the nearest ten?"])
+async def test_a_reply_that_is_no_answer_never_turns_a_right_rounded_answer_wrong(db, said):
+    history = _history(("assistant", "Round to the nearest ten. What is 14 + 9?"), ("user", said),
+                       ("assistant", "What is 14 + 9?"))
+    await _turn(db, "20", history, "correct", "t-1")
+    _, _, ledger, _ = await _record(db)
+    assert ledger == 1  # the model's "correct" stands
+
+
+@pytest.mark.parametrize("said", ["what?", "ok", "wait", "what is a ten?", "I don't get the ten part"])
+async def test_a_hint_still_counts_after_a_reply_that_is_no_answer(db, said):
+    history = _history(("assistant", FIRST), ("assistant", HINT), ("user", said), ("assistant", FIRST))
+    await _turn(db, "12", history, "correct", "t-1")
+    assert await _assistance(db) == {"with_help": 1}

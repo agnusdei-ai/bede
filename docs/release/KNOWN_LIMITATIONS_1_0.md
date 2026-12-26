@@ -15,9 +15,13 @@ notices come first.
 - **Code can still call the wrong thing right.** Where a question asks for more
   than the sum in it ("How many tens are in 3 x 10?"), code may say "Yes, 30 is
   right." That praise doesn't change what the model recorded.
-- **An instruction from an earlier turn isn't seen.** If Bede said "add 2 to
-  every number today" before the child's last answer, a later bare sum is still
-  checked as written.
+- **An older instruction isn't seen.** If Bede said "add 2 to every number
+  today" before the child last answered with just a number, a later bare sum is
+  still checked as written, even when Bede asks the same sum again. A right
+  answer under that instruction can then be marked wrong.
+- **A hint can count for longer than it should.** After a hint, a right answer
+  isn't recorded as the child's own until the child has given a number. If they
+  answered in words only, a later question's answer can be recorded as helped.
 - **After a hint or another card there is usually no code check.** A hint often
   rewords the question.
 - **One verdict covers the whole turn.** When code marks a math answer right or

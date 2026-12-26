@@ -91,8 +91,10 @@ watches the child answer during a lesson.
   or wrong only when Bede asked nothing but the sum ("What is 3 x 4?",
   "¿Cuánto es 3 más 4?", "3 + 4 = ?") and the child's whole answer was a
   number ("7", "it's 7"). Word problems, rounding, estimates, remainders,
-  units, reasons and anything else are left to Bede. A right answer after a
-  hint card or a request for help is not recorded as done on their own.
+  units, reasons and anything else are left to Bede. "Asked" covers everything
+  Bede said since the child last answered with just a number, so "what?" or
+  "ok" doesn't drop an earlier "round to the nearest ten". A right answer after
+  a hint card or a request for help is not recorded as done on their own.
 - **What makes a result not count:** A question Bede can't match to the
   skill map, a confidence outside 0 to 1, or a turn with silence or only a
   stray sound records nothing. With

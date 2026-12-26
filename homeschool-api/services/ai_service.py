@@ -7266,7 +7266,8 @@ def _only_asks_for_help(said: str) -> bool:
 
 def _hinted_since_last_answer(history: Optional[List[ChatMessage]]) -> bool:
     """Whether the child was helped between the question and this answer: a
-    hint card since their last real message, or a request for help."""
+    hint card or a request for help since they last gave a number. "What?",
+    "ok" or a question of their own does not use up a hint."""
     for msg in reversed(history or []):
         said = msg.content or ""
         if msg.role == "assistant":
@@ -7274,21 +7275,23 @@ def _hinted_since_last_answer(history: Optional[List[ChatMessage]]) -> bool:
                 return True
         elif _only_asks_for_help(said):
             return True
-        elif said not in ("[START]", "[CONTINUE]") and not reasoning_policy.is_not_an_answer(said):
+        elif answer_check.states_a_number(said) and not (
+                _HELP_REQUEST.search(said) or _NOT_AN_ANSWER.search(said)):
             return False
     return False
 
 
 def _tutor_turn(history: Optional[List[ChatMessage]]) -> str:
-    """Everything Bede said since the child's last real answer. The apps store a
-    card and its text apart, and an instruction in either changes the question."""
+    """Everything Bede said since the child last answered with nothing but a
+    number. Any other reply ("what?", "ok", a sentence) may leave an earlier
+    instruction standing, and then code gives no verdict. The apps store a card
+    and its text apart, and an instruction in either changes the question."""
     said_by_bede: list[str] = []
     for msg in reversed(history or []):
         said = msg.content or ""
         if msg.role == "assistant":
             said_by_bede.append(said)
-        elif not (said in ("[START]", "[CONTINUE]") or _only_asks_for_help(said)
-                  or reasoning_policy.is_not_an_answer(said)):
+        elif answer_check.is_bare_answer(said):
             break
     return "\n".join(reversed(said_by_bede))
 

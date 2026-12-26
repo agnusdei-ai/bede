@@ -393,3 +393,27 @@ async def test_a_story_told_back_that_mentions_help_keeps_its_celebration(monkey
 async def test_an_answer_about_helping_keeps_its_celebration(monkeypatch, said):
     _, tools, _ = await _living_books_turn(monkeypatch, said)
     assert tools == ["celebrate_discovery"]
+
+# A child message that is not a number answer does not end Bede's turn: the
+# instruction given before it still changes what the sum asks.
+@pytest.mark.parametrize("said", [
+    "what?", "huh?", "what do you mean?", "can you say that again?", "ok", "wait",
+    "no entendí", "¿qué?", "what is a ten?", "I don't get the ten part",
+    "help, what's the nearest ten?",
+])
+async def test_a_reply_that_is_no_answer_keeps_the_earlier_instruction(monkeypatch, said):
+    history = [ChatMessage(role="assistant", content="Round to the nearest ten. What is 14 + 9?"),
+               ChatMessage(role="user", content=said),
+               ChatMessage(role="assistant", content="What is 14 + 9?")]
+    turn = ai_service._tutor_turn(history)
+    assert turn.startswith("Round to the nearest ten.")
+    assert ai_service.answer_check.check("What is 14 + 9?", "20", turn=turn) is None
+
+
+@pytest.mark.parametrize("said", ["23", "um, it's 23.", "veintitrés no, 23", "twelve"])
+def test_only_a_bare_number_ends_bedes_turn(said):
+    history = [ChatMessage(role="assistant", content="Round to the nearest ten."),
+               ChatMessage(role="user", content=said),
+               ChatMessage(role="assistant", content="What is 14 + 9?")]
+    ends = said != "veintitrés no, 23"
+    assert (ai_service._tutor_turn(history) == "What is 14 + 9?") is ends

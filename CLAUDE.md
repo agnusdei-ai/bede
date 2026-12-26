@@ -163,8 +163,8 @@ lint` before the tests (#923). On a pull request GitHub runs the workflow file
 from the merge ref, so the test jobs check out that same tree (`ref: ${{
 github.sha }}`), never the PR head: checking out the head paired main's Lint
 step with an older branch's `package.json`, and every branch cut before the
-gate failed with `Missing script: "lint"` for nothing it did. The selector still
-diffs the PR's own base and head. `homeschool-api/tests/test_frontend_lint_job.py`
+gate failed with `Missing script: "lint"` for nothing it did. The selector
+diffs the PR's own base against that same `github.sha` (#1151). `homeschool-api/tests/test_frontend_lint_job.py`
 pins both, and that the gate cannot be softened or dropped.
 
 The native iOS wrapper's Capacitor version is also pinned in

@@ -7244,6 +7244,12 @@ _NOT_AN_ANSWER = re.compile(
     r"\b(i (still )?(do ?n[o'’]?t|dont) (get|understand|know)|i'?m (stuck|confused)|no (lo )?(entiendo|sé))\b",
     re.IGNORECASE,
 )
+# A plain request for help, not an answer that uses the word ("to help his friend").
+_PLAIN_HELP = re.compile(
+    r"\b(hint|pista|help me|(need|have|want) (a |some )?help|can you help|ay[uú]dame|me ayudas|me puedes ayudar|necesito ayuda)\b"
+    r"|^\W*(help|ayuda)(\W+(please|por favor))?\W*$",
+    re.IGNORECASE,
+)
 _NUMBER_WORD = re.compile(
     r"\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|half|third|fourth|"
     r"uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|veinte|mitad|tercio|cuarto)\b",
@@ -7256,6 +7262,52 @@ def _only_asks_for_help(said: str) -> bool:
     no skill, alone or with help, so nothing is recorded for it."""
     said = said or ""
     return bool(_HELP_REQUEST.search(said) or _NOT_AN_ANSWER.search(said)) and not _NUMBER_WORD.search(said)
+
+
+def _hinted_since_last_answer(history: Optional[List[ChatMessage]]) -> bool:
+    """Whether the child was helped between the question and this answer: a
+    hint card or a request for help since they last gave a number. "What?",
+    "ok" or a question of their own does not use up a hint."""
+    for msg in reversed(history or []):
+        said = msg.content or ""
+        if msg.role == "assistant":
+            if said.startswith(_HINT_CARD_PREFIX):
+                return True
+        elif _only_asks_for_help(said):
+            return True
+        elif answer_check.states_a_number(said) and not (
+                _HELP_REQUEST.search(said) or _NOT_AN_ANSWER.search(said)):
+            return False
+    return False
+
+
+def _tutor_turn(history: Optional[List[ChatMessage]]) -> str:
+    """Everything Bede said since the child last answered with nothing but a
+    number. Any other reply ("what?", "ok", a sentence) may leave an earlier
+    instruction standing, and then code gives no verdict. The apps store a card
+    and its text apart, and an instruction in either changes the question."""
+    said_by_bede: list[str] = []
+    for msg in reversed(history or []):
+        said = msg.content or ""
+        if msg.role == "assistant":
+            said_by_bede.append(said)
+        elif answer_check.is_bare_answer(said):
+            break
+    return "\n".join(reversed(said_by_bede))
+
+
+def _checked_math_outcome(outcome: str, verdict: Optional["answer_check.Verdict"], hinted: bool) -> str:
+    """The outcome the record keeps. Code decides right from wrong only where
+    both the question and the answer were bare (verdict.strict); otherwise the
+    model's report stands. A right answer after help is never "on their own"."""
+    if verdict is not None and verdict.strict:
+        if not verdict.correct:
+            return "incorrect"
+        if outcome == "incorrect":
+            outcome = "correct"
+    if hinted and outcome in ("correct", "partial"):
+        return "hint_dependent"
+    return outcome
 
 
 def _math_evidence_rules(listing: list[str]) -> str:
@@ -7308,10 +7360,11 @@ async def _math_evidence_in(config: SessionConfig, history: List[ChatMessage], c
         return None
     if outcome not in ("correct", "partial", "incorrect", "hint_dependent"):
         return None
-    # A hint the child asked for a moment ago counts whatever the model says.
-    asked = next((m.content for m in reversed(history) if m.role == "user"), "")
-    if outcome in ("correct", "partial") and (answer.get("helped") is True or _only_asks_for_help(asked)):
-        outcome = "hint_dependent"
+    tutor_said = next((m.content for m in reversed(history) if m.role == "assistant"), None)
+    outcome = _checked_math_outcome(
+        outcome, answer_check.check(tutor_said, child_said, turn=_tutor_turn(history)),
+        answer.get("helped") is True or _hinted_since_last_answer(history),
+    )
     return {"probe_id": probe_id, "outcome": outcome}
 
 
@@ -7672,7 +7725,7 @@ async def stream_tutor_response(
     log.debug("Lesson reasoning level=%s reason=%s", choice.level, choice.reason)
     verdict = None
     if subject == Subject.mathematics and drawing_image is None and not stuck:
-        verdict = answer_check.check(tutor_said, child_message)
+        verdict = answer_check.check(tutor_said, child_message, turn=_tutor_turn(history))
     # What the child has been shown this turn, so a right answer is never left
     # unpraised and a dropped card never leaves the turn empty.
     said_text = ""
@@ -7682,6 +7735,12 @@ async def stream_tutor_response(
     # the reasoning level: nothing in it may be praised or described back.
     no_answer = reasoning_policy.is_not_an_answer(child_message, tutor_said)
     celebrated_recently = _celebrated_recently(history)
+    # Silence, or a short "I don't get it", holds nothing to celebrate either.
+    # A short, plain request only: an answer may well use the word "help".
+    offered_nothing = no_answer or (drawing_image is None and (
+        child_message in ("[START]", "[CONTINUE]") or (
+            stuck and len(child_message.split()) <= 6
+            and bool(_NOT_AN_ANSWER.search(child_message) or _PLAIN_HELP.search(child_message)))))
     if tutor_said and child_message not in ("[START]", "[CONTINUE]") and (
             no_answer or verdict is not None or choice.reason in (
                 "answer", "support", "parent_setting", "slow_sitting", "child_choice", "parent_quicker")):
@@ -7966,11 +8025,20 @@ async def stream_tutor_response(
                                     # assess_narration's minimal event. See
                                     # _record_skill_evidence's own docstring for which
                                     # backend (demo_code vs db) actually persists it.
-                                    # Asking for a hint is not evidence of anything.
-                                    if not _only_asks_for_help(child_message):
+                                    # Asking for a hint is not evidence of anything,
+                                    # and neither is silence or a stray sound.
+                                    answered = drawing_image is not None or (
+                                        not no_answer and child_message not in ("[START]", "[CONTINUE]"))
+                                    if answered and not _only_asks_for_help(child_message):
+                                        evidence = dict(tool_input)
+                                        if evidence.get("outcome") in ("correct", "partial", "incorrect", "hint_dependent"):
+                                            evidence["outcome"] = _checked_math_outcome(
+                                                evidence["outcome"], verdict,
+                                                _hinted_since_last_answer(history),
+                                            )
                                         await _gated_save(
-                                            record_gate, _effect_name(tc["name"], tool_input),
-                                            lambda: _record_skill_evidence(db, demo_code, config, subject, tool_input, session_id),
+                                            record_gate, _effect_name(tc["name"], evidence),
+                                            lambda: _record_skill_evidence(db, demo_code, config, subject, evidence, session_id),
                                         )
                                 elif tc["name"] == "record_phonics_evidence":
                                     # Fully silent, same as record_skill_evidence above —
@@ -8171,13 +8239,13 @@ async def stream_tutor_response(
                                         tool_response = ""
                                     # Nothing was said, so nothing was discovered:
                                     # a celebration here can only be invented.
-                                    if no_answer and tc["name"] == "celebrate_discovery":
+                                    if offered_nothing and tc["name"] == "celebrate_discovery":
                                         tool_response = ""
                                     # Praise every turn means nothing: while a
                                     # celebration is still on the screen, the
                                     # model's next one is held back, and its
                                     # question, if it asked one, is kept.
-                                    if (celebrated_recently and verdict is None and not no_answer
+                                    if (celebrated_recently and verdict is None and not offered_nothing
                                             and tc["name"] == "celebrate_discovery" and tool_response):
                                         tool_response = ""
                                         kept_question = _tool_text(tool_input, "next_question")
@@ -8365,13 +8433,17 @@ async def stream_tutor_response(
     # being empty catches the more extreme "nothing was ever emitted
     # at all" case regardless of which specific reason caused it.
     _final_content = getattr(final_message, "content", None)  # None (missing attr) means "unknown, skip"
+    # Only a right answer has already been answered by the app; after a wrong
+    # one the child still needs a reply to try again from.
+    acknowledged = verdict is not None and verdict.correct
     if final_message is not None and _final_content is not None and len(_final_content) == 0 and verdict is None:
         yield json.dumps({
             'type': 'text',
             'content': empty_turn_response(locale),
         })
     elif (
-        (card_dropped or _final_content) and verdict is None
+        # A wrong checked answer is never told "I can't help with that one".
+        (card_dropped or _final_content or verdict is not None) and not acknowledged
         and not cards_shown and not said_text.strip() and not terminal_tool_fired
     ):
         # The turn only did silent work, or its one card could not be shown:
@@ -8386,6 +8458,7 @@ async def stream_tutor_response(
         subject == Subject.mathematics and db is not None and demo_code is None
         and role in ("child", "parent") and not skill_evidence_called and not private_turn
         and tutor_said and not _only_asks_for_help(child_message) and child_message not in ("[START]", "[CONTINUE]") and not drawing_image
+        and not no_answer
     ):
         from services.adapters.router import current_primary_adapter
 
@@ -8494,6 +8567,19 @@ async def _persist_lesson_bookmarks(db: "AsyncSession", student_name: str, bookm
         )
     await db.commit()
     _lesson_bookmark_cache.clear()
+
+
+async def _may_collect(db: "AsyncSession", student_name: str) -> bool:
+    """Whether core/consent.py lets this child's records be written now.
+    Any failure answers no."""
+    from core import consent
+
+    try:
+        await consent.require_collection(db, student_name)
+    except Exception as exc:
+        log.info("Session summary stored nothing for %s: %s", learner_ref(student_name), exc_summary(exc))
+        return False
+    return True
 
 
 async def generate_session_summary(
@@ -8686,10 +8772,15 @@ key as given here. Format exactly as:
     finally:
         BRIEF_VERDICT.reset(brief)
 
+    # The parent always gets the summary. Nothing about the child is stored
+    # while collection is paused or consent is absent (core/consent.py): no
+    # resume point, and the call's cost is counted against no child.
+    may_store = db is not None and await _may_collect(db, req.session_config.student_name)
+
     try:
         from core.api_usage import record_usage
         await record_usage(
-            student_name=req.session_config.student_name,
+            student_name=req.session_config.student_name if db is None or may_store else None,
             model=settings.session_model,
             input_tokens=response.usage.input_tokens,
             output_tokens=response.usage.output_tokens,
@@ -8708,7 +8799,7 @@ key as given here. Format exactly as:
     # failure here must never break the parent's summary response, it
     # just means tomorrow's session opens without a resume point, same as
     # if this feature didn't exist.
-    if db is not None and bookmarks:
+    if may_store and bookmarks:
         try:
             await _persist_lesson_bookmarks(db, req.session_config.student_name, {k: v for k, v in bookmarks.items() if not is_private_subject(k) and not mentions_prayer(v)})
         except Exception as exc:

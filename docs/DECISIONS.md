@@ -4248,6 +4248,12 @@ celebrated when explained; a wrong one is never celebrated. Where code cannot
 check, the model judges with a note on the child's message. Praise records
 nothing: mastery and hint history are decided where they were.
 
+**Narrowed (2026-12-25, freeze exception 3).** "Not correct" and any override
+of the model's recorded outcome now need both sides bare: Bede's whole turn is
+nothing but the sum, and the child's whole message is nothing but a number.
+Word problems, roundings, estimates, remainders and units are the model's to
+judge, since code had marked right answers to them wrong.
+
 **Cache.** The tool list and system prompt do not change with the level or the
 verdict; a local server takes about 16 s to read a lesson prompt it has not
 seen.

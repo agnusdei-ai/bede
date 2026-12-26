@@ -32,7 +32,7 @@ Optimize for correct, maintainable, secure code with the fewest useful checks. A
 
 ## Curriculum and release governance boundaries
 - Epic #685 permits curriculum development behind `CURRICULUM_ENGINE_ENABLED` (default OFF), but requires a human-reviewed promotion path and **human review of each curriculum PR before merge**. A passing CI run or routine-change review policy never overrides its exit gates or no-auto-merge rule.
-- Issue #709 was closed NOT PLANNED at the owner's direction. Do not reopen it or require additional branch-protection/required-status-check ruleset configuration to merge otherwise qualified PRs. Continue to run and inspect the existing security, provenance, dependency, and regression checks without bypassing failures.
+- Issue #709 remains closed. The owner approved the December 26 CI remediation: require green integration gates on current main before merging. Draft and non-main PRs retain affected-code testing; ready PRs to main run full backend, frontend and throwaway deployment regression checks on the proposed integrated revision. The backend integration gate also verifies the latest PR-triggered CI runs. Never bypass a canceled, failed, missing, or stale required check. This is merge authorization only; release and production HOLD remain independent.
 - Pilot GO, real learner-data approval, and physical Mac acceptance are separate from PR merge readiness and remain on HOLD until evidenced and authorized.
 
 ## Operational merge checklist (minimal)

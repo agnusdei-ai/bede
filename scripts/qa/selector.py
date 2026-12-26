@@ -374,14 +374,14 @@ def main() -> int:
     parser.add_argument("--base", help="PR base SHA/ref (merge base determined by git)")
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--file", action="append", default=[], help="Explicit changed path (test helper)")
-    parser.add_argument("--full", action="store_true", help="Full release or main branch test selection")
+    parser.add_argument("--full", action="store_true", help="Full integration, release, or main branch test selection")
     parser.add_argument("--output", default="-")
     args = parser.parse_args()
     root = Path(args.repo).resolve()
     try:
         if args.file:
             fork, changed = "explicit", sorted(set(args.file))
-        elif args.full:
+        elif args.full and not args.base:
             fork, changed = "full", ["scripts/qa/selector.py"]
         else:
             if not args.base:

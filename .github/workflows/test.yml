@@ -40,13 +40,19 @@ on:
       - 'scripts/qualification/**'
       - 'agent-governance/**'
       - '.github/workflows/test.yml'
+      - 'scripts/qa/**'
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
 
 # No job here writes to the repo, comments on a PR, or creates a release —
 # the default token only ever needs to check out code.
 permissions:
   contents: read
+
+# Draft and non-main PRs keep affected testing. Ready main PRs run full tests.
+env:
+  FULL_INTEGRATION: ${{ github.event_name != 'pull_request' || (github.base_ref == 'main' && !github.event.pull_request.draft) }}
 
 jobs:
   changes:
@@ -57,7 +63,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
       - name: Check QA selector, fail-closed mappings and lockfile contracts
         run: |
           python3 -m unittest discover -s scripts/qa/tests -v
@@ -65,7 +71,7 @@ jobs:
       - id: legacy_filter
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
           # Keep legacy contract-filter assertions alive during selector migration.
           # The selector can only broaden coverage; a disagreement must fail closed.
@@ -113,12 +119,15 @@ jobs:
       - id: filter
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_SHA: ${{ github.sha }}
           LEGACY_RELEVANT: ${{ steps.legacy_filter.outputs.relevant }}
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
           if [ -z "$BASE_SHA" ]; then
-            python3 scripts/qa/selector.py --full --output qa-plan.json
+            python3 scripts/qa/selector.py --full --head "$HEAD_SHA" --output qa-plan.json
+          elif [ "$FULL_INTEGRATION" = true ]; then
+            python3 scripts/qa/selector.py --base "$BASE_SHA" --head "$HEAD_SHA" --full --output qa-plan.json
           else
             python3 scripts/qa/selector.py --base "$BASE_SHA" --head "$HEAD_SHA" --output qa-plan.json
           fi
@@ -140,7 +149,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
           python-version: '3.12'
@@ -154,11 +163,14 @@ jobs:
       - name: Map affected backend tests against correct merge base
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
           if [ -z "$BASE_SHA" ]; then
-            python3 scripts/qa/selector.py --full --output qa-plan.json
+            python3 scripts/qa/selector.py --full --head "$HEAD_SHA" --output qa-plan.json
+          elif [ "$FULL_INTEGRATION" = true ]; then
+            python3 scripts/qa/selector.py --base "$BASE_SHA" --head "$HEAD_SHA" --full --output qa-plan.json
           else
             python3 scripts/qa/selector.py --base "$BASE_SHA" --head "$HEAD_SHA" --output qa-plan.json
           fi
@@ -414,3 +426,104 @@ jobs:
       - name: Run tests
         working-directory: scripts/mcp_server
         run: python -m pytest test_bede_tools.py test_server.py -v
+
+  backend-merge-gate:
+    name: Backend integration gate
+    # This stable check fails closed if required jobs fail, are canceled, or
+    # unexpectedly skip. An intentionally unaffected PR still needs changes.
+    if: always()
+    needs:
+      - changes
+      - api-tests
+      - dependency-audit
+      - agent-governance-tests
+      - lockfile-freshness
+      - demo-concurrency-test
+      - wizard-tests
+      - trust-service-tests
+      - mcp-server-tests
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - name: Verify all applicable backend jobs
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          EVENT_NAME: ${{ github.event_name }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          RELEVANT: ${{ needs.changes.outputs.relevant }}
+          API_RESULT: ${{ needs.api-tests.result }}
+          AUDIT_RESULT: ${{ needs.dependency-audit.result }}
+          GOVERNANCE_RESULT: ${{ needs.agent-governance-tests.result }}
+          LOCKFILE_RESULT: ${{ needs.lockfile-freshness.result }}
+          CONCURRENCY_RESULT: ${{ needs.demo-concurrency-test.result }}
+          WIZARD_RESULT: ${{ needs.wizard-tests.result }}
+          TRUST_RESULT: ${{ needs.trust-service-tests.result }}
+          MCP_RESULT: ${{ needs.mcp-server-tests.result }}
+        run: |
+          set -euo pipefail
+          test "$CHANGES_RESULT" = success
+          if [ "$EVENT_NAME" = pull_request ] && [ "$BASE_REF" = main ]; then
+            if [ "$FULL_INTEGRATION" != true ]; then
+              echo "::notice::Draft PR: affected tests run, full integration evidence is required before merge."
+              exit 1
+            fi
+            test "$RELEVANT" = true
+          fi
+          case "$RELEVANT" in
+            true) expected=success ;;
+            false) expected=skipped ;;
+            *) echo "Missing backend relevance result"; exit 1 ;;
+          esac
+          for result in "$API_RESULT" "$AUDIT_RESULT" "$GOVERNANCE_RESULT" "$LOCKFILE_RESULT" "$CONCURRENCY_RESULT" "$WIZARD_RESULT" "$TRUST_RESULT" "$MCP_RESULT"; do
+            test "$result" = "$expected"
+          done
+      - name: Verify all PR-triggered CI workflows
+        if: github.event_name == 'pull_request' && github.base_ref == 'main' && !github.event.pull_request.draft
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pr = context.payload.pull_request;
+            const expected = [
+              "frontend-tests.yml", "production-regression.yml", "faq-reader.yml",
+              "codeql.yml", "pr-security-gate.yml", "python-lint.yml",
+              "nomenclature.yml", "dependency-evidence.yml", "g1-staged-qualification.yml",
+            ].map(name => ".github/workflows/" + name);
+            const deadline = Date.now() + 20 * 60 * 1000;
+            while (true) {
+              const current = (await github.rest.pulls.get({owner, repo, pull_number: pr.number})).data;
+              if (current.state !== "open" || current.draft || current.base.ref !== "main"
+                  || current.head.sha !== pr.head.sha || current.base.sha !== pr.base.sha
+                  || current.merge_commit_sha !== context.sha) {
+                throw new Error("Integration candidate changed; run CI again on the current merge revision");
+              }
+              const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, {
+                owner, repo, event: "pull_request", head_sha: pr.head.sha, per_page: 100,
+              });
+              const latest = new Map();
+              for (const run of runs) {
+                if (run.head_sha !== pr.head.sha || run.head_branch !== pr.head.ref
+                    || run.head_repository?.full_name !== pr.head.repo.full_name
+                    || run.id === context.runId || !run.path
+                    || run.path === ".github/workflows/test.yml") continue;
+                const previous = latest.get(run.path);
+                if (!previous || previous.id < run.id) latest.set(run.path, run);
+              }
+              const absent = expected.filter(path => !latest.has(path));
+              const failed = [...latest.values()].filter(run => run.status === "completed"
+                && run.conclusion !== "success");
+              if (failed.length) {
+                throw new Error("PR CI failed: " + failed.map(run => run.name + " (" + run.html_url + ")").join(", "));
+              }
+              const pending = [...latest.values()].filter(run => run.status !== "completed");
+              if (!absent.length && !pending.length) {
+                core.info("All " + latest.size + " observed PR CI workflows passed at head " + pr.head.sha);
+                break;
+              }
+              if (Date.now() >= deadline) throw new Error("CI is incomplete: " + [...absent, ...pending.map(r => r.name)].join(", "));
+              core.info("Waiting for CI: " + [...absent, ...pending.map(r => r.name)].join(", "));
+              await new Promise(resolve => setTimeout(resolve, 30000));
+            }

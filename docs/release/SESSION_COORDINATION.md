@@ -26,6 +26,28 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 - Ask the owner only for what only the owner can give: an approval, a key file, a device, an in-person check.
 - A report holds: the commit tested, result per check, what failed and why, what was changed and cleaned up.
 
+## Candidate record: `a710e18421062171621d8ab4672ef294e8e08ee7`
+
+**Built and ready to test.** Anything read from commit e8be8c1b or earlier of this file is out of date.
+
+| Item | Value |
+| --- | --- |
+| Build run | 51884385934 (success) |
+| Mac artifact | `bede-mac-engineering-unnotarized-arm64-a710e18421062171621d8ab4672ef294e8e08ee7`, artifact ID 17888000056 (1,381,761 bytes). Record the DMG's SHA-256 on the Mac; the coordinator couldn't download it. |
+| Other runs | Frontend 51884388229, browser journeys 51884390362, qualification 51884392522 (all success) |
+
+| Fix | Disposition | Commits | Review and tests |
+| --- | --- | --- | --- |
+| Queue wait counted as a stall | Included, #1147 (`0c84cce3`) | head `934de8bb` | 33 of 33 checks passed |
+| Math feedback | Included, #1148 (`a710e184`) | reviewed head `1b7767d6` | Independent review: no blocking items. 33 of 33 checks passed |
+| Math record, session summary, collection pause | Included, #1148 (`a710e184`) | same | same |
+| Lesson: save where a child's own lesson stopped | **Not included. Not approved.** Waiting for the owner's scope decision; no conversation excerpt is retained for it | `872ab4c6`, `43426943`, local to the coordinator, not pushed | Checked with stub models only |
+| Lesson: a saved conversation can miss the next subject's opening line | **Not included.** It is in the same held commits. Affects only children with saved conversations turned on. Waiting for the owner's decision | same | same |
+
+Known and accepted in the included code: a right answer can still be recorded as wrong under an instruction Bede gave before the child's last number-only answer. See `docs/release/KNOWN_LIMITATIONS_1_0.md` on main.
+
+**Acceptance checks:** on this candidate 9 pass (all GitHub except Apple signing) and 20 have not run. Every Mac-script and person check has to be run or carried by the acceptance report; `children-at-once` is the one that failed last and comes first.
+
 ## Current direction (2026-12-26)
 
 **Candidate to test:** `a710e18421062171621d8ab4672ef294e8e08ee7`, build run 51884385934, artifact `bede-mac-engineering-unnotarized-arm64-a710e18421062171621d8ab4672ef294e8e08ee7`. All GitHub checks pass on it. It adds the queue-wait stall fix (#1147) and the math feedback, record and summary fixes (#1148).

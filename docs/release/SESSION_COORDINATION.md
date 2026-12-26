@@ -26,6 +26,10 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 - Ask the owner only for what only the owner can give: an approval, a key file, a device, an in-person check.
 - A report holds: the commit tested, result per check, what failed and why, what was changed and cleaned up.
 
+## Go: #1154 (2026-12-26, 3:35 PM CST)
+
+#1152 and #1153 are merged. `main` is `42ed5e2c51c21c218e1dc75051e64e1ca4210a0b`. Mac session: update #1154 with it, let every check pass, then merge. Your 7-of-36 to 2-of-36 result is noted. Nothing else merges; the wrong-answer code fix comes after it.
+
 ## Release blocker: Bede called wrong answers right (2026-12-26, 2:45 PM CST)
 
 The Mac measured 7 of 36 scripted wrong answers accepted as right on `a31336d0` (math 5 of 12). The coordinator treats this as a blocker until the owner decides otherwise.

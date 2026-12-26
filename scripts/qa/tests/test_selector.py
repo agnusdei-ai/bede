@@ -1,5 +1,7 @@
 """Dependency graph, policy boundary, diff parsing and fail-closed tests."""
 import importlib.util
+import json
+import sys
 import subprocess
 import tempfile
 import unittest
@@ -35,6 +37,22 @@ class SelectorTests(unittest.TestCase):
         subprocess.run(["git", "add", "."], cwd=self.root, check=True)
         subprocess.run(["git", "commit", "-qm", "base"], cwd=self.root, check=True)
         self.base = selector.git(self.root, "rev-parse", "HEAD")
+
+    def test_full_integration_plan_keeps_exact_revision_and_diff(self):
+        self.commit("homeschool-api/services/example.py", "def value(): return 2\n")
+        head = selector.git(self.root, "rev-parse", "HEAD")
+        result = subprocess.run(
+            [sys.executable, str(Path(selector.__file__)), "--repo", str(self.root),
+             "--base", self.base, "--head", head, "--full"],
+            check=True, capture_output=True, text=True,
+        )
+        plan = json.loads(result.stdout)
+        self.assertEqual(plan["head"], head)
+        self.assertEqual(plan["merge_base"], self.base)
+        self.assertEqual(plan["changed_modules"], ["homeschool-api/services/example.py"])
+        self.assertTrue(plan["scopes"]["backend"]["full"])
+        self.assertIn(["python", "-m", "pytest", "tests/", "-q"],
+                      [cmd["argv"] for cmd in plan["commands"]])
 
     def tearDown(self):
         self.tmp.cleanup()

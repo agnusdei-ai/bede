@@ -59,6 +59,8 @@ _SUBJECT_ASKS = tuple(lines["ask"].split("{")[0] for lines in _SUBJECT_REQUEST_L
 class BookmarkLine(BaseModel):
     role: Literal["user", "assistant"]
     content: str = Field(max_length=20_000)
+    #: A faith or error card: checked with the visit, never the saved question.
+    aside: bool = False
 
 
 class LessonBookmarkRequest(BaseModel):
@@ -74,7 +76,7 @@ def _held_back(m: BookmarkLine) -> bool:
 
 def _last_question(messages: List[BookmarkLine]) -> str:
     for m in reversed(messages):
-        if m.role != "assistant":
+        if m.role != "assistant" or m.aside:
             continue
         text = " ".join(m.content.split())
         if any(ask in text for ask in _SUBJECT_ASKS):
@@ -88,9 +90,16 @@ def _last_question(messages: List[BookmarkLine]) -> str:
 
 
 def resume_note(messages: List[BookmarkLine]) -> str:
-    """The last question Bede asked, or "" when there is nothing safe to keep."""
-    said = [m for m in messages if m.content.strip() and m.content.strip() not in _SENTINELS]
-    if not any(m.role == "user" for m in said) or any(_held_back(m) for m in said):
+    """The last question Bede asked, or "" when there is nothing safe to keep.
+
+    Takes the whole visit, uncut. The safety check runs before prayer exchanges
+    are dropped, so a disclosure made while praying still holds the visit back.
+    """
+    if any(_held_back(m) for m in messages):
+        return ""
+    said = [m for m in drop_prayer_exchanges(messages)
+            if m.content.strip() and m.content.strip() not in _SENTINELS]
+    if not any(m.role == "user" for m in said):
         return ""
     question = _last_question(said)
     if len(question) > _QUESTION_CHARS:
@@ -107,7 +116,7 @@ async def save_lesson_bookmark(
 ):
     await require_learner_access(auth, student_name, db)
     await consent.require_collection(db, student_name)
-    note = "" if is_private_subject(req.subject) else resume_note(drop_prayer_exchanges(req.messages))
+    note = "" if is_private_subject(req.subject) else resume_note(req.messages)
     if not note or mentions_prayer(note):
         return {"saved": False}
     await _persist_lesson_bookmarks(db, student_name, {req.subject.value: note})

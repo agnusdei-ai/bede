@@ -372,3 +372,40 @@ def test_a_safety_exchange_is_never_where_a_lesson_reopens(ctx, child_said, bede
                                       {"role": "assistant", "content": bede_said}])
     assert r.json() == {"saved": False}, r.text
     assert _rows(ctx, LessonBookmark) == []
+
+
+def _say(role, content, **extra):
+    return {"role": role, "content": content, **extra}
+
+
+_ORDINARY = [_say("assistant", "What is 5 plus 5?"), _say("user", "10")]
+
+
+@pytest.mark.parametrize("history", [
+    # A disclosure early in a long visit, then ordinary work.
+    [_say("user", "I want to kill myself"), _say("assistant", ai_service._SAFEGUARDING_RESPONSES["en"])] + _ORDINARY * 6,
+    # A disclosure that also names prayer: the prayer filter must not hide it.
+    [_say("user", "pray for me, I want to kill myself")] + _ORDINARY * 2,
+    # A disclosure at the start of a long message.
+    [_say("user", "I want to kill myself. " + "and then " * 100)] + _ORDINARY,
+    # A faith card opens a prayer exchange that the next lines never name.
+    [_say("assistant", "Would you like to pray for her?", aside=True),
+     _say("user", "yes, for grandma, she is very sick"),
+     _say("assistant", "That is loving. What is her name?")],
+    # Prayer named only at the start of a long reply of Bede's.
+    [_say("user", "My grandma is sick"),
+     _say("assistant", "We can pray for her. " + "She is in good hands. " * 40 + "What is she like?")],
+])
+def test_the_whole_visit_is_checked_before_a_place_is_kept(ctx, history):
+    _set_up(ctx)
+    r = _move_on(ctx, _sign_in(ctx), history)
+    assert r.status_code == 200 and r.json() == {"saved": False}, r.text
+    assert _rows(ctx, LessonBookmark) == []
+
+
+def test_a_card_never_supplies_the_saved_question(ctx):
+    _set_up(ctx)
+    history = _ORDINARY + [_say("assistant", "Did your Wi-Fi drop?", aside=True)]
+    assert _move_on(ctx, _sign_in(ctx), history).json() == {"saved": True}
+    from routers.lesson_bookmarks import BookmarkLine, resume_note
+    assert resume_note([BookmarkLine(**m) for m in history]).endswith("What is 5 plus 5?")

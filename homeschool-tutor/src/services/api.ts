@@ -1146,6 +1146,13 @@ export interface SavedConversation {
 }
 
 const PLACE_SAVE_TIMEOUT_MS = 10_000
+/** Browsers refuse keepalive requests past 64 KB in flight, shared with the
+ *  conversation save, so only a short visit asks for it. */
+const PLACE_KEEPALIVE_BYTES = 30_000
+
+/** A line of the visit. `aside` marks a faith or error card: the server checks
+ *  it with the rest and never keeps it as the lesson question. */
+export type PlaceMessage = TranscriptMessage & { aside?: boolean }
 
 /** Saves where a subject stopped, so the next session picks it up
  *  (routers/lesson_bookmarks.py, which keeps only Bede's last question). Only
@@ -1155,22 +1162,29 @@ export async function saveLessonPlace(
   token: string,
   studentName: string,
   subject: string,
-  messages: TranscriptMessage[],
+  messages: PlaceMessage[],
 ): Promise<boolean> {
   // Bounded: the parent's summary waits for this (useLessonSaving).
   const giveUp = new AbortController()
   const timer = setTimeout(() => giveUp.abort(), PLACE_SAVE_TIMEOUT_MS)
   try {
+    // The whole visit, uncut: one safety line or prayer anywhere in it
+    // decides what the server keeps.
     const body = JSON.stringify({
       subject,
-      messages: messages.slice(-12).map((m) => ({ role: m.role, content: m.content.slice(-600) })),
+      messages: messages.map(({ role, content, aside }) => ({ role, content, aside })),
     })
-    const res = await fetch(`${BASE}/lesson-bookmarks/${encodeURIComponent(studentName)}`, {
+    const send = (keepalive: boolean) => fetch(`${BASE}/lesson-bookmarks/${encodeURIComponent(studentName)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body,
-      keepalive: true,
+      keepalive,
       signal: giveUp.signal,
+    })
+    const short = new TextEncoder().encode(body).length <= PLACE_KEEPALIVE_BYTES
+    const res = await send(short).catch((err) => {
+      if (!short || giveUp.signal.aborted) throw err
+      return send(false)
     })
     return res.ok
   } catch {

@@ -39,8 +39,9 @@ notices come first.
   it finds a different Bede build already installed.
 
 - **Where a lesson stopped isn't always saved.** Closing or reloading the tab,
-  a lost connection or an expired sign-in saves nothing, and a failed save
-  isn't retried.
+  a lost connection or an expired sign-in saves nothing. So does a visit too
+  long to send (more than 400 messages in one subject). A save that fails isn't
+  tried again later.
 - **The saved place can be a question already answered.** It is only Bede's
   last lesson question, not what came after it. If the child leaves while a
   reply is still arriving, it is the question before.

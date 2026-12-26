@@ -99,7 +99,7 @@ describe('the saved place', () => {
     })
   })
 
-  it('leaves out an error card, which is the app talking', async () => {
+  it('marks an error card as an aside, which never supplies the question', async () => {
     seed('child', ['mathematics'])
     act(() => useSessionStore.setState((s) => ({
       displayMessages: [...s.displayMessages,
@@ -108,10 +108,11 @@ describe('the saved place', () => {
     const { container } = render(<MemoryRouter><TutorSession /></MemoryRouter>)
     fromMore(container, en.tutorSession.logoutTooltip)
     await waitFor(() => expect(posts('/lesson-bookmarks/')).toHaveLength(1))
-    expect(posts('/lesson-bookmarks/')[0].body.messages).toHaveLength(3)
+    expect(posts('/lesson-bookmarks/')[0].body.messages.map((m: { aside?: boolean }) => !!m.aside))
+      .toEqual([false, false, false, true])
   })
 
-  it('leaves out a faith card, and counts an earlier card when finding the next subject\'s start', async () => {
+  it('sends a faith card as an aside, and counts an earlier card when finding the next subject\'s start', async () => {
     seed('child', ['mathematics', 'art_music'])
     act(() => useSessionStore.setState((s) => ({
       displayMessages: [{ ...msg('0', 'assistant', 'Did your Wi-Fi drop?'), tool: 'error' }, ...s.displayMessages],
@@ -127,16 +128,19 @@ describe('the saved place', () => {
     })))
     fromMore(container, en.tutorSession.logoutTooltip)
     await waitFor(() => expect(posts('/lesson-bookmarks/')).toHaveLength(2))
-    expect(posts('/lesson-bookmarks/')[1].body.messages.map((m: { content: string }) => m.content))
-      .toEqual(['Look at this painting.', 'A field'])
+    expect(posts('/lesson-bookmarks/')[1].body.messages).toEqual([
+      { role: 'assistant', content: 'Look at this painting.' },
+      { role: 'assistant', content: 'Who do you thank for it?', aside: true },
+      { role: 'user', content: 'A field' },
+    ])
   })
 
-  it('goes after the saved conversation and stays small', async () => {
+  it('sends the whole visit uncut, after the saved conversation', async () => {
     seed('child', ['mathematics'])
     useSessionStore.setState((s) => ({
       sessionConfig: { ...s.sessionConfig!, save_lesson_conversations: true },
       displayMessages: Array.from({ length: 80 }, (_, i) =>
-        msg(String(i), i % 2 ? 'user' : 'assistant', 'word '.repeat(400))),
+        msg(String(i), i % 2 ? 'user' : 'assistant', `${i} ${'word '.repeat(400)}end`)),
     }))
     const { container } = render(<MemoryRouter><TutorSession /></MemoryRouter>)
     fromMore(container, en.tutorSession.logoutTooltip)
@@ -144,8 +148,28 @@ describe('the saved place', () => {
     const order = fetchMock.mock.calls.map(([u]) => String(u))
       .filter((u) => /transcripts|lesson-bookmarks/.test(u))
     expect(order[0]).toContain('/transcripts/')
+    // The server holds a whole visit back for one safety line, so it must see all of it.
+    const sent = posts('/lesson-bookmarks/')[0].body.messages
+    expect(sent).toHaveLength(80)
+    expect(sent[0].content.startsWith('0 word')).toBe(true)
+    // Too big for a keepalive request, which the browser would refuse.
     const place = fetchMock.mock.calls.find(([u]) => String(u).includes('/lesson-bookmarks/'))!
-    expect(String(place[1]!.body).length).toBeLessThan(10_000)
+    expect(place[1]!.keepalive).toBe(false)
+  })
+
+  it('keeps a short save alive, and tries again without it if the browser refuses', async () => {
+    const usual = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      String(url).includes('/lesson-bookmarks/') && init?.keepalive
+        ? Promise.reject(new TypeError('keepalive budget'))
+        : usual(url, init))
+    seed('child', ['mathematics'])
+    const { container } = render(<MemoryRouter><TutorSession /></MemoryRouter>)
+    fromMore(container, en.tutorSession.logoutTooltip)
+    await waitFor(() => expect(posts('/lesson-bookmarks/')).toHaveLength(2))
+    const sends = fetchMock.mock.calls.filter(([u]) => String(u).includes('/lesson-bookmarks/'))
+    expect(sends.map(([, i]) => i!.keepalive)).toEqual([true, false])
+    fetchMock.mockImplementation(usual)
   })
 
   it('is not sent when the child said nothing', () => {

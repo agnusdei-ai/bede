@@ -52,12 +52,11 @@ export function useLessonSaving(): (subjects: string[]) => Promise<unknown> {
     }
     // A visit where the child said nothing leaves the earlier place standing.
     // Error cards are the app talking, and a faith card's question is not the
-    // lesson's. Cut at `from` before filtering: it counts every message.
-    const lesson = segmentMessages(
-      displayMessages.slice(from > displayMessages.length ? 0 : from)
-        .filter((m) => m.tool !== 'error' && m.tool !== 'connect_to_faith'),
-      0,
-    )
+    // lesson's: both still go, marked, so the server can check the whole visit.
+    const lesson = displayMessages.slice(from > displayMessages.length ? 0 : from).flatMap((m) => {
+      const aside = m.tool === 'error' || m.tool === 'connect_to_faith'
+      return segmentMessages([m], 0).map((line) => (aside ? { ...line, aside } : line))
+    })
     if (subjects[0] && lesson.some((m) => m.role === 'user')) {
       const save = saveLessonPlace(token, sessionConfig.student_name, subjects[0], lesson)
         .then((ok) => { if (!ok) logDebug('[lesson-place] not saved (offline, or refused)') })

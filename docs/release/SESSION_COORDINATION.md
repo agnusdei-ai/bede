@@ -28,11 +28,11 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 
 ## Merge order to the 1.0 candidate (2026-12-26, 2:30 PM CST)
 
-1. **#1153** (`0b011755`): the coordinator merges it once its checks pass. The owner left this decision to the coordinator. Until it is in, one stale test fails on `main`, so #1154's `api-tests` will fail too, for nothing #1154 did.
-2. **#1154** (facts are never invented): the Mac session merges it, as it reports the owner directed. First update it with `main` after #1153, and let every check pass on that new head. Before merging, back up or remove "factual errors are counted in lesson scoring" in `docs/DECISIONS.md`; the coordinator found nothing in the repository that counts them.
+1. **#1152**, then **#1153** (owner's order, 2:30 PM CST). The coordinator merges both when their checks pass; don't push to either branch. #1152 also repairs the stale test, so #1153 shrinks to its one-sentence correction in `CLAUDE.md`. Until #1152 is in, #1154's `api-tests` fails on that stale test, for nothing #1154 did.
+2. **#1154** (facts are never invented): the Mac session merges it, as it reports the owner directed. First update it with `main` after #1153 merges, and let every check pass on that new head. Before merging, back up or remove "factual errors are counted in lesson scoring" in `docs/DECISIONS.md`; the coordinator found nothing in the repository that counts them.
 3. The coordinator builds `main` at that commit and names it here. That is the 1.0 candidate.
 
-After that, only a fix for a release blocker goes into `main`. #983, #1130, #1138 and #1152 wait.
+After that, only a fix for a release blocker goes into `main`. #983, #1130 and #1138 wait.
 
 **Mac session:** stop starting long checks on `a31336d0`. It is missing #1150, so its results can't count for the candidate. Report anything already measured; `children-at-once` timings are still useful for comparison.
 

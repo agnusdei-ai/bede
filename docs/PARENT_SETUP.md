@@ -1227,14 +1227,15 @@ You can add one note per subject. Once saved, that subject opens mid-thread: Bed
 names where you left off in a sentence and goes straight to his first real
 question. He won't ask your child what they were reading or how far they got.
 You've already told him. (If Bede has also quietly noticed its own resume point
-from a past session: see the "picking back up automatically" note elsewhere in
+from a past session: see "Where a subject left off" later in
 this guide: your own note always wins; Bede follows yours instead.)
 
 Three things worth knowing about how Bede treats these notes:
 
 - **He's honest about where the note came from.** If it comes up, Bede will say
   plainly that you told him where they stopped. He won't pretend to remember the
-  lesson himself. He wasn't there, and he keeps no memory of past sessions.
+  lesson himself. Apart from the short reminder described under "Where a subject
+  left off", he keeps no memory of past lessons.
 - **Your child's own account wins.** If your child says they already finished that
   chapter, or never got that far, Bede believes them, adjusts, and carries on from
   where they actually are, without arguing and without putting your child in the
@@ -1614,14 +1615,29 @@ you're ever deciding whether and when to start formal instruction in a
 particular language: visible on the Progress page's Language Exposure
 Snapshot.
 
-**Bede remembers where each subject left off, on its own, without you having
-to retype anything.** After a session ends, Bede quietly notes, for each
-subject that was covered, roughly where the lesson stood, not a score, not
-a tracked metric, just a short factual reminder for itself. The next time
-that subject comes up, Bede briefly reorients your child to that point
-before asking its next question, instead of starting the subject cold, so
-a new day can pick a history lesson back up mid-thread rather than
-re-introducing the topic from scratch. This is entirely internal to Bede's
+**Where a subject left off.** When your child moves on from a subject, presses
+Log out, or Bede signs them out for being idle, Bede tries to keep one
+sentence: the last lesson question it asked there. It does this whether or not
+you keep lesson conversations. If you end a session yourself, the session
+summary's short note for a subject takes its place. Neither is a score or a
+tracked metric, just a reminder for Bede.
+
+Sometimes nothing is saved, and an earlier reminder (if there is one) stays:
+
+- the tab is closed or reloaded, the connection drops, or the sign-in has
+  expired;
+- your child said nothing, or Bede asked no lesson question;
+- the subject is Morning Time, Scripture & Bible Study or Saints & Catechism;
+- the visit included a safety response;
+- consent is missing or you've paused collection.
+
+So don't count on it for every stopping point. If it matters, write a **Pick up
+where we left off** note.
+
+When a reminder was saved, Bede briefly reorients your child to that point the
+next time the subject comes up, before asking its next question, so a new day
+can pick a history lesson back up mid-thread rather than re-introducing the
+topic from scratch. This is entirely internal to Bede's
 own prompting: there's nothing to view, edit, or manage, and nothing about
 it is shown on the Progress page: the same reasoning that keeps the
 phonics and language check-ins above from becoming a scored signal about
@@ -2064,7 +2080,8 @@ supported first-release workflow and its limits.
 
 ### Keep lesson conversations to read later (optional, off by default)
 
-Bede does not keep your child's lesson conversations unless you ask it to.
+Bede does not keep your child's lesson conversations unless you ask it to
+(apart from the short "where a subject left off" reminder described above).
 To keep them, open the child's Setup card, open **Session context
 (optional)**, and tick **Keep this child's lesson conversations for me to
 read**, then save.

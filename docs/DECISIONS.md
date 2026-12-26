@@ -3528,6 +3528,17 @@ added (January, May, June). Not included: Sacred Heart, Holy Name and Divine
 Mercy novenas (no text with a reuse basis opened; Divine Mercy provisional),
 Spanish text for the new prayers (provisional: none with a clear basis found).
 
+**Amendment (2026-12-26, owner): where a lesson stopped.** The owner's words:
+"Put the held lesson fixes in but close out any new features outside of this
+unless any pilot requests it. I authorize this exception." Two fixes ship in
+1.0. A child's own session, or one ended by Log out, saves where the lesson
+stopped: only Bede's last lesson question, never for a faith subject or a
+prayer, safety or error line, nothing when the child said nothing, and only
+with consent and learner access. A saved conversation no longer misses the next
+subject's opening line. Nothing else new is added; a later feature needs a
+pilot's request. What is still missed is listed in
+`docs/release/KNOWN_LIMITATIONS_1_0.md`.
+
 ## 51. `[PRODUCT]` The moderation check fails closed
 
 **Status:** closed

@@ -102,3 +102,8 @@ Artifact identity passes; DMG SHA-256 `01f7addc96d0eda88f3c6b3c0a71f625e184ddefc
 **Added direction:** one more read-only measurement, same method: two answers in a row from the same child (the second and third turns after the opening), recording tokens evaluated and time for each, and the reasoning level of each request if the log shows it. A new candidate is close; do the short script checks first and leave long ones until it is named.
 
 **Correction from the Mac session, same morning:** the owner says to wait for the new candidate, so the remaining script checks are not being run on `a710e184`. Trials 2 and 3 of `children-at-once` replayed the same children, subjects and replies, so they are a best case (server log: 8 full prompt reads in trial 1, none in trial 2, one in trial 3). Judge real waits by trial 1.
+
+### 2026-12-26, two tests the owner asked the Mac session for (one run each, nothing changed)
+
+1. With every turn at the same reasoning level, a child's first answer had the model read about 1,200 tokens instead of 13,452 (turn 5.5 s instead of 24.8 s); the opener took 24.2 s instead of 20.6 s. Not tested with four children. The coordinator is preparing a narrow change; it needs the owner's approval before merging.
+2. Sharing between children: needs a server option and a prompt reorder, both untested for reply quality and memory. Treated as after 1.0 unless the owner decides otherwise.

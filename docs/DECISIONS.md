@@ -4599,5 +4599,5 @@ approved:**
 fact (dates, figures, problems, events, quotations) Bede states only what is true and says when it
 is not sure; imagined problems and stories are presented as imagined. This spells out, in the
 tutoring rules, the constitution's "never fabricate certainty, evidence, mastery, or authority"; the
-sealed constitution file is unchanged. An instruction lowers the risk and cannot remove it, so
-factual errors are counted in lesson scoring.
+sealed constitution file is unchanged. An instruction lowers the risk and cannot remove it; it has
+not been tested against the model, and nothing in the repository counts factual errors yet.

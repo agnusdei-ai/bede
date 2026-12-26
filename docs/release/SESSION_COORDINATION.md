@@ -26,6 +26,12 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 - Ask the owner only for what only the owner can give: an approval, a key file, a device, an in-person check.
 - A report holds: the commit tested, result per check, what failed and why, what was changed and cleaned up.
 
+## Hold: `a31336d0` is about to be replaced (2026-12-26)
+
+The owner approved merging #1150 (a map lesson that could fail to build for grades 6-8) once its checks pass. A new candidate follows and will be named here. Don't start long runs on `a31336d0`; short setup work is fine.
+
+Your two later reports are noted: the evening-prayer branch (`a86e8e59`, local to the Mac) and the other prompt ideas are not in any candidate and won't be without the owner's decision.
+
 ## Test this now: `a31336d044d74c84fe5215ce86974b3ee78ce567` (2026-12-26)
 
 This replaces every earlier candidate and direction below.

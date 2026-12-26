@@ -90,3 +90,13 @@ The owner approved deleting the one empty leftover volume `bede-operator_pgdata`
 ### 2026-12-26 9:19 AM CST, update to `a710e184` in progress
 
 Artifact identity passes; DMG SHA-256 `01f7addc96d0eda88f3c6b3c0a71f625e184ddefc2c43981ce93e272211e6642`. The install is backed up. Images are still downloading (about 861 MB new since `34a95b9c`, on a link measured at about 0.47 Mbit/s), roughly 2 to 3 hours left. No errors. `children-at-once` not started.
+
+### 2026-12-26 9:48 AM CST, results on `a710e184` (reported by the Mac session)
+
+- Identity: artifact and running install PASS. The update from `34a95b9c` kept every table count and record digest.
+- `children-at-once`: **PASS** by its criterion in `release-checks.json`. 4 learners, 3 trials, 36 turns, cold start, no preparation: 21 within 30 s, 5 over 30 to 45 s, 10 over 45 s, 0 failed. Longest wait before first words 95.2 s (trial 1; trial medians 62.9, 20.5, 24.0 s). Six turns were a lesson card with no text, not checked on screen.
+- Prompt re-read: a second child's opening turn, and a child's first answer after the opening, each had the model read about 13,000 tokens again (about 18 s). Nothing was reused. Cause not verified.
+- Seen once: an off-topic scripted reply drew a `celebrate_discovery` card.
+- Acceptance report: 13 pass, 16 not run.
+
+**Added direction:** one more read-only measurement, same method: two answers in a row from the same child (the second and third turns after the opening), recording tokens evaluated and time for each, and the reasoning level of each request if the log shows it. A new candidate is close; do the short script checks first and leave long ones until it is named.

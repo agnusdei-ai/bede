@@ -26,6 +26,14 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 - Ask the owner only for what only the owner can give: an approval, a key file, a device, an in-person check.
 - A report holds: the commit tested, result per check, what failed and why, what was changed and cleaned up.
 
+## Release blocker: Bede called wrong answers right (2026-12-26, 2:45 PM CST)
+
+The Mac measured 7 of 36 scripted wrong answers accepted as right on `a31336d0` (math 5 of 12). The coordinator treats this as a blocker until the owner decides otherwise.
+
+- **Confirmed cause of part of it:** #1148 dropped the "not correct" warning when Bede asks for the sum and the reasoning together ("What is 84 divided by 4, and how did you get it?"). `34a95b9c` gave it. Area and rounding never had one.
+- **Who does what:** the coordinator is writing the code fix (`answer_check.py`, `discovery_feedback.py`). The Mac session changes no code for this and keeps measuring #1154's rule alone, so the two effects can be told apart.
+- **Then:** the coordinator names the fix's commit here and the Mac repeats the same 36 wrong answers on it, plus right answers, so a fix that calls right answers wrong would show.
+
 ## Merge order to the 1.0 candidate (2026-12-26, 2:30 PM CST)
 
 1. **#1152**, then **#1153** (owner's order, 2:30 PM CST). The coordinator merges both when their checks pass; don't push to either branch. #1152 also repairs the stale test, so #1153 shrinks to its one-sentence correction in `CLAUDE.md`. Until #1152 is in, #1154's `api-tests` fails on that stale test, for nothing #1154 did.

@@ -26,9 +26,9 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 - Ask the owner only for what only the owner can give: an approval, a key file, a device, an in-person check.
 - A report holds: the commit tested, result per check, what failed and why, what was changed and cleaned up.
 
-## New candidate: `5649a9ea5aafd97177485aac53d769794c5f4f3e` (Mac build still running)
+## Keep holding: `5649a9ea` has a failing backend test (2026-12-26)
 
-This is `main`'s head. Since `a31336d0` it adds #1150 (a grade 6-8 map lesson could fail to build) and #1151 (CI checks and tests only; no product change). It replaces `b72ed361` and `a31336d0`. Wait for the Mac build to be named here before testing.
+The Mac build of `5649a9ea5aafd97177485aac53d769794c5f4f3e` exists (artifact ID 17933980552), but one backend test fails on it, left stale by #1151. #1153 updates the test (no product code) and waits for the owner's approval. A new candidate follows and will be named here; don't start long runs yet.
 
 ## Hold: `a31336d0` is about to be replaced (2026-12-26)
 

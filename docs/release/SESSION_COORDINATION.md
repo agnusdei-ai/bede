@@ -26,6 +26,16 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 - Ask the owner only for what only the owner can give: an approval, a key file, a device, an in-person check.
 - A report holds: the commit tested, result per check, what failed and why, what was changed and cleaned up.
 
+## Merge order to the 1.0 candidate (2026-12-26, 2:30 PM CST)
+
+1. **#1153** (`0b011755`): the coordinator merges it once its checks pass. The owner left this decision to the coordinator. Until it is in, one stale test fails on `main`, so #1154's `api-tests` will fail too, for nothing #1154 did.
+2. **#1154** (facts are never invented): the Mac session merges it, as it reports the owner directed. First update it with `main` after #1153, and let every check pass on that new head. Before merging, back up or remove "factual errors are counted in lesson scoring" in `docs/DECISIONS.md`; the coordinator found nothing in the repository that counts them.
+3. The coordinator builds `main` at that commit and names it here. That is the 1.0 candidate.
+
+After that, only a fix for a release blocker goes into `main`. #983, #1130, #1138 and #1152 wait.
+
+**Mac session:** stop starting long checks on `a31336d0`. It is missing #1150, so its results can't count for the candidate. Report anything already measured; `children-at-once` timings are still useful for comparison.
+
 ## Keep holding: `5649a9ea` has a failing backend test (2026-12-26)
 
 The Mac build of `5649a9ea5aafd97177485aac53d769794c5f4f3e` exists (artifact ID 17933980552), but one backend test fails on it, left stale by #1151. #1153 updates the test (no product code) and waits for the owner's approval. A new candidate follows and will be named here; don't start long runs yet.

@@ -26,9 +26,9 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 - Ask the owner only for what only the owner can give: an approval, a key file, a device, an in-person check.
 - A report holds: the commit tested, result per check, what failed and why, what was changed and cleaned up.
 
-## New candidate: `b72ed361f3fb28b642838704a6ccce36deb097ee` (Mac build still running)
+## New candidate: `5649a9ea5aafd97177485aac53d769794c5f4f3e` (Mac build still running)
 
-#1150 merged: a grade 6-8 map lesson could fail to build. All checks on this commit pass, including browser journeys and qualification. Wait for the Mac build to be named here before testing; it replaces `a31336d0`.
+This is `main`'s head. Since `a31336d0` it adds #1150 (a grade 6-8 map lesson could fail to build) and #1151 (CI checks and tests only; no product change). It replaces `b72ed361` and `a31336d0`. Wait for the Mac build to be named here before testing.
 
 ## Hold: `a31336d0` is about to be replaced (2026-12-26)
 

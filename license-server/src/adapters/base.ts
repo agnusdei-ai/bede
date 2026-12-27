@@ -26,8 +26,7 @@ export type PaymentEventType =
    * invoice was paid or failed, the subscription was created, updated or
    * deleted. The licence is synced from the subscription's current state. */
   | "subscription_changed"
-  /** A charge was refunded, in full or in part. Places a hold, never a
-   * revocation (src/billing/refund_policy.ts). */
+  /** A charge was refunded, in full or in part. The invoice determines scope. */
   | "charge_refunded"
   /** A dispute (chargeback) was opened on a charge. Places a hold. */
   | "charge_disputed"
@@ -48,6 +47,8 @@ export interface PaymentEvent {
   /** charge_refunded / charge_disputed: the charge concerned. */
   readonly external_charge_id?: string | null;
   /** charge_refunded: true when the whole charge was refunded. */
+  readonly refund_id?: string;
+  readonly refund_failed?: boolean;
   readonly refund_full?: boolean;
   /** charge_disputed: the dispute id. */
   readonly external_dispute_id?: string | null;

@@ -394,7 +394,7 @@ class LicenseGateMiddleware(BaseHTTPMiddleware):
     """When a production instance has no usable license (missing, invalid,
     or expired — see core/license_state.py), restrict the API to exactly
     the surface a parent needs to FIX that in-app: logging in (auth + any
-    enrolled second factor) and the license endpoints themselves. This
+    enrolled second factor) the license endpoints and a parent-only household record read. This
     replaces the old refuse-to-boot behavior — an expired license used to
     brick the instance until someone edited .env on the server; now the
     parent pastes the renewed key into the UI and the gate lifts live, no
@@ -410,6 +410,11 @@ class LicenseGateMiddleware(BaseHTTPMiddleware):
         if (
             request.method == "OPTIONS"  # CORS preflight must always answer
             or path == "/health"
+            or (
+                path == "/pod/records/review"
+                and request.method == "POST"
+                and license_state.household_records_available(license_state.current())
+            )
             or any(path.startswith(p) for p in self._ALLOWED_PREFIXES)
         ):
             return await call_next(request)

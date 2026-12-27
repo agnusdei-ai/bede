@@ -16,8 +16,8 @@ function page(content: string, status = 200, sessionControls = "") {
   const body = `<h1>Manage membership</h1><section class="lic-card">
   <h2>Family membership</h2>${content}</section>
   <section class="lic-card"><h2>Leaving Bede</h2>
-  <p>Stopping renewal does not refund a payment or delete records. Removing Bede does not stop billing.</p>
-  <p>Back up your records before changing computers. Restoring membership does not restore lessons.</p>
+  <p>Stopping renewal won't refund your payment or delete your records. Uninstalling Bede won't cancel your subscription.</p>
+  <p>Back up your records before switching computers. Restoring your membership won't restore lessons.</p>
   </section>${sessionControls}`;
   const headers = pageHeaders();
   headers["content-security-policy"] = headers["content-security-policy"]!
@@ -68,8 +68,8 @@ async function activate(req: Request, env: Env, limiter: SlidingWindowLimiter) {
 }
 
 const requestForm = `<form method="post" action="/membership/request-cancellation">
-  <p>If Stripe is unavailable, record a request for review. This does not immediately stop renewal.</p>
-  <button type="submit">Request cancellation of renewal</button></form>`;
+  <p>If you can't manage billing through Stripe, you can ask us to stop renewal. We'll review your request; renewal won't stop right away.</p>
+  <button type="submit">Request cancellation</button></form>`;
 
 // This path never contacts Stripe. Bind the request to the owner's sole
 // reconciled purchase and keep one pending request across retries.
@@ -115,11 +115,11 @@ export async function handleMembership(req: Request, env: Env, limiter: SlidingW
     const cookie = req.headers.get("cookie")?.match(/(?:^|;\s*)__Host-bede=([^;]+)/)?.[1];
     const owner = cookie && await env.HOUSEHOLDS?.billingOwner?.(cookie);
     if (!owner || owner.adultVerified !== true || owner.role !== "household_owner" || !owner.household.trim())
-      return page("<p>Sign in as the verified household owner to manage billing.</p>", 403, env.SANDBOX_SESSIONS ? '<a href="/membership/sign-in">Sandbox sign-in</a>' : "");
+      return page("<p>Sign in with the adult account you use for your family membership.</p>", 403, env.SANDBOX_SESSIONS ? '<a href="/membership/sign-in">Sandbox sign-in</a>' : "");
     const rows = await purchases(env, owner.household);
     const row = rows[0];
     if (!row || rows.length !== 1) return page(
-      "<p>We cannot confirm a single membership. If you just paid, refresh before trying another purchase.</p>", 409, logout);
+      "<p>We couldn't find one membership for this account. If you just paid, refresh the page before trying to buy again.</p>", 409, logout);
     if (cancel) return await requestCancellation(env, row, logout);
     if (env.SANDBOX_SESSIONS) fallback = requestForm;
     const stripe = stripeClient(env);
@@ -149,12 +149,12 @@ export async function handleMembership(req: Request, env: Env, limiter: SlidingW
     const label = recovery === null ? "Paid access through " : "Temporary renewal recovery access until ";
     return page(`<p><strong>${renewal}</strong></p>
       <p>${through ? label + through : "Paid access is not confirmed."}</p>
-      <p>Assigned computers: ${row.used} of ${row.max_activations}</p>
+      <p>Computers linked to your membership: ${row.used} of ${row.max_activations}</p>
       <form method="post" action="/membership/billing">
       <button type="submit">Manage billing with Stripe</button></form>
-      <p>View invoices, update your payment method or manage renewal.</p>`, 200, (renewalStopped(sub) ? "" : fallback) + logout);
+      <p>View your bills, update your payment method, or manage renewal.</p>`, 200, (renewalStopped(sub) ? "" : fallback) + logout);
   } catch {
     return host ? error(503, "service_unavailable") :
-      page("<p>We could not confirm billing status. Please try again.</p>", 503, fallback + logout);
+      page("<p>We couldn't check your billing status. Please try again.</p>", 503, fallback + logout);
   }
 }

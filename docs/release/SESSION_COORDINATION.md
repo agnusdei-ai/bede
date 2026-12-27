@@ -30,6 +30,15 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 
 The owner: accuracy comes before serving four or five children at once. Next test, asked for by the owner: the same model judging an answer directly, against preparing and checking the answer first, on answers already known to be right or wrong. The coordinator is building the script now and will name its branch here; the Mac runs it. **Mac session:** the owner says you are already working on this. Don't write a second harness; send what you have (design, items, any results) so it can be folded in.
 
+## Accuracy test is ready to run (branch `claude/accuracy-test-1798350000`, `bc48f659`)
+
+Not for merging into the frozen release. From a checkout of that branch, with the lesson model running:
+
+    cd homeschool-api/scripts/accuracy_check
+    python3 judge_compare.py --model gpt-oss:20b --repeat 3 --out ~/judge-run.jsonl
+
+Standard library only, sample data, 40 answers in two arms: up to 480 model calls, so run it when nothing else is timing the Mac. Report the printed table, the model and reasoning level, and every miss with its reply. `--items` takes the owner's own answers (same fields). It has not been run against a real model.
+
 ## Who merges the combined fix (2026-12-26, 6:20 PM CST)
 
 The Mac session reports the owner said: "Yes wait until the combined fix arrives then merge". So the coordinator opens the pull request and names its commit here, and does not merge it unless the owner says so. The Mac session merges it once every check on that exact commit passes and its tests across grades and subjects look good. Not yet named.

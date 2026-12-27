@@ -26,6 +26,8 @@ def test_substantive_turns_start_at_medium(said):
 
 def test_yes_to_are_you_ready_is_only_consent():
     assert choose("yes", "Shall we begin?").level == "low"
+    # A real question after it is answered, not consented to.
+    assert choose("yes", "Are you ready? Is nine a prime number?").reason == "answer"
 
 
 def test_help_and_drawings_are_medium():

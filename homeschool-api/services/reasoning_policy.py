@@ -53,25 +53,38 @@ _FILLER = r"u+m+|u+h+|h+m+|m+|e+r+m*|e+h+|a+h+|o+h+"
 
 # A question that offers lettered choices: "A) ...", "(b) ...", "c. ...".
 _LETTERED_CHOICES = re.compile(r"(?:^|\s|\()[A-Da-d][).:](?=\s)")
+# A question a single letter can answer: grammar, spelling, a letter name, a
+# note, a variable ("a" and "I" are words; "y" and "o" are in Spanish).
+_TAKES_A_LETTER = re.compile(
+    r"\b(letters?|vowels?|consonants?|spell(?:s|ed|ing)?|(?:what|which|the|a|one) (?:word|note)|article|pronoun|blank"
+    r"|variable|vitamin|symbol|sound|initial|numeral|choice|option|(?:starts?|begins?|ends?) with"
+    r"|letras?|vocal(?:es)?|consonantes?|deletrea|(?:qu[eé]|cu[aá]l|la|una) (?:palabra|nota)|art[ií]culo|pronombre"
+    r"|espacio en blanco|variable|vitamina|s[ií]mbolo|sonido|opci[oó]n|conjunci[oó]n|preposici[oó]n"
+    r"|(?:empieza|comienza|termina) con)\b|_{2,}",
+    re.IGNORECASE)
 
 
 def is_not_an_answer(said: str, asked: Optional[str] = None) -> bool:
     """True when the message holds nothing that could answer a question: a
     single stray letter, a filler sound, or punctuation alone. A single letter
-    still answers a question that offered lettered choices. Owner report
-    2026-12-24: the demo celebrated "G" as a remembered story moment."""
+    still answers a question that could take one (lettered choices, a letter,
+    a word, a blank). Owner report 2026-12-24: the demo celebrated "G" as a
+    remembered story moment."""
     text = (said or "").strip()
     if not text or text in ("[START]", "[CONTINUE]") or any(ch.isdigit() for ch in text):
         return False
-    if re.fullmatch(r"[A-Za-z][.)!]?", text) and _LETTERED_CHOICES.search(asked or ""):
+    if re.fullmatch(r"[^\W\d_][.)!]?", text) and (
+            _LETTERED_CHOICES.search(asked or "") or _TAKES_A_LETTER.search(asked or "")):
         return False
     words = [w for w in re.split(r"[^\w']+", text.lower()) if w]
     real = [w for w in words if not re.fullmatch(_FILLER, w)]
     return sum(len(w) for w in real) < 2
 
 
+# Only when it is the last thing asked: "Ready? Is 8 even?" asks a real question.
 _ASKS_IF_READY = re.compile(
-    r"\b(ready|shall we|do you want to (?:begin|start)|list[oa]|empezamos|comenzamos)\b[^.?!]*\?", re.IGNORECASE)
+    r"\b(ready|shall we|do you want to (?:begin|start)|list[oa]|empezamos|comenzamos)\b[^.?!:]*\?\W*$",
+    re.IGNORECASE)
 
 
 def choose(

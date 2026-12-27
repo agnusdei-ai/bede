@@ -4252,18 +4252,23 @@ The level is chosen before the reply, needs no failed reply, and is logged at
 debug as level and reason only. The math check stays at medium.
 
 **What an answer is owed (`services/discovery_feedback.py`).** Where code can
-check the arithmetic (`services/answer_check.py`: one problem of a known shape
-and one stated number, otherwise no verdict), its verdict is final: a right
-answer is acknowledged before the model speaks, never draws a hint card, and is
-celebrated when explained; a wrong one is never celebrated. Where code cannot
-check, the model judges with a note on the child's message. Praise records
-nothing: mastery and hint history are decided where they were.
+check the arithmetic (`services/answer_check.py`, see the amendment below), its
+verdict is final: the app says it before the model speaks, a right answer never
+draws a hint card and a wrong one is never celebrated. Everywhere else the model
+judges, with a note on the child's message. Praise records nothing: mastery and
+hint history are decided where they were.
 
-**Narrowed (2026-12-25, freeze exception 3).** "Not correct" and any override
-of the model's recorded outcome now need both sides bare: Bede's whole turn is
-nothing but the sum, and the child's whole message is nothing but a number.
-Word problems, roundings, estimates, remainders and units are the model's to
-judge, since code had marked right answers to them wrong.
+**Amendment (owner decision, freeze exception 3): the checker gets smaller.** No
+new parsing rules for more phrasings. Code decides right or wrong only when both
+Bede's question is one plain sum and nothing else (a fixed lead such as "What
+is" or "Cuánto es", and a fixed how-ask such as "and how did you get it?",
+allowed) and the child's whole message is a plain number (punctuation and a
+fixed lead such as "it's" or "es" allowed). Every story-problem, "groups of",
+"each", half and double reader, and every reading of a child's reasons, is
+removed. Everything else gets no line and no verdict from code, and the model
+judges, in every grade and subject, with a note that also says not to mark
+opinions, feelings, beliefs or open interpretations. A model can be wrong; this
+decision accepts that rather than have code be wrong.
 
 **Cache.** The tool list and system prompt do not change with the level or the
 verdict; a local server takes about 16 s to read a lesson prompt it has not

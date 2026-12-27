@@ -36,7 +36,7 @@ from core.pilot_journey_models import PilotRecommendation
 from core.sse_utils import (
     STREAM_STALL_TIMEOUT_SECONDS, QueueWaitTimeout, busy_message, with_stall_timeout,
 )
-from services import pilot_authz
+from services import discovery_feedback, pilot_authz
 from services.adapters.router import LocalAdapterUnavailableError, resolve_local_only
 from services.ai_service import _redact_credentials, check_safeguarding
 
@@ -221,10 +221,13 @@ async def pilot_tutor_turn(
                 if payload.child_message == "[START]" else
                 _redact_credentials(payload.child_message))
 
+    # The judging note goes to the model only, never into the transcript.
+    sent = question if payload.child_message == "[START]" else question + discovery_feedback.campus_note()
+
     async def local_chunks():
         async with client.messages.stream(
             model=settings.local_llm_model, max_tokens=240, temperature=0.3,
-            system=prompt, messages=[{"role": "user", "content": question}],
+            system=prompt, messages=[{"role": "user", "content": sent}],
         ) as stream:
             emitted = 0
             async for event in stream:

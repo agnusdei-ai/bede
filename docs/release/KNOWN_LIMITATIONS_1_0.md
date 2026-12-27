@@ -5,18 +5,18 @@ notices come first.
 
 ## What a learner or parent notices
 
-- **Bede can still praise a wrong answer in words.** The reply text is shown as
-  the model writes it and isn't checked. Code checks only some arithmetic and
-  controls some cards.
-- **Code rarely says an answer is wrong.** It does so only when Bede's whole
-  turn is a bare sum ("What is 3 groups of 4?") and the child's whole answer is
-  a number. A wrong answer to a word problem, or one said with a unit or a
-  reason ("11 apples"), is left to the model, which may miss it.
-- **Code can still call the wrong thing right.** Where a question asks for more
-  than the sum in it ("How many tens are in 3 x 10?"), code may say "Yes, 30 is
-  right." That praise doesn't change what the model recorded.
+- **Bede can praise a wrong answer, or doubt a right one.** Code checks one
+  thing only: a plain sum, asked alone ("What is 84 divided by 4, and how did
+  you get it?", "¿Cuánto es 3 más 4?"), answered with a plain number. Then Bede
+  says the number is right or isn't quite right.
+- **Every other answer is judged by the local model, which can be wrong.** That
+  includes word problems, "groups of", area, rounding, fractions, a sum the
+  child states, an answer with a unit or a reason, drawings and photos, and
+  every other subject. Bede sends the model a note asking it to work the answer
+  out first; a note is not a check, and the reply text is shown as the model
+  writes it.
 - **An older instruction isn't seen.** If Bede said "add 2 to every number
-  today" before the child last answered with just a number, a later bare sum is
+  today" before the child last answered with just a number, a later plain sum is
   still checked as written, even when Bede asks the same sum again. A right
   answer under that instruction can then be marked wrong.
 - **A hint can count for longer than it should.** After a hint, a right answer

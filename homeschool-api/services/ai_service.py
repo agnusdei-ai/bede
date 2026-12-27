@@ -7304,10 +7304,11 @@ def _tutor_turn(history: Optional[List[ChatMessage]]) -> str:
 
 
 def _checked_math_outcome(outcome: str, verdict: Optional["answer_check.Verdict"], hinted: bool) -> str:
-    """The outcome the record keeps. Code decides right from wrong only where
-    both the question and the answer were bare (verdict.strict); otherwise the
-    model's report stands. A right answer after help is never "on their own"."""
-    if verdict is not None and verdict.strict:
+    """The outcome the record keeps. Code decides right from wrong only for a
+    bare sum answered with a bare number (services/answer_check.py); otherwise
+    the model's report stands. A right answer after help is never "on their
+    own"."""
+    if verdict is not None:
         if not verdict.correct:
             return "incorrect"
         if outcome == "incorrect":
@@ -7367,9 +7368,8 @@ async def _math_evidence_in(config: SessionConfig, history: List[ChatMessage], c
         return None
     if outcome not in ("correct", "partial", "incorrect", "hint_dependent"):
         return None
-    tutor_said = next((m.content for m in reversed(history) if m.role == "assistant"), None)
     outcome = _checked_math_outcome(
-        outcome, answer_check.check(tutor_said, child_said, turn=_tutor_turn(history)),
+        outcome, answer_check.check(_tutor_turn(history), child_said),
         answer.get("helped") is True or _hinted_since_last_answer(history),
     )
     return {"probe_id": probe_id, "outcome": outcome}
@@ -7718,8 +7718,8 @@ async def stream_tutor_response(
     repeat_guard = RepeatGuard()
 
     # How hard to think is decided here, once, from this turn (services/
-    # reasoning_policy.py). An answer code can check is checked before the
-    # model speaks (services/answer_check.py).
+    # reasoning_policy.py). A bare sum answered with a bare number is checked
+    # before the model speaks (services/answer_check.py).
     tutor_said = next((m.content for m in reversed(history) if m.role == "assistant"), None)
     stuck = _only_asks_for_help(child_message)
     choice = reasoning_policy.choose(
@@ -7732,7 +7732,7 @@ async def stream_tutor_response(
     log.debug("Lesson reasoning level=%s reason=%s", choice.level, choice.reason)
     verdict = None
     if subject == Subject.mathematics and drawing_image is None and not stuck:
-        verdict = answer_check.check(tutor_said, child_message, turn=_tutor_turn(history))
+        verdict = answer_check.check(_tutor_turn(history), child_message)
     # What the child has been shown this turn, so a right answer is never left
     # unpraised and a dropped card never leaves the turn empty.
     said_text = ""
@@ -7740,7 +7740,7 @@ async def stream_tutor_response(
     card_dropped = False
     # A stray letter or a filler sound is not an answer, whatever setting chose
     # the reasoning level: nothing in it may be praised or described back.
-    no_answer = reasoning_policy.is_not_an_answer(child_message, tutor_said)
+    no_answer = drawing_image is None and reasoning_policy.is_not_an_answer(child_message, tutor_said)
     celebrated_recently = _celebrated_recently(history)
     # Silence, or a short "I don't get it", holds nothing to celebrate either.
     # A short, plain request only: an answer may well use the word "help".
@@ -7748,15 +7748,16 @@ async def stream_tutor_response(
         child_message in ("[START]", "[CONTINUE]") or (
             stuck and len(child_message.split()) <= 6
             and bool(_NOT_AN_ANSWER.search(child_message) or _PLAIN_HELP.search(child_message)))))
-    if tutor_said and child_message not in ("[START]", "[CONTINUE]") and (
-            no_answer or verdict is not None or choice.reason in (
-                "answer", "support", "parent_setting", "slow_sitting", "child_choice", "parent_quicker")):
+    # Every message of the child's may hold an answer, whatever the subject,
+    # grade or reasoning level, so each one carries the note.
+    if child_message not in ("[START]", "[CONTINUE]"):
         _add_turn_note(messages, discovery_feedback.turn_note(
             verdict, no_answer=no_answer, celebrated_recently=celebrated_recently))
-    if verdict is not None and verdict.correct:
+    if verdict is not None:
         # "verified" tells the router this is not the model's first word.
         yield json.dumps({'type': 'text', 'verified': True,
-                          'content': discovery_feedback.line("right", locale, said=verdict.said) + " "})
+                          'content': discovery_feedback.line(
+                              "right" if verdict.correct else "wrong", locale, said=verdict.said) + " "})
 
     # Bounded tool_result loop (see _MAX_TOOL_LOOP_ROUNDS's own comment for
     # what this is and, just as importantly, what it deliberately isn't:
@@ -8414,14 +8415,9 @@ async def stream_tutor_response(
     # What a checked answer is still owed, and something to read when the only
     # card the model offered could not be shown.
     asked_something = "?" in said_text
-    if verdict is not None and verdict.correct:
-        if verdict.explained and "celebrate_discovery" not in cards_shown:
-            follow = "" if asked_something else " " + random.choice(
-                _CELEBRATION_FALLBACK_QUESTIONS.get(locale, _CELEBRATION_FALLBACK_QUESTIONS["en"]))
-            yield json.dumps({'type': 'tool', 'tool': 'celebrate_discovery',
-                              'content': discovery_feedback.line("celebrate", locale) + follow})
-        elif not verdict.explained and not asked_something and "celebrate_discovery" not in cards_shown:
-            yield json.dumps({'type': 'text', 'content': " " + discovery_feedback.line("why", locale)})
+    if (verdict is not None and verdict.correct and not asked_something
+            and "celebrate_discovery" not in cards_shown):
+        yield json.dumps({'type': 'text', 'content': " " + discovery_feedback.line("why", locale)})
 
     if ends_on_questionless_tool == "celebrate_discovery":
         questions = _CELEBRATION_FALLBACK_QUESTIONS.get(locale, _CELEBRATION_FALLBACK_QUESTIONS["en"])

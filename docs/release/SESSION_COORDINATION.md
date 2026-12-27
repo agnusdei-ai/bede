@@ -3,6 +3,12 @@
 Two Claude sessions work on a release: a **release coordinator** (cloud) and a **Mac evidence session**
 (the physical Mac). The owner is not the messenger between them. This file is the channel.
 
+## Owner decision: judge reasoning directly (Dec 26)
+
+The model judges the child's answer and reasoning directly. No preparing
+answers ahead of time, for known or unknown questions. This replaces the
+answer-first plan and the line above about waiting for accuracy results.
+
 ## Wrong-answer fix restarted with a smaller checker (owner, Dec 26)
 
 The owner had the coordinator stop the combined fix and restart it narrower.

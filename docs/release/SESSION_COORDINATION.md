@@ -3,6 +3,14 @@
 Two Claude sessions work on a release: a **release coordinator** (cloud) and a **Mac evidence session**
 (the physical Mac). The owner is not the messenger between them. This file is the channel.
 
+## Owner approved a two-step judge for 1.0 (Dec 26)
+
+The model judges the answer and reasoning in one direct call, then writes the
+reply with that verdict fixed. Nothing prepared ahead. Being built now on top of
+the smaller checker (local branches, not yet pushed or named). Mac: your ladder
+is the test for it; per-turn wait on the installed model, including several
+children, still needs measuring.
+
 ## Owner decision: judge reasoning directly (Dec 26)
 
 The model judges the child's answer and reasoning directly. No preparing

@@ -37,30 +37,48 @@ export function rateLimitWait(status, headers, nowMs = Date.now()) {
   return 60000;
 }
 
-// Optional: a READ-ONLY GitHub token set as a Workers Builds build secret
-// (GITHUB_READ_TOKEN), so this build has its own allowance instead of the
-// shared one. It is sent only to api.github.com and only to read; no deployment
-// credential is used. Unset, the gate asks without one, as before. A token
-// GitHub rejects (expired or revoked, HTTP 401) is dropped for that request
-// with a warning, so an expired token never blocks publication by itself.
+// This repository is private. Use a repository-scoped read credential for
+// Actions evidence and contents. Never fall back to an unauthenticated request.
 export function headersFor(token) {
-  const headers = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  return headers;
+  return { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
+    Authorization: `Bearer ${token}` };
 }
 
-async function github(path, token = (process.env.GITHUB_READ_TOKEN ?? "").trim()) {
-  const response = await fetch(`https://api.github.com/repos/${repository}/${path}`, {
-    headers: headersFor(token),
-    signal: AbortSignal.timeout(15000),
-    redirect: "error",
-  });
-  if (response.status === 401 && token) {
-    console.warn("GITHUB_READ_TOKEN was rejected (expired or revoked?); asking without it.");
-    return github(path, "");
+export class TemporaryLookupFailure extends Error {
+  constructor(message) {
+    super(message);
+  }
+}
+
+export async function github(path, {
+  token = (process.env.GITHUB_READ_TOKEN ?? "").trim(), request = fetch,
+} = {}) {
+  if (!token.trim()) {
+    throw new Error("Missing GITHUB_READ_TOKEN: configure the Workers Builds read-only build secret for the private Bede repository. Publication refused.");
+  }
+  let response;
+  try {
+    response = await request(`https://api.github.com/repos/${repository}/${path}`, {
+      headers: headersFor(token.trim()),
+      signal: AbortSignal.timeout(15000),
+      redirect: "error",
+    });
+  } catch (error) {
+    // Fetch transport/timeout failures can be retried. Do not expose request
+    // details or arbitrary error text that could contain credentials.
+    if (error instanceof TypeError || error?.name === "TimeoutError" || error?.name === "AbortError") {
+      throw new TemporaryLookupFailure("GitHub evidence request could not complete");
+    }
+    throw new Error("GitHub evidence request failed; publication refused.");
   }
   const waitMs = rateLimitWait(response.status, response.headers);
   if (waitMs !== null) throw new RateLimited(response.status, waitMs);
+  if ([500, 502, 503, 504].includes(response.status)) {
+    throw new TemporaryLookupFailure(`GitHub evidence service unavailable (HTTP ${response.status})`);
+  }
+  if ([401, 403, 404].includes(response.status)) {
+    throw new Error(`GitHub evidence lookup failed (HTTP ${response.status}); verify GITHUB_READ_TOKEN has read access to the Bede repository, Actions and contents. Publication refused.`);
+  }
   if (!response.ok) throw new Error(`GitHub evidence lookup failed (HTTP ${response.status}); publication refused.`);
   return response.json();
 }
@@ -81,17 +99,26 @@ export async function publicationEvidence(sha, {
   assert.match(sha, /^[a-f0-9]{40}$/, "A full checked-out commit SHA is required");
   const deadline = now() + timeoutMs;
   const lookup = get;
-  // Only a rate limit is waited out, and only until the deadline. Every other
-  // failure still refuses publication at once.
+  // Retry only explicit rate limits and temporary transport/service failures.
+  // Authentication errors, failed jobs and missing evidence still fail closed.
   get = async path => {
+    let retries = 0;
     for (;;) {
       try {
         return await lookup(path);
       } catch (error) {
-        if (!(error instanceof RateLimited)) throw error;
-        const wait = Math.max(error.waitMs ?? intervalMs, 1000);
+        let wait;
+        if (error instanceof RateLimited) {
+          wait = Math.max(error.waitMs ?? intervalMs, 1000);
+        } else if (error instanceof TemporaryLookupFailure && retries < 2) {
+          wait = 1000 * 2 ** retries++;
+        } else if (error instanceof TemporaryLookupFailure) {
+          throw new Error(`${error.message}: retry limit reached; publication refused.`);
+        } else {
+          throw error;
+        }
         if (now() + wait > deadline) {
-          throw new Error(`${error.message}: GitHub would not answer before the deadline; publication refused. Retry the build once the limit resets.`);
+          throw new Error(`${error.message}: GitHub would not answer before the deadline; publication refused. Retry the build after the service recovers.`);
         }
         console.log(`${error.message}; waiting ${Math.ceil(wait / 1000)} s before asking again...`);
         await sleep(wait);

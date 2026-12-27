@@ -54,3 +54,17 @@ class BackendIntegrationGateTests(unittest.TestCase):
                                          env={**env, "FULL_INTEGRATION": "true", "DEMO_RESULT": "failure"},
                                          capture_output=True)
                 self.assertNotEqual(outcome.returncode, 0)
+
+    def test_integration_workflows_cancel_only_superseded_pr_runs(self):
+        root = Path(__file__).resolve().parents[3] / ".github/workflows"
+        for name, scope in (("test.yml", "backend"), ("frontend-tests.yml", "frontend"),
+                            ("production-regression.yml", "deployment")):
+            with self.subTest(workflow=name):
+                text = (root / name).read_text()
+                # Stable, workflow-specific PR groups; independent groups for
+                # pushes and manual dispatches, including rerun attempts.
+                block = text.split("\nconcurrency:\n", 1)[1].split("\n\n", 1)[0]
+                self.assertIn("group: bede-" + scope + "-${{ github.event_name == 'pull_request' "
+                              "&& format('pr-{0}', github.event.pull_request.number) "
+                              "|| format('run-{0}-{1}', github.run_id, github.run_attempt) }}", block)
+                self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", block)

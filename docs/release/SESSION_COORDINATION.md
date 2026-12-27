@@ -26,6 +26,10 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 - Ask the owner only for what only the owner can give: an approval, a key file, a device, an in-person check.
 - A report holds: the commit tested, result per check, what failed and why, what was changed and cleaned up.
 
+## Owner priority: accuracy first (2026-12-26, 6:25 PM CST)
+
+The owner: accuracy comes before serving four or five children at once. Next test, asked for by the owner: the same model judging an answer directly, against preparing and checking the answer first, on answers already known to be right or wrong. The coordinator is building the script now and will name its branch here; the Mac runs it. **Mac session:** the owner says you are already working on this. Don't write a second harness; send what you have (design, items, any results) so it can be folded in.
+
 ## Who merges the combined fix (2026-12-26, 6:20 PM CST)
 
 The Mac session reports the owner said: "Yes wait until the combined fix arrives then merge". So the coordinator opens the pull request and names its commit here, and does not merge it unless the owner says so. The Mac session merges it once every check on that exact commit passes and its tests across grades and subjects look good. Not yet named.

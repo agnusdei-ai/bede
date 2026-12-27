@@ -105,6 +105,11 @@ def _sum_asked(turn: str) -> Optional[Fraction]:
     return None
 
 
+def asks_plain_sum(turn: Optional[str]) -> bool:
+    """Whether Bede's turn is one plain sum, so only a number can answer it."""
+    return _sum_asked(turn or "") is not None
+
+
 def check(turn: Optional[str], child_said: str) -> Optional[Verdict]:
     """A verdict on the child's message as an answer to Bede's turn, or None."""
     expected = _sum_asked(turn or "")

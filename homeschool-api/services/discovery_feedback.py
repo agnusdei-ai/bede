@@ -37,10 +37,18 @@ def line(name: str, locale: str, **values: str) -> str:
 
 
 NO_ANSWER_NOTE = (
-    "this message does not answer anything: it is a stray letter, a sound the microphone picked up, or "
+    "this message does not answer anything: it is a sound the microphone picked up, or "
     "nothing at all. The child has said nothing yet. Do not praise it, do not celebrate it, and never say "
     "what they remembered, noticed or meant. Meet it with a light, kind bit of wit about the mix-up "
     "(never at the child's expense), then ask your question again, more simply.")
+
+
+# Code can't tell a stray letter from an answer, so the model is told both.
+SINGLE_LETTER = (
+    "this message is one letter or sign on its own. It is an answer if your question could take one (a "
+    "choice, a letter or spelling, a word such as a or I, a note, a symbol). Only if your question could "
+    "not take one is it no answer: then do not praise it, record nothing for it, never say what they "
+    "meant, and ask again more simply. Either way, do not call celebrate_discovery this turn.")
 
 
 CELEBRATE_RARELY = (
@@ -64,11 +72,14 @@ def campus_note() -> str:
     return _FROM_APP + JUDGE + " If it is right but not explained, ask how they know.]"
 
 
-def turn_note(verdict: Optional[Verdict], *, no_answer: bool = False,
+def turn_note(verdict: Optional[Verdict], *, no_answer: bool = False, single_letter: bool = False,
               celebrated_recently: bool = False) -> str:
     """The note to add to a child's answer or request."""
     if no_answer:
         text = NO_ANSWER_NOTE
+    elif single_letter:
+        text = (SINGLE_LETTER + " And " + JUDGE + " "
+                "Right but not explained: say it is right, then ask how they know.")
     elif verdict is None:
         text = (JUDGE + " " + CELEBRATE_RARELY + " "
                 "Right but not explained: say it is right, then ask how they know. "

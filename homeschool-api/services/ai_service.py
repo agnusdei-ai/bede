@@ -7738,13 +7738,18 @@ async def stream_tutor_response(
     said_text = ""
     cards_shown: set[str] = set()
     card_dropped = False
-    # A stray letter or a filler sound is not an answer, whatever setting chose
-    # the reasoning level: nothing in it may be praised or described back.
-    no_answer = drawing_image is None and reasoning_policy.is_not_an_answer(child_message, tutor_said)
+    # A filler sound is not an answer, whatever setting chose the reasoning
+    # level: nothing in it may be praised or described back. A single letter
+    # may be one, so the model judges it, with no celebration card, unless the
+    # question is a plain sum, which only a number answers.
+    single_letter = drawing_image is None and reasoning_policy.is_single_letter(child_message)
+    no_answer = drawing_image is None and (
+        reasoning_policy.is_not_an_answer(child_message)
+        or (single_letter and answer_check.asks_plain_sum(_tutor_turn(history))))
     celebrated_recently = _celebrated_recently(history)
     # Silence, or a short "I don't get it", holds nothing to celebrate either.
     # A short, plain request only: an answer may well use the word "help".
-    offered_nothing = no_answer or (drawing_image is None and (
+    offered_nothing = no_answer or single_letter or (drawing_image is None and (
         child_message in ("[START]", "[CONTINUE]") or (
             stuck and len(child_message.split()) <= 6
             and bool(_NOT_AN_ANSWER.search(child_message) or _PLAIN_HELP.search(child_message)))))
@@ -7752,7 +7757,8 @@ async def stream_tutor_response(
     # grade or reasoning level, so each one carries the note.
     if child_message not in ("[START]", "[CONTINUE]"):
         _add_turn_note(messages, discovery_feedback.turn_note(
-            verdict, no_answer=no_answer, celebrated_recently=celebrated_recently))
+            verdict, no_answer=no_answer, single_letter=single_letter,
+            celebrated_recently=celebrated_recently))
     if verdict is not None:
         # "verified" tells the router this is not the model's first word.
         yield json.dumps({'type': 'text', 'verified': True,

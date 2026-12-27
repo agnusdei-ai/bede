@@ -4267,7 +4267,9 @@ fixed lead such as "it's" or "es" allowed). Every story-problem, "groups of",
 "each", half and double reader, and every reading of a child's reasons, is
 removed. Everything else gets no line and no verdict from code, and the model
 judges, in every grade and subject, with a note that also says not to mark
-opinions, feelings, beliefs or open interpretations. A model can be wrong; this
+opinions, feelings, beliefs or open interpretations. A single letter or sign is
+never decided by code to be no answer unless the question is a plain sum; the
+model is told it may be either. A model can be wrong; this
 decision accepts that rather than have code be wrong.
 
 **Cache.** The tool list and system prompt do not change with the level or the

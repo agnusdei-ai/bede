@@ -98,7 +98,9 @@ watches the child answer during a lesson.
   on their own.
 - **What makes a result not count:** A question Bede can't match to the
   skill map, a confidence outside 0 to 1, or a turn with silence or only a
-  stray sound records nothing. With
+  stray sound records nothing. One letter
+  on its own may be an answer, so the model judges it, unless Bede asked a plain
+  sum, when it records nothing. With
   `RETAIN_MASTERY_PROFILES` off, the estimate lasts only for the sitting.
 - **What an adult reviews:** Nothing before it counts. A parent sees each
   skill on Progress, and a session summary reports what moved.

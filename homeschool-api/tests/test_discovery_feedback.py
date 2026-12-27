@@ -181,8 +181,16 @@ async def _living_books_turn(monkeypatch, said, tools=(INVENTED,)):
     return shown, [c["tool"] for c in chunks if c["type"] == "tool"], sent
 
 
-@pytest.mark.parametrize("said", ["G", "g.", "um", "Hmm...", "?", "uh m"])
-async def test_a_stray_letter_or_sound_is_never_celebrated(monkeypatch, said):
+@pytest.mark.parametrize("said", ["G", "g."])
+async def test_a_single_letter_is_never_celebrated_and_the_model_judges_it(monkeypatch, said):
+    shown, tools, sent = await _living_books_turn(monkeypatch, said)
+    assert "celebrate_discovery" not in tools and "Toothless surprises" not in shown
+    assert discovery_feedback.SINGLE_LETTER in sent["messages"][-1]["content"]
+    assert discovery_feedback.line("support", "en") in shown
+
+
+@pytest.mark.parametrize("said", ["um", "Hmm...", "?", "uh m"])
+async def test_a_stray_sound_is_never_celebrated(monkeypatch, said):
     shown, tools, sent = await _living_books_turn(monkeypatch, said)
     assert "celebrate_discovery" not in tools
     assert "Toothless surprises" not in shown and "great spot" not in shown

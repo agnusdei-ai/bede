@@ -15,6 +15,11 @@ notices come first.
   every other subject. Bede sends the model a note asking it to work the answer
   out first; a note is not a check, and the reply text is shown as the model
   writes it.
+- **A stray letter is usually the model's call.** Unless the question is a
+  plain sum, code can't tell whether one letter answers it ("a", "I", "B"), so
+  the model is told both cases. Bede
+  shows no celebration card for it, but the model may take a stray letter as an
+  answer, and may record it.
 - **An older instruction isn't seen.** If Bede said "add 2 to every number
   today" before the child last answered with just a number, a later plain sum is
   still checked as written, even when Bede asks the same sum again. A right

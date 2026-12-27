@@ -115,27 +115,61 @@ async def test_a_reply_that_sounds_like_small_talk_still_gets_the_note(monkeypat
     assert JUDGE in note
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize("locale, asked, said", [
+# Every one of these was once told to the model as no answer. Code no longer
+# reads the question to decide: a single letter always carries both cases.
+ONE_LETTER = [
     ("en", "Which article goes before 'apple'?", "a"),
-    ("en", "Which pronoun fills the blank: ___ am happy?", "I"),
-    ("en", "What letter does 'igloo' start with?", "i"),
-    ("en", "Which vowel do you hear in 'cat'?", "a"),
-    ("es", "¿Qué letra falta en 'cas_'?", "a"),
-    ("es", "¿Qué palabra une 'pan' con 'queso'?", "y"),
-])
-async def test_a_one_letter_answer_to_a_letter_question_is_an_answer(monkeypatch, locale, asked, said):
-    _, note, _ = await _send(monkeypatch, Subject.language_arts, "1", GradeStage.foundations, locale, asked, said)
-    assert JUDGE in note and discovery_feedback.NO_ANSWER_NOTE not in note
+    ("en", "Which goes before 'egg': a or an?", "a"),
+    ("en", "Who went to the park: me or I?", "I"),
+    ("en", "True or false: the sun is a star. T or F?", "T"),
+    ("en", "How do you write ten in Roman numerals?", "X"),
+    ("en", "How do you say 'and' in Spanish?", "y"),
+    ("en", "Which is it, A or B?", "B"),
+    ("en", "Is that angle A or angle B?", "B"),
+    ("en", "Which is bigger, x or y?", "y"),
+    ("en", "What is the Spanish word for and?", "y"),
+    ("en", "What key is this song in?", "G"),
+    ("en", "Can you name that note?", "C"),
+    ("en", "What blood type can give to everyone?", "O"),
+    ("es", "¿Cómo se dice 'and' en español?", "y"),
+    ("es", "¿Cuál es, la A o la B?", "B"),
+    ("en", "Which sign goes between 3 and 5?", "<"),
+    ("en", "What happened next?", "G"),
+]
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("asked", [
-    "Can you remember a part where Toothless does something clever?",
-    "What happened next?", "In your own words, why did he leave?",
-])
-async def test_a_stray_letter_is_still_no_answer(monkeypatch, asked):
-    _, note, _ = await _send(monkeypatch, Subject.living_books, "4", GradeStage.core_mastery, "en", asked, "G")
+@pytest.mark.parametrize("locale, asked, said", ONE_LETTER)
+async def test_a_single_letter_is_never_called_no_answer(monkeypatch, locale, asked, said):
+    chunks, note, _ = await _send(monkeypatch, Subject.language_arts, "4", GradeStage.core_mastery, locale,
+                                  asked, said)
+    assert JUDGE in note and discovery_feedback.SINGLE_LETTER in note
+    assert discovery_feedback.NO_ANSWER_NOTE not in note and not _code_lines(chunks)
+
+
+@pytest.mark.asyncio
+async def test_a_card_after_the_question_changes_nothing_for_a_single_letter(monkeypatch):
+    _, note, _ = await _send(
+        monkeypatch, Subject.language_arts, "1", GradeStage.foundations, "en",
+        "Which letter does 'cat' start with?", "c")
+    after_card = await _send(
+        monkeypatch, Subject.language_arts, "1", GradeStage.foundations, "en",
+        "\U0001F50D Let me ask it this way: take your time and listen.", "c")
+    assert note.split("[Note", 1)[1] == after_card[1].split("[Note", 1)[1]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("locale, asked", [("en", "What is 3 x 4?"), ("es", "¿Cuánto es 3 más 4?")])
+async def test_a_stray_letter_to_a_plain_sum_is_no_answer(monkeypatch, locale, asked):
+    _, note, _ = await _send(monkeypatch, Subject.mathematics, "4", GradeStage.core_mastery, locale, asked, "g")
+    assert discovery_feedback.NO_ANSWER_NOTE in note and JUDGE not in note
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("said", ["um", "Hmm...", "?"])
+async def test_a_filler_sound_is_still_no_answer(monkeypatch, said):
+    _, note, _ = await _send(monkeypatch, Subject.living_books, "4", GradeStage.core_mastery, "en",
+                             "What happened next?", said)
     assert discovery_feedback.NO_ANSWER_NOTE in note
 
 

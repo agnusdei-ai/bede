@@ -184,6 +184,42 @@ sess_stale_report() {
     '($3!=c || $4!=d) && $5!="host" {print $5}' "$SESSION_RESULTS" 2>/dev/null | sort -u
 }
 
+# Resolve source by the candidate's immutable commit, never an old cached file
+# or the working tree. Bede is private: use the local Git object when present,
+# otherwise the authenticated GitHub CLI, with no anonymous fallback. Nothing
+# is executed from the fetched file, and errors/credentials are not printed.
+sess_candidate_source() {
+  local candidate="$1" path="$2" out="$3" checkout="$4" tmp
+  printf '%s' "$candidate" | grep -Eq '^[0-9a-f]{40}$' || return 1
+  tmp="$(mktemp "$out.tmp.XXXXXX")" || return 1
+  if [ "$(git -C "$checkout" rev-parse --verify "$candidate^{commit}" 2>/dev/null || true)" = "$candidate" ] \
+    && git -C "$checkout" show "$candidate:$path" > "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+    :
+  elif command -v gh >/dev/null 2>&1 && gh api --method GET \
+    -H 'Accept: application/vnd.github.raw+json' \
+    "repos/$REPO_SLUG/contents/$path?ref=$candidate" > "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+    :
+  else
+    rm -f "$tmp"
+    return 1
+  fi
+  if ! mv -f "$tmp" "$out"; then rm -f "$tmp"; return 1; fi
+}
+
+# The Mac-only subset of the pure tier table in packaging/unix/install.sh.
+# Tests keep both architecture choices and memory boundaries tied to that table.
+sess_default_model() {
+  local apple="$1" bytes="$2" ram_gb
+  printf '%s' "$bytes" | grep -Eq '^[1-9][0-9]*$' || return 1
+  ram_gb=$(( (bytes + 536870912) / 1073741824 ))
+  case "$apple" in
+    1) if [ "$ram_gb" -ge 24 ]; then echo "gpt-oss:20b"; return; fi ;;
+    0) ;;
+    *) return 1 ;;
+  esac
+  if [ "$ram_gb" -ge 16 ]; then echo "ministral-3:3b"; else echo "granite3.3:2b"; fi
+}
+
 # Verifies an Ed25519 licence against the PEM public key in a source file.
 # Prints tier, issued, expires, location_id, verified on separate lines.
 # Exit 0 verified, 1 not verified, 2 cannot check (no usable python3).
@@ -312,6 +348,8 @@ sess_curl() { curl -sS --max-time 10 --cacert "$SESS_APP/bede-root-ca.crt" "$@";
 session_main() {
   local CANDIDATE="" DMG="" LICENSE_FILE="" CONTEXT="homeschool" CAMPUS_ID="" MODEL=""
   local VOICE="" OPENAI_PROJECT="" VOICE_MAX="" APPROVE_DL=0 APPROVE_VOICE=0 GO=0 SITE=0 RETEST=""
+  local CHECKOUT
+  CHECKOUT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
   SESS_SHOTS=0
   local WORKDIR=""
   while [ $# -gt 0 ]; do
@@ -414,10 +452,8 @@ session_main() {
   if [ -z "$LICENSE_FILE" ] || [ ! -s "$LICENSE_FILE" ]; then
     block "Give the licence file with --license-file. Licence issuance is outside this session."
   else
-    [ -s "$src" ] || curl -fsS --max-time 20 -o "$src" \
-      "https://raw.githubusercontent.com/$REPO_SLUG/$CANDIDATE/homeschool-api/core/licensing.py" 2>/dev/null || rm -f "$src"
-    if [ ! -s "$src" ]; then
-      block "Could not read the candidate's public licence key (public source at this commit)."
+    if ! sess_candidate_source "$CANDIDATE" "homeschool-api/core/licensing.py" "$src" "$CHECKOUT"; then
+      block "Could not read the public licence key at the exact candidate commit. Use its local Git checkout or sign in to gh for the private Bede repository."
     else
       local out rc=0; out="$(sess_license_check "$(read_license_key "$LICENSE_FILE")" "$src")" || rc=$?
       local tier expires location
@@ -467,10 +503,17 @@ session_main() {
     done < "$SESS_EVIDENCE/IMAGE_DIGESTS"
   fi
   if [ -z "$MODEL" ]; then
-    local mem; mem="$(sysctl -n hw.memsize 2>/dev/null || echo 0)"
-    if [ "$mem" -ge 17179869184 ]; then MODEL="ministral-3:3b"; else MODEL="granite3.3:2b"; fi
+    local mem apple
+    mem="$(sysctl -n hw.memsize 2>/dev/null || echo 0)"
+    # Use the hardware trait, not uname -m, which reports x86_64 under Rosetta.
+    apple="$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)"
+    if ! MODEL="$(sess_default_model "$apple" "$mem")"; then
+      block "Could not determine the Mac model tier. Specify --model for this candidate."
+    fi
   fi
-  if curl -fsS --max-time 3 http://127.0.0.1:11434/api/tags 2>/dev/null | grep -q "\"name\":\"$MODEL\""; then
+  if [ -z "$MODEL" ]; then
+    : # already blocked; do not query an unknown model
+  elif curl -fsS --max-time 3 http://127.0.0.1:11434/api/tags 2>/dev/null | grep -q "\"name\":\"$MODEL\""; then
     printf 'present  ollama model %s\n' "$MODEL" >> "$SESS_EVIDENCE/downloads.txt"
   else
     missing=$((missing + 1))
@@ -499,11 +542,14 @@ session_main() {
   if [ "$VOICE" = none ]; then
     sess_rec voice OWNER "NOT RUN" "owner chose text-first for this session; no paid speech requests"
   elif [ "$VOICE" = openai ]; then
-    local cfg="$WORKDIR/config-$CANDIDATE.py" tmodel tvoice
-    [ -s "$cfg" ] || curl -fsS --max-time 20 -o "$cfg" \
-      "https://raw.githubusercontent.com/$REPO_SLUG/$CANDIDATE/homeschool-api/core/config.py" 2>/dev/null || rm -f "$cfg"
-    tmodel="$(sed -n 's/^ *openai_tts_model: str = "\(.*\)"/\1/p' "$cfg" 2>/dev/null || true)"
-    tvoice="$(sed -n 's/^ *openai_tts_voice: str = "\(.*\)"/\1/p' "$cfg" 2>/dev/null || true)"
+    local cfg="$WORKDIR/config-$CANDIDATE.py" tmodel="" tvoice=""
+    if sess_candidate_source "$CANDIDATE" "homeschool-api/core/config.py" "$cfg" "$CHECKOUT"; then
+      tmodel="$(sed -n 's/^ *openai_tts_model: str = "\(.*\)"/\1/p' "$cfg" 2>/dev/null || true)"
+      tvoice="$(sed -n 's/^ *openai_tts_voice: str = "\(.*\)"/\1/p' "$cfg" 2>/dev/null || true)"
+    else
+      block "Could not read the voice configuration at the exact candidate commit."
+    fi
+    [ -n "$tmodel" ] && [ -n "$tvoice" ] || block "The reference voice settings could not be determined from the candidate."
     {
       printf 'Reference voice: OpenAI %s, voice "%s" (the candidate'"'"'s defaults).\n' "${tmodel:-unknown}" "${tvoice:-unknown}"
       printf 'Account/project: %s (identifier only; the key is typed into Bede'"'"'s setup, never here).\n' "${OPENAI_PROJECT:-not given}"

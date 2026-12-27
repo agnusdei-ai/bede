@@ -69,6 +69,19 @@ export const NOMINAL_PAID_EXPIRY_YEARS = 5;
  * both now size themselves from the key's own term, so moving back to 30
  * needed no second fix; see each file. */
 export const TRIAL_DAYS = 30;
+export const TRIAL_MS = TRIAL_DAYS * 86_400_000;
+
+export function isUtcInstant(value: unknown): value is string {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+}
+
+export function trialEndLabel(value: string) {
+  if (!isUtcInstant(value)) return value;
+  return new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago",
+    year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+    second: "2-digit", timeZoneName: "short" }).format(new Date(value));
+}
 
 function plusYearsIso(dateIso: string, years: number): string {
   const parts = dateIso.split("-");
@@ -88,14 +101,13 @@ export async function mintTrialLicenseKey(input: {
   privateKeyPem: string;
   licenseId: string;
   customerEmail: string;
-  /** Injectable clock (defaults to today) — the trial route never passes
-   * it; tests time-travel with it (an issuedDate 40 days back bakes a
-   * 10-days-ago expiry into the signature). */
-  issuedDate?: string;
+  /** Verified successful activation, never the time of email delivery. */
+  activatedAt: string;
   /** BEDE_ENVIRONMENT: staging refuses production's key. */
   environment?: string;
 }): Promise<string> {
-  const issued = input.issuedDate ?? utcDate(0);
+  const issued = input.activatedAt;
+  if (!isUtcInstant(issued)) throw Error("Missing activation instant");
   return signLicenseKey(
     input.privateKeyPem,
     buildLicensePayload({
@@ -104,15 +116,10 @@ export async function mintTrialLicenseKey(input: {
       tier: "trial",
       seats: 6, // the trial IS the product: same household cap as paid
       issued,
-      expires: plusDaysIso(issued, TRIAL_DAYS),
+      expires: new Date(Date.parse(issued) + TRIAL_MS).toISOString(),
     }),
     input.environment,
   );
-}
-
-function plusDaysIso(dateIso: string, days: number): string {
-  const next = new Date(Date.parse(`${dateIso}T00:00:00Z`) + days * 86_400_000);
-  return next.toISOString().slice(0, 10);
 }
 
 /** Mint the signed license key string for a new paid license. Pure aside

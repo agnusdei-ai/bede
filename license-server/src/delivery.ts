@@ -21,11 +21,13 @@ import {
   RecipientNotAllowedError,
   createResendClient,
   licenseDeliveryEmail,
+  membershipConfirmation,
   sendFailureReason,
   trialDeliveryEmail,
 } from "./email/resend";
 import { storefrontUrl } from "./config";
 import { checkoutAvailable } from "./routes/storefront";
+import { trialEndLabel } from "./license/issue";
 import { trialExpiresDate } from "./routes/trial";
 
 /** Total attempts (the first plus retries) before a key is left for the
@@ -255,15 +257,21 @@ export async function retryUndelivered(
  * exactly this). */
 export function templateFor(
   env: Env,
-  row: { tier: string; license_key: string; plan_name: string | null },
+  row: { tier: string; license_key: string; plan_name: string | null; license_id?: string },
 ): { subject: string; html: string } {
   if (row.tier === "trial") {
     return trialDeliveryEmail({
       storefrontUrl: storefrontUrl(env),
       checkoutOpen: checkoutAvailable(env),
-      expiresDate: trialExpiresDate(row.license_key) ?? "unknown",
+      expiresDate: trialEndLabel(trialExpiresDate(row.license_key) ?? "unknown"),
       licenseKey: row.license_key,
     });
+  }
+  if (env.SANDBOX_SESSIONS && env.BEDE_ENVIRONMENT === "staging") {
+    const link = new URL("/membership/sign-in", storefrontUrl(env));
+    // The UUID identifies a reconciled order, not an authorization credential.
+    if (row.license_id && /^[a-f0-9-]{36}$/.test(row.license_id)) link.searchParams.set("ref", row.license_id);
+    return membershipConfirmation(link.toString());
   }
   return licenseDeliveryEmail({
     planName: row.plan_name ?? "Annual Family Membership",
@@ -294,7 +302,7 @@ export async function deliverUnsentKey(
     .bind(licenseId)
     .first<{ license_key: string; tier: string; email: string }>();
   if (!row) return null;
-  const template = templateFor(env, { ...row, plan_name: DEFAULT_PAID_PLAN_NAME });
+  const template = templateFor(env, { ...row, plan_name: DEFAULT_PAID_PLAN_NAME, license_id: licenseId });
   return await deliverWithLedger(env, {
     licenseId,
     planName: DEFAULT_PAID_PLAN_NAME,
@@ -335,7 +343,7 @@ export async function resendStoredKey(env: Env, licenseId: string): Promise<Deli
     )
     .bind(licenseId, planName, nowIso, nowIso)
     .run();
-  const template = templateFor(env, { tier: row.tier, license_key: row.license_key, plan_name: planName });
+  const template = templateFor(env, { tier: row.tier, license_key: row.license_key, plan_name: planName, license_id: licenseId });
   return await deliverWithLedger(env, {
     licenseId,
     planName,

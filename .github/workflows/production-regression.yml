@@ -49,6 +49,12 @@ on:
 # keypair minted inside the runner itself. Least-privilege scoping still
 # matters more than usual for a workflow mutating its checkout before a
 # real Docker build.
+# A newer revision of the same PR replaces its pending or running tests.
+# Main and manual runs keep their own identity and finish independently.
+concurrency:
+  group: bede-deployment-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}-{1}', github.run_id, github.run_attempt) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -457,8 +463,35 @@ jobs:
           env_path.write_text(updated, encoding="utf-8")
           PY
 
+      - name: Isolate CI stack ports from the hosted runner
+        # Do not modify the product compose file or seize ports owned by
+        # another process. Docker picks available loopback-only host ports
+        # while the service itself still listens on 80/443 inside Caddy.
+        run: |
+          set -euo pipefail
+          cat > ci-compose.override.yml <<'YAML'
+          services:
+            caddy:
+              ports: !override
+                - target: 80
+                  host_ip: 127.0.0.1
+                  protocol: tcp
+                - target: 443
+                  host_ip: 127.0.0.1
+                  protocol: tcp
+          YAML
+          echo "COMPOSE_FILE=docker-compose.yml:ci-compose.override.yml" >> "$GITHUB_ENV"
+          echo "COMPOSE_PROJECT_NAME=bede-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
       - name: Start the full stack (as the wizard configured it)
-        run: docker compose up -d --build
+        run: |
+          set -euo pipefail
+          docker compose up -d --build
+          http_binding=$(docker compose port caddy 80)
+          https_binding=$(docker compose port caddy 443)
+          [[ "$http_binding" =~ ^127\.0\.0\.1:[0-9]+$ ]]
+          [[ "$https_binding" =~ ^127\.0\.0\.1:[0-9]+$ ]]
+          echo "CI_HTTP_ORIGIN=http://localhost:${http_binding##*:}" >> "$GITHUB_ENV"
+          echo "CI_HTTPS_ORIGIN=https://localhost:${https_binding##*:}" >> "$GITHUB_ENV"
 
       # Real, measured image sizes from a real build — not a hand-typed
       # estimate in a doc that goes stale the moment a dependency changes.
@@ -481,7 +514,7 @@ jobs:
       - name: Wait for the API to become healthy
         run: |
           for i in $(seq 1 60); do
-            if curl -skf https://localhost/api/health >/dev/null 2>&1; then
+            if curl -skf ${CI_HTTPS_ORIGIN}/api/health >/dev/null 2>&1; then
               echo "Healthy after $((i / 2))s"
               exit 0
             fi
@@ -490,10 +523,10 @@ jobs:
           echo "API never became healthy. Diagnostics:"
           echo "--- docker compose ps ---"
           docker compose ps
-          echo "--- curl -v https://localhost/api/health ---"
-          curl -vsk https://localhost/api/health 2>&1 || true
-          echo "--- curl -v https://localhost/ (through nginx directly, no /api prefix) ---"
-          curl -vsk https://localhost/ 2>&1 || true
+          echo "--- curl -v ${CI_HTTPS_ORIGIN}/api/health ---"
+          curl -vsk ${CI_HTTPS_ORIGIN}/api/health 2>&1 || true
+          echo "--- curl -v ${CI_HTTPS_ORIGIN}/ (through nginx directly, no /api prefix) ---"
+          curl -vsk ${CI_HTTPS_ORIGIN}/ 2>&1 || true
           echo "--- direct to api container's own port, bypassing nginx/caddy ---"
           docker compose exec -T api curl -sf http://localhost:8000/health 2>&1 || true
           echo "--- docker compose logs ---"
@@ -537,8 +570,8 @@ jobs:
         # proves the gate is DOWN and the license verified and unexpired.
         id: license_check
         run: |
-          body=$(curl -sk https://localhost/api/pod/configs)
-          code=$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/api/pod/configs)
+          body=$(curl -sk ${CI_HTTPS_ORIGIN}/api/pod/configs)
+          code=$(curl -sk -o /dev/null -w '%{http_code}' ${CI_HTTPS_ORIGIN}/api/pod/configs)
           if echo "$body" | grep -q 'license_required'; then
             msg="The workflow-minted CI license did not lift the gate — production-regression has not actually proven the licensed production path this run."
             echo "::error title=License gate still active::${msg}"
@@ -578,22 +611,22 @@ jobs:
           # swallows the actual status code on failure, so capture it
           # explicitly with -w instead of relying on -f's pass/fail alone —
           # cost real debugging time the first time this failed silently.
-          bare_code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost/trust)
+          bare_code=$(curl -s -o /dev/null -w '%{http_code}' ${CI_HTTP_ORIGIN}/trust)
           if [ "$bare_code" != "302" ]; then
             echo "Expected 302 (redirect to /trust/) from bare /trust, got $bare_code"; ok=false
           fi
 
-          index_code=$(curl -sL -o index.html -w '%{http_code}' http://localhost/trust)
+          index_code=$(curl -sL -o index.html -w '%{http_code}' ${CI_HTTP_ORIGIN}/trust)
           if [ "$index_code" != "200" ] || ! grep -q "Add a tablet to Bede" index.html; then
             echo "Expected 200 + instructions page from /trust (following redirect), got $index_code"; ok=false
           fi
 
-          qr_code=$(curl -s -o qr.svg -w '%{http_code}' http://localhost/trust/qr.svg)
+          qr_code=$(curl -s -o qr.svg -w '%{http_code}' ${CI_HTTP_ORIGIN}/trust/qr.svg)
           if [ "$qr_code" != "200" ] || ! grep -q "<svg" qr.svg; then
             echo "Expected 200 + svg from /trust/qr.svg, got $qr_code"; ok=false
           fi
 
-          cert_code=$(curl -s -o downloaded-root-ca.crt -w '%{http_code}' http://localhost/trust/root-ca.crt)
+          cert_code=$(curl -s -o downloaded-root-ca.crt -w '%{http_code}' ${CI_HTTP_ORIGIN}/trust/root-ca.crt)
           docker compose exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > actual-root-ca.crt
           if [ "$cert_code" != "200" ] || ! diff -q downloaded-root-ca.crt actual-root-ca.crt >/dev/null; then
             echo "Expected 200 + matching cert from /trust/root-ca.crt, got $cert_code"; ok=false
@@ -602,18 +635,18 @@ jobs:
           # Guard against a regression that accidentally turns off the
           # HTTPS redirect for everything else while adding the /trust
           # exception (handle-block ordering is easy to get backwards).
-          redirect_code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)
+          redirect_code=$(curl -s -o /dev/null -w '%{http_code}' ${CI_HTTP_ORIGIN}/)
           if [ "$redirect_code" != "301" ] && [ "$redirect_code" != "308" ]; then
-            echo "Expected a redirect for http://localhost/, got $redirect_code"; ok=false
+            echo "Expected a redirect for ${CI_HTTP_ORIGIN}/, got $redirect_code"; ok=false
           fi
 
           if [ "$ok" = "false" ]; then
             echo "--- docker compose ps ---"
             docker compose ps
-            echo "--- curl -v http://localhost/trust ---"
-            curl -v http://localhost/trust 2>&1 || true
-            echo "--- curl -v http://localhost/trust/ ---"
-            curl -v http://localhost/trust/ 2>&1 || true
+            echo "--- curl -v ${CI_HTTP_ORIGIN}/trust ---"
+            curl -v ${CI_HTTP_ORIGIN}/trust 2>&1 || true
+            echo "--- curl -v ${CI_HTTP_ORIGIN}/trust/ ---"
+            curl -v ${CI_HTTP_ORIGIN}/trust/ 2>&1 || true
             echo "--- trust container: is it actually listening on 8080? ---"
             docker compose exec -T trust python3 -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8080/', timeout=3).status)" 2>&1 || true
             echo "--- docker compose logs trust caddy ---"
@@ -768,7 +801,7 @@ jobs:
           # restart so the API re-reads a freshly-restored DB cleanly
           docker compose restart api
           for i in $(seq 1 30); do
-            curl -skf https://localhost/api/health >/dev/null 2>&1 && exit 0
+            curl -skf ${CI_HTTPS_ORIGIN}/api/health >/dev/null 2>&1 && exit 0
             sleep 2
           done
           echo "API did not come back healthy after a db-restore"
@@ -803,7 +836,7 @@ jobs:
           PY
           docker compose up -d api
           for i in $(seq 1 60); do
-            curl -skf https://localhost/api/health >/dev/null 2>&1 && break
+            curl -skf ${CI_HTTPS_ORIGIN}/api/health >/dev/null 2>&1 && break
             if [ "$i" = 60 ]; then
               echo "API never became healthy with BEDE_OFFLINE_INSTALLATION=true"
               docker compose logs --no-color --tail=120 api

@@ -2,7 +2,14 @@
 
 These tests are not a substitute for signing, installer or device qualification.
 """
+import hashlib
+import json
+import os
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import textwrap
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,6 +34,27 @@ class MacWindowsCandidateContract(unittest.TestCase):
         self.assertIn("bede-standard-linux-arm64-${{ github.event.pull_request.head.sha || github.sha }}", mac)
         self.assertIn("Bede-Engineering-Mac-arm64.dmg", mac)
         self.assertIn("NOT_FOR_DISTRIBUTION.txt", mac)
+
+    def test_manual_native_targets_always_have_the_standard_bundle(self):
+        workflow = (ROOT / ".github/workflows/build-bede-operator.yml").read_text()
+        standard = workflow.split("- name: Publish standard network installer separately", 1)[1]
+        standard, offline = standard.split("- name: Publish complete Offline installer separately", 1)
+        self.assertNotIn("\n        if:", standard)
+        self.assertIn("name: bede-standard-linux-${{ matrix.arch }}-", standard)
+        self.assertIn("if-no-files-found: error", standard)
+        self.assertIn("' bundles ')", offline.split("  prepilot-browser:", 1)[0])
+        for job, next_job in (
+            ("package-mac-pilot", "package-windows-standard"),
+            ("package-windows-standard", "package-linux-native"),
+            ("package-linux-native", "package-mac-intel"),
+            ("package-mac-intel", None),
+        ):
+            section = workflow.split(f"  {job}:", 1)[1]
+            if next_job:
+                section = section.split(f"  {next_job}:", 1)[0]
+            with self.subTest(job=job):
+                self.assertIn("needs: package", section)
+                self.assertIn("name: bede-standard-linux-", section)
 
     def test_pr_artifacts_pin_the_real_head_not_the_temporary_merge_sha(self):
         workflow = (ROOT / ".github/workflows/build-bede-operator.yml").read_text()
@@ -64,6 +92,68 @@ class MacWindowsCandidateContract(unittest.TestCase):
         self.assertIn("if ($entries.Count -ne 6)", script)
         self.assertIn("sha256:[0-9a-f]{64}", script)
         self.assertIn("Start-Process 'https://localhost'", script)
+
+
+    def test_intel_mac_native_provenance_preserves_runtime_evidence(self):
+        workflow = (ROOT / ".github/workflows/build-bede-operator.yml").read_text()
+        intel = workflow.split("  package-mac-intel:", 1)[1]
+        self.assertIn('cmp "$RUNNER_TEMP/bede-intel-source/bede-operator-standard/RELEASE_PROVENANCE.json" "$app/Contents/Resources/bede-operator/RELEASE_PROVENANCE.json"', intel)
+        self.assertLess(intel.index('codesign --verify --deep --strict "$app"'), intel.index("MACOS_VERSION="))
+        self.assertLess(intel.index("hdiutil create"), intel.index("MACOS_VERSION="))
+        script = textwrap.dedent(intel.split("python3 - <<'PY'\n", 1)[1].split("\n          PY", 1)[0])
+        source_sha = "a" * 40
+        runtime = {
+            "source_sha": source_sha, "architecture": "amd64",
+            "os": "ubuntu-24.04", "signing": "unsigned",
+            "notarization": "not_applicable", "pilot_go": "HOLD",
+        }
+        for scenario in ("valid", "wrong source", "wrong architecture", "wrong OS", "wrong digest"):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                payload = root / "bede-intel-source/bede-operator-standard"
+                payload.mkdir(parents=True)
+                release = root / "dist/mac-intel-engineering"
+                release.mkdir(parents=True)
+                candidate = runtime.copy()
+                if scenario == "wrong source":
+                    candidate["source_sha"] = "b" * 40
+                if scenario == "wrong architecture":
+                    candidate["architecture"] = "arm64"
+                if scenario == "wrong OS":
+                    candidate["os"] = "macOS 15.0"
+                runtime_bytes = (json.dumps(candidate) + "\n").encode()
+                (payload / "RELEASE_PROVENANCE.json").write_bytes(runtime_bytes)
+                dmg = release / "Bede-Engineering-Mac-amd64.dmg"
+                dmg.write_bytes(b"test DMG")
+                digest = hashlib.sha256(dmg.read_bytes()).hexdigest()
+                checksum = digest if scenario != "wrong digest" else "0" * 64
+                (release / (dmg.name + ".sha256")).write_text(f"{checksum}  {dmg.name}\n")
+                result = subprocess.run(
+                    [sys.executable, "-c", script], cwd=root,
+                    env={**os.environ, "SOURCE_SHA": source_sha, "RUNNER_TEMP": temp,
+                         "MACOS_VERSION": "15.0", "GITHUB_SERVER_URL": "https://github.com",
+                         "GITHUB_REPOSITORY": "agnusdei-ai/bede", "GITHUB_RUN_ID": "123"},
+                    capture_output=True, text=True,
+                )
+                if scenario != "valid":
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse((release / "RELEASE_PROVENANCE.json").exists())
+                    continue
+                self.assertEqual(result.returncode, 0, result.stderr)
+                evidence = json.loads((release / "RELEASE_PROVENANCE.json").read_text())
+                self.assertEqual(evidence["source_sha"], source_sha)
+                self.assertEqual(evidence["architecture"], "amd64")
+                self.assertEqual(evidence["os"], "macOS 15.0")
+                self.assertIn("DMG not separately signed", evidence["signing"])
+                self.assertEqual(evidence["notarization"], "none (not notarized)")
+                self.assertEqual(evidence["digest"], digest)
+                self.assertEqual(evidence["runtime_provenance_sha256"], hashlib.sha256(runtime_bytes).hexdigest())
+                self.assertEqual((release / evidence["runtime_provenance"]).read_bytes(), runtime_bytes)
+                self.assertEqual((payload / "RELEASE_PROVENANCE.json").read_bytes(), runtime_bytes)
+                self.assertEqual(evidence["physical_mac"], "NOT_RUN")
+                self.assertEqual(evidence["engineering_acceptance"], "NOT_SIGNED")
+                self.assertEqual(evidence["pilot_go"], "HOLD")
+                self.assertFalse(evidence["prior_qualification_carries_to_this_sha"])
 
     def test_distribution_signing_is_manual_and_fail_closed(self):
         mac = (ROOT / ".github/workflows/macos-trusted-distribution.yml").read_text()

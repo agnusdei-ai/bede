@@ -1,3 +1,4 @@
+import LocalRecords from './LocalRecords'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BadgeCheck, ChevronDown, ChevronUp, Loader2, ScrollText, TriangleAlert } from 'lucide-react'
@@ -68,6 +69,9 @@ export default function LicenseSettings({ token }: { token: string }) {
   const ends = status.expires_at
     ? new Date(status.expires_at).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })
     : status.expires
+  const centralEnd = status.expires_at
+    ? new Date(status.expires_at).toLocaleString('en-US', { timeZone: 'America/Chicago', timeZoneName: 'short' })
+    : null
   const chipLabel =
     urgency === 'expired'
       ? 'expired'
@@ -122,6 +126,7 @@ export default function LicenseSettings({ token }: { token: string }) {
 
       {expanded && (
         <div className="px-5 pb-5 space-y-4">
+          {status.household_records && <LocalRecords key={token} token={token} />}
           {status.problem && (
             <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">{status.problem}</p>
           )}
@@ -136,7 +141,9 @@ export default function LicenseSettings({ token }: { token: string }) {
                   : <> · {status.seats} student{status.seats === 1 ? '' : 's'}</>}
               </p>
               <p className="text-xs text-gray-500">
-                {status.expires
+                {status.tier === 'trial' && status.expires_at
+                  ? `Trial ${status.is_expired ? 'ended' : 'ends'} ${centralEnd} (${ends} local time)${status.is_expired ? '' : ` (${days === 1 ? '1 day' : `${days} days`} left)`}.`
+                  : status.expires
                   ? status.is_expired
                     ? `Expired ${ends}.`
                     : `${status.expires_at ? 'Trial ends' : 'Renews by'} ${ends} (${days === 1 ? '1 day' : `${days} days`} left).`

@@ -1,15 +1,9 @@
 /**
  * Telling a family their trial is ending, once, before it does.
  *
- * **What this is NOT responsible for.** Cessation needs no code and gets none
- * here. A trial licence carries a signed, baked-in `TRIAL_DAYS` expiry;
- * `core/licensing.py`'s `is_expired` is `expires < date.today()`;
- * `main.py`'s `_periodic_license_refresh` recomputes that verdict daily so it
- * takes effect on an instance nobody restarts; and `LicenseGate` then refuses
- * every path but `/auth/`, `/mfa/`, `/admin/license` and `/health`. That chain
- * is already built, already tested, and works with no network at all — a
- * self-hosted instance that never reaches this server still stops the day
- * after its signed expiry.
+ * Timed trials carry UTC instants. The application checks them on each
+ * gated request, even offline. Older date-only trials keep their terms.
+ * Reminder scheduling uses UTC days and never extends signed access.
  *
  * **So a failed notice must never extend a trial, and cannot.** The expiry is
  * inside the signed payload. Nothing in this file can move it, which is the
@@ -78,6 +72,7 @@
 
 import type { Env } from "./types";
 import { RecipientNotAllowedError, createResendClient, sendFailureReason, trialEndingEmail } from "./email/resend";
+import { isUtcInstant, trialEndLabel } from "./license/issue";
 import { trialExpiresDate, trialIssuedDate } from "./routes/trial";
 import { storefrontUrl } from "./config";
 import { checkoutAvailable } from "./routes/storefront";
@@ -208,7 +203,10 @@ export async function sendDueTrialReminders(
     const expires = trialExpiresDate(row.license_key);
     const issued = trialIssuedDate(row.license_key);
     if (expires === null || issued === null) continue;
-    if (!dueForReminder(issued, expires, today)) continue;
+    if (isUtcInstant(expires) && Date.now() >= Date.parse(expires)) continue;
+    const endDate = expires.slice(0, 10);
+    const startDate = issued.slice(0, 10);
+    if (!dueForReminder(startDate, endDate, today)) continue;
     considered += 1;
 
     // CLAIM first, with a provisional instant. The claim is the concurrency
@@ -227,11 +225,11 @@ export async function sendDueTrialReminders(
       const { subject, html } = trialEndingEmail({
         storefrontUrl: storefrontUrl(env),
         checkoutOpen: checkoutAvailable(env),
-        expiresDate: expires,
-        daysLeft: daysUntil(expires, today),
+        expiresDate: trialEndLabel(expires),
+        daysLeft: daysUntil(endDate, today),
         // The key's OWN term, so a trial minted under the old 30-day rule is
         // described as the 30-day trial it actually is.
-        termDays: daysUntil(expires, issued),
+        termDays: daysUntil(endDate, startDate),
       });
       await client.send({ to: row.email, subject, html });
       // `sent_at` must mean the ACTUAL successful send, because the

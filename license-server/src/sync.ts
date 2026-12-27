@@ -468,7 +468,7 @@ async function issue(
     }
     return { outcome: "ended", operationId, licenseId };
   }
-  const message = templateFor(env, { tier: "core", plan_name: entitlement.planName, license_key: licenseKey });
+  const message = templateFor(env, { tier: "core", plan_name: entitlement.planName, license_key: licenseKey, license_id: licenseId });
   const delivery = await deliverWithLedger(env, {
     licenseId,
     planName: entitlement.planName,

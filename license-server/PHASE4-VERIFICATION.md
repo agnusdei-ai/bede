@@ -48,6 +48,12 @@ Provision STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, ED25519_PRIVATE_KEY, RESEND_
 - If the portal cannot open, a signed-in owner with one reconciled purchase can submit a same-origin cancellation request. The staging database records a pending receipt, deduplicates retries and logs the request. An operator must still resolve it. It makes no Stripe change. The generic cancellation endpoints remain closed on the isolated Worker.
 - These are local results. The staging webhook accepts subscription changes only. No hosted reversal, delivery, purchase or activation result follows.
 
+## Manage membership sign-in code (staging only)
+
+The membership confirmation stays free of credentials. Its **Manage membership** link selects the reconciled license by opaque reference; reference possession does not authorize billing. On the isolated staging sign-in page, requesting a code sends a separate, 10-minute, one-use authorization code only to the configured controlled adult inbox, and only for a pre-recorded settled fictional order. It uses the existing digest-only `sandbox_access` invitation and authenticated browser session; a host activation credential remains separate. Requests for unknown or ineligible references receive the same response, and D1 prevents concurrent issuance while an invitation or session is outstanding. Rate limits and same-origin checks apply. The code is never in a URL or the original confirmation, never printed, and never grants a device license. A mail failure releases only that invitation for another request. This requires no new D1 migration or new secret.
+
+This does not implement or authorize real household identity. Production must still obtain verified adult authority from the private `HOUSEHOLDS` service, bind the session and pair native devices. Previously delivered staging confirmation emails lack the reference and must be superseded by a fresh confirmation before the self-service request path can be exercised. No production routes or sales gates are opened.
+
 ## Secure Stripe handoff
 
 Keep deployment on hold. Record owner approval for the exact reviewed commit, Agnus Dei account and isolated target before publishing any Worker or enabling a webhook. Never use the default production configuration. The generic staging block has placeholders and schedules. The isolated build uses src/staging.ts, no custom routes, no previews, no schedules, a separate rate limiter, closed checkout and only the staging database.

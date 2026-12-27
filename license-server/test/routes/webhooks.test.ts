@@ -421,7 +421,8 @@ describe("membership settlement and reversals through signed notifications", () 
     expect(sendSpy).toHaveBeenCalledTimes(2);
     for (const [message] of sendSpy.mock.calls) {
       for (const content of [message.html, htmlToText(message.html)]) {
-        expect(content.includes(staging.PUBLIC_BASE_URL + "/membership")).toBe(true);
+        expect(content.includes(staging.PUBLIC_BASE_URL + "/membership/sign-in?ref=")).toBe(true);
+        expect(content).toContain("one-time sign-in code");
         expect((message.subject + content).includes(license!.license_key)).toBe(false);
         expect(/paste|license key|download bede/i.test(content)).toBe(false);
       }

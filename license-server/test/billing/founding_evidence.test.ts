@@ -15,7 +15,7 @@ function fixture(livemode = false): { order: AuthorizedDeposit; snapshot: Deposi
     subtotalCents: 99_900, taxCents: 8_242, totalCents: 108_142,
     taxStatus: "taxed", taxDestination: "US-TX",
     authorizedAtMs: cutoff - 20_000,
-    // Synthetic address and amount. This test makes no claim about actual tax.
+    // Sample address and amount. This test makes no claim about actual tax.
     billingAddress: {
       line1: "100 Example Street", line2: "Unit 1", city: "Example", state: "TX", postal_code: "12345", country: "US",
     },

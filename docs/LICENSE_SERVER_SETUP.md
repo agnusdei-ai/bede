@@ -557,6 +557,7 @@ following the same in-repo small-service precedent as
    | `0009_customer_billing_flags.sql` | `customer_billing_flags`: refunds and disputes remembered per Stripe customer, so a licence issued later is held |
    | `0011_membership.sql` | Household eligibility, purchase orders, renewal recovery and scoped review records. Requires a verified identity service before enabling new trials or sales. |
    | `0012_checkout_release.sql` | Preserve pending orders until Stripe confirms an expired, unpaid session. Apply after 0011. |
+   | `0013_founding_reservations.sql` | Founding capacity and replay protection ledger. No checkout or Stripe handler uses it yet; applying it does not open sales. |
    | `0010_sync_from_stripe.sql` | `ended_subscriptions` (subscriptions Stripe reported cancelled, never issued again) and `key_resends` (the family resend cooldown). The `fulfilments` table from 0008 is kept with its rows, unused: the licence now follows the subscription's state in Stripe |
 
    ```bash
@@ -882,24 +883,30 @@ You give it a full 40-character commit SHA on `main` and choose `deploy` or
    the rollback target, then a smoke check of `https://licensing.agnusdei.ai/`
    (200, "Founding families", "Paid membership is not open yet",
    `/checkout/family-annual` answering 503, and `/v1/health` reporting the
-   database, the delivery ledger, the signing key and the 0008-0010 tables as
-   present and no open checkout). Health's overall `ok` is recorded as a
-   warning only. A failed smoke check fails the run and prints the rollback to
-   run.
+   database, delivery ledger, signing key, email key and sender, and migrations
+   0008 through 0012 as healthy). The health response must return HTTP 200 and
+   `ok: true`, with annual and deposit checkout closed. A Stripe key may be
+   unset while checkout is closed; a test-mode or unknown key is not allowed
+   on production. A failed smoke check fails the run and prints the rollback
+   to run. This checks email configuration, not actual inbox delivery.
 
-The first deploy through it applies migrations 0008, 0009 and 0010 (production
-had 0001-0007 applied when this was written), before the new code serves.
+The deployment applies outstanding additive migrations before the new code
+serves. The membership schema requires migrations 0011 and 0012.
 
 **Rolling back.** Use the rollback target a deploy run's preflight summary
 recorded. The workflow checks that the version id belongs to this Worker, but
 it cannot check that version's own settings before rolling back, so **the
 person starting the rollback must check the id against that preflight
 summary.** After `wrangler rollback <version id>`, the job checks the live
-site: the page answers, checkout answers 503, and health reports no open
-checkout. If any of those fails, or the health answer cannot be read, the job
-fails and reports "Rollback health verification failed. Recovery unverified."
-An unreadable health answer does not show the service is unhealthy, but it
-cannot show the rollback recovered either, so it never reads as success.
+site: the page answers, checkout answers 503, and the same membership health
+checks as deployment pass. A fresh health response must return HTTP 200 and
+report a healthy database, delivery ledger, signing key, email configuration,
+and membership schema, with annual and deposit checkout closed. If a check
+fails or the health response cannot be read, the job reports "Rollback health
+verification failed. Recovery unverified." A version that predates membership
+health checks may restore the old storefront, but it cannot establish
+membership recovery. Record that as unverified and investigate before sales
+or access are restored.
 
 **Migrations are not reversed.** They only add tables and columns. That is not
 the same as harmless: code from before migration 0008 (the holds feature) does

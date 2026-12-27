@@ -514,7 +514,7 @@ describe("membership settlement and reversals through signed notifications", () 
     expect(data.license_key).toBeTruthy();
     const page = await (await visit("/membership")).text();
     expect(page).not.toContain(data.license_key);
-    expect(page).toContain("Assigned computers: 1 of 2");
+    expect(page).toContain("Computers linked to your membership: 1 of 2");
     expect((await visit("/membership/billing", "POST")).status).toBe(303);
     const path = "/membership/request-cancellation";
     expect(page).toContain('action="' + path + '"');

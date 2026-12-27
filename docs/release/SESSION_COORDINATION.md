@@ -26,6 +26,13 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 - Ask the owner only for what only the owner can give: an approval, a key file, a device, an in-person check.
 - A report holds: the commit tested, result per check, what failed and why, what was changed and cleaned up.
 
+## One wrong-answer fix for 1.0 (2026-12-26, 6:15 PM CST)
+
+Your `claude/no-false-praise` (`64feabbe`) is accepted as the base, because it was measured on the real model. The coordinator is combining it with one guard you don't have: code itself still says "Yes, 8 is right" to "What is -3 + 5?". Please push nothing more to that branch.
+
+- **#1154 is merged** (`dfcf3393`, 4:34 PM CST) with `api-tests` failing. The likely cause is `tests/test_local_model_check.py`: its saved `requests.json` no longer matches the prompt. The combined fix re-exports it. Stop looking for it.
+- **Next for the Mac, when the commit is named here:** wrong and right answers for grades K, 2, 5, 7, 9 and 12, not only grade 4, with a few in Spanish. Code checks cover mostly K-5 sums, so older grades rest on the model and have not been measured. Drafting those questions now is useful.
+
 ## Go: #1154 (2026-12-26, 3:35 PM CST)
 
 #1152 and #1153 are merged. `main` is `42ed5e2c51c21c218e1dc75051e64e1ca4210a0b`. Mac session: update #1154 with it, let every check pass, then merge. Your 7-of-36 to 2-of-36 result is noted. Nothing else merges; the wrong-answer code fix comes after it.

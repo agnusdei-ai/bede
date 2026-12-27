@@ -153,20 +153,21 @@ no longer decides it.
 
 ## GitHub's rate limit (2026-12-13)
 
-The gate reads the FAQ evidence from GitHub's public API without a credential,
-which GitHub allows 60 times an hour per address. Cloudflare's build machines
-share addresses, so the allowance can be spent before a build asks. On
-`5238ef9b` the gate got HTTP 403 within a second and refused publication, which
-read as a broken build. A rate limit (HTTP 429, or 403 with
-`x-ratelimit-remaining: 0` or `retry-after`) is now waited out inside the gate's
-own 12-minute deadline, then the full evidence check runs as before. If GitHub
-will not answer before the deadline, the gate still refuses and says to retry
-the build once the limit resets. Any other 403, and every other failure, still
-refuses at once.
+Bede is now a private repository. Set the Workers Builds **build** secret
+`GITHUB_READ_TOKEN` to an authorized credential scoped to Bede with Actions
+read and contents read permissions. Do not use a deployment or administrative
+credential. No credential is committed to the repository or printed by the
+gate. A missing secret, HTTP 401, non-rate-limited HTTP 403, or HTTP 404 blocks
+publication with an authentication diagnostic. The gate never retries without
+authentication.
 
-The build can also have its own allowance: set a read-only GitHub token as the
-Workers Builds **build** secret `GITHUB_READ_TOKEN` (a fine-grained token with
-read-only access to public repositories and no other permission). The gate sends
-it only to api.github.com. Without it the gate asks as before; a token GitHub
-rejects (expired or revoked) is dropped for that request with a warning, so an
-expired token cannot block publication by itself. Renew it before it expires.
+A rate limit (HTTP 429, or HTTP 403 with `x-ratelimit-remaining: 0` or
+`retry-after`) is waited out inside the gate's 12-minute deadline. Temporary
+transport and HTTP 500/502/503/504 failures get at most two retries per lookup,
+with increasing delays within the same deadline. The exact revision, latest
+successful run, all three successful jobs and current-attempt artifacts remain
+required. A missing or failed check cannot be treated as successful.
+
+Renew the read credential before expiry and verify it can read the workflow,
+run jobs, artifacts and main ref. Keep the production build command in dry-run
+mode until separate release authorization.

@@ -142,7 +142,7 @@ test("only a real rate limit is waited out; any other 403 still refuses at once"
 
 test("the private repository requires an explicit read credential and never falls back", async () => {
   const calls = [];
-  const token = "synthetic-secret";
+  const token = "mock-secret";
   const request = status => async (url, options) => {
     calls.push({ url, options });
     return new Response(null, { status });
@@ -157,7 +157,7 @@ test("the private repository requires an explicit read credential and never fall
   assert.equal(calls.length, 3);
   for (const { url, options } of calls) {
     assert.equal(url, "https://api.github.com/repos/agnusdei-ai/bede/actions/workflows/faq-reader.yml");
-    assert.equal(options.headers.Authorization, "Bearer synthetic-secret");
+    assert.equal(options.headers.Authorization, "Bearer mock-secret");
     assert.equal(options.redirect, "error");
   }
   assert.equal(headersFor("t0ken").Authorization, "Bearer t0ken");
@@ -166,12 +166,12 @@ test("the private repository requires an explicit read credential and never fall
 test("transient GitHub failures are classified without leaking credential details", async () => {
   for (const status of [500, 502, 503, 504]) {
     await assert.rejects(github("git/ref/heads/main", {
-      token: "synthetic", request: async () => new Response(null, { status }),
+      token: "mock", request: async () => new Response(null, { status }),
     }), TemporaryLookupFailure);
   }
   await assert.rejects(github("git/ref/heads/main", {
-    token: "synthetic", request: async () => { throw new TypeError("synthetic"); },
-  }), error => error instanceof TemporaryLookupFailure && !error.message.includes("synthetic"));
+    token: "mock", request: async () => { throw new TypeError("mock"); },
+  }), error => error instanceof TemporaryLookupFailure && !error.message.includes("mock"));
 });
 
 test("transient lookup retries are bounded and still require real evidence", async () => {

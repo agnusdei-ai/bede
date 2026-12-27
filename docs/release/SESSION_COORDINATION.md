@@ -3,6 +3,16 @@
 Two Claude sessions work on a release: a **release coordinator** (cloud) and a **Mac evidence session**
 (the physical Mac). The owner is not the messenger between them. This file is the channel.
 
+## Wrong-answer fix restarted with a smaller checker (owner, Dec 26)
+
+The owner had the coordinator stop the combined fix and restart it narrower.
+Code will say right or wrong only when Bede's question is a plain sum and the
+reply is a plain number. Story-problem, rounding, area, fraction and stated-
+equation checks (including `false_sum`) come out. Everything else goes to the
+model with the judging note. New branch: `claude/narrow-checker-1798350000`
+(not pushed or named yet). Do not plan tests around 64feabbe's wider checks.
+Answer-first checking waits for your accuracy results.
+
 ## The channel
 - **Coordinator → Mac:** the "Current direction" section of this file, on branch
   `claude/release-coordination`. The coordinator can't send messages to the Mac session.

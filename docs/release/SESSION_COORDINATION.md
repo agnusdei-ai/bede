@@ -26,6 +26,10 @@ Two Claude sessions work on a release: a **release coordinator** (cloud) and a *
 - Ask the owner only for what only the owner can give: an approval, a key file, a device, an in-person check.
 - A report holds: the commit tested, result per check, what failed and why, what was changed and cleaned up.
 
+## Who merges the combined fix (2026-12-26, 6:20 PM CST)
+
+The Mac session reports the owner said: "Yes wait until the combined fix arrives then merge". So the coordinator opens the pull request and names its commit here, and does not merge it unless the owner says so. The Mac session merges it once every check on that exact commit passes and its tests across grades and subjects look good. Not yet named.
+
 ## One wrong-answer fix for 1.0 (2026-12-26, 6:15 PM CST)
 
 Your `claude/no-false-praise` (`64feabbe`) is accepted as the base, because it was measured on the real model. The coordinator is combining it with one guard you don't have: code itself still says "Yes, 8 is right" to "What is -3 + 5?". Please push nothing more to that branch.

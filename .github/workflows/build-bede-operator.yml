@@ -745,6 +745,8 @@ jobs:
           }
           (root / "RELEASE_PROVENANCE.json").write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n")
           PY
+          test -s dist/mac-intel-engineering/RELEASE_PROVENANCE.json
+          test -s dist/mac-intel-engineering/RUNTIME_PROVENANCE.json
           echo "NOT FOR DISTRIBUTION: ad hoc signed, unnotarized, not qualified on physical Intel Mac, and NOT Pilot GO." > dist/mac-intel-engineering/NOT_FOR_DISTRIBUTION.txt
       - name: Upload unnotarized Intel Mac engineering DMG
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

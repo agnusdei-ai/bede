@@ -28,6 +28,27 @@ class MacWindowsCandidateContract(unittest.TestCase):
         self.assertIn("Bede-Engineering-Mac-arm64.dmg", mac)
         self.assertIn("NOT_FOR_DISTRIBUTION.txt", mac)
 
+    def test_manual_native_targets_always_have_the_standard_bundle(self):
+        workflow = (ROOT / ".github/workflows/build-bede-operator.yml").read_text()
+        standard = workflow.split("- name: Publish standard network installer separately", 1)[1]
+        standard, offline = standard.split("- name: Publish complete Offline installer separately", 1)
+        self.assertNotIn("\n        if:", standard)
+        self.assertIn("name: bede-standard-linux-${{ matrix.arch }}-", standard)
+        self.assertIn("if-no-files-found: error", standard)
+        self.assertIn("' bundles ')", offline.split("  prepilot-browser:", 1)[0])
+        for job, next_job in (
+            ("package-mac-pilot", "package-windows-standard"),
+            ("package-windows-standard", "package-linux-native"),
+            ("package-linux-native", "package-mac-intel"),
+            ("package-mac-intel", None),
+        ):
+            section = workflow.split(f"  {job}:", 1)[1]
+            if next_job:
+                section = section.split(f"  {next_job}:", 1)[0]
+            with self.subTest(job=job):
+                self.assertIn("needs: package", section)
+                self.assertIn("name: bede-standard-linux-", section)
+
     def test_pr_artifacts_pin_the_real_head_not_the_temporary_merge_sha(self):
         workflow = (ROOT / ".github/workflows/build-bede-operator.yml").read_text()
         expression = "${{ github.event.pull_request.head.sha || github.sha }}"

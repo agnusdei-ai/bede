@@ -26,6 +26,7 @@ docs/LICENSE_SERVER_SETUP.md, "Deploying with the manual workflow".
 """
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -287,25 +288,33 @@ def test_the_rollback_checks_the_version_and_reports_checkout_shut():
     assert "rollback succeeded" not in smoke.lower()
 
 
-def _rollback_health_check() -> str:
-    smoke = _step("rollback", "Smoke check the live site")["run"]
+def _health_check(job: str) -> str:
+    smoke = _step(job, "Smoke check the live site")["run"]
     found = re.search(r"if ! node -e '(.*?)' \"\$health\"", smoke, re.S)
-    assert found, "the rollback health check moved; update this test"
+    assert found, "the health check moved; update this test"
     return found.group(1)
 
 
-@pytest.mark.parametrize(
-    ("body", "verdict"),
-    [
-        ("", "unreadable"),
-        ("<html>502 Bad Gateway</html>", "unreadable"),
-        ("null", "unreadable"),
-        ('{"ok": true}', "unreadable"),
-        ('{"ok": true, "checks": {"stripe_prices": true}}', "checkout_open"),
-        ('{"ok": true, "checks": {"database": true}}', None),
-    ],
+CORE_HEALTH_CHECKS = (
+    "database", "delivery_ledger", "signing_key", "email_key", "email_sender",
+    "schema_0008", "schema_0009", "schema_0010", "schema_0011", "schema_0012",
 )
-def test_the_rollback_health_check_fails_when_it_cannot_read_health(tmp_path, body, verdict):
+
+
+def _closed_health() -> dict:
+    return {
+        "ok": True,
+        "checks": dict.fromkeys(CORE_HEALTH_CHECKS, True),
+        "info": {
+            "stripe_key_mode": "unset", "deposit_checkout": "off",
+            "portal_configuration": "unset", "product_tax_code": "unset",
+            "tax_obligations": {"required": 0, "none": 0, "unresolved": 51},
+            "last_stripe_reconciliation": "not_configured",
+        },
+    }
+
+
+def _run_health_check(job: str, tmp_path, body: str):
     import shutil
     import subprocess
 
@@ -314,15 +323,73 @@ def test_the_rollback_health_check_fails_when_it_cannot_read_health(tmp_path, bo
         pytest.skip("node is not installed")
     health = tmp_path / "health.json"
     health.write_text(body)
-    result = subprocess.run(
-        [node, "-e", _rollback_health_check(), str(health)],
+    return subprocess.run(
+        [node, "-e", _health_check(job), str(health)],
         capture_output=True, text=True, timeout=30,
     )
-    if verdict is None:
-        assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("job", ("deploy", "rollback"))
+@pytest.mark.parametrize("body", ("", "<html>502 Bad Gateway</html>", "null", '{"ok": true}'))
+def test_health_check_rejects_unreadable_response(job, tmp_path, body):
+    result = _run_health_check(job, tmp_path, body)
+    assert result.returncode == 1
+    assert result.stdout.strip() == "unreadable"
+
+
+@pytest.mark.parametrize("job", ("deploy", "rollback"))
+@pytest.mark.parametrize("field", CORE_HEALTH_CHECKS)
+@pytest.mark.parametrize("missing", (True, False))
+def test_health_check_rejects_missing_or_failed_core_check(job, tmp_path, field, missing):
+    body = _closed_health()
+    if missing:
+        del body["checks"][field]
     else:
-        assert result.returncode == 1
-        assert result.stdout.strip() == verdict
+        body["checks"][field] = False
+    result = _run_health_check(job, tmp_path, json.dumps(body))
+    assert result.returncode == 1
+    assert field in result.stdout.split()
+
+
+@pytest.mark.parametrize("job", ("deploy", "rollback"))
+@pytest.mark.parametrize(("path", "value", "verdict"), (
+    (("ok",), False, "health_not_ok"),
+    (("checks", "stripe_prices"), True, "checkout_open"),
+    (("checks", "offer_restrictions_enforced"), False, "checkout_open"),
+    (("info", "deposit_checkout"), "requested", "deposit_checkout"),
+    (("info", "stripe_key_mode"), "test", "stripe_key_mode"),
+    (("info", "stripe_key_mode"), "unknown", "stripe_key_mode"),
+))
+def test_health_check_rejects_unhealthy_or_open_commerce(job, tmp_path, path, value, verdict):
+    body = _closed_health()
+    target = body
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+    result = _run_health_check(job, tmp_path, json.dumps(body))
+    assert result.returncode == 1
+    assert verdict in result.stdout.split()
+
+
+@pytest.mark.parametrize("job", ("deploy", "rollback"))
+@pytest.mark.parametrize("mode", ("unset", "live"))
+def test_health_check_allows_healthy_closed_checkout(job, tmp_path, mode):
+    body = _closed_health()
+    body["info"]["stripe_key_mode"] = mode
+    if mode == "live":
+        body["checks"].update(stripe_secret_key=True, stripe_webhook_secret=True,
+                              operator_alert_email=True, stripe_key_mode_matches=True)
+    result = _run_health_check(job, tmp_path, json.dumps(body))
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("job", ("deploy", "rollback"))
+def test_smoke_checks_require_fresh_http_200_health(job):
+    smoke = _step(job, "Smoke check the live site")["run"]
+    assert 'rm -f "$health"' in smoke
+    assert 'health_code="$(curl -s -o "$health" -w ' in smoke
+    assert "'%{http_code}'" in smoke
+    assert '[ "$health_code" = "200" ]' in smoke
 
 
 # ── smoke checks ────────────────────────────────────────────────────────────
@@ -336,7 +403,7 @@ def test_the_deploy_smoke_check_checks_what_it_claims():
         '[ "$checkout" = "503" ]',
         '"$base/checkout/family-annual"',
         '"$base/v1/health"',
-        'for (const k of ["database", "delivery_ledger", "signing_key", "schema_0008", "schema_0009", "schema_0010"]) if (c[k] !== true)',
+        'if (h.ok !== true) bad.push("health_not_ok")',
         '"stripe_prices" in c || "offer_restrictions_enforced" in c',
         'deposit_checkout !== "off"',
         'if [ "$ok" != "1" ]; then',

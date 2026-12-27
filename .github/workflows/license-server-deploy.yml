@@ -372,15 +372,20 @@ jobs:
             grep -q "Paid membership is not open yet" "$page" || failures="$failures storefront_missing_not_open"
             checkout="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base/checkout/family-annual")"
             [ "$checkout" = "503" ] || failures="$failures checkout_status=$checkout"
-            curl -s -o "$health" --max-time 20 "$base/v1/health" || true
+            rm -f "$health"
+            health_code="$(curl -s -o "$health" -w '%{http_code}' --max-time 20 "$base/v1/health")"
+            [ "$health_code" = "200" ] || failures="$failures health_status=$health_code"
             if ! node -e '
               let h;
               try { h = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); } catch { console.log("unreadable"); process.exit(1); }
-              const c = h.checks || {};
+              if (!h || typeof h !== "object" || typeof h.checks !== "object" || h.checks === null) { console.log("unreadable"); process.exit(1); }
+              const c = h.checks;
               const bad = [];
-              for (const k of ["database", "delivery_ledger", "signing_key", "schema_0008", "schema_0009", "schema_0010"]) if (c[k] !== true) bad.push(k);
+              for (const k of ["database", "delivery_ledger", "signing_key", "email_key", "email_sender", "schema_0008", "schema_0009", "schema_0010", "schema_0011", "schema_0012"]) if (c[k] !== true) bad.push(k);
+              if (h.ok !== true) bad.push("health_not_ok");
               if ("stripe_prices" in c || "offer_restrictions_enforced" in c) bad.push("checkout_open");
               if ((h.info || {}).deposit_checkout !== "off") bad.push("deposit_checkout");
+              if (!["unset", "live"].includes((h.info || {}).stripe_key_mode)) bad.push("stripe_key_mode");
               if (bad.length) { console.log(bad.join(" ")); process.exit(1); }
             ' "$health" > "$RUNNER_TEMP/health-problems.txt" 2>&1; then
               failures="$failures health:$(tr '\n' ' ' < "$RUNNER_TEMP/health-problems.txt")"
@@ -396,9 +401,6 @@ jobs:
             echo
             echo "/v1/health: $health_ok"
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$health_ok" != "ok" ]; then
-            echo "::warning::/v1/health is not ok ($health_ok). The smoke check fails on the database, delivery ledger, signing key, schema and checkout checks only; read docs/LICENSE_SERVER_SETUP.md section 5b for the rest."
-          fi
           if [ "$ok" != "1" ]; then
             echo "::error::Smoke check failed:$failures"
             echo "To roll back, run this workflow again with action=rollback, commit_sha=$COMMIT_SHA and rollback_version_id=$ROLLBACK_TARGET"
@@ -466,8 +468,8 @@ jobs:
           ROLLBACK_VERSION_ID: ${{ inputs.rollback_version_id }}
         run: npx wrangler rollback "$ROLLBACK_VERSION_ID" --message "manual rollback" --yes
       - name: Smoke check the live site
-        # An older version may not carry today's storefront wording, so this
-        # checks what every version must do: answer, and keep checkout shut.
+        # An older version may answer without the membership health checks.
+        # That does not prove membership recovery, even if checkout stays shut.
         env:
           ROLLBACK_VERSION_ID: ${{ inputs.rollback_version_id }}
         run: |
@@ -481,15 +483,21 @@ jobs:
             [ "$code" = "200" ] || failures="$failures storefront_status=$code"
             checkout="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base/checkout/family-annual")"
             [ "$checkout" = "503" ] || failures="$failures checkout_status=$checkout"
-            curl -s -o "$health" --max-time 20 "$base/v1/health" || true
+            rm -f "$health"
+            health_code="$(curl -s -o "$health" -w '%{http_code}' --max-time 20 "$base/v1/health")"
+            [ "$health_code" = "200" ] || failures="$failures health_status=$health_code"
             if ! node -e '
-              // An unreadable answer does not show the service is unhealthy,
-              // and it cannot show the rollback recovered either, so it fails.
               let h;
               try { h = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); } catch { console.log("unreadable"); process.exit(1); }
               if (!h || typeof h !== "object" || typeof h.checks !== "object" || h.checks === null) { console.log("unreadable"); process.exit(1); }
               const c = h.checks;
-              if ("stripe_prices" in c || "offer_restrictions_enforced" in c) { console.log("checkout_open"); process.exit(1); }
+              const bad = [];
+              for (const k of ["database", "delivery_ledger", "signing_key", "email_key", "email_sender", "schema_0008", "schema_0009", "schema_0010", "schema_0011", "schema_0012"]) if (c[k] !== true) bad.push(k);
+              if (h.ok !== true) bad.push("health_not_ok");
+              if ("stripe_prices" in c || "offer_restrictions_enforced" in c) bad.push("checkout_open");
+              if ((h.info || {}).deposit_checkout !== "off") bad.push("deposit_checkout");
+              if (!["unset", "live"].includes((h.info || {}).stripe_key_mode)) bad.push("stripe_key_mode");
+              if (bad.length) { console.log(bad.join(" ")); process.exit(1); }
             ' "$health" > "$RUNNER_TEMP/health-problems.txt" 2>&1; then
               failures="$failures health:$(tr '\n' ' ' < "$RUNNER_TEMP/health-problems.txt")"
             fi
@@ -503,7 +511,7 @@ jobs:
             echo "Migrations were not reversed. Code from before migration 0008 ignores hold_reason, so a held licence acts as active on it."
             echo
             if [ -z "$failures" ]; then
-              echo "Rollback health verification passed: the storefront answers, checkout answers 503 and health reports no open checkout."
+              echo "Rollback health verification passed: the storefront answers, checkout stays closed, and membership health checks pass."
             else
               echo "**Rollback health verification failed. Recovery unverified:**$failures"
             fi
@@ -512,4 +520,4 @@ jobs:
             echo "::error::Rollback health verification failed. Recovery unverified:$failures"
             exit 1
           fi
-          echo "Rollback health verification passed: the storefront answers, checkout answers 503 and health reports no open checkout."
+          echo "Rollback health verification passed: the storefront answers, checkout stays closed, and membership health checks pass."

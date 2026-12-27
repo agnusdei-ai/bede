@@ -30,5 +30,11 @@ export async function householdFor(req: Request, env: Env, email: string) {
   const cookie = req.headers.get("cookie")?.match(/(?:^|;\s*)__Host-bede=([^;]+)/)?.[1];
   if (!cookie || !env.HOUSEHOLDS) return null;
   const identity = await env.HOUSEHOLDS.resolve(cookie, email);
-  return identity?.adultVerified === true && identity.household?.trim() ? identity : null;
+  if (identity?.adultVerified !== true || typeof identity.household !== "string" ||
+      !identity.household.trim() || identity.household !== identity.household.trim() ||
+      typeof identity.activated !== "boolean" || typeof identity.canPurchase !== "boolean" ||
+      (identity.residenceToken !== undefined && (typeof identity.residenceToken !== "string" ||
+        !identity.residenceToken.trim() || identity.residenceToken !== identity.residenceToken.trim())) ||
+      (identity.independentReview !== undefined && typeof identity.independentReview !== "boolean")) return null;
+  return identity;
 }

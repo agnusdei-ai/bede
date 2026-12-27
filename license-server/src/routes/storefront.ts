@@ -741,7 +741,12 @@ export async function handleCheckout(
   }
 
   const origin = new URL(req.url).origin;
-  const owner = await householdFor(req, env, parsed.email);
+  let owner;
+  try {
+    owner = await householdFor(req, env, parsed.email);
+  } catch {
+    return Response.json({ error: "identity_unavailable" }, { status: 503 });
+  }
   if (owner?.canPurchase !== true) return Response.json({ error: "verification_required" }, { status: 403 });
   try {
     if (await pendingCheckout(env, owner.household))

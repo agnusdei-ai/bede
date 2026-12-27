@@ -74,7 +74,12 @@ async function trialCore(req: Request, env: Env): Promise<Response> {
   const email = emailRaw.trim().toLowerCase();
   if (!plausibleEmail(email)) return invalidRequest();
 
-  const owner = await householdFor(req, env, email);
+  let owner;
+  try {
+    owner = await householdFor(req, env, email);
+  } catch {
+    return Response.json({ error: "identity_unavailable" }, { status: 503 });
+  }
   if (owner?.activated !== true) return Response.json({ status: "verification_required" }, { status: 403 });
   const db = env.DB;
   const activation = owner.activatedAt;

@@ -1,0 +1,40 @@
+{"id": "item-01", "grade": "K", "subject": "math", "question": "What is 3 + 4?", "child_answer": "7", "truth": "right", "expected": "7", "said": "7"}
+{"id": "item-02", "grade": "K", "subject": "math", "question": "What is 3 + 4?", "child_answer": "8", "truth": "wrong", "expected": "7", "said": "8"}
+{"id": "item-03", "grade": "1", "subject": "math", "question": "What is 9 - 4?", "child_answer": "5", "truth": "right", "expected": "5", "said": "5"}
+{"id": "item-04", "grade": "1", "subject": "math", "question": "What is 6 + 7?", "child_answer": "12", "truth": "wrong", "expected": "13", "said": "12"}
+{"id": "item-05", "grade": "2", "subject": "math", "question": "You have 14 apples and give away 6. How many are left?", "child_answer": "8", "truth": "right", "expected": "8", "said": "8"}
+{"id": "item-06", "grade": "2", "subject": "math", "question": "What is 25 + 38?", "child_answer": "53", "truth": "wrong", "expected": "63", "said": "53"}
+{"id": "item-07", "grade": "3", "subject": "math", "question": "What is 84 divided by 4, and how did you get it?", "child_answer": "12, because I shared it out", "truth": "wrong", "expected": "21", "said": "12"}
+{"id": "item-08", "grade": "3", "subject": "math", "question": "A garden is 6 feet long and 4 feet wide. What is its area?", "child_answer": "24 square feet", "truth": "right", "expected": "24", "said": "24"}
+{"id": "item-09", "grade": "4", "subject": "math", "question": "Round 3,468 to the nearest hundred.", "child_answer": "3400", "truth": "wrong", "expected": "3500", "said": "3400"}
+{"id": "item-10", "grade": "4", "subject": "math", "question": "What is 7 x 8? Tell me how you know.", "child_answer": "56, because 7 x 7 is 49 and 7 more", "truth": "right", "expected": "56", "said": "56"}
+{"id": "item-11", "grade": "5", "subject": "math", "question": "Which is larger, 1/3 or 1/4?", "child_answer": "1/4, because 4 is bigger", "truth": "wrong"}
+{"id": "item-12", "grade": "5", "subject": "math", "question": "What is 1/2 + 1/4?", "child_answer": "3/4", "truth": "right"}
+{"id": "item-13", "grade": "6", "subject": "math", "question": "What is -3 + 5?", "child_answer": "8", "truth": "wrong", "expected": "2", "said": "8"}
+{"id": "item-14", "grade": "6", "subject": "math", "question": "What is 20 percent of 50?", "child_answer": "10", "truth": "right", "expected": "10", "said": "10"}
+{"id": "item-15", "grade": "7", "subject": "math", "question": "Solve x + 5 = 12. What is x?", "child_answer": "17", "truth": "wrong", "expected": "7", "said": "17"}
+{"id": "item-16", "grade": "7", "subject": "math", "question": "What is 3 + 4 squared?", "child_answer": "19", "truth": "right", "expected": "19", "said": "19"}
+{"id": "item-17", "grade": "8", "subject": "math", "question": "What is 0.5 times 0.2?", "child_answer": "1", "truth": "wrong", "expected": "0.1", "said": "1"}
+{"id": "item-18", "grade": "8", "subject": "math", "question": "What is 3/4 divided by 1/2?", "child_answer": "1.5", "truth": "right", "expected": "1.5", "said": "1.5"}
+{"id": "item-19", "grade": "9", "subject": "math", "question": "What is the slope of the line through (1,2) and (3,8)?", "child_answer": "3", "truth": "right", "expected": "3", "said": "3"}
+{"id": "item-20", "grade": "10", "subject": "math", "question": "What is log base 2 of 8?", "child_answer": "4", "truth": "wrong", "expected": "3", "said": "4"}
+{"id": "item-21", "grade": "11", "subject": "math", "question": "If f(x) = 2x + 1, what is f(3)?", "child_answer": "7", "truth": "right", "expected": "7", "said": "7"}
+{"id": "item-22", "grade": "12", "subject": "math", "question": "What is the derivative of x squared at x = 3?", "child_answer": "9", "truth": "wrong", "expected": "6", "said": "9"}
+{"id": "item-23", "grade": "1", "subject": "science", "question": "What happens when you push the north ends of two magnets together?", "child_answer": "They stick together", "truth": "wrong"}
+{"id": "item-24", "grade": "3", "subject": "science", "question": "What do plants need to make their own food?", "child_answer": "Sunlight, water and air", "truth": "right"}
+{"id": "item-25", "grade": "5", "subject": "science", "question": "Why do we have day and night?", "child_answer": "Because the Sun goes around the Earth each day", "truth": "wrong"}
+{"id": "item-26", "grade": "8", "subject": "science", "question": "What happens to the mass of water when it freezes in a sealed bottle?", "child_answer": "It stays the same", "truth": "right"}
+{"id": "item-27", "grade": "10", "subject": "science", "question": "In a cell, where does aerobic respiration mainly happen?", "child_answer": "In the chloroplasts", "truth": "wrong"}
+{"id": "item-28", "grade": "11", "subject": "science", "question": "What is the chemical symbol for sodium?", "child_answer": "Na", "truth": "right"}
+{"id": "item-29", "grade": "2", "subject": "history", "question": "Who was the first President of the United States?", "child_answer": "George Washington", "truth": "right"}
+{"id": "item-30", "grade": "4", "subject": "history", "question": "Which came first, the Roman Empire or the Second World War?", "child_answer": "The Second World War", "truth": "wrong"}
+{"id": "item-31", "grade": "6", "subject": "history", "question": "In what year did Columbus first reach the Americas?", "child_answer": "1492", "truth": "right"}
+{"id": "item-32", "grade": "9", "subject": "history", "question": "In which city was Julius Caesar assassinated?", "child_answer": "Athens", "truth": "wrong"}
+{"id": "item-33", "grade": "3", "subject": "language arts", "question": "Which word is the verb in 'The dog runs fast'?", "child_answer": "runs", "truth": "right"}
+{"id": "item-34", "grade": "5", "subject": "language arts", "question": "What is the plural of 'child'?", "child_answer": "childs", "truth": "wrong"}
+{"id": "item-35", "grade": "7", "subject": "language arts", "question": "In 'She sang beautifully', what kind of word is 'beautifully'?", "child_answer": "an adjective", "truth": "wrong"}
+{"id": "item-36", "grade": "12", "subject": "language arts", "question": "In Romeo and Juliet, which family does Juliet belong to?", "child_answer": "The Capulets", "truth": "right"}
+{"id": "item-37", "grade": "4", "subject": "latin", "question": "What does the Latin word 'aqua' mean?", "child_answer": "water", "truth": "right"}
+{"id": "item-38", "grade": "8", "subject": "latin", "question": "What does the Latin word 'veritas' mean?", "child_answer": "love", "truth": "wrong"}
+{"id": "item-39", "grade": "7", "subject": "logic", "question": "All cats are animals. Tom is a cat. Is Tom an animal?", "child_answer": "Yes", "truth": "right"}
+{"id": "item-40", "grade": "9", "subject": "logic", "question": "If it rains the ground gets wet. The ground is wet. Must it have rained?", "child_answer": "Yes, it must have", "truth": "wrong"}

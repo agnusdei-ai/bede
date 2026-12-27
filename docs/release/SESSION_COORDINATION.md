@@ -32,6 +32,7 @@ Your `claude/no-false-praise` (`64feabbe`) is accepted as the base, because it w
 
 - **#1154 is merged** (`dfcf3393`, 4:34 PM CST) with `api-tests` failing. The likely cause is `tests/test_local_model_check.py`: its saved `requests.json` no longer matches the prompt. The combined fix re-exports it. Stop looking for it.
 - **Next for the Mac, when the commit is named here:** wrong and right answers for grades K, 2, 5, 7, 9 and 12, not only grade 4, with a few in Spanish. Code checks cover mostly K-5 sums, so older grades rest on the model and have not been measured. Drafting those questions now is useful.
+- **Owner requirement, 6:20 PM CST:** "Include the reasoning logic for any grade, any subject or topic." The combined fix puts the judging note on every turn that may hold an answer, drawings, photos and school lessons included, and tells Bede not to mark opinions or beliefs. So draft questions across subjects too: math, science, history, literature, grammar, Latin, logic and art, plus a few opinion questions Bede should not mark.
 
 ## Go: #1154 (2026-12-26, 3:35 PM CST)
 

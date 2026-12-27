@@ -80,7 +80,7 @@ it("requests a separate expiring management code for the pre-bound fictional pai
       body: new URLSearchParams({ ref: given, email: "ignored@fixture.local" }).toString(),
     }), env);
     const form = await staging.fetch(new Request(origin + "/membership/sign-in?ref=" + ref), env);
-    expect(await form.text()).toContain("Send a one-time code");
+    expect(await form.text()).toContain("Email me a sign-in code");
     expect((await request(ref, "https://other.example")).status).toBe(403);
     expect((await request("b1234567-1234-4aaa-8abc-123456789123")).status).toBe(202);
     expect(send).not.toHaveBeenCalled();

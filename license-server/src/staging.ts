@@ -18,20 +18,19 @@ const randomCredential = () => Array.from(crypto.getRandomValues(new Uint8Array(
 
 function signInPage(ref: string | null, requested = false) {
   const request = validReference(ref) ? `<form method="post" action="/membership/request-code">
-    <input type="hidden" name="ref" value="${ref}"><button type="submit">Send a one-time code</button></form>` : "";
-  const notice = requested ? "<p>If this membership is eligible, a sign-in code was sent to the verified inbox. Check your email. The code expires in 10 minutes.</p>" : "";
-  const body = `<h1>Manage membership sign-in</h1><p>Fictional households only. Open the Manage membership link in your confirmation email to request a one-time authorization code.</p>${notice}${request}
-    <form method="post" action="/membership/sign-in"><label for="invite">One-time authorization code</label>
+    <input type="hidden" name="ref" value="${ref}"><button type="submit">Email me a sign-in code</button></form>` : "";
+  const notice = requested ? "<p>If we can confirm your membership, we'll email you a sign-in code. Check your email. The code expires in 10 minutes.</p>" : "";
+  const body = `<h1>Sign in to manage your membership</h1><p>This is a test membership. Open the Manage membership link in your confirmation email to request a code.</p>${notice}${request}
+    <form method="post" action="/membership/sign-in"><label for="invite">One-time sign-in code</label>
     <input id="invite" type="password" name="invite" autocomplete="one-time-code" required maxlength="64">
-    <button type="submit">View membership</button></form>`;
+    <button type="submit">Sign in</button></form>`;
   return new Response(licensingLayout({ title: "Sandbox | Bede", path: "none", body }),
     { status: requested ? 202 : 200, headers: { ...pageHeaders(), ...privateHeaders } });
 }
 
-/** The reference in the receipt is not a credential. Only the pre-recorded,
- * settled fictional order and the single operator-controlled inbox qualify.
- * This is not a production adult identity resolver. Never infer a household
- * from a submitted email or allow a caller to choose the destination. */
+/** A receipt reference cannot authorize billing. In staging, send a code only
+ * for an already-paid test order and only to the configured adult inbox.
+ * Production needs its own verified household identity service. */
 async function requestSignInCode(req: Request, env: Env, ref: string | null) {
   const answer = () => signInPage(ref, true);
   if (!validReference(ref)) return answer();
@@ -47,7 +46,7 @@ async function requestSignInCode(req: Request, env: Env, ref: string | null) {
     .bind(ref).first<{ household: string; email: string }>();
   if (!row || !recipientAllowed(env, row.email)) return answer();
   const code = randomCredential(), hash = await digest(code);
-  // Per-household atomic throttle in D1; never replace an outstanding invite or session.
+  // Keep one outstanding code or session per household, even on concurrent requests.
   const saved = await env.DB.prepare(`insert into sandbox_access(digest,kind,household,install_id,expires)
     select ?, 'invite', ?, null, unixepoch()+? where not exists (select 1 from sandbox_access
       where household=? and kind in ('invite','session') and expires>unixepoch())`)
@@ -58,7 +57,7 @@ async function requestSignInCode(req: Request, env: Env, ref: string | null) {
     await createResendClient(env).send({ to: row.email, ...message });
   } catch {
     console.warn("[license-server] staging membership sign-in code delivery failed");
-    // The caller may retry, but never learns whether the reference was valid.
+    // Let the caller try again without revealing whether the account exists.
     await env.DB.prepare("delete from sandbox_access where digest=? and kind='invite'").bind(hash).run();
   }
   return answer();

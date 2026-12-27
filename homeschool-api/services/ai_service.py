@@ -7741,15 +7741,19 @@ async def stream_tutor_response(
         child_message in ("[START]", "[CONTINUE]") or (
             stuck and len(child_message.split()) <= 6
             and bool(_NOT_AN_ANSWER.search(child_message) or _PLAIN_HELP.search(child_message)))))
-    if tutor_said and child_message not in ("[START]", "[CONTINUE]") and (
+    misstated = None
+    if subject == Subject.mathematics and verdict is None and child_message not in ("[START]", "[CONTINUE]"):
+        misstated = answer_check.false_sum(child_message)
+    if child_message not in ("[START]", "[CONTINUE]") and (misstated or tutor_said and (
             no_answer or verdict is not None or choice.reason in (
-                "answer", "support", "parent_setting", "slow_sitting", "child_choice", "parent_quicker")):
+                "answer", "support", "parent_setting", "slow_sitting", "child_choice", "parent_quicker"))):
         _add_turn_note(messages, discovery_feedback.turn_note(
-            verdict, no_answer=no_answer, celebrated_recently=celebrated_recently))
-    if verdict is not None and verdict.correct:
+            verdict, no_answer=no_answer, celebrated_recently=celebrated_recently, false_sum=misstated))
+    if verdict is not None:
         # "verified" tells the router this is not the model's first word.
         yield json.dumps({'type': 'text', 'verified': True,
-                          'content': discovery_feedback.line("right", locale, said=verdict.said) + " "})
+                          'content': discovery_feedback.line(
+                              "right" if verdict.correct else "wrong", locale, said=verdict.said) + " "})
 
     # Bounded tool_result loop (see _MAX_TOOL_LOOP_ROUNDS's own comment for
     # what this is and, just as importantly, what it deliberately isn't:

@@ -83,7 +83,7 @@ async def test_a_wrong_answer_keeps_its_hint_and_cannot_be_celebrated(monkeypatc
     card = ("celebrate_discovery", '{"specific_insight": "you counted", "encouragement": "Yes!"}')
     chunks, shown, tools, sent = await _turn(monkeypatch, "16", tools=[card, HINT], asked="What is 3 x 4?")
     assert tools == ["offer_socratic_hint"] and "is right" not in shown
-    assert not any(c.get("verified") for c in chunks)
+    assert chunks[0]["content"].startswith("16 isn't quite right.") and chunks[0]["verified"]
     assert "16 is not correct" in sent["messages"][-1]["content"]
 
 
@@ -344,7 +344,8 @@ async def test_a_wrong_answer_with_a_wordless_model_turn_still_gets_a_reply(monk
         config=config, subject=Subject.mathematics, history=[ChatMessage(role="assistant", content=GROUPS)],
         child_message="7")]
     # Something to try again from, never "I can't help with that one".
-    assert "".join(c.get("content", "") for c in chunks) == discovery_feedback.line("support", "en")
+    assert "".join(c.get("content", "") for c in chunks) == (
+        discovery_feedback.line("wrong", "en", said="7") + " " + discovery_feedback.line("support", "en"))
 
 
 async def test_a_partial_count_is_not_called_wrong_as_its_first_number(monkeypatch):

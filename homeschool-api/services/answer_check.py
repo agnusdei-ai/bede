@@ -9,7 +9,11 @@ verdict would tell a child a right answer is wrong, so None is the safe side.
 "Not correct" is said, and the model's own judgment overruled, only when both
 sides are bare: Bede's whole turn is nothing but the sum, in a small closed set
 of English and Spanish wordings, and the child's whole message is nothing but a
-number ("7", "it's 7"). Anything else is left to the model. Bede's turn runs
+number ("7", "it's 7"). The one other case is a whole turn that is exactly one of
+a few English problems (the area of a rectangle, rounding, which of two unit
+fractions is larger) answered by a number that opens the child's message. A
+child who states a sum wrongly ("7 x 8 is 54") is also caught (false_sum).
+Anything else is left to the model. Bede's turn runs
 back to the child's last message that was nothing but a number; an instruction
 given before that is not seen. Giving praise from a verdict records nothing about mastery. Pure: no I/O.
 """
@@ -120,19 +124,105 @@ def states_a_number(said: str) -> bool:
         re.search(r"\d", _digits(said, spanish=bool(_SPANISH.search(said)))))
 
 
+# After a problem, asking for the child's reason changes nothing about its answer.
+_WHY = (r"(?:why|how (?:did you (?:get it|decide|work it out|figure (?:it|that) out)"
+        r"|do you know))")
+_END = rf"(?:\s*\?|,? and {_WHY}\s*\?)"
+
+
 def _bare_sum(turn: str) -> Optional[Fraction]:
     """The answer, when Bede's whole turn is nothing but the sum."""
     text = _digits(turn, spanish=bool(_SPANISH.search(turn))).strip()
     if re.search(r"\d\.\d{3}", text):
         return None  # "1.000" is a thousand to some and one to others
     for pattern, value in (*_EXPRESSIONS, *_ONE_NUMBER):
-        for asked in (_ASKING + pattern.pattern + r"\s*\?", pattern.pattern + r"\s*=\s*\?"):
+        for asked in (_ASKING + pattern.pattern + _END, pattern.pattern + r"\s*=\s*\?"):
             found = re.fullmatch(_LEAD + asked, text)
             if found:
                 try:
                     return Fraction(value(*(Fraction(n) for n in found.groups())))
                 except ZeroDivisionError:
                     return None
+    return None
+
+
+# Whole problems, in English, with one answer each. The turn must be nothing else.
+_AREA = re.compile(
+    _LEAD + rf"(?:a|an|the|your) \w+ is {_N} (feet|inches|yards|meters|metres|centimeters|units) long and "
+    rf"{_N} \2 wide\.\s*(?:how many square \2 is it|what is (?:its|the) area){_END}")
+_ROUND = re.compile(
+    _LEAD + r"(?:round (\d+) to the nearest (10|hundred|thousand)\s*[.?]"
+    r"|what is (\d+) rounded to the nearest (10|hundred|thousand)" + _END + r")"
+    rf"(?:\s*{_WHY}\s*\?)?")
+_UNIT_FRACTIONS = re.compile(
+    _LEAD + r"which is (more|bigger|larger|greater|less|smaller),? 1/([1-9]\d?) or 1/([1-9]\d?)"
+    r"(?: of (?:the same|a) (?:pie|pizza|cake|whole))?" + _END)
+_PLACES = {"10": 10, "hundred": 100, "thousand": 1000}
+# The number that opens the child's answer, then nothing or their reason.
+_OPENING = re.compile(
+    r"^(?:(?:um+|uh|so|oh|well)[, ]+)*(?:(?:it'?s|it is|the answer is|i think(?: it'?s| it is)?|i got) )?"
+    r"(1/\d+|\d+(?:\.\d+)?)(?: (?:square )?(?:feet|inches|yards|meters|metres|centimeters|units))?"
+    r"(?=\s*[.!]*$|\s*[,.;] |\s+(?:because|since)\b)")
+# Second thoughts and part answers: leave these to the model.
+_UNSURE = re.compile(r"\b(?:or|no|not|wait|actually|but|remainder|and a)\b")
+
+
+def _whole_problem(turn: str) -> Optional[Fraction]:
+    """The answer, when Bede's whole turn is exactly one of the known problems."""
+    text = _digits(turn, spanish=bool(_SPANISH.search(turn))).strip()
+    found = _AREA.fullmatch(text)
+    if found:
+        return Fraction(found[1]) * Fraction(found[3])
+    found = _ROUND.fullmatch(text)
+    if found:
+        number, place = int(found[1] or found[3]), _PLACES[found[2] or found[4]]
+        return Fraction((number + place // 2) // place * place)
+    found = _UNIT_FRACTIONS.fullmatch(text)
+    if found and found[2] != found[3]:
+        pick = min if found[1] in ("less", "smaller") else max
+        return pick(Fraction(1, int(found[2])), Fraction(1, int(found[3])))
+    return None
+
+
+def _check_whole(expected: Fraction, child_said: str) -> Optional[Verdict]:
+    said = _digits(child_said, spanish=False).strip()
+    found = _OPENING.match(said)
+    if not found or said.endswith("?"):
+        return None
+    written, rest = found[1], said[found.end():]
+    correct = Fraction(written) == expected
+    if "/" in written:
+        if not correct and expected.numerator != 1:
+            return None
+    elif _COMPOUND.search(said):
+        return None
+    if not correct and (_UNSURE.search(rest) or expected in {
+            Fraction(n) for n in re.findall(r"1/[1-9]\d*|\d+(?:\.\d+)?", rest)}):
+        return None
+    return Verdict(correct=correct, said=written, explained=bool(_EXPLAINED.search(rest)), strict=True)
+
+
+_SIGNS = {"×": "x", "x": "x", "*": "x", "times": "x", "+": "+", "plus": "+",
+          "-": "-", "−": "-", "minus": "-", "÷": "÷", "divided by": "÷"}
+_OPERATOR = r"(×|x|\*|times|\+|plus|-|−|minus|÷|divided by)"
+_STATED = re.compile(rf"{_N}\s*{_OPERATOR}\s*{_N}\s*(?:is|equals|=|makes)\s*{_N}")
+
+
+def false_sum(child_said: str) -> Optional[tuple[str, str, str]]:
+    """A sum the child states wrongly, as (sum, their result, the right one)."""
+    said = _digits(child_said, spanish=bool(_SPANISH.search(child_said or "")))
+    for found in _STATED.finditer(said):
+        before, after = said[: found.start()].rstrip(), said[found.end():].lstrip()
+        # Part of a longer sum, or not the whole result: leave it alone.
+        if re.search(rf"(?:{_OPERATOR}|/)$", before) or re.match(
+                rf"(?:{_OPERATOR}|/|r\b|remainder|more|less|than|hundred|thousand|and a)", after):
+            continue
+        a, sign, b, result = Fraction(found[1]), _SIGNS[found[2]], Fraction(found[3]), Fraction(found[4])
+        if sign == "÷" and (b == 0 or (a / b).denominator != 1):
+            continue
+        right = a * b if sign == "x" else a + b if sign == "+" else a - b if sign == "-" else a / b
+        if right != result and right.denominator == 1:
+            return f"{found[1]} {sign} {found[3]}", found[4], str(right)
     return None
 
 
@@ -203,6 +293,9 @@ def check(tutor_said: Optional[str], child_said: str, *, turn: Optional[str] = N
     turn is everything Bede said since the child's last number-only answer, when
     that is more than the last message.
     """
+    whole = _whole_problem(turn or tutor_said or "")
+    if whole is not None:
+        return _check_whole(whole, child_said)
     bare = _bare_sum(turn or tutor_said or "")
     expected = bare if bare is not None else _expected(tutor_said or "")
     if expected is None:

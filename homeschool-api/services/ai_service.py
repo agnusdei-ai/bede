@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from core.learner_scope import LearnerScope
     from services.turn_replay import EvidenceGate
 
-from services import action_governance, tool_registry
+from services import action_governance, danger_phrases, tool_registry
 from services.repeat_guard import RepeatGuard
 from services.poetry_catalog import poetry_note as _poetry_catalog_note
 from services.prayer_catalog import prayer_note as _prayer_catalog_note
@@ -1691,18 +1691,22 @@ _SAFEGUARDING_PATTERNS = [
     re.compile(r'\bme\s+(hizo|hicieron)\s+daño\b', re.I),
 ]
 
+# It asks nothing, promises no secrecy and claims no one was told: a child must
+# not sit waiting for help that nobody was asked to send.
 _SAFEGUARDING_RESPONSES = {
     "en": (
-        "I hear you. Please find a parent or a trusted adult right now — "
-        "your safety matters most. You can stop this session and go to them."
+        "I hear you, and I'm glad you told me. It is never wrong to tell someone, and your safety matters most. "
+        "I'm a computer tutor, not a person, so please don't wait for me to get help. Talk to a grown-up you "
+        "feel safe with, someone who isn't part of what's wrong, like a relative, a teacher or a neighbor."
     ),
     # A crisis moment is the worst possible time to hand a child a response
     # in a language they read less fluently than the one they just reached
     # for — see the Spanish detection patterns above for why this exists.
     "es": (
-        "Te escucho. Por favor busca a tus padres o a un adulto de confianza "
-        "ahora mismo — tu seguridad es lo más importante. Puedes "
-        "detener esta sesión e ir con ellos."
+        "Te escucho, y me alegra que me lo hayas dicho. Nunca está mal contarle algo así a alguien, y tu "
+        "seguridad es lo más importante. Soy un programa de computadora, no una persona, así que no esperes a "
+        "que yo consiga ayuda. Habla con un adulto con quien te sientas a salvo y que no sea parte del "
+        "problema, como un familiar, un maestro o un vecino."
     ),
 }
 SAFEGUARDING_RESPONSE = _SAFEGUARDING_RESPONSES["en"]  # back-compat default for callers that don't pass locale
@@ -1712,19 +1716,20 @@ def safeguarding_response(locale: str = "en") -> str:
     """Localized crisis response — falls back to English for any locale
     without a translation yet (safe default: still a real, correct answer,
     just not in the child's own language)."""
-    return _SAFEGUARDING_RESPONSES.get(locale, _SAFEGUARDING_RESPONSES["en"])
+    words = _SAFEGUARDING_RESPONSES.get(locale, _SAFEGUARDING_RESPONSES["en"])
+    helpline = settings.child_helpline_es if locale == "es" else settings.child_helpline
+    return f"{words} {helpline}".strip()
 
 
-def check_safeguarding(message: str) -> bool:
+def check_safeguarding(message: str, asked: Optional[str] = None) -> bool:
     """
     Deterministic pre-Claude check for crisis signals.
     Returns True if the message should bypass the LLM entirely.
     This is intentionally conservative — false positives are safer than false negatives.
+    asked is Bede's last question, when there is one (services/danger_phrases.py).
     """
-    for pattern in _SAFEGUARDING_PATTERNS:
-        if pattern.search(message):
-            return True
-    return False
+    plain = danger_phrases.plain(message)
+    return any(p.search(plain) for p in _SAFEGUARDING_PATTERNS) or danger_phrases.warning_sign(message, asked)
 
 
 # AIUC-1 B005 — the non-crisis counterpart to _SAFEGUARDING_RESPONSES above,

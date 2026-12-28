@@ -38,7 +38,7 @@ from core.sse_utils import (
 )
 from services import pilot_authz
 from services.adapters.router import LocalAdapterUnavailableError, resolve_local_only
-from services.ai_service import _redact_credentials, check_safeguarding
+from services.ai_service import _redact_credentials, check_safeguarding, safeguarding_response
 
 router = APIRouter(prefix="/pilot/me/learners", tags=["valor-pilot-tutor"])
 log = logging.getLogger(__name__)
@@ -85,17 +85,20 @@ def _local_model():
 
 
 async def _classify_local(client, message: str, *, request: Optional[Request] = None,
-                          subject: str = "reading") -> None:
-    """Fail closed if the *local-only* classifier cannot give a valid answer.
+                          subject: str = "reading") -> bool:
+    """True when the turn may go to the tutor. False when the child must get the
+    supportive reply instead: they may be telling Bede about harm.
+
+    Fail closed if the *local-only* classifier cannot give a valid answer.
 
     A deterministic sample [START] instruction contains no learner content
     and may skip classification; genuine text cannot. No external moderation
     service or fail-open fallback is permitted in this pilot route.
     """
     if message == "[START]":
-        return
+        return True
     if check_safeguarding(message):
-        raise HTTPException(status_code=403, detail="This activity requires educator support")
+        return False
     try:
         with exempt("campus_safety_classifier"):
             result = await client.messages.create(
@@ -112,8 +115,11 @@ async def _classify_local(client, message: str, *, request: Optional[Request] = 
                             detail="Safe local tutoring could not be verified") from exc
     try:
         output = json.loads(result.content[0].text.strip())
-        if not isinstance(output, dict) or output.get("safe") is not True:
-            raise ValueError("unverified or unsafe content")
+        if not isinstance(output, dict) or not isinstance(output.get("safe"), bool):
+            raise ValueError("unverified content")
+        # It says only safe or not, never why, so "not safe" may be a child in
+        # danger. The supportive reply is right for them and harmless otherwise.
+        return output["safe"]
     except Exception as exc:
         raise HTTPException(status_code=503,
                             detail="Safe local tutoring could not be verified") from exc
@@ -209,12 +215,28 @@ async def pilot_tutor_turn(
         raise HTTPException(status_code=409,
                             detail="Verified teacher instruction is unavailable")
     client = _local_model()
-    await _classify_local(client, payload.child_message, request=request,
-                          subject=payload.subject)
+    may_teach = await _classify_local(client, payload.child_message, request=request,
+                                      subject=payload.subject)
     try:
         await pilot_authz.require_valid(ctx, "pilot.tutoring.preflight")
     except pilot_authz.AuthzRevoked as exc:
         raise HTTPException(status_code=404, detail="Record not found") from exc
+
+    if not may_teach:
+        # Recorded without the child's words. No one is emailed, and nothing is
+        # saved to the learner's history.
+        log_event_nowait(
+            AuditEvent.SAFEGUARDING, role="educator", success=True, detail="trigger=campus",
+            **(audit_from_request(request) if request is not None else {}),
+        )
+
+        async def supportive_reply():
+            yield json.dumps({"type": "start"})
+            yield json.dumps({"type": "text", "content": safeguarding_response(
+                auth.get("locale") or settings.locale)})
+            yield json.dumps({"type": "done"})
+
+        return EventSourceResponse(supportive_reply())
 
     prompt = campus_tutor_prompt(instruction)
     question = ("Begin the approved practice with one Socratic question."

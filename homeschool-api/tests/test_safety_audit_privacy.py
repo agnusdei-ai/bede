@@ -17,18 +17,18 @@ def request():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("source", ["pattern", "moderation", "picture"])
-async def test_tutor_safeguarding_audit_omits_content_but_alert_is_unchanged(monkeypatch, source):
+async def test_a_family_safeguarding_audit_omits_content_and_emails_no_one(monkeypatch, source):
     message = "private message marker"
     events, sent, tasks = [], [], []
 
     async def audit(event, **kwargs):
         events.append((event, kwargs))
 
-    async def send(student, timestamp, excerpt, **kwargs):
-        sent.append((student, excerpt, kwargs))
+    async def send(to, **kwargs):
+        sent.append(to)
         return True
 
-    async def classify(*args):
+    async def classify(*args, **kwargs):
         return {
             "flagged": source == "moderation",
             "categories": ["self_harm"] if source == "moderation" else [],
@@ -44,12 +44,12 @@ async def test_tutor_safeguarding_audit_omits_content_but_alert_is_unchanged(mon
     monkeypatch.setattr(tutor, "log_event", audit)
     monkeypatch.setattr(tutor, "log_event_nowait", lambda *args, **kwargs: None)
     monkeypatch.setattr(tutor, "run_in_background", lambda coro: tasks.append(asyncio.create_task(coro)))
-    monkeypatch.setattr(tutor, "check_safeguarding", lambda text: source == "pattern")
+    monkeypatch.setattr(tutor, "check_safeguarding", lambda text, asked=None: source == "pattern")
     monkeypatch.setattr(tutor, "classify_child_message", classify)
     monkeypatch.setattr(tutor, "_check_lesson_file", file_check)
     monkeypatch.setattr(tutor, "_screen_lesson_picture", screen)
     monkeypatch.setattr(email_service, "email_configured", lambda: True)
-    monkeypatch.setattr(email_service, "send_distress_alert", send)
+    monkeypatch.setattr(email_service, "send_email", send)
     monkeypatch.setattr(safeguarding_alerts.settings, "parent_email", "parent@example.test")
     monkeypatch.setattr(safeguarding_alerts.settings, "bede_location_id", "")
     req = TutorRequest(
@@ -64,8 +64,7 @@ async def test_tutor_safeguarding_audit_omits_content_but_alert_is_unchanged(mon
     [detail] = [kw["detail"] for event, kw in events if event == AuditEvent.SAFEGUARDING]
     assert detail == f"trigger={source}" + (" category=self-harm" if source == "picture" else "")
     assert message not in detail
-    assert sent[0][1] == ("[picture: self-harm]" if source == "picture" else message)
-    assert sent[0][2]["to_address"] == "parent@example.test"
+    assert sent == []
     assert chunks[-1]["type"] == "done"
     assert chunks[0]["content"] == ("picture refused" if source == "picture" else tutor.safeguarding_response("en"))
 
@@ -83,7 +82,7 @@ async def test_sandbox_demo_safeguarding_audit_omits_message(monkeypatch):
         events.append((event, kwargs))
 
     monkeypatch.setattr(sandbox, "demo_code_claim_message", claim)
-    monkeypatch.setattr(ai_service, "check_safeguarding", lambda text: True)
+    monkeypatch.setattr(ai_service, "check_safeguarding", lambda text, asked=None: True)
     monkeypatch.setattr(sandbox, "log_event", audit)
     response = await sandbox.demo_chat(
         SandboxDemoChatRequest(message="private message marker"), request(),
@@ -105,13 +104,13 @@ async def test_classifier_cannot_put_message_in_category_audit(monkeypatch):
     async def audit(event, **kwargs):
         events.append((event, kwargs))
 
-    async def classify(*args):
+    async def classify(*args, **kwargs):
         return {"flagged": True, "categories": ["violence", "private message marker"],
                 "confidence": "high", "should_block": True}
 
     monkeypatch.setattr(tutor, "log_event", audit)
     monkeypatch.setattr(tutor, "log_event_nowait", lambda *args, **kwargs: None)
-    monkeypatch.setattr(tutor, "check_safeguarding", lambda text: False)
+    monkeypatch.setattr(tutor, "check_safeguarding", lambda text, asked=None: False)
     monkeypatch.setattr(tutor, "classify_child_message", classify)
     req = TutorRequest(session_config=SessionConfig(student_name="Sam", grade="4",
                                                     grade_stage=GradeStage.core_mastery),

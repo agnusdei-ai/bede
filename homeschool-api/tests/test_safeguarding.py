@@ -85,8 +85,8 @@ def test_ordinary_spanish_lesson_text_does_not_trigger_safeguarding(message):
 # ── safeguarding_response() locale selection ────────────────────────────────
 
 def test_safeguarding_response_defaults_to_english():
-    assert safeguarding_response() == SAFEGUARDING_RESPONSE
-    assert safeguarding_response("en") == SAFEGUARDING_RESPONSE
+    assert safeguarding_response().startswith(SAFEGUARDING_RESPONSE) and "988" in safeguarding_response()
+    assert safeguarding_response("en") == safeguarding_response()
 
 
 def test_safeguarding_response_returns_spanish_for_es_locale():
@@ -99,9 +99,9 @@ def test_safeguarding_response_falls_back_to_english_for_unknown_locale():
     """A locale without a translation yet must still return a real, correct
     answer — just not in the child's own language — never raise or return
     something empty."""
-    assert safeguarding_response("it") == SAFEGUARDING_RESPONSE
-    assert safeguarding_response("pl") == SAFEGUARDING_RESPONSE
-    assert safeguarding_response("not-a-real-locale") == SAFEGUARDING_RESPONSE
+    assert safeguarding_response("it") == safeguarding_response()
+    assert safeguarding_response("pl") == safeguarding_response()
+    assert safeguarding_response("not-a-real-locale") == safeguarding_response()
 
 
 # ── End-to-end: the actual /tutor/chat path picks the right language ───────

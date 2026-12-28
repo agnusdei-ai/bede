@@ -204,14 +204,11 @@ _ANOMALY_RULES: dict[str, tuple[int, float]] = {
     AuditEvent.ELEVATION_DENIED: (3, 600),
     AuditEvent.VOICE_VERIFY_FAIL: (5, 600),
     AuditEvent.SUSPICIOUS_REQUEST: (1, 1),  # ExfiltrationGuard hits are alert-worthy on their own
-    # 3 in 10 min, not 1 — a single moderation flag is routine (a blocked
-    # turn already redirects the child in the moment); a repeated pattern
-    # from one address is the part worth a parent's attention.
-    AuditEvent.MODERATION_FLAGGED: (3, 600),
-    # Same threshold and reasoning as MODERATION_FLAGGED, its picture
-    # counterpart: one refused picture already stops in the moment (and a
-    # history page can be misjudged); a repeated pattern is worth an email.
-    AuditEvent.UPLOAD_REFUSED: (3, 600),
+    # MODERATION_FLAGGED, UPLOAD_REFUSED and ADVERSARIAL_DETECTED are left out
+    # on purpose. They come from what a child wrote or sent, which may be about
+    # someone hurting them, and this alarm emails the parent. No label can be
+    # trusted to tell the two apart, because the check can return a missing or
+    # wrong one. They are still recorded.
     # A file the local virus scanner recognised (services/file_safety.py).
     # One is enough: it is never a misjudged picture, and the parent should
     # know a malicious file reached their tablet or computer. Pooled across
@@ -235,13 +232,6 @@ _ANOMALY_RULES: dict[str, tuple[int, float]] = {
     # one legitimate turn has never needed this many tool calls — so it
     # alerts immediately, same as ExfiltrationGuard's suspicious_request.
     AuditEvent.TOOL_CALL_SUPPRESSED: (1, 1),
-    # services/policy_engine.py's decide() output, logged whenever ANY of
-    # the four new adversarial categories are detected (blocking or not) —
-    # same "routine boundary-testing happens, a sustained pattern is what's
-    # worth a parent's attention" reasoning as MODERATION_FLAGGED above,
-    # since jailbreak_intent/social_engineering specifically never block a
-    # turn on their own and would otherwise generate no other alert signal.
-    AuditEvent.ADVERSARIAL_DETECTED: (3, 600),
     # A device a parent explicitly revoked (P9, core/device_registry.py)
     # trying repeatedly to log in or continue an already-issued session is
     # exactly the pattern a parent wants to know about — same tight

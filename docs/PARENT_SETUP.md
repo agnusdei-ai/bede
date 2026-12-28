@@ -238,11 +238,10 @@ One more question comes after those: **"Keep everything on this computer?"**
 
 Two things still go out with **Yes**, on purpose:
 
-- **Email alerts**, if you set them up (a safeguarding alert or a security
-  alert). These go through the email service Resend, and nothing else does.
+- **Email alerts**, if you set them up (a security alert, say). These go
+  through the email service Resend, and nothing else does.
   If you never set up email, nothing goes out for it. Emailing session notes
-  is off unless you turn it on, and stays off if you chose to keep everything
-  on this computer.
+  is paused (see below).
 - **Lesson pictures.** Picture study and some quiz pictures are loaded by
   your child's tablet, straight from Wikimedia (the free picture library
   behind Wikipedia). That request comes from the tablet's browser, not from
@@ -282,32 +281,31 @@ voice verification does. If voice check fails, the only way through is the paren
 password (never a hidden bypass), so a child can't skip their own verification
 without you present.
 
-**Emailing session notes is off unless you turn it on.** At the end of a
-session Bede writes notes on what your child worked on. Bede can email those
-notes to you through Resend, but only if you add
-`SESSION_NOTES_EMAIL_ENABLED=true` to your `.env` (and set up Resend); a new
-installation leaves it off, because the notes describe your child's lesson and
-leave your computer to be sent. Running setup again keeps whatever you chose.
-The safeguarding and security alerts below do not depend on this setting.
+**Emailing session notes is paused.** At the end of a session Bede writes notes
+on what your child worked on, and you can read them on the summary screen.
+Since December 28, 2026, Bede does not email them, even if your `.env` has
+`SESSION_NOTES_EMAIL_ENABLED=true`: they are written from the whole
+conversation, so they could repeat something your child said in confidence.
+The security alerts below are not affected.
 
 **If a child expresses distress or danger**, Bede stops tutoring immediately:
-regardless of subject or grade, and tells them to find a trusted adult right
-now. This is a deterministic keyword/pattern check that runs before anything
-reaches Claude, not a judgment call by the AI, and it works the same way
+regardless of subject or grade. It says it is glad they spoke up, suggests a
+trusted adult who isn't part of the problem, and gives support lines. This is a
+deterministic keyword/pattern check that runs before anything reaches Claude, not a judgment call by the AI, and it works the same way
 whether your child is typing in English or Spanish (if you've enabled the
 Spanish toggle: see below), including the safety message itself, which
-arrives in whichever language they're using. Every occurrence is written to
-the encrypted audit log. If you set `PARENT_EMAIL` in your `.env` (see
-`.env.example`), you'll also get an urgent email the moment it happens,
-including a short excerpt of what triggered it: enough to know how to
-follow up, without waiting for you to think to check the audit log
-yourself. Leave `PARENT_EMAIL` unset if you'd rather rely on the audit log
-alone; the safety stop itself always happens either way.
+arrives in whichever language they're using. The encrypted audit log records
+that it happened, without your child's words.
 
-**That same `PARENT_EMAIL` also covers security alerts.** If Bede notices
-a pattern like several failed login attempts, or a blocked attempt to pull
+**Bede does not email you or tell you when this happens**, and no person at
+Agnus Dei watches lessons or is told. Do not rely on Bede to let you know that
+something is wrong. What your child wrote can still appear in saved
+conversations, essays, summaries and exports. A concern never locks your account or changes your license.
+
+**`PARENT_EMAIL` is for security alerts.** If you set it in your `.env` (see
+`.env.example`) and Bede notices a pattern like several failed login attempts, or a blocked attempt to pull
 data out through the API, in a short window from one address, it emails
-you the same way: once per pattern, so you'll hear about a real attempt
+you once per pattern, so you'll hear about a real attempt
 without your inbox filling up if it keeps happening. Every occurrence is
 still recorded in the encrypted audit log regardless of whether
 `PARENT_EMAIL` is set. See `docs/SECURITY.md` for the exact thresholds.
@@ -318,8 +316,8 @@ content categories a fixed keyword list can't catch: things like violence
 or content that isn't appropriate for the grade you've set. If something
 trips this, your child sees a gentle redirect back to the lesson (not the
 "find a trusted adult" message. That's reserved for the distress check),
-and it's recorded in the audit log; three or more in a short window from
-one address triggers the same security-alert email as above. This runs on
+and it's recorded in the audit log. It is never emailed to you, however often
+it happens, because it may be a child telling Bede about harm. This runs on
 every single message (not just flagged ones), which means a small, real
 cost per message with your chosen AI provider (free if you're running the
 self-hosted local model) and a brief pause (well under a second,
@@ -1807,7 +1805,7 @@ aloud in Bede's own voice.
   gives Bede: its kind is judged from its contents, it is virus-scanned when your
   household runs a scanner, and a photo is rebuilt and goes through the same
   content check as a lesson photo (a worrying picture follows the safeguarding
-  path and you are told). Bede then copies out the words for your child to check
+  path). Bede then copies out the words for your child to check
   and correct. A text file or PDF is read on your own server; a photo's words are
   read by your AI model, as a lesson photo is. Every passage goes through the
   safeguarding check, and your child can mark it as a prayer or Scripture, which
@@ -2035,14 +2033,9 @@ read or kept. If the check can't run, the upload is refused too, so try
 again. A school page on a hard subject, such as a history page about a war,
 is fine. The same check covers a photo or drawing your child sends in a
 lesson. If that picture shows self-harm or anything sexual, Bede answers as it
-does when a child writes about hurting themselves: it asks your child to find
-you or another trusted adult, and emails you straight away. The email says
-what the check flagged the picture as possibly showing. It is a possible
-concern, not a confirmed fact, since the check can be wrong. The picture is
-not attached and is not kept. If the same picture is sent again within 30
-minutes (a dropped connection retries), you get one email, not several. A
-picture that just isn't schoolwork is not treated as harmful and sends no
-email.
+does when a child writes about hurting themselves. You are not emailed about
+it, and the picture is not kept. The check can be wrong. A
+picture that just isn't schoolwork is not treated as harmful.
 
 The check is itself an AI model looking at the picture: your own model if
 your install has one, otherwise your AI provider.

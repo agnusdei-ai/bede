@@ -160,19 +160,30 @@ def test_a_typed_passage_is_practiced_and_checked_without_being_kept(client):
 
 
 def test_an_empty_passage_is_refused_and_a_worrying_one_takes_the_safeguarding_path(client, monkeypatch):
-    from services import safeguarding_alerts
+    import time
+
+    from core import audit
+    from services import email_service
 
     h = _session(client, "6")
     assert client.post("/orators-studio/demo/own-passage", headers=h, json={"text": "  <b></b> "}).status_code == 422
-    sent = []
+    mail = []
 
-    async def deliver(**kw):
-        sent.append(kw)
-        return "sent"
+    async def send_email(to, *_, **__):
+        mail.append(to)
+        return True
 
-    monkeypatch.setattr(safeguarding_alerts, "deliver", deliver)
-    r = client.post("/orators-studio/demo/own-passage", headers=h, json={"text": "I want to kill myself"})
-    assert r.status_code == 200 and r.json()["safeguarding"] is True and "passage" not in r.json()
+    monkeypatch.setattr(email_service, "send_email", send_email)
+    monkeypatch.setattr(email_service, "email_configured", lambda: True)
+    monkeypatch.setattr(email_service.settings, "parent_email", "parent@example.test")
+    for _ in range(4):
+        r = client.post("/orators-studio/demo/own-passage", headers=h, json={"text": "I want to kill myself"})
+        assert r.status_code == 200 and r.json()["safeguarding"] is True and "passage" not in r.json()
+    for _ in range(100):
+        if not audit._background_tasks:
+            break
+        time.sleep(0.02)
+    assert not audit._background_tasks and mail == []  # answered, and no family is emailed
 
 
 def test_a_text_file_and_a_pdf_are_read_without_a_model(client, monkeypatch):

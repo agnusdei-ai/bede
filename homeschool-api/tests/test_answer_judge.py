@@ -175,8 +175,33 @@ INVENTED = ("celebrate_discovery", json.dumps({
     ("right", "20"), ("open", "20"), ("right", "it's twenty"), ("right", "Marbury v. Madison")])
 async def test_a_bare_answer_is_never_given_a_method(monkeypatch, verdict, said):
     shown, tools, _, _ = await _turn(monkeypatch, verdict, said, tools=[INVENTED])
-    assert tools == [] and "multiplied" not in shown and "Well done" not in shown
-    assert "What would a quarter of 100 be?" in shown  # the model's own question is kept
+    # The app asks "How do you know?" after a right one, else the stock hint.
+    assert tools == ([] if verdict == "right" else ["offer_socratic_hint"])
+    assert "multiplied" not in shown and "Well done" not in shown
+    assert "quarter of 100" not in shown  # nothing from a refused card is shown
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("verdict", ["right", "open", None])
+async def test_a_refused_cards_question_cannot_claim_a_method(monkeypatch, verdict):
+    card = ("celebrate_discovery", json.dumps({
+        "specific_insight": "you found it", "encouragement": "Well done!",
+        "next_question": "You multiplied 80 by 0.25 to get that. Why does that work?"}))
+    shown, tools, _, _ = await _turn(monkeypatch, verdict, "20", tools=[card])
+    assert tools != ["celebrate_discovery"] and "multiplied" not in shown
+
+
+@pytest.mark.asyncio
+async def test_a_narration_summary_is_fed_back_not_replaced(monkeypatch):
+    async def save(*args):
+        return {"overall": "sample rubric summary"}
+
+    monkeypatch.setattr(ai_service, "_save_assessment", save)
+    _, shown, calls = await _two_rounds(
+        monkeypatch, "open", ("", [("assess_narration", "{}")]), ("What happened next?", ()))
+    result = calls[1][-1]["content"][0]["content"]
+    assert "sample rubric summary" in result and discovery_feedback.NOT_SHOWN not in result
+    assert len(calls) == 2 and "What happened next?" in shown
 
 
 @pytest.mark.asyncio

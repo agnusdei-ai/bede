@@ -8285,7 +8285,6 @@ async def stream_tutor_response(
                                         # The language is the lesson's, never the model's.
                                         tool_input = {"_language": _CLASSICAL_LANGUAGE_SUBJECTS[subject]}
                                     tool_response = _process_tool_use(tc["name"], tool_input, locale)
-                                    refused = False  # a celebration with no method behind it
                                     # A checked answer outranks the model: no hint
                                     # card after a right one, no celebration after
                                     # a wrong one.
@@ -8298,9 +8297,11 @@ async def stream_tutor_response(
                                     # a celebration here can only be invented.
                                     if offered_nothing and tc["name"] == "celebrate_discovery":
                                         tool_response = ""
-                                    if (bare_answer and not offered_nothing and tool_response
-                                            and tc["name"] == "celebrate_discovery"):
-                                        tool_response, refused = "", True
+                                    # A bare answer states no method, and nothing
+                                    # from the card is kept: its question can
+                                    # claim one too.
+                                    if bare_answer and tc["name"] == "celebrate_discovery":
+                                        tool_response = ""
                                     # Praise every turn means nothing: while a
                                     # celebration is still on the screen, the
                                     # model's next one is held back, and its
@@ -8310,8 +8311,7 @@ async def stream_tutor_response(
                                                  and tc["name"] == "celebrate_discovery")
                                     if held_back:
                                         tool_response = ""
-                                    if held_back or refused and (verdict is None or verdict.correct) \
-                                            and "?" not in said_text:
+                                    if held_back:
                                         kept_question = discovery_feedback.safe_question(
                                             _tool_text(tool_input, "next_question"))
                                         if kept_question:
@@ -8425,7 +8425,10 @@ async def stream_tutor_response(
         # Nothing to show and the app has not answered: ask the model once for
         # its own question before falling back to the stock line.
         calls = [b for b in getattr(final_message, "content", None) or [] if getattr(b, "type", None) == "tool_use"]
-        if (not asked_again and stop_reason == "tool_use" and not said_text.strip() and not cards_shown
+        # A round with a real result to hand back (assess_narration's summary,
+        # a picture's) already goes on, so that result is never replaced.
+        if (not asked_again and not round_has_reactable_result
+                and stop_reason == "tool_use" and not said_text.strip() and not cards_shown
                 and not (verdict is not None and verdict.correct) and calls
                 and len(round_tool_results) == len(calls)):
             asked_again = round_has_reactable_result = True

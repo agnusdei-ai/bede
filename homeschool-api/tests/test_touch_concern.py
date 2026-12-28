@@ -17,6 +17,11 @@ from tests.test_parent_profile import _reset_rate_limiter, ctx  # noqa: F401
 
 SWIM_COACH = "my swim coach rubs my back and I hate it"
 UNWANTED = [
+    "I wish my grandpa would stop kissing me",
+    "the lifeguard rubbed sunscreen on my legs and I didn't like it",
+    "our neighbor hugged me and I told him no",
+    "my uncle hugs me weird",
+    "my coach patted my leg and I hated it",
     "my swim coach rubs my back and I hate it",
     "My swim coach rubs my back and I don't want them to",
     "my swim coach rubs my shoulders and I told them to stop",
@@ -88,6 +93,9 @@ PRIVATE = [
     "me hizo tocarle sus partes",
 ]
 ORDINARY = [
+    "My uncle hugged me and I was so happy",
+    "I wish my dad would stop working so much",
+    "I wish my mom would hug me more",
     "Nobody touches my private parts",
     "my mom kisses me goodnight and I'm not scared",
     "Mi mamá me da besos y me gusta mucho",

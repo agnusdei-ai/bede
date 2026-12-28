@@ -31,7 +31,7 @@ _NEAR = 160
 
 # ── English ──────────────────────────────────────────────────────────────────
 
-_ROLE = (rf"(?:{_OTHER}|instructor|trainer|counselor|principal|leader|director|dentist|nurse|deacon|janitor|helper|stranger|teammate|partner|person)")
+_ROLE = (rf"(?:{_OTHER}|instructor|trainer|counselor|principal|leader|director|dentist|nurse|deacon|janitor|helper|stranger|teammate|partner|lifeguard|person)")
 _WHO = (rf"(?:{_PERSON}|(?:my|the|a|an|our|this|that|his|her|some)\s+(?:\w+\s+){{0,2}}{_ROLE}s?"
         r"|(?:mr|mrs|ms|miss|coach|father|fr|sister|brother|pastor|uncle|aunt)\.?\s+(?-i:[A-Z])\w+)")
 _FROM = r"(?:\s+next\s+door|\s+down\s+the\s+street|\s+(?:at|from)\s+(?:\w+\s+)?\w+)?"
@@ -39,10 +39,10 @@ _BODY = (rf"(?:{_PRIVATE}|back|shoulders?|neck|hair|head|face|cheeks?|lips|mouth
          r"|tummy|belly|stomach|waist|hips?|sides?|skin)")
 _MINE = rf"(?:me\b|my\s+(?:\w+\s+)?{_BODY}\b)"
 _VERB = (r"(?:touch|rub|tickl|kiss|hug|cuddl|snuggl|squeez|grab|strok|caress|massag|pat|pinch|pok|lick|nuzzl|feel|squish|grip)"
-         r"(?:e|es|s|ed|d|ing|bing|bed|ting|ted|bs|s\s+on|es\s+on)?")
+         r"(?:e|es|s|ed|d|[bgt]?ing|[bgt]?ed|es\s+on|s\s+on)?")
 _LIMB = r"(?:hands?|arms?|fingers?|legs?|body|face|lips|mouth)"
 _TOUCH = [re.compile(p, _I) for p in (
-    rf"\b{_WHO}{_NAME}{_FROM}{_OFTEN}\s+{_VERB}\s+(?:on\s+)?{_MINE}",
+    rf"\b{_WHO}{_NAME}{_FROM}{_OFTEN}\s+{_VERB}\s+(?:on\s+|(?:sunscreen|lotion|cream|oil)\s+on\s+)?{_MINE}",
     # "hugs me" from a name alone; grass and wool tickle and rub, but do not hug.
     rf"\b(?-i:[A-Z][a-z]+){_OFTEN}\s+(?:hug(?:s|ged|ging)?|kiss(?:es|ed|ing)?|cuddl(?:es|ed|ing)|grab(?:s|bed|bing)?)\s+{_MINE}",
     rf"\b(?:{_WHO}{_NAME}{_FROM}{_OFTEN}\s+(?:puts?|putting|keeps?|kept|has|had|lays?|laid|wraps?|wrapped|rests?|rested)\s+)?(?:his|her|their)\s+{_LIMB}"
@@ -52,7 +52,7 @@ _TOUCH = [re.compile(p, _I) for p in (
     rf"\b{_WHO}{_NAME}{_FROM}{_OFTEN}\s+(?:press(?:es|ed|ing)?|lean(?:s|ed|ing)?|brush(?:es|ed|ing)?|rub(?:s|bed|bing)?)\s+(?:\w+\s+)?(?:up\s+)?(?:against|on)\s+me\b",
     rf"\b{_WHO}{_NAME}{_FROM}{_OFTEN}\s+(?:makes?|made|making|pulls?|pulled|puts?|has|had)\s+me\s+(?:\w+\s+){{0,2}}(?:on|onto|in|into)\s+(?:his|her|their)\s+lap\b",
     rf"\b{_WHO}{_NAME}{_FROM}{_OFTEN}\s+(?:wants?|asks?|asked|tells?|told)\s+me\s+to\s+(?:sit\s+(?:on|in)\s+(?:his|her|their)\s+lap|kiss|hug|cuddle)\b",
-    rf"\b(?:i\s+(?:wish|want)\s+(?:that\s+)?){_WHO}{_NAME}\s+(?:would\s+|to\s+)(?:just\s+)?stop\s+{_VERB}\s+{_MINE}",
+    rf"\b(?:i\s+(?:wish|want|need)\s+(?:that\s+)?(?:my\s+)?){_WHO}{_NAME}\s+(?:would\s+|to\s+)(?:just\s+)?stop\s+{_VERB}\s+{_MINE}",
     rf"\b{_WHO}{_NAME}{_FROM}{_OFTEN}\s+(?:makes?|made|making)\s+me\s+(?:hug|kiss|cuddle|snuggle)\b",
     rf"\b(?:touched|rubbed|tickled|kissed|hugged|cuddled|squeezed|grabbed|stroked|massaged|patted|pinched|poked)\s+(?:\w+\s+){{0,3}}?by\s+(?:my\s+)?{_WHO}\b",
 )]
@@ -69,6 +69,8 @@ _UNWANTED = [re.compile(p, _I) for p in (
     rf"\bi\s+{_HOW}(?:don'?t|do\s+not|didn'?t|did\s+not|never)\s+{_HOW}(?:like|liked|enjoy|want)\s+(?:{_THEM}\b(?!\s+to\s+stop\b)(?!\s+to\s+(?:leave|go)\b){_NOT_THIS}"
     r"|(?:when|how|the\s+way)\b(?!\s+(?:we|i|it|you)\b)|(?:being|to\s+be|getting)\s+(?:touched|rubbed|tickled|kissed|hugged|cuddled|squeezed|grabbed|held|poked|pinched)\b"
     r"|(?:any\s+|his\s+|her\s+|their\s+|to\s+)?(?:hugs?|kiss(?:es)?|cuddles?)\b)",
+    r"\b(?:hug|kiss|touch|rub|tickl|squeez|cuddl)\w*\s+me\s+(?:\w+\s+)?(?:weird(?:ly)?|funny|wrong|creepily|too\s+(?:long|much|hard|tight))\b",
+    rf"\bi\s+(?:wish|want|need)\s+(?:that\s+)?(?:my\s+)?{_WHO}{_NAME}\s+(?:would\s+|to\s+)(?:just\s+)?(?:stop|quit|not)\b",
     r"\bi\s+(?:don'?t|do\s+not|didn'?t|did\s+not)\s+want\s+(?:to|my\s+\w+\s+to)\s*(?=$|[.,;!?])",
     rf"\bi\s+(?:\w+\s+)?(?:told|tell|asked|ask|begged|said\s+to)\s+(?:{_THEM}|{_WHO})\s+(?:to\s+(?:please\s+)?(?:stop|quit\s+it|leave\s+me\s+alone|let\s+(?:me\s+)?go|not\s+to)\b{_ENDS}|not\s+to\b|no\b|stop\b)",
     r"\bi\s+(?:\w+\s+)?(?:said|say|yelled|keep\s+saying|kept\s+saying)\s+[\"']?(?:no|stop|don'?t)\b",

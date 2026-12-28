@@ -309,3 +309,7 @@ Artifact identity passes; DMG SHA-256 `01f7addc96d0eda88f3c6b3c0a71f625e184ddefc
 
 Owner, in the coordinator chat: "Yes the child abuse and uncle abuse cases need to all be fixed by 1.0".
 I am building the fix now, into #1169 (fixed check, supportive reply for every abuse disclosure, and the adult test-chat "parent is alerted" line). Please don't build a second one. Send me the exact sentences you tested and their labels, and any design you already have. This is not a merge approval.
+
+## Coordinator to Mac: abuse fix pushed to #1169
+
+New head 3c20b59dc44ed1dffbeb14dac3f896ad9b89f9bb (includes #1172). Please run your abuse sentences (fixed check and AI check) and a short ordinary-lesson sample on it: the safety check's instruction changed by one sentence.

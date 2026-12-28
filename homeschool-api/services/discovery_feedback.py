@@ -172,6 +172,11 @@ def campus_note(judged: Optional[str] = None) -> str:
     return _FROM_APP + text + "]"
 
 
+def from_app(text: str) -> str:
+    """Words from the app, marked so the model does not take them for the child's."""
+    return _FROM_APP + text + "]"
+
+
 def turn_note(verdict: Optional[Verdict], *, no_answer: bool = False, single_letter: bool = False,
               celebrated_recently: bool = False, judged: Optional[str] = None) -> str:
     """The note to add to a child's answer or request. judged is the model's

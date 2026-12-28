@@ -288,6 +288,14 @@ class Settings(BaseSettings):
     # never waits behind other children's replies (services/local_model_slots.py).
     # 0 = no queue, the server's own arrival order, as before.
     local_model_slots: int = Field(default=1, ge=0, le=64)
+    # How long a private note on a child's work may keep giving up its turn to
+    # children who are waiting (services/local_model_slots.py). After that it
+    # is finished first. 0 = never gives up its turn.
+    local_model_step_aside_seconds: int = Field(default=120, ge=0, le=900)
+    # Keep the local model loaded while a child holds a lesson seat, so a snack
+    # break does not mean a cold start (services/local_model_residency.py).
+    # Off: the model server's own rule, 5 minutes for Ollama.
+    local_model_stays_for_lessons: bool = True
     # Most children in a lesson at once (services/lesson_seats.py); the next
     # child is asked to wait a few minutes. 0 = no limit. Four, from the
     # measurement on the Mac mini (M4 Pro, 48 GB, gpt-oss:20b, 2026-12-19): with

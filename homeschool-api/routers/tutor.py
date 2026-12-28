@@ -52,7 +52,7 @@ from services.ai_service import (
     safeguarding_response,
     stream_tutor_response,
 )
-from services import (content_screen, file_safety, moderation_fallback, pilot_authz,
+from services import (content_screen, file_safety, local_model_residency, moderation_fallback, pilot_authz,
                       safeguarding_alerts, turn_replay)
 from services.adversarial_detection import build_signals
 from services.document_extraction import extract_narration_text, UnsupportedNarrationFileError
@@ -545,6 +545,9 @@ async def chat(
             yield json.dumps({'type': 'text', 'content': lesson_seats.wait_message(auth.get("locale", "en"))})
             yield json.dumps({'type': 'done'})
             return
+
+        if seat is not None:
+            run_in_background(local_model_residency.stay_for_lesson())
 
         # A clear request to pause ("wait", "give me a minute", "espérame
         # tantito"), checked only now, after safeguarding, moderation and the

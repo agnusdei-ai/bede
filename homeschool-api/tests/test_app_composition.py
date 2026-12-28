@@ -445,6 +445,8 @@ GUARDS = {
     # ensures these routes are included in the comparison.
     ('GET', '/household/consent'): 'require_parent',
     ('POST', '/household/consent'): 'require_parent',
+    ('GET', '/household/safety-contacts'): 'require_parent',
+    ('GET', '/household/safety-contacts'): 'require_parent',
     ('GET', '/household/profile'): 'require_parent',
     ('PUT', '/household/profile'): 'require_parent',
     ('DELETE', '/household/profile'): 'require_parent',

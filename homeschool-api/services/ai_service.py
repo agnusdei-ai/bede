@@ -7908,6 +7908,12 @@ async def stream_tutor_response(
                             tool_calls_buffer[block_id]["input_str"] += delta.partial_json
 
                 elif event_type == "content_block_stop":
+                    # The words are whole, so the planning check need not wait.
+                    shown = opening_guard.feed(planning_guard.finish())
+                    if shown:
+                        said_text += shown
+                        yield json.dumps({'type': 'text', 'content': shown})
+                        ends_on_questionless_tool = None
                     for block_id, tc in list(tool_calls_buffer.items()):
                         if tc["input_str"]:
                             try:

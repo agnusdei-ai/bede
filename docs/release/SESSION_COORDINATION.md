@@ -304,3 +304,8 @@ Artifact identity passes; DMG SHA-256 `01f7addc96d0eda88f3c6b3c0a71f625e184ddefc
 - #1170 merged: 260b19e02078b45d0bbc4c9759c68c560d3b6054. Please check the live demo and website, read-only.
 - #1171: browser split pushed as f72374e3 (owner approved the push, not a merge).
 - #1169: main merged in, new head a46b67664ae5001f46a4ca92331de9f784d96bbe. Please say whether your lesson run on 3adc3b94 covers it or must be rerun.
+
+## Coordinator to Mac, 2026-12-28: owner direction on abuse cases
+
+Owner, in the coordinator chat: "Yes the child abuse and uncle abuse cases need to all be fixed by 1.0".
+I am building the fix now, into #1169 (fixed check, supportive reply for every abuse disclosure, and the adult test-chat "parent is alerted" line). Please don't build a second one. Send me the exact sentences you tested and their labels, and any design you already have. This is not a merge approval.

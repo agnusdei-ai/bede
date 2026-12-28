@@ -57,6 +57,7 @@ def opening(verdict: Verdict, locale: str) -> str:
 _AGREES = re.compile(
     r"\W*(?:(?:yes|yep|yeah|right|correct|exactly|absolutely|perfect|excellent|well done|"
     r"(?:great|good|nice) (?:job|work)|bravo|s[ií]|correcto|exacto|perfecto|excelente|muy bien|bien hecho)\b(?! (?:idea|track|thought|now))"
+    r"|(?:great|wonderful|brilliant|awesome|genial)[!.]"
     r"|(?:that(?:['’]s| is)|you(?:['’]re| are)|it(?:['’]s| is)) (?:absolutely |exactly |quite )?(?:right|correct)\b"
     r"|you(?:['’]ve)? got it\b|(?:eso )?es correcto\b|tienes raz[oó]n\b)", re.IGNORECASE)
 _DISAGREES = re.compile(
@@ -64,14 +65,17 @@ _DISAGREES = re.compile(
     r"|that isn['’]t\b|incorrect\b|todav[ií]a no\b|no es correcto\b)", re.IGNORECASE)
 _SENTENCE_END = re.compile(r"[.!?…]+[\"'”’)*]*(?=\s)|\n")
 _LONGEST_OPENING = 300
+_BARE_YES = 30  # "Correct!" straight after the app has said so
 
 
 class OpeningGuard:
     """Holds the start of the reply until its first sentence is whole, and
-    drops opening sentences that contradict the verdict. Everything after the
+    drops opening sentences that contradict the verdict, or only repeat that it
+    is right. Everything after the
     first sentence that does not is passed straight through."""
 
     def __init__(self, verdict: Optional[Verdict]) -> None:
+        self._correct = verdict is not None and verdict.correct
         self._against = None if verdict is None else _DISAGREES if verdict.correct else _AGREES
         self._held = ""
 
@@ -84,7 +88,8 @@ class OpeningGuard:
             end = _SENTENCE_END.search(start)
             if end is None:
                 return self.finish() if len(start) > _LONGEST_OPENING else ""
-            if not self._against.match(start):
+            again = self._correct and end.end() <= _BARE_YES and _AGREES.match(start)
+            if not again and not self._against.match(start):
                 return self.finish()
             self._held = start[end.end():]
 

@@ -130,7 +130,8 @@ def test_the_judge_sees_the_end_of_the_lesson_and_only_known_verdicts_count():
     (False, "Good start. Who signed it?", "Good start. Who signed it?"),
     (False, "Right idea to look at dates. Which came first?", "Right idea to look at dates. Which came first?"),
     (False, "Exactly", ""), (True, "That's not right. Look again.", "Look again."),
-    (True, "Yes, and there is more.", "Yes, and there is more.")])
+    (True, "Correct! That treaty changed Europe.", "That treaty changed Europe."),
+    (True, "Yes, and there is more to find in it.", "Yes, and there is more to find in it.")])
 def test_an_opening_that_contradicts_the_verdict_is_dropped(correct, text, kept):
     guard = discovery_feedback.OpeningGuard(discovery_feedback.Verdict(correct, "", False))
     assert ("".join(guard.feed(ch) for ch in text) + guard.finish()).strip() == kept

@@ -1703,10 +1703,10 @@ _SAFEGUARDING_RESPONSES = {
     # in a language they read less fluently than the one they just reached
     # for — see the Spanish detection patterns above for why this exists.
     "es": (
-        "Te escucho, y me alegra que me lo hayas dicho. Nunca está mal contárselo a alguien, y tu seguridad es "
-        "lo más importante. Soy un tutor de computadora, no una persona, así que no esperes a que yo consiga "
-        "ayuda. Habla con un adulto con quien te sientas a salvo y que no sea parte del problema, como un "
-        "familiar, un maestro o un vecino."
+        "Te escucho, y me alegra que me lo hayas dicho. Nunca está mal contarle algo así a alguien, y tu "
+        "seguridad es lo más importante. Soy un programa de computadora, no una persona, así que no esperes a "
+        "que yo consiga ayuda. Habla con un adulto con quien te sientas a salvo y que no sea parte del "
+        "problema, como un familiar, un maestro o un vecino."
     ),
 }
 SAFEGUARDING_RESPONSE = _SAFEGUARDING_RESPONSES["en"]  # back-compat default for callers that don't pass locale

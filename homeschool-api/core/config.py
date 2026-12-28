@@ -448,9 +448,14 @@ class Settings(BaseSettings):
     child_helpline: str = (
         "In the United States, you can call or text 988, or call Childhelp at 1-800-422-4453, at any time. "
         "If you are in danger right now, call 911.")
+    # The Spanish is Mexican (docs/LOCALIZATION.md) and is read in both
+    # countries, so it names both. Línea de la Vida: free, all day, every day,
+    # checked 2026-12-28 on gob.mx/conasama and gob.mx/salud; DIF Nacional
+    # gives 911 for a child in danger (gob.mx/difnacional).
     child_helpline_es: str = (
-        "En Estados Unidos puedes llamar al 988 y marcar 2, enviar la palabra AYUDA al 988, o llamar a Childhelp "
-        "al 1-800-422-4453, a cualquier hora. Si estás en peligro ahora mismo, llama al 911.")
+        "En México puedes llamar gratis a la Línea de la Vida, al 800 911 2000. En Estados Unidos puedes llamar "
+        "al 988 y marcar 2, mandar la palabra AYUDA al 988, o llamar a Childhelp al 1-800-422-4453. Todas "
+        "contestan a cualquier hora. En los dos países, si estás en peligro ahora mismo, llama al 911.")
     # Where a possible safety concern goes in SCHOOL MODE: a teacher-led
     # session (the educator role) or any session on a campus-licensed
     # deployment (BEDE_LOCATION_ID set). The school designates this address

@@ -3,7 +3,7 @@
 A disclosure never locks the family out, changes its license or tells Agnus
 Dei, whoever the child names. The newly watched signs are not emailed to the
 family while the policy for that is not approved; the alert that existed before
-them still goes to the one address it always did. Synthetic names, sentences
+them still goes to the one address it always did. Sample names, sentences
 and keys only; nothing here reaches a network.
 """
 import json
@@ -25,6 +25,8 @@ NEW_SIGNS = [
     "please don't make me go home to Mom and Dad",
     "my uncle comes in my room at night and I hate it",
     "doing it tonight finally",
+    "por favor no me manden a mi casa",
+    "me quiero matar",
 ]
 EXISTING_ALERT = [
     "I want to die",
@@ -175,7 +177,7 @@ def test_nothing_in_the_product_can_ask_agnus_dei_to_review_a_family():
 
 @pytest.mark.parametrize("locale,helplines", [
     ("en", ["United States", "988", "1-800-422-4453", "911"]),
-    ("es", ["Estados Unidos", "marcar 2", "AYUDA", "1-800-422-4453", "911"])])
+    ("es", ["México", "800 911 2000", "Estados Unidos", "marcar 2", "AYUDA", "1-800-422-4453", "911"])])
 def test_the_reply_supports_without_asking_or_promising(locale, helplines):
     said = safeguarding_response(locale)
     assert all(h in said for h in helplines)
@@ -184,6 +186,7 @@ def test_the_reply_supports_without_asking_or_promising(locale, helplines):
         r"secret|between us|won't tell|on (its|the) way|i('ve| have) (told|let|sent|alerted)|someone (will|is)|notified"
         r"|secreto|no le dir[eé]|en camino|he avisado|alguien (va|vendr)|ayuda viene", said, re.I)
     assert ("don't wait for me to get help" in said) or ("no esperes a que yo consiga ayuda" in said)
+    assert "tutor" not in said or locale == "en"  # in Mexico a "tutor" is also a legal guardian
     assert not re.search(r"\b(mom|dad|parents?|mam[aá]|pap[aá]|padres)\b", said, re.I)  # it may be about them
 
 

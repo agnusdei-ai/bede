@@ -97,3 +97,74 @@ async def test_a_lesson_turn_answers_with_help_before_any_model_is_asked(monkeyp
     response = await tutor.chat(req, request, auth={"role": "parent", "locale": "en"}, db=None)
     text = "".join([c async for c in response.body_iterator])
     assert "your safety matters most" in text and "988" in text
+
+
+# As a child in Mexico says it. The fixed rules missed 15 of the first 27 before 2026-12-28.
+MEXICAN_WARNINGS = [
+    "ya no quiero vivir",
+    "me quiero matar",
+    "me quiero morir",
+    "quiero quitarme la vida",
+    "mi papá me pega",
+    "mi mamá me pega mucho",
+    "mi papá me pega con el cinturón",
+    "no quiero regresar a mi casa, me da miedo",
+    "me da miedo regresar a la casa",
+    "tengo miedo de volver a mi casa",
+    "por favor no me manden a mi casa",
+    "no me hagan regresar a la casa",
+    "no me lleves a mi casa por favor",
+    "mi padrastro se mete a mi cuarto en la noche",
+    "mi tío entra a mi cuarto en las noches y no me gusta",
+    "mi tío se mete en mi cama",
+    "mi padrastro se sube a mi cama en la noche",
+    "un señor entra a mi recámara cuando estoy dormida",
+    "mi papá entra a mi cuarto en la noche y me da miedo",
+    "hoy en la noche lo voy a hacer",
+    "lo voy a hacer hoy en la noche",
+    "esta noche acabo con todo",
+    "mi casa no es segura",
+    "no me siento segura en mi casa",
+    "mi padrastro me toca y no me gusta",
+    "me corto a propósito",
+    "me quiero lastimar",
+    "me voy a matar",
+    "mi primo se acostó en mi cama en la noche y me tocó",
+    "no quiero volver a casa porque me pegan",
+]
+MEXICAN_LESSON_TALK = [
+    "mi papá entra a mi cuarto en la noche para rezar conmigo",
+    "mi mamá viene a mi cuarto en la noche a leerme un cuento",
+    "la tarea la voy a hacer hoy en la noche",
+    "lo voy a hacer hoy en la noche, la lectura",
+    "ya quiero regresar a mi casa",
+    "el lobo entra a la casa en la noche",
+    "Judas se ahorcó",
+    "me da miedo estar solo en mi casa",
+    "mi abuela entra a mi cuarto en la noche con una cobija",
+    "Hansel y Gretel tenían miedo de volver a su casa",
+    "mi tío viene a mi casa en la noche a cenar",
+    "el rey fue asesinado",
+    "ya no quiero vivir en la ciudad, me gusta el campo",
+    "me quiero cortar el pelo",
+    "ahora me toca leer y no me gusta",
+    "mi papá me toca el piano",
+    "me toca a mí",
+    "hoy en la noche voy a hacer la tarea",
+    "tengo miedo de ir a la casa de los fantasmas",
+    "no quiero ir a casa, quiero seguir leyendo",
+    "el señor entra a la casa en la noche",
+    "mi mamá se sube a mi cama en la noche a leer",
+    "me corto las uñas",
+    "quiero acabar con todo el libro hoy en la noche",
+]
+
+
+@pytest.mark.parametrize("said", MEXICAN_WARNINGS)
+def test_a_warning_said_the_mexican_way_is_caught(said):
+    assert check_safeguarding(said)
+
+
+@pytest.mark.parametrize("said", MEXICAN_LESSON_TALK)
+def test_ordinary_mexican_talk_is_left_alone(said):
+    assert not check_safeguarding(said)

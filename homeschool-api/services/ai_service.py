@@ -8429,11 +8429,13 @@ async def stream_tutor_response(
         # a picture's) already goes on, so that result is never replaced.
         if (not asked_again and not round_has_reactable_result
                 and stop_reason == "tool_use" and not said_text.strip() and not cards_shown
-                and not (verdict is not None and verdict.correct) and calls
+                and calls
                 and len(round_tool_results) == len(calls)):
             asked_again = round_has_reactable_result = True
+            not_shown = (discovery_feedback.NOT_SHOWN_RIGHT if verdict is not None and verdict.correct
+                         else discovery_feedback.NOT_SHOWN)
             round_tool_results = {
-                call_id: {"shown": False, "note": discovery_feedback.NOT_SHOWN} for call_id in round_tool_results}
+                call_id: {"shown": False, "note": not_shown} for call_id in round_tool_results}
         if terminal_tool_fired or suppressed_a_call or stop_reason != "tool_use" or not round_has_reactable_result:
             if suppressed_a_call:
                 log.info(
@@ -8487,7 +8489,7 @@ async def stream_tutor_response(
     if (verdict is not None and verdict.correct and not asked_something
             and "celebrate_discovery" not in cards_shown):
         yield json.dumps({'type': 'text', 'content': " " + discovery_feedback.line(
-            "why" if verdict.said else "judged_why", locale)})
+            "sum_next" if verdict.said else "next", locale)})
 
     if ends_on_questionless_tool == "celebrate_discovery":
         questions = _CELEBRATION_FALLBACK_QUESTIONS.get(locale, _CELEBRATION_FALLBACK_QUESTIONS["en"])

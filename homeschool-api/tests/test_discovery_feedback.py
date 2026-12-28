@@ -78,9 +78,10 @@ async def test_an_explained_answer_is_left_to_the_model(monkeypatch):
     assert "judge it first" in sent["messages"][-1]["content"]
 
 
-async def test_a_right_answer_with_no_reason_is_acknowledged_then_asked_why(monkeypatch):
+async def test_a_right_answer_with_no_reason_is_acknowledged_then_asked_on(monkeypatch):
     _, shown, tools, _ = await _turn(monkeypatch, "12", tools=[HINT])
-    assert shown.startswith("Yes, 12 is right.") and "How did you work it out?" in shown
+    assert shown.startswith("Yes, 12 is right.")
+    assert any(q in shown for q in discovery_feedback._LINES["en"]["sum_next"])
     assert tools == []
 
 
@@ -311,7 +312,7 @@ async def test_a_bare_number_is_never_given_a_method_by_a_card(monkeypatch):
                                         tools=[card], subject=Subject.mathematics)
     # Only a number was said, so no card may claim how it was reached.
     assert tools == [] and "added equal groups" not in shown
-    assert discovery_feedback.line("why", "en") in shown
+    assert any(q in shown for q in discovery_feedback._LINES["en"]["sum_next"])
 
 
 # The 1.0 journey: grade 3, "3 x 4", then "5 x 6".

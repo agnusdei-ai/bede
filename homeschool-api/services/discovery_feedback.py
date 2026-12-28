@@ -26,8 +26,11 @@ _LINES = {
         "judged_right": ("Yes, that's right.", "That's right.", "You're right."),
         "wrong": ("I don't think that's it yet. Let's test it together.", "Not there yet. Let's look at it again.",
                   "Something doesn't fit yet. Let's find it."),
-        "why": "How did you work it out?",
-        "judged_why": "How do you know?",
+        "sum_next": ("Can you make up another one like it for me?",
+                     "What do you think would happen if one of the numbers were bigger?",
+                     "What else could that help you figure out?"),
+        "next": ("What does that make you wonder about?", "What do you think might follow from that?",
+                 "How does that connect with something you already know?"),
         "support": "🔍 Tell me a little more. What are you noticing?",
     },
     "es": {
@@ -35,8 +38,11 @@ _LINES = {
         "judged_right": ("Sí, es correcto.", "Eso es correcto.", "Tienes razón."),
         "wrong": ("Creo que todavía no es eso. Vamos a probarlo juntos.", "Todavía no. Mirémoslo otra vez.",
                   "Algo no encaja todavía. Vamos a encontrarlo."),
-        "why": "¿Cómo lo resolviste?",
-        "judged_why": "¿Cómo lo sabes?",
+        "sum_next": ("¿Puedes inventar otra parecida para mí?",
+                     "¿Qué crees que pasaría si uno de los números fuera más grande?",
+                     "¿Qué más podrías averiguar con eso?"),
+        "next": ("¿Qué preguntas te despierta eso?", "¿Qué crees que podría venir después de eso?",
+                 "¿Cómo se conecta eso con algo que ya sabes?"),
         "support": "🔍 Cuéntame un poco más. ¿Qué estás notando?",
     },
 }
@@ -152,10 +158,22 @@ def safe_question(text: str) -> str:
     return text if "?" in text and not _AGREES.match(text) else ""
 
 
+# Owner, 2026-12-28: "How do you know?" tests the child; it does not lead them
+# on. A Socratic question takes the idea itself somewhere.
+SOCRATIC_NEXT = (
+    "Ask one Socratic question about the idea itself, in words that name it: a case to try, what would "
+    "follow if it is true, what would change it, what it is like or unlike, or another way to see it. Build "
+    "on their reason if they gave one. Never ask \"How do you know?\", \"How did you work it out?\" or the "
+    "same thing in other words.")
+
 # Said to the model, as a tool's result, when its reply held nothing to show.
 NOT_SHOWN = (
     "Nothing you sent can be shown to the child. Reply in words now, in the child's language: one short "
     "question about this very question, without giving the answer and without praising.")
+# The same, when the child has already been told that their answer is right.
+NOT_SHOWN_RIGHT = (
+    "Nothing you sent can be shown to the child, who has just been told the answer is right. Reply in words "
+    "now, in the child's language, with one short question and nothing else. " + SOCRATIC_NEXT)
 
 
 def campus_note(judged: Optional[str] = None) -> str:
@@ -188,7 +206,7 @@ def turn_note(verdict: Optional[Verdict], *, no_answer: bool = False, single_let
                 "and compare the two. Say or agree that it is right only when they match. If they do not, "
                 "never call it right or repeat it as true. If you are not sure, say neither and ask them to "
                 "show you how. " + CELEBRATE_RARELY + " "
-                "Right but not explained: say it is right, then ask how they know. "
+                "If it is right, say so, then: " + SOCRATIC_NEXT + " "
                 "Offer a hint only if it is wrong or incomplete, or they are stuck or ask for help.")
         if celebrated_recently:
             text += " " + CELEBRATED_RECENTLY
@@ -206,8 +224,8 @@ def turn_note(verdict: Optional[Verdict], *, no_answer: bool = False, single_let
     elif not verdict.said:
         text = ("the app checked this answer and it is correct, and the child has just been told so. That is "
                 "settled: do not repeat it, do not correct the answer, and do not give a hint. " + rarely + " "
-                "If they gave no reason, ask how they know. If they did, take the idea one step further. " + GRAVE)
+                + SOCRATIC_NEXT + " " + GRAVE)
     else:
         text = (f"the app checked this answer: {verdict.said} is correct, and the child has just been told so. "
-                "Do not repeat that or give a hint. Ask how they worked it out.")
+                "Do not repeat that or give a hint. " + SOCRATIC_NEXT)
     return _FROM_APP + text + "]"

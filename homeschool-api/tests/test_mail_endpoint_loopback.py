@@ -6,7 +6,7 @@ can capture the email the real /auth/educator-passkey/invite route sends, on a
 loopback mail sink, and so enroll a sample teacher through the real
 passkey ceremony instead of a minted token. The risk it carries is the
 obvious one: a setting that redirects outbound mail could redirect a
-family's distress alert or a teacher's enrollment link to someone else. So:
+family's security alert or a teacher's enrollment link to someone else. So:
 
   * empty (the default) is Resend, exactly as before;
   * any non-loopback host, a non-http(s) scheme, or embedded credentials is

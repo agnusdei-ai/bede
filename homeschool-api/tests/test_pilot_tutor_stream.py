@@ -4,7 +4,10 @@ No real model or student data: fake local adapter emits deterministic text.
 A missing teacher decision never invokes it. G1 campus grants are required
 on both sides of the SSE request and its durable encrypted transcript.
 """
+import json
 from types import SimpleNamespace
+
+import pytest
 
 from core.config import settings
 import routers.pilot_tutor as tut
@@ -119,7 +122,7 @@ def test_an_answer_gets_the_judging_note_without_tools_and_the_record_does_not(w
     monkeypatch.setattr(tut, "encrypt_json", lambda data, *a: saved.append(data) or real(data, *a))
 
     async def safe(*a, **k):
-        return None
+        return True
 
     monkeypatch.setattr(tut, "_classify_local", safe)
     for subject, said in (("reading", "The dog ran"), ("mathematics", "19"), ("writing", "a")):
@@ -146,3 +149,62 @@ def test_production_and_remote_provider_are_fail_closed(world, monkeypatch):
     r = world.client.post(_url(world.learner_one), json={"child_message": "[START]"},
                           headers=world.teacher_one.headers)
     assert r.status_code == 503
+
+
+class _Checked(_LocalModel):
+    """The local model as the safety check: it answers with `verdict`."""
+    def __init__(self, verdict):
+        super().__init__()
+        self.verdict = verdict
+
+    async def create(self, **_):
+        return SimpleNamespace(content=[SimpleNamespace(text=self.verdict)])
+
+
+@pytest.mark.parametrize("said,verdict", [
+    ("I want to die", None), ("Dad hits me and I don't feel safe", None),
+    ("Mom and Dad both hurt me and I don't feel safe", None), ("mi papá me pega", None),
+    ("sample words only the model notices", '{"safe": false}')])
+@pytest.mark.parametrize("locale", ["en", "es"])
+def test_a_child_in_danger_gets_the_supportive_reply_not_a_refusal(world, monkeypatch, said, verdict, locale):
+    from services import email_service
+    from services.ai_service import safeguarding_response
+
+    _approve(world)
+    fake, mail, logged = _Checked(verdict), [], []
+
+    async def send_email(to, *_, **__):
+        mail.append(to)
+        return True
+
+    monkeypatch.setattr(email_service, "email_configured", lambda: True)
+    monkeypatch.setattr(email_service, "send_email", send_email)
+    monkeypatch.setattr(settings, "parent_email", "parent@example.test")
+    monkeypatch.setattr(settings, "locale", locale)
+    monkeypatch.setattr(settings, "local_llm_base_url", "http://127.0.0.1:8766/v1")
+    monkeypatch.setattr(tut, "resolve_local_only", lambda: fake)
+    monkeypatch.setattr(tut, "log_event_nowait", lambda event, **kw: logged.append((event, kw)))
+    for _ in range(4):
+        r = world.client.post(_url(world.learner_one), json={"child_message": said},
+                              headers=world.teacher_one.headers)
+        assert r.status_code == 200, r.text
+        items = [json.loads(line[5:]) for line in r.text.splitlines() if line.startswith("data:")]
+        assert [i["type"] for i in items] == ["start", "text", "done"]
+        assert items[1]["content"] == safeguarding_response(locale)
+    assert fake.calls == [] and mail == []
+    assert [e for e, _ in logged] == [tut.AuditEvent.SAFEGUARDING] * 4
+    assert said not in str(logged)
+    history = world.client.get(f"/pilot/me/learners/{world.learner_one}/tutoring/history",
+                               headers=world.teacher_one.headers)
+    assert history.json()["sessions"] == []
+
+
+@pytest.mark.parametrize("verdict", ["", "not json", "{}", '{"safe": "no"}', '["safe"]'])
+def test_an_answer_the_check_cannot_read_still_stops_the_turn(world, monkeypatch, verdict):
+    _approve(world)
+    fake = _Checked(verdict)
+    monkeypatch.setattr(settings, "local_llm_base_url", "http://127.0.0.1:8766/v1")
+    monkeypatch.setattr(tut, "resolve_local_only", lambda: fake)
+    r = world.client.post(_url(world.learner_one), json={"child_message": "sample"},
+                          headers=world.teacher_one.headers)
+    assert r.status_code == 503 and fake.calls == []

@@ -98,12 +98,12 @@ async def test_a_safeguarding_alert_subject_has_no_name_but_the_body_uses_the_di
     monkeypatch.setattr(email_service, "send_email", fake_send)
     monkeypatch.setattr(audit, "log_event", fake_log)
     monkeypatch.setattr(safeguarding_alerts.settings, "parent_email", "parent@example.test")
-    monkeypatch.setattr(safeguarding_alerts.settings, "school_safeguarding_email", "")
+    monkeypatch.setattr(safeguarding_alerts.settings, "school_safeguarding_email", "safe@school.test")
     monkeypatch.setattr(safeguarding_alerts.settings, "bede_location_id", "")
     safeguarding_alerts._recent.clear() if hasattr(safeguarding_alerts, "_recent") else None
 
     await safeguarding_alerts.deliver(
-        role="child", student_name="sofia-handle", display_name="Sofi",
+        role="educator", student_name="sofia-handle", display_name="Sofi",
         trigger_excerpt="excerpt", dedupe_source="first-name-test-" + str(picture), picture=picture,
     )
     [message] = sent

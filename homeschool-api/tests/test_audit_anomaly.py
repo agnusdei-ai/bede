@@ -77,14 +77,12 @@ def test_check_anomaly_single_occurrence_rule_fires_immediately():
     assert _check_anomaly(AuditEvent.SUSPICIOUS_REQUEST, "1.1.1.1") == 1
 
 
-def test_check_anomaly_moderation_flagged_fires_at_three_not_one():
-    """AIUC-1 B005's moderation classifier flags routine boundary-testing
-    fairly often — 3 in 10 minutes, not 1, so a single flag doesn't page
-    the parent for something the in-the-moment redirect already handled."""
-    ip = "5.5.5.5"
-    assert _check_anomaly(AuditEvent.MODERATION_FLAGGED, ip) is None
-    assert _check_anomaly(AuditEvent.MODERATION_FLAGGED, ip) is None
-    assert _check_anomaly(AuditEvent.MODERATION_FLAGGED, ip) == 3
+@pytest.mark.parametrize("event", [
+    AuditEvent.MODERATION_FLAGGED, AuditEvent.UPLOAD_REFUSED, AuditEvent.ADVERSARIAL_DETECTED,
+    AuditEvent.SAFEGUARDING])
+def test_what_a_child_wrote_or_sent_never_sets_off_the_alarm(event):
+    """The alarm emails the parent, and the child may be writing about them."""
+    assert all(_check_anomaly(event, "5.5.5.5") is None for _ in range(50))
 
 
 def test_check_anomaly_device_login_blocked_fires_at_three_not_one():
@@ -107,18 +105,6 @@ def test_check_anomaly_tool_invoked_fires_at_forty_not_one():
     for _ in range(39):
         assert _check_anomaly(AuditEvent.TOOL_INVOKED, ip) is None
     assert _check_anomaly(AuditEvent.TOOL_INVOKED, ip) == 40
-
-
-def test_check_anomaly_adversarial_detected_fires_at_three_not_one():
-    """Mirrors MODERATION_FLAGGED's reasoning: services/policy_engine.py's
-    decide() logs this for jailbreak_intent/social_engineering too, which
-    never block a turn on their own — a single hit is routine boundary-
-    testing, a sustained pattern from one address is what's worth a
-    parent's attention."""
-    ip = "8.8.4.4"
-    assert _check_anomaly(AuditEvent.ADVERSARIAL_DETECTED, ip) is None
-    assert _check_anomaly(AuditEvent.ADVERSARIAL_DETECTED, ip) is None
-    assert _check_anomaly(AuditEvent.ADVERSARIAL_DETECTED, ip) == 3
 
 
 def test_check_anomaly_tool_call_suppressed_fires_immediately():

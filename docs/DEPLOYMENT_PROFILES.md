@@ -38,7 +38,7 @@ against the code, one test per profile, so the two cannot drift apart.
 | `cloud_voice` | OpenAI's text-to-speech, sent every line Bede speaks | never | allowed | never |
 | `cloud_transcription` | OpenAI's speech-to-text, sent a child's recorded voice | never | allowed | never |
 | `local_voice` | Bede's local voice (`voice-service/`), on this computer or its private network | allowed | allowed | allowed |
-| `email` | Resend, for the parent's session notes, safeguarding alerts and feedback | allowed | allowed | allowed |
+| `email` | Resend, for the parent's session notes, security alerts, a school's safeguarding contact and feedback | allowed | allowed | allowed |
 | `license_server` | Agnus Dei's license server, for the optional daily license check | allowed | never | allowed |
 | `wikimedia_images` | Wikipedia and Wikimedia, reached from the child's browser for picture study | allowed | allowed | allowed |
 

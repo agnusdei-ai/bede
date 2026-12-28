@@ -171,7 +171,7 @@ completing an essay writes no work-ledger row in this build.
   leaving are never blocked.
 - **Safety.** Before coaching, the draft goes through the same deterministic
   safeguarding check as a chat message; a match gets the safeguarding response
-  and the usual alert, and no coaching.
+  and no coaching.
 - **Routing.** Coaching uses the same routed client as the lesson
   (`ai_service._client`), so it follows the installation's adapter order and
   any `BEDE_FORCE_ADAPTER` pin. A local-only installation has no cloud adapter

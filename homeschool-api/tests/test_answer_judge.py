@@ -422,7 +422,7 @@ def _campus(world, monkeypatch, reply, said):
     monkeypatch.setattr(tut, "resolve_local_only", lambda: fake)
 
     async def safe(*a, **k):
-        return None
+        return True
 
     monkeypatch.setattr(tut, "_classify_local", safe)
     saved = []

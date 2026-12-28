@@ -1,7 +1,7 @@
 > **Superseded (Dec 28).** The Mac session reports the owner changed direction:
 > no family lockout, safety contacts, naming-based email or account-review route.
 > The lockout, account-review and route-deploy questions below no longer apply.
-> Current review branch: `claude/child-safety-fixed-rules` at `4dcc6507`
+> Current review branch: `claude/child-safety-fixed-rules` at `fac1fd9d` (not `4dcc6507`)
 > (no pull request, not for merge or deploy).
 
 # For the owner's decision: child-safety handoff and the parent notice

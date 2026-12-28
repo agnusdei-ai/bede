@@ -1,4 +1,4 @@
-/** POST /v1/account-flag: who is told, how often, and that no license changes. */
+/** POST /v1/account-flag: who is told, that nothing is stored, and that no license changes. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { handleAccountFlag } from "../../src/routes/account_flag";
 import { createSlidingWindowLimiter } from "../../src/ratelimit";
@@ -32,16 +32,14 @@ const good = { license_key: "the-key", install_id: "i1", reason: REASON };
 afterEach(() => vi.unstubAllGlobals());
 
 describe("account flag", () => {
-  it("tells the operator once, records it, and changes no license", async () => {
+  it("tells the operator which record it is, stores nothing, and changes no license", async () => {
     const { env, mail, flag } = await setup();
     expect((await flag(good)).status).toBe(200);
-    expect((await flag(good)).status).toBe(200);
-    expect(mail).toHaveBeenCalledTimes(1);
     const sent = JSON.stringify(mail.mock.calls[0]);
+    expect(sent).toContain("lic_1");
     expect(sent).not.toContain("the-key");
     expect(sent).not.toContain("owner@example.com");
-    expect(await env.DB.prepare("select action, outcome, license_id from billing_events").first())
-      .toEqual({ action: "account_flagged", outcome: "pending", license_id: "lic_1" });
+    expect(await env.DB.prepare("select count(*) as n from billing_events").first()).toEqual({ n: 0 });
     expect(await env.DB.prepare("select status from licenses").first()).toEqual({ status: "active" });
   });
 

@@ -6,7 +6,8 @@ showing self-harm or sexual content (services/content_screen.py). The
 SAFEGUARDING audit entry is written there, first and always. This module
 decides who gets the real-time email, and records what became of it.
 
-**Routing.** A family's session goes to the household's `PARENT_EMAIL`. A
+**Routing.** A family's session goes to the family's safety contacts
+(core/safety_contacts.py; `PARENT_EMAIL` when none are set in Parent Setup). A
 session in school mode does not: a teacher-led session (the `educator`
 role), or any session on a campus-licensed deployment (`BEDE_LOCATION_ID`
 set), goes to `SCHOOL_SAFEGUARDING_EMAIL`, the address the school designates
@@ -39,6 +40,7 @@ import logging
 import time
 from datetime import datetime, timezone
 
+from core import safety_contacts
 from core.config import settings
 from services import safeguarding_handoff
 
@@ -124,15 +126,18 @@ async def deliver(*, role: str | None, student_name: str, trigger_excerpt: str,
     route, recipient = route_for(role)
     key = _key(student_name, dedupe_source)
     told = safeguarding_handoff.FIRST
+    contacts = await safety_contacts.load() if route == "parent" else None
+    if contacts is not None:
+        recipient = contacts.first_email
     if _seen_recently(key, time.monotonic()):
         outcome = "duplicate"
     elif route == "parent" and picture is None and (
-            told := await safeguarding_handoff.who_to_tell(dedupe_source)) in (
+            told := await safeguarding_handoff.who_to_tell(dedupe_source, contacts)) in (
             safeguarding_handoff.NOBODY, safeguarding_handoff.CLOSE):
         outcome = "recorded"
         if told == safeguarding_handoff.CLOSE:
             await _close_account()
-    elif not (recipient := settings.second_parent_email if told == safeguarding_handoff.SECOND else recipient):
+    elif not (recipient := contacts.second_email if told == safeguarding_handoff.SECOND else recipient):
         outcome = "no_route"
     elif not email_configured():
         outcome = "not_configured"

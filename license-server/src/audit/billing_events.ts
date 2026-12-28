@@ -54,8 +54,6 @@ export type BillingAction =
   | "license_hold_released"
   /** An operator lifted an administrative revocation. */
   | "license_reinstated"
-  /** A family's Bede closed its own access and asked for a review. */
-  | "account_flagged"
   /** The hourly reconciliation could not sync or check a subscription, so
    * what the customer is entitled to could not be confirmed. */
   | "subscription_check_failed"

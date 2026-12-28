@@ -310,7 +310,13 @@ def _no_handoff_model(monkeypatch):
     async def no_answer(said, first, second):
         return None
 
+    from core import safety_contacts
+
+    async def from_settings():
+        return safety_contacts.from_settings()
+
     monkeypatch.setattr(handoff, "_ask", no_answer)
+    monkeypatch.setattr(safety_contacts, "load", from_settings)
     import services.safeguarding_alerts as alerts
     monkeypatch.setattr(alerts, "_threats", {})
     yield

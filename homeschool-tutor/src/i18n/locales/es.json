@@ -523,6 +523,22 @@
     "error": "No se guardó. Inténtelo de nuevo.",
     "welcomeBack": "Le damos la bienvenida de nuevo, {{name}}."
   },
+  "safetyContacts": {
+    "title": "¿A quién debe avisar Bede?",
+    "hint": "Si su hijo dice algo en una lección que pueda indicar que sufre o está en peligro, Bede le escribe a usted con discreción. Si su hijo dice que uno de ustedes es la causa, Bede le escribe solo al otro. Estos datos se quedan en esta computadora, cifrados. Agnus Dei nunca los recibe.",
+    "firstEmail": "Su correo electrónico",
+    "firstCalled": "Cómo lo llama su hijo",
+    "secondEmail": "Correo del segundo padre, madre o tutor",
+    "secondCalled": "Cómo llama su hijo a esa persona",
+    "calledPlaceholder": "p. ej. {{example}}",
+    "firstExample": "Mamá, Mami, Ana",
+    "secondExample": "Papá, Papi, Tomás",
+    "save": "Guardar",
+    "saved": "Guardado.",
+    "error": "No se guardó. Inténtelo de nuevo.",
+    "noSecond": "Agregue a una segunda persona. Sin ella, Bede no tiene a quién avisar si su hijo lo nombra a usted.",
+    "noEmail": "El correo aún no está configurado en esta computadora, así que Bede no puede escribirle a nadie."
+  },
   "savedConversations": {
     "title": "Conversaciones de lecciones guardadas",
     "intro": "Lo que su hijo y Bede dijeron en las lecciones, guardado porque usted lo activó en la configuración. Cada conversación se elimina automáticamente {{days}} días después de guardarse.",

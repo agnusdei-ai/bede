@@ -306,9 +306,12 @@ alone; the safety stop itself always happens either way.
 
 **Name a second parent or guardian too.** If your child says that one of you
 is the person hurting them, Bede does not write to that person. It writes to
-the other one. Set `PARENT_CALLED` and `SECOND_PARENT_CALLED` to what your
-child calls each of you (for example `Mom, Mommy, Anna`), and
-`SECOND_PARENT_EMAIL` to the second address. If it is not clear who your child
+the other one. In **Setup**, under **Who should Bede tell?**, enter both email
+addresses and what your child calls each of you (for example Mom, Mommy, Anna).
+They stay on your computer, encrypted; Agnus Dei never receives them. An address
+that is later removed gets an email saying so. Bede can write to you only if
+email is set up on this computer, and that screen says whether it is. If it is
+not clear who your child
 means, Bede writes to no one at home and gives your child a helpline. If your
 child names both of you, Bede closes this account until Agnus Dei has reviewed
 it. Agnus Dei is told which account it is, never what your child said.

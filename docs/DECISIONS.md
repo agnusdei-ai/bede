@@ -4673,3 +4673,9 @@ reason would tell the people named what the child said; when it is unclear who i
 is told; the child is given a helpline every time; and access closes only when the check's answer and
 the child's own words both name both parents. A second life-threatening message in a day is also handed
 on. Self-harm and abuse are handed on the first time.
+
+**Owner ruling (2026-12-27): a family's safety contacts are never kept by Agnus Dei.** Parent Setup
+asks for both parents' email addresses and what the child calls each of them. They are stored only on
+the family's own computer, encrypted, and in no D1 or other cloud database, so that Agnus Dei does not
+become the custodian of that information. For the same reason the license server stores nothing about
+an account review request: it emails the operator the license record's id and keeps no row.

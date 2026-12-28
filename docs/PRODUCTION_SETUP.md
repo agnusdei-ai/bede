@@ -21,7 +21,7 @@ Mac mini with 64 GB / 4 TB for campus-managed deployments.
 These hardware specifications alone do NOT establish how many simultaneous
 Bede tutors the device can run. The qualification machine for 1.0 is one 48 GB Mac mini,
 and benchmarking other machines is not a release or pilot requirement
-([DECISIONS.md](DECISIONS.md) entry 71). No campus capacity is promised
+([DECISIONS.md](DECISIONS.md) entry 72). No campus capacity is promised
 without a measurement.
 The existing signed seat license remains authoritative; a separate
 purchase never enables unlimited seats by itself.

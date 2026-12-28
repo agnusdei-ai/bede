@@ -3,7 +3,7 @@
 **Status: the qualification machine for Bede 1.0 is one Mac mini (Mac16,11, 2024,
 Apple M4 Pro, 48 GB memory, 1 TB storage, macOS 26.7.1).**
 Benchmarking the configurations below is not required for release or for a
-pilot (owner, 2026-12-22, [DECISIONS.md](DECISIONS.md) entry 71). They are
+pilot (owner, 2026-12-22, [DECISIONS.md](DECISIONS.md) entry 72). They are
 target products, not measured throughput or approved school capacity.
 
 ## Two Mac mini configurations
@@ -95,7 +95,7 @@ Before a pilot can be operated on a Mac mini:
    and specify a UPS and recovery process. A 4 TB internal SSD is
    capacity, **not** backup protection.
 
-Benchmarking the exact Mac a pilot runs on is not on this list (entry 71).
+Benchmarking the exact Mac a pilot runs on is not on this list (entry 72).
 
 ## The installer window on smaller screens
 
@@ -109,7 +109,7 @@ Mac at those sizes is still a manual check.
 
 ## Optional measurement CLI
 
-Not a release or pilot requirement (entry 71). It is kept for measuring other
+Not a release or pilot requirement (entry 72). It is kept for measuring other
 machines later:
 
     cd homeschool-api

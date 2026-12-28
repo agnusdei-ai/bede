@@ -24,8 +24,8 @@ NAME = "Journey Sample"
 SKILL = "oa.multiplication_facts"
 CONFIG = SessionConfig(student_name=NAME, grade="3", grade_stage=GradeStage.core_mastery,
                        subjects=[Subject.mathematics])
-FIRST = "What is 3 groups of 4?"
-SECOND = "What is 5 groups of 6?"
+FIRST = "What is 3 x 4?"
+SECOND = "What is 5 x 6?"
 HINT = "\N{LEFT-POINTING MAGNIFYING GLASS} Let me ask it this way: Count 4, then 4 more. Then what?"
 
 
@@ -121,7 +121,7 @@ async def test_silence_and_stray_sounds_record_nothing(db, said):
 
 
 async def test_a_drawing_with_no_words_still_records(db):
-    await _turn(db, "um", _history(("assistant", "Draw 3 groups of 4.")), "correct", "t-1",
+    await _turn(db, "um", _history(("assistant", "Draw 3 rows of 4.")), "correct", "t-1",
                 drawing="data:image/png;base64,iVBORw0KGgo=")
     _, _, ledger, log = await _record(db)
     assert (ledger, log) == (1, 1)

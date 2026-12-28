@@ -47,6 +47,7 @@ from services.ai_service import (
     ai_unavailable_response,
     demo_quota_response,
     generate_session_summary,
+    blocked_response,
     moderation_redirect_response,
     safeguarding_response,
     stream_tutor_response,
@@ -501,7 +502,7 @@ async def chat(
                 await _trigger_safeguarding(req.child_message[:80], source="moderation")
                 yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
             else:
-                yield json.dumps({'type': 'text', 'content': moderation_redirect_response(auth.get("locale", "en"))})
+                yield json.dumps({'type': 'text', 'content': blocked_response(req.child_message, auth.get("locale", "en"))})
             yield json.dumps({'type': 'done'})
             return
 

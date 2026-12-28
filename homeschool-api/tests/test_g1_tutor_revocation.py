@@ -111,7 +111,7 @@ class Script:
 
 @pytest.fixture(autouse=True)
 def _quiet_moderation(monkeypatch):
-    async def not_flagged(text, student_name=None):
+    async def not_flagged(text, student_name=None, asked=None):
         return {"flagged": False, "categories": [], "confidence": "low", "should_block": False}
     monkeypatch.setattr(tutor_router, "classify_child_message", not_flagged)
     monkeypatch.setattr(pilot_authz, "REVALIDATE_INTERVAL_SECONDS", 0.2)
@@ -233,7 +233,7 @@ def test_revocation_before_context_retrieval_prevents_the_model_call(legacy_worl
     script.install(monkeypatch)
     entered = {}
 
-    async def slow_moderation(text, student_name=None):
+    async def slow_moderation(text, student_name=None, asked=None):
         entered["gate"] = script.gate()
         await script.gate().wait()
         return {"flagged": False, "categories": [], "confidence": "low", "should_block": False}

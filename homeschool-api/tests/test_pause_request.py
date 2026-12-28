@@ -136,7 +136,7 @@ def pipeline(monkeypatch):
         seen.append("safeguarding")
         return False
 
-    async def classify(message, student):
+    async def classify(message, student, asked=None):
         seen.append("moderation")
         return {"flagged": False, "categories": [], "confidence": "low", "should_block": False}
 
@@ -196,7 +196,7 @@ async def test_a_safeguarding_match_wins_over_a_pause(pipeline, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_a_moderation_block_wins_over_a_pause(pipeline, monkeypatch):
-    async def block(message, student):
+    async def block(message, student, asked=None):
         return {"flagged": True, "categories": ["violence"], "confidence": "high", "should_block": True}
 
     async def quiet(*a, **k):

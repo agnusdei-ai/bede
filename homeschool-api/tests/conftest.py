@@ -287,7 +287,7 @@ def _child_messages_pass_moderation_unless_a_test_asks_otherwise(request, monkey
         return
     import routers.tutor as tutor_module
 
-    async def clean(text, student_name=None):
+    async def clean(text, student_name=None, asked=None):
         return {"status": "classified", "flagged": False, "categories": [],
                 "confidence": "low", "should_block": False}
 

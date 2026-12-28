@@ -28,7 +28,7 @@ async def test_tutor_safeguarding_audit_omits_content_but_alert_is_unchanged(mon
         sent.append((student, excerpt, kwargs))
         return True
 
-    async def classify(*args):
+    async def classify(*args, **kwargs):
         return {
             "flagged": source == "moderation",
             "categories": ["self_harm"] if source == "moderation" else [],
@@ -105,7 +105,7 @@ async def test_classifier_cannot_put_message_in_category_audit(monkeypatch):
     async def audit(event, **kwargs):
         events.append((event, kwargs))
 
-    async def classify(*args):
+    async def classify(*args, **kwargs):
         return {"flagged": True, "categories": ["violence", "private message marker"],
                 "confidence": "high", "should_block": True}
 

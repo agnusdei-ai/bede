@@ -445,7 +445,10 @@ async def chat(
             f"{role}:{auth.get('code') if is_demo_code else req.session_config.student_name}"
         )
         try:
-            moderation = await classify_child_message(req.child_message, req.session_config.student_name)
+            moderation = await classify_child_message(
+                req.child_message, req.session_config.student_name,
+                asked=next((m.content for m in reversed(req.conversation_history) if m.role == "assistant"), None),
+            )
         except Exception as exc:
             log.warning("Moderation classifier raised at the router level (%s) — message not "
                         "checked; the turn will not reach the tutor", type(exc).__name__)

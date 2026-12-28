@@ -449,6 +449,10 @@ voice (2026-12-02, `voice-service/pronunciation_cases.json`):
   "eh") is treated as a sound only beside another sound or on its own, so
   "Ah, I see" is unchanged. Nobody has listened to these yet; they are checked
   by the sounds handed to the voice.
+- **Titles and initials** are said without a pause: "Mr. Tumnus" as "Mister
+  Tumnus", "C. S. Lewis" as "C S Lewis", "Sr. Pérez" as "Señor Pérez". The
+  full stop used to split the line and was a pause in the voice as well. A stop
+  that may really end the sentence ("at 5 p.m. Then...") keeps its pause.
 - **Math signs, fractions and abbreviations** are said in words before the
   line is split into pieces: "3 x 4" as "3 times 4" (it was "three ex four"),
   "1/2" as "one half" and "3/4" as "three fourths" (it was "one slash two"),

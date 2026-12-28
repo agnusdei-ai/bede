@@ -96,7 +96,7 @@ describe('createSpeechChunker', () => {
 
   it('knows a sentence end from an abbreviation or an initial', () => {
     for (const w of ['live.', 'done!', 'why?', '"Here."', 'away.)', 'wait...']) expect(endsSentence(w)).toBe(true)
-    for (const w of ['St.', 'Mr.', 'Dr.', 'e.g.', 'i.e.', 'etc.', 'J.', 'today,', '3.5']) expect(endsSentence(w)).toBe(false)
+    for (const w of ['St.', 'Mr.', 'Dr.', 'Capt.', 'Fr.', 'Sra.', 'Ud.', 'e.g.', 'i.e.', 'etc.', 'J.', 'today,', '3.5']) expect(endsSentence(w)).toBe(false)
   })
 
   it('does not split a number or a word still arriving', () => {

@@ -112,6 +112,56 @@ _ES_WORDS = {"Oaxaca": "Uajaca", "Xalapa": "Jalapa", "Xavier": "Javier", "Texas"
 _EN_WORDS = {"Mt.": "Mount"}
 
 
+# A full stop after a title or an initial is heard as the end of a sentence:
+# pieces() cuts there and adds a silence, and Kokoro itself pauses on the stop
+# in the phonemes ("Mr. Tumnus" was "mister", a pause, "Tumnus"; owner report
+# 2026-12-28). So a title before a name is written as the word it stands for,
+# and an initial loses its stop. "St" stays short: espeak says it as "saint".
+_CAP = r"(?=\s+[\"'“‘«(]?[A-ZÁÉÍÓÚÑ])"          # a capitalized word follows
+_ON = r"(?=\s+[a-záéíóúñ0-9])"                  # the sentence plainly goes on
+_EN_TITLES = {"Mr": "Mister", "Mrs": "Mrs", "Ms": "Miz", "Dr": "Doctor", "St": "St", "Fr": "Father",
+              "Rev": "Reverend", "Prof": "Professor", "Capt": "Captain", "Gen": "General",
+              "Col": "Colonel", "Lt": "Lieutenant", "Sgt": "Sergeant", "Gov": "Governor",
+              "Sen": "Senator", "Pres": "President", "Ft": "Fort"}
+_ES_TITLES = {"Sr": "Señor", "Sra": "Señora", "Srta": "Señorita", "Dr": "Doctor", "Dra": "Doctora",
+              "Fr": "Fray", "Prof": "Profesor", "Profa": "Profesora", "Gral": "General",
+              "Mr": "Míster", "Mrs": "Misis", "St": "San"}
+# Read as words wherever they stand, and never the end of a sentence.
+_EN_SHORT = {"e.g.": "for example", "i.e.": "that is", "vs.": "versus", "U.S.": "U S"}
+_ES_SHORT = {"p. ej.": "por ejemplo", "Ud.": "usted", "Uds.": "ustedes"}
+# These can end a sentence, so the stop goes only when a small letter follows.
+_EN_MAY_END = {"Jr.": "Junior", "Sr.": "Senior", "etc.": "etcetera", "a.m.": "eigh m", "p.m.": "p m",
+               "B.C.": "B C", "A.D.": "eigh D"}
+_ES_MAY_END = {"etc.": "etcétera", "a.m.": "a m", "p.m.": "p m"}
+# Two or more initials before a name ("C. S. Lewis", "J.R.R. Tolkien").
+_INITIALS = re.compile(r"(?<![\w.])(?:[A-Z]\.\s*){2,}(?=\s[A-Z][a-z])")
+# One initial inside a name ("John F. Kennedy"). Not a label ("Vitamin C. It"),
+# a numeral ("Henry V. He") or a letter that ends a sentence ("Plan B. Then").
+_MIDDLE_INITIAL = re.compile(
+    r"(?<![\w.])(?!(?:Vitamin|Plan|Option|Answer|Part|Choice|Letter|Point|Grade|Group|Type|Team|Side|Line)\b)"
+    r"([A-Z][a-z]+ )([A-HJ-UWYZ])\.(?=\s(?!(?:The|Then|This|That|These|Those|There|They|He|She|It|We|You|What"
+    r"|Why|How|Who|When|Where|Which|Is|Are|Do|Does|Did|Can|Now|And|But|So|If|In|On|At|As|Let|Next|Your|My"
+    r"|His|Her|Our|Their|Yes|No|Good|After|Before)\b)[A-Z][a-z])")
+
+
+def _letters(run: str, spanish: bool) -> str:
+    """Initials as letters to say; a lone "A" is read as the article in English."""
+    return " ".join("Eigh" if c == "A" and not spanish else c for c in re.findall(r"[A-Z]", run))
+
+
+def _say_abbreviations(text: str, spanish: bool) -> str:
+    out = text
+    for written, said in (_ES_SHORT if spanish else _EN_SHORT).items():
+        out = re.sub(r"(?<![\w.])" + re.escape(written) + r"(?=\s)", said, out)
+    for written, said in (_ES_MAY_END if spanish else _EN_MAY_END).items():
+        out = re.sub(r"(?<![\w.])" + re.escape(written) + _ON, said, out)
+    for written, said in (_ES_TITLES if spanish else _EN_TITLES).items():
+        # "5 ft. Then" is a measure, and "ft" is never written "Ft" there.
+        out = re.sub(r"(?<![\w.])" + written + r"\." + _CAP, said, out)
+    out = _INITIALS.sub(lambda m: _letters(m.group(0), spanish), out)
+    return _MIDDLE_INITIAL.sub(lambda m: m.group(1) + _letters(m.group(2), spanish), out)
+
+
 def _fraction(m: "re.Match", lang: str) -> str:
     top, bottom = int(m.group(1)), int(m.group(2))
     if lang.startswith("es"):
@@ -135,7 +185,7 @@ def normalize(text: str, lang: str) -> str:
     for written, said in (_ES_WORDS if spanish else _EN_WORDS).items():
         pattern = re.escape(written) + (r"(?=\s)" if written.endswith(".") else r"\b")
         out = re.sub(r"(?<![\w.])" + pattern, said, out)
-    return out
+    return _say_abbreviations(out, spanish)
 
 
 _SENTENCE_END = re.compile(r"(?<=[.!?;:])\s+")

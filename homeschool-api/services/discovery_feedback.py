@@ -26,7 +26,6 @@ _LINES = {
         "judged_right": ("Yes, that's right.", "That's right.", "You're right."),
         "wrong": ("I don't think that's it yet. Let's test it together.", "Not there yet. Let's look at it again.",
                   "Something doesn't fit yet. Let's find it."),
-        "celebrate": "✨ You didn't just find it, you explained how you got there.",
         "why": "How did you work it out?",
         "judged_why": "How do you know?",
         "support": "🔍 Tell me a little more. What are you noticing?",
@@ -36,7 +35,6 @@ _LINES = {
         "judged_right": ("Sí, es correcto.", "Eso es correcto.", "Tienes razón."),
         "wrong": ("Creo que todavía no es eso. Vamos a probarlo juntos.", "Todavía no. Mirémoslo otra vez.",
                   "Algo no encaja todavía. Vamos a encontrarlo."),
-        "celebrate": "✨ No solo lo encontraste: explicaste cómo llegaste.",
         "why": "¿Cómo lo resolviste?",
         "judged_why": "¿Cómo lo sabes?",
         "support": "🔍 Cuéntame un poco más. ¿Qué estás notando?",
@@ -138,7 +136,43 @@ _JUDGED = {
 }
 
 
-def turn_note(verdict: Optional[Verdict], *, no_answer: bool = False,
+# Code can't tell a stray letter from an answer, so the model is told both.
+SINGLE_LETTER = (
+    "this message is one letter or sign on its own. It is an answer if your question could take one (a "
+    "choice, a letter or spelling, a word such as a or I, a note, a symbol). Only if your question could "
+    "not take one is it no answer: then do not praise it, record nothing for it, never say what they "
+    "meant, and ask again more simply. Either way, do not call celebrate_discovery this turn.")
+
+_NO_ANSWER_IN_HINT = " Never put the right answer in your hint or question, not even as one of two choices."
+
+
+def safe_question(text: str) -> str:
+    """The question from a card that is not being shown, if it is one and does
+    not open by agreeing."""
+    return text if "?" in text and not _AGREES.match(text) else ""
+
+
+# Said to the model, as a tool's result, when its reply held nothing to show.
+NOT_SHOWN = (
+    "Nothing you sent can be shown to the child. Reply in words now, in the child's language: one short "
+    "question about this very question, without giving the answer and without praising.")
+
+
+def campus_note(judged: Optional[str] = None) -> str:
+    """The note for the campus tutor, which has no tools and whose judge is not
+    shown the question, so it is never told that an answer is right."""
+    if judged in (answer_judge.WRONG, answer_judge.PARTIAL, answer_judge.UNSURE):
+        text = ("do not say this answer is right and do not praise it as right. Ask how they got there, "
+                "without giving the answer. Do not mention this note.")
+    else:
+        text = ("if this message holds an answer, judge it first: work out the right answer yourself and "
+                "compare the two. Say or agree that it is right only when they match, and never call a wrong "
+                "answer right or repeat it as true. If you are not sure, ask them to show you how. An opinion "
+                "or a favourite is never right or wrong.")
+    return _FROM_APP + text + "]"
+
+
+def turn_note(verdict: Optional[Verdict], *, no_answer: bool = False, single_letter: bool = False,
               celebrated_recently: bool = False, judged: Optional[str] = None) -> str:
     """The note to add to a child's answer or request. judged is the model's
     own verdict, for the outcomes that are neither right nor wrong."""
@@ -146,7 +180,9 @@ def turn_note(verdict: Optional[Verdict], *, no_answer: bool = False,
     if no_answer:
         text = NO_ANSWER_NOTE
     elif verdict is None and judged in _JUDGED:
-        text = _JUDGED[judged] + (rarely if judged == answer_judge.OPEN else "")
+        text = _JUDGED[judged] + (rarely if judged == answer_judge.OPEN else _NO_ANSWER_IN_HINT)
+        if single_letter:
+            text = SINGLE_LETTER + " And " + text
     elif verdict is None:
         text = ("if this is an answer, judge it first: work out the right answer yourself before you reply "
                 "and compare the two. Say or agree that it is right only when they match. If they do not, "
@@ -156,6 +192,8 @@ def turn_note(verdict: Optional[Verdict], *, no_answer: bool = False,
                 "Offer a hint only if it is wrong or incomplete, or they are stuck or ask for help.")
         if celebrated_recently:
             text += " " + CELEBRATED_RECENTLY
+        if single_letter:
+            text = SINGLE_LETTER + " And " + text
     elif not verdict.correct:
         what = f"{verdict.said} is" if verdict.said else "it is"
         text = (f"the app checked this answer and {what} not correct, and the child has just been told so. "
@@ -163,15 +201,12 @@ def turn_note(verdict: Optional[Verdict], *, no_answer: bool = False,
                 "as if it were true, and do not celebrate it. Treat their answer as something the two of you can "
                 "test, as a Socratic teacher would: with offer_socratic_hint, ask one question about this very "
                 "question that lets them see for themselves where the answer does not fit, such as a fact they "
-                "know, a case to try, or what would follow if it were true. Do not name the right answer.")
+                "know, a case to try, or what would follow if it were true. Do not name the right answer."
+                + _NO_ANSWER_IN_HINT)
     elif not verdict.said:
         text = ("the app checked this answer and it is correct, and the child has just been told so. That is "
                 "settled: do not repeat it, do not correct the answer, and do not give a hint. " + rarely + " "
                 "If they gave no reason, ask how they know. If they did, take the idea one step further. " + GRAVE)
-    elif verdict.explained:
-        text = (f"the app checked this answer: {verdict.said} is correct, and the child has just been told so. "
-                "Do not repeat that or give a hint. They explained how they got it: call celebrate_discovery, "
-                "naming the step they took.")
     else:
         text = (f"the app checked this answer: {verdict.said} is correct, and the child has just been told so. "
                 "Do not repeat that or give a hint. Ask how they worked it out.")

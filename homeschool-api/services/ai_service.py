@@ -7304,10 +7304,11 @@ def _tutor_turn(history: Optional[List[ChatMessage]]) -> str:
 
 
 def _checked_math_outcome(outcome: str, verdict: Optional["answer_check.Verdict"], hinted: bool) -> str:
-    """The outcome the record keeps. Code decides right from wrong only where
-    both the question and the answer were bare (verdict.strict); otherwise the
-    model's report stands. A right answer after help is never "on their own"."""
-    if verdict is not None and verdict.strict:
+    """The outcome the record keeps. Code decides right from wrong only for a
+    bare sum answered with a bare number (services/answer_check.py); otherwise
+    the model's report stands. A right answer after help is never "on their
+    own"."""
+    if verdict is not None:
         if not verdict.correct:
             return "incorrect"
         if outcome == "incorrect":
@@ -7367,9 +7368,8 @@ async def _math_evidence_in(config: SessionConfig, history: List[ChatMessage], c
         return None
     if outcome not in ("correct", "partial", "incorrect", "hint_dependent"):
         return None
-    tutor_said = next((m.content for m in reversed(history) if m.role == "assistant"), None)
     outcome = _checked_math_outcome(
-        outcome, answer_check.check(tutor_said, child_said, turn=_tutor_turn(history)),
+        outcome, answer_check.check(_tutor_turn(history), child_said),
         answer.get("helped") is True or _hinted_since_last_answer(history),
     )
     return {"probe_id": probe_id, "outcome": outcome}
@@ -7401,31 +7401,9 @@ async def _save_math_evidence_after_reply(
 async def _judge_answer(history: List[ChatMessage], child_said: str, student_name: str) -> Optional[str]:
     """The model's verdict on the child's answer, asked for on its own before
     the reply (services/answer_judge.py), or None when it did not give one."""
-    local = local_model_slots.local_model_is_primary()
-    level = PIN_MEDIUM.set(True)  # accuracy comes before speed, even in a slow sitting
-    try:
-        with local_model_slots.as_lesson():
-            response = await _client.messages.create(
-                model=settings.tutor_model,
-                max_tokens=1000,  # a thinking model spends this before it answers
-                system=_constitution_preamble() + answer_judge.RULES,
-                messages=[{"role": "user", "content": answer_judge.transcript(history, child_said)}],
-                **({"temperature": 0} if local else {}),
-            )
-        judged = answer_judge.parse("".join(
-            block.text for block in response.content if getattr(block, "type", None) == "text"))
-    except Exception as exc:
-        log.warning("Answer check failed for %s: %s", learner_ref(student_name), exc_text(exc, student_name))
-        return None
-    finally:
-        PIN_MEDIUM.reset(level)
-    try:
-        from core.api_usage import record_usage
-        await record_usage(student_name=student_name, model=settings.tutor_model,
-                           input_tokens=response.usage.input_tokens, output_tokens=response.usage.output_tokens)
-    except Exception:
-        log.warning("Failed to capture usage for an answer check", exc_info=True)
-    return judged
+    return await answer_judge.ask(
+        _client, settings.tutor_model, history=history, child_said=child_said, student_name=student_name,
+        local=local_model_slots.local_model_is_primary())
 
 
 def _add_turn_note(messages: List[dict], note: str) -> None:
@@ -7748,8 +7726,8 @@ async def stream_tutor_response(
     repeat_guard = RepeatGuard()
 
     # How hard to think is decided here, once, from this turn (services/
-    # reasoning_policy.py). An answer code can check is checked before the
-    # model speaks (services/answer_check.py).
+    # reasoning_policy.py). A bare sum answered with a bare number is checked
+    # before the model speaks (services/answer_check.py).
     tutor_said = next((m.content for m in reversed(history) if m.role == "assistant"), None)
     stuck = _only_asks_for_help(child_message)
     choice = reasoning_policy.choose(
@@ -7763,41 +7741,58 @@ async def stream_tutor_response(
     verdict = None
     judged: Optional[str] = None
     if subject == Subject.mathematics and drawing_image is None and not stuck:
-        verdict = answer_check.check(tutor_said, child_message, turn=_tutor_turn(history))
-    # Code settles only a bare sum answered with a bare number. Every other
-    # answer is judged by the model on its own, before the reply is written.
-    if ((verdict is None or not verdict.strict) and drawing_image is None and not stuck
-            and "?" in _tutor_turn(history)
-            and reasoning_policy.choose(child_message, tutor_said).reason == "answer"):
-        if db is not None:
-            from core.database import release_idle_connection
-            await release_idle_connection(db)
-        judged = await _judge_answer(history, child_message, config.student_name)
-        if judged == answer_judge.WRONG or (judged == answer_judge.RIGHT and verdict is None):
-            verdict = answer_check.Verdict(correct=judged == answer_judge.RIGHT, said="", explained=False)
-        elif judged != answer_judge.RIGHT:
-            verdict = None  # code alone is not sure enough here
+        verdict = answer_check.check(_tutor_turn(history), child_message)
     # What the child has been shown this turn, so a right answer is never left
     # unpraised and a dropped card never leaves the turn empty.
     said_text = ""
     cards_shown: set[str] = set()
     card_dropped = False
-    # A stray letter or a filler sound is not an answer, whatever setting chose
-    # the reasoning level: nothing in it may be praised or described back.
-    no_answer = reasoning_policy.is_not_an_answer(child_message, tutor_said)
+    # A filler sound is not an answer, whatever setting chose the reasoning
+    # level. A single letter may be one, so the model judges it, unless the
+    # question is a plain sum, which only a number answers.
+    single_letter = drawing_image is None and reasoning_policy.is_single_letter(child_message)
+    no_answer = drawing_image is None and (
+        reasoning_policy.is_not_an_answer(child_message)
+        or (single_letter and answer_check.asks_plain_sum(_tutor_turn(history))))
+    # Code settles only a bare sum answered with a bare number. Every other
+    # answer is judged by the model on its own, before the reply is written.
+    if (settings.answer_judge_enabled and verdict is None and drawing_image is None and not stuck
+            and not no_answer and "?" in _tutor_turn(history)
+            and reasoning_policy.choose(child_message, tutor_said).reason == "answer"):
+        if db is not None:
+            from core.database import release_idle_connection
+            await release_idle_connection(db)
+        judging = time.monotonic()
+        judged = await _judge_answer(history, child_message, config.student_name)
+        lesson_pace.excuse(session_id, time.monotonic() - judging)
+        if judged in (answer_judge.RIGHT, answer_judge.WRONG):
+            verdict = answer_check.Verdict(correct=judged == answer_judge.RIGHT, said="")
+    # Only a number, or a few words that were judged: no method was stated, so
+    # a celebration card could only invent one.
+    bare_answer = drawing_image is None and (
+        answer_check.is_bare_answer(child_message)
+        or (judged is not None and len(child_message.split()) <= 3))
     celebrated_recently = _celebrated_recently(history)
     # Silence, or a short "I don't get it", holds nothing to celebrate either.
     # A short, plain request only: an answer may well use the word "help".
-    offered_nothing = no_answer or (drawing_image is None and (
+    offered_nothing = no_answer or single_letter or (drawing_image is None and (
         child_message in ("[START]", "[CONTINUE]") or (
             stuck and len(child_message.split()) <= 6
             and bool(_NOT_AN_ANSWER.search(child_message) or _PLAIN_HELP.search(child_message)))))
     if tutor_said and child_message not in ("[START]", "[CONTINUE]") and (
-            no_answer or verdict is not None or choice.reason in (
+            no_answer or single_letter or verdict is not None or choice.reason in (
                 "answer", "support", "parent_setting", "slow_sitting", "child_choice", "parent_quicker")):
         _add_turn_note(messages, discovery_feedback.turn_note(
-            verdict, no_answer=no_answer, celebrated_recently=celebrated_recently, judged=judged))
+            verdict, no_answer=no_answer, single_letter=single_letter,
+            celebrated_recently=celebrated_recently, judged=judged))
     opening_guard = discovery_feedback.OpeningGuard(verdict)
+
+    def release_held() -> str:
+        first = opening_guard.finish()
+        return first + opening_guard.feed(repeat_guard.release()) + opening_guard.finish()
+
+    asked_again = False  # one more round, when a reply held nothing to show
+    saved_tools: set[str] = set()
     if verdict is not None:
         # "verified" tells the router this is not the model's first word.
         yield json.dumps({'type': 'text', 'verified': True,
@@ -7870,7 +7865,7 @@ async def stream_tutor_response(
                             # Text this later round held back (see
                             # repeat_guard below) belongs before the card
                             # that is about to start, so release it now.
-                            released = opening_guard.finish() + repeat_guard.release()
+                            released = release_held()
                             if released:
                                 said_text += released
                                 yield json.dumps({'type': 'text', 'content': released})
@@ -7994,7 +7989,12 @@ async def stream_tutor_response(
                                 # _gated_save consumes and never yields.
                                 result_payload = dict(_TRIVIAL_TOOL_RESULT)
 
-                                if tc["name"] == "assess_narration":
+                                repeated_save = asked_again and tc["name"] in saved_tools
+                                if tc["name"] == "assess_narration" or tc["name"] in tool_registry.SILENT_TOOLS:
+                                    saved_tools.add(tc["name"])
+                                if repeated_save:
+                                    pass  # the extra round is for words; it saves nothing twice
+                                elif tc["name"] == "assess_narration":
                                     # Silent server-side save; emit minimal event for frontend
                                     # On a retry whose earlier attempt already
                                     # saved these scores, this is the summary
@@ -8285,6 +8285,7 @@ async def stream_tutor_response(
                                         # The language is the lesson's, never the model's.
                                         tool_input = {"_language": _CLASSICAL_LANGUAGE_SUBJECTS[subject]}
                                     tool_response = _process_tool_use(tc["name"], tool_input, locale)
+                                    refused = False  # a celebration with no method behind it
                                     # A checked answer outranks the model: no hint
                                     # card after a right one, no celebration after
                                     # a wrong one.
@@ -8297,15 +8298,22 @@ async def stream_tutor_response(
                                     # a celebration here can only be invented.
                                     if offered_nothing and tc["name"] == "celebrate_discovery":
                                         tool_response = ""
+                                    if (bare_answer and not offered_nothing and tool_response
+                                            and tc["name"] == "celebrate_discovery"):
+                                        tool_response, refused = "", True
                                     # Praise every turn means nothing: while a
                                     # celebration is still on the screen, the
                                     # model's next one is held back, and its
                                     # question, if it asked one, is kept.
-                                    if (celebrated_recently and (verdict is None or verdict.correct and not verdict.said)
-                                            and not offered_nothing
-                                            and tc["name"] == "celebrate_discovery" and tool_response):
+                                    held_back = (celebrated_recently and (verdict is None or verdict.correct)
+                                                 and not offered_nothing and tool_response
+                                                 and tc["name"] == "celebrate_discovery")
+                                    if held_back:
                                         tool_response = ""
-                                        kept_question = _tool_text(tool_input, "next_question")
+                                    if held_back or refused and (verdict is None or verdict.correct) \
+                                            and "?" not in said_text:
+                                        kept_question = discovery_feedback.safe_question(
+                                            _tool_text(tool_input, "next_question"))
                                         if kept_question:
                                             kept = (" " if said_text else "") + kept_question
                                             said_text += kept
@@ -8401,7 +8409,7 @@ async def stream_tutor_response(
             except Exception:
                 log.warning("Failed to capture usage for a tutor turn", exc_info=True)
 
-        released = opening_guard.finish() + repeat_guard.release()
+        released = release_held()
         if released:
             said_text += released
             yield json.dumps({'type': 'text', 'content': released})
@@ -8414,6 +8422,15 @@ async def stream_tutor_response(
         # never give the model a further round to keep reasoning about a
         # subject it's already leaving, no matter what else fired alongside it
         # this round.
+        # Nothing to show and the app has not answered: ask the model once for
+        # its own question before falling back to the stock line.
+        calls = [b for b in getattr(final_message, "content", None) or [] if getattr(b, "type", None) == "tool_use"]
+        if (not asked_again and stop_reason == "tool_use" and not said_text.strip() and not cards_shown
+                and not (verdict is not None and verdict.correct) and calls
+                and len(round_tool_results) == len(calls)):
+            asked_again = round_has_reactable_result = True
+            round_tool_results = {
+                call_id: {"shown": False, "note": discovery_feedback.NOT_SHOWN} for call_id in round_tool_results}
         if terminal_tool_fired or suppressed_a_call or stop_reason != "tool_use" or not round_has_reactable_result:
             if suppressed_a_call:
                 log.info(
@@ -8464,15 +8481,10 @@ async def stream_tutor_response(
     # What a checked answer is still owed, and something to read when the only
     # card the model offered could not be shown.
     asked_something = "?" in said_text
-    if verdict is not None and verdict.correct:
-        if verdict.explained and "celebrate_discovery" not in cards_shown:
-            follow = "" if asked_something else " " + random.choice(
-                _CELEBRATION_FALLBACK_QUESTIONS.get(locale, _CELEBRATION_FALLBACK_QUESTIONS["en"]))
-            yield json.dumps({'type': 'tool', 'tool': 'celebrate_discovery',
-                              'content': discovery_feedback.line("celebrate", locale) + follow})
-        elif not verdict.explained and not asked_something and "celebrate_discovery" not in cards_shown:
-            yield json.dumps({'type': 'text', 'content': " " + discovery_feedback.line(
-                "why" if verdict.said else "judged_why", locale)})
+    if (verdict is not None and verdict.correct and not asked_something
+            and "celebrate_discovery" not in cards_shown):
+        yield json.dumps({'type': 'text', 'content': " " + discovery_feedback.line(
+            "why" if verdict.said else "judged_why", locale)})
 
     if ends_on_questionless_tool == "celebrate_discovery":
         questions = _CELEBRATION_FALLBACK_QUESTIONS.get(locale, _CELEBRATION_FALLBACK_QUESTIONS["en"])

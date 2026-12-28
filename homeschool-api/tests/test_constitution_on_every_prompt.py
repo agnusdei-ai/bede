@@ -43,7 +43,7 @@ GOVERNED = {
         "learner-profile synthesis",
     ("services/ai_service.py", "_math_evidence_in", "_math_evidence_rules(listing)"):
         "the math evidence check after a local reply: _math_evidence_rules() opens with the preamble",
-    ("services/ai_service.py", "_judge_answer", "_constitution_preamble() + answer_judge.RULES"):
+    ("services/answer_judge.py", "ask", "_rules()"):
         "the verdict on a child's answer, asked for before the reply is written",
     ("services/ai_service.py", "stream_sandbox_response", "<no system keyword>"):
         "parent sandbox: stream_kwargs['system'] starts with the preamble",
@@ -272,6 +272,9 @@ def test_the_other_governed_builders_open_with_the_constitution():
 
     _assert_governed(es.coaching_system_prompt("narrative", "draft", "logic"))
     _assert_governed(generate._rules())
+
+    from services import answer_judge
+    _assert_governed(answer_judge._rules())
 
 
 # Fixtures the behavioural tests reuse (pytest finds imported fixtures).

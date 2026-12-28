@@ -20,12 +20,24 @@ FAST_IN_A_ROW = 3
 _MAX_SESSIONS = 500
 _slow: "OrderedDict[str, int]" = OrderedDict()
 _fast: "dict[str, int]" = {}
+_excused: "OrderedDict[str, float]" = OrderedDict()
+
+
+def excuse(session_id: Optional[str], seconds: float) -> None:
+    """Time before this turn's reply that thinking less would not shorten (the
+    answer judgment, services/answer_judge.py), so it is not counted."""
+    if not session_id:
+        return
+    _excused[session_id] = seconds
+    while len(_excused) > _MAX_SESSIONS:
+        _excused.popitem(last=False)
 
 
 def note(session_id: Optional[str], seconds: float) -> None:
     """Record how long one reply took to start."""
     if not session_id:
         return
+    seconds -= _excused.pop(session_id, 0.0)
     if quick(session_id):
         _fast[session_id] = _fast.get(session_id, 0) + 1 if seconds <= FAST_SECONDS else 0
         if _fast[session_id] >= FAST_IN_A_ROW:

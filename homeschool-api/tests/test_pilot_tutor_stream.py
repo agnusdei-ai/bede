@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 from core.config import settings
 import routers.pilot_tutor as tut
+from services import discovery_feedback
 from test_canonical_assessment_api import _reset_rate_limiter, client, world
 
 
@@ -106,6 +107,32 @@ def test_approved_sample_local_stream_persists_authorized_encrypted_history(worl
     cross = world.client.get(f"/pilot/me/learners/{world.learner_one}/tutoring/history",
                              headers=world.teacher_two.headers)
     assert cross.status_code == 404
+
+
+def test_an_answer_gets_the_judging_note_without_tools_and_the_record_does_not(world, monkeypatch):
+    _approve(world)
+    fake = _LocalModel()
+    monkeypatch.setattr(settings, "local_llm_base_url", "http://127.0.0.1:8766/v1")
+    monkeypatch.setattr(tut, "resolve_local_only", lambda: fake)
+    saved = []
+    real = tut.encrypt_json
+    monkeypatch.setattr(tut, "encrypt_json", lambda data, *a: saved.append(data) or real(data, *a))
+
+    async def safe(*a, **k):
+        return None
+
+    monkeypatch.setattr(tut, "_classify_local", safe)
+    for subject, said in (("reading", "The dog ran"), ("mathematics", "19"), ("writing", "a")):
+        r = world.client.post(_url(world.learner_one), json={"child_message": said, "subject": subject},
+                              headers=world.teacher_one.headers)
+        assert r.status_code == 200 and '"verified"' not in r.text, r.text
+        [message] = fake.calls[-1]["messages"]
+        assert message["content"] == said + discovery_feedback.campus_note()
+        assert fake.calls[-1].get("tools") is None
+        assert saved[-1]["messages"][0]["content"] == said
+    r = world.client.post(_url(world.learner_one), json={"child_message": "[START]"},
+                          headers=world.teacher_one.headers)
+    assert discovery_feedback.campus_note() not in fake.calls[-1]["messages"][0]["content"]
 
 
 def test_production_and_remote_provider_are_fail_closed(world, monkeypatch):

@@ -762,7 +762,7 @@ async def _coach_locked(db, student_name, auth, draft_id, record, config, band, 
     if gate.outcome == safety_gate.BLOCKED:
         # Shown in place of coaching, through the same field the screen
         # already uses for a message instead of a note.
-        return {"safeguarding": True, "message": ai_service.moderation_redirect_response(locale)}
+        return {"safeguarding": True, "message": ai_service.blocked_response(words, locale)}
     if gate.outcome == safety_gate.UNCHECKED:
         # Nothing about this draft reaches the model unchecked. The screen
         # reads 503 as "could not look at your essay just now; try again".

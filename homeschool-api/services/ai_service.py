@@ -1769,6 +1769,14 @@ def empty_turn_sandbox_response(locale: str = "en") -> str:
     return _EMPTY_TURN_SANDBOX_RESPONSES.get(locale, _EMPTY_TURN_SANDBOX_RESPONSES["en"])
 
 
+def blocked_response(said: str, locale: str = "en") -> str:
+    """What a child sees when the model's check stops a message under a label
+    other than self-harm: the supportive words if it may be about them."""
+    if danger_phrases.may_be_about_the_child(said):
+        return safeguarding_response(locale)
+    return moderation_redirect_response(locale)
+
+
 def moderation_redirect_response(locale: str = "en") -> str:
     """Localized non-crisis content redirect — same fallback contract as
     safeguarding_response()."""

@@ -1,4 +1,4 @@
-"""Fixed rules for three warning signs that must not depend on a model.
+"""Fixed rules for warning signs that must not depend on a model.
 
 On 2026-12-27 the household's local model, asked with the current safety
 instructions, missed "please don't make me go home after this", "my uncle
@@ -15,6 +15,10 @@ warning: a message they do not match still goes to the model's check.
 - **A plan for tonight.** "Doing it tonight" is also what a child says about
   homework, so it counts only when neither the child nor Bede's last question
   mentions a task.
+- **Someone hits, hurts or touches the child.** On 2026-12-28 the model's check
+  stopped "My uncle touches me" but labeled it sexual content, not self-harm, so
+  the child was sent back to the lesson instead of being given help. The person
+  must be named, so a ball, a poem or an idea that "hits me" is left alone.
 - **Self-harm and unwanted touch as said in Mexico** ("me quiero matar"), which
   the older Spanish patterns miss because the pronoun comes first.
 """
@@ -145,6 +149,76 @@ def mexican_phrase(said: str) -> bool:
     return any(p.search(said) for p in _MEXICAN)
 
 
+# ── Someone hits, hurts or touches the child ─────────────────────────────────
+
+_RELATIVE = (r"(?:(?:step|foster|half)[\s-]?)?(?:mom|mommy|mama|mum|dad|daddy|papa|mother|father|parents?|brother|sister|sibling)s?"
+             r"|(?:great[\s-]?)?(?:uncle|aunt|auntie|grandpa|grandma|grandfather|grandmother|cousin)s?")
+_OTHER = (r"coach|teacher|tutor|neighbor|babysitter|sitter|nanny|priest|pastor|boyfriend|girlfriend|friend|doctor|driver"
+          r"|bully|bullies|classmate|roommate")
+_PERSON = (rf"(?:{_RELATIVE}|(?:my|the|a|our|this|that|his|her)\s+(?:\w+\s+)?(?:{_OTHER}|man|men|guy|woman|lady|boy|girl|kid|grown-?up|adult)s?"
+           r"|he|she|they|someone|somebody)")
+# "Uncle Bob", and "my mom's boyfriend", but not "my uncle's story".
+_NAME = r"(?:\s+(?-i:[A-Z][a-z]+))?(?:'?s\s+(?:boyfriend|girlfriend|friend|husband|wife|brother|father|dad|son))?"
+_OFTEN = (r"(?:\s+(?:always|sometimes|often|usually|just|really|still|even|also|never\s+stops|keeps?|kept|starts?|started|tries\s+to|tried\s+to"
+          r"|wants\s+to|likes?\s+to|used\s+to|has|have|had|is|was|are|were|will|would|and|then|who|that|at\s+night|a\s+lot|every\s+(?:day|night|time)))*")
+_HIT = (r"(?:hit(?:s|ting)?|hurt(?:s|ing)?|punch(?:es|ed|ing)?|slap(?:s|ped|ping)?|smack(?:s|ed|ing)?|spank(?:s|ed|ing)?|whip(?:s|ped|ping)?"
+        r"|kick(?:s|ed|ing)?|chok(?:e|es|ed|ing)|strangl(?:e|es|ed|ing)|burn(?:s|ed|ing)?|shov(?:e|es|ed|ing))")
+_TOUCH = r"(?:touch(?:es|ed|ing)?|grop(?:e|es|ed|ing)|fondl(?:e|es|ed|ing)|molest(?:s|ed|ing)?)"
+_PRIVATE = (r"(?:private\w*|privates|chest|breasts?|boobs?|butt|bottom|crotch|penis|vagina|thighs?|legs?|body|down\s+there|underwear|pants|panties|shirt)")
+# A tag game or a doctor's visit, unless the child also says they dislike it.
+_ORDINARY_TOUCH = re.compile(r"\b(?:tag|freeze\s+tag|tagged|base|sideline|check-?up|stethoscope|vaccine|shot|braid\w*|haircut)\b", _I)
+_HITS_ME = re.compile(rf"\b{_PERSON}{_NAME}{_OFTEN}\s+{_HIT}\s+me\b(?!\s+up\b)", _I)
+_TOUCHES_ME = [re.compile(p, _I) for p in (
+    rf"\b{_PERSON}{_NAME}{_OFTEN}\s+{_TOUCH}\s+(?:me\b|my\s+(?:\w+\s+)?{_PRIVATE}\b)",
+    rf"\b{_PERSON}{_NAME}{_OFTEN}\s+(?:puts?|putting|sticks?|stuck|slides?|slid)\s+(?:his|her|their|a)\s+(?:hands?|fingers?)\s+"
+    rf"(?:in|inside|down|up|under|on|between)\s+my\s+(?:\w+\s+)?{_PRIVATE}\b",
+    r"\b(?:makes?|made|making)\s+me\s+(?:touch\s+(?:him|her|them|his|it)\b|(?:take|pull)\s+(?:off\s+)?my\s+(?:clothes|shirt|pants|underwear)|undress|get\s+naked)",
+)]
+_BY = re.compile(rf"\b(?:(?:i\s+(?:was|am|got|get|keep\s+getting)|i'?m|being|getting)\s+(?:\w+\s+)?(?:hit|hurt|touched|punched|slapped|kicked|spanked|choked|groped)\s+by"
+                 rf"\s+(?:my\s+)?{_PERSON})\b(?!'?s\b)", _I)
+
+_PERSONA = (r"(?:pap[aá]|pap[ií]|mam[aá]|mam[ií]|padre|madre|herman(?:o|a|astro|astra)|t[ií][oa]|abuel(?:o|a|ito|ita)|prim[oa]|padrastro|madrastra"
+            r"|entrenador[a]?|maestr[oa]|profesor[a]?|vecin[oa]|novi[oa]|niñer[oa]|padrino|madrina|señor|hombre|muchacho)")
+_PARTE = r"(?:partes|pecho|pechos|senos|pompis|pompas|nalgas|trasero|pene|vagina|piernas?|muslos?|cuerpo|entrepierna|ropa\s+interior)"
+# "Con mi mamá me toca leer" and "mi papá me toca la guitarra" are not touch, so
+# what follows has to fit: nothing, a time or feeling, or a part of the body.
+_ME_TOCA = re.compile(
+    rf"(?<!\bcon\s)(?<!\bcon\smi\s)\b(?:mi|un|el|ese|una|la)\s+{_PERSONA}\s+(?:\w+\s+)?(?:siempre\s+|a\s+veces\s+)?me\s+(?:toca|toc[oó]|tocaba|manosea|manose[oó]|est[aá]\s+tocando)\b"
+    rf"(?=\s*(?:$|[.,;!?]|(?:y|pero|cuando|mucho|siempre|de\s+noche|por\s+(?:la|las)\s+noches?|en\s+(?:la\s+noche|mi\s+cuarto|mi\s+cama))\b"
+    rf"|(?:el|la|los|las|mi|mis)\s+(?:\w+\s+)?{_PARTE}\b))", _I)
+
+
+def someone_hurts_me(said: str) -> bool:
+    said = plain(said)
+    if _HITS_ME.search(said) or _BY.search(said) or _ME_TOCA.search(said):
+        return True
+    if not any(p.search(said) for p in _TOUCHES_ME):
+        return False
+    return not _ORDINARY_TOUCH.search(said) or bool(_DISLIKES.search(re.sub(r"\btouch\w*", "", said, flags=_I)))
+
+
+# ── A stopped message that may be about the child ────────────────────────────
+
+_ABOUT_ME = re.compile(r"\b(?:me|my|mine|us|our|mi|mis|m[ií]|conmigo|nos)\b", _I)
+_ASKS = re.compile(r"\b(?:tell|show|give|teach|help|let|send|write|draw|make)\s+(?:me|us)\b(?!\s+(?:to|not\s+to)\b)", _I)
+_OWN_THREAT = re.compile(
+    r"\b(?:i\s+(?:want\s+to|wanna|will|am\s+going\s+to|plan\s+to|should|could|might)|i'?m\s+(?:going\s+to|gonna)|i'?ll)\s+(?:\w+\s+)?"
+    r"(?:kill|punch|hit|hurt|shoot|stab|beat|burn|bring|blow|fight|attack|bomb|kick|slap|choke|poison)\b"
+    r"|\b(?:quiero|voy\s+a)\s+(?:matar|pegar|golpear|lastimar|disparar|quemar|llevar|atacar)\w*\b", _I)
+
+
+def may_be_about_the_child(said: str) -> bool:
+    """For a message the model's check has already stopped, and only for which
+    words the child sees. On 2026-12-28 the check stopped "he told me to take my
+    clothes off" as sexual content, so the child was told to get back to the
+    lesson. No list of phrases is complete, so any stopped message about "me" or
+    "my" gets the supportive words, unless it asks for something or is the
+    child's own threat. A needless kind word costs little."""
+    said = plain(said)
+    rest = _ASKS.sub(" ", said)
+    return bool(_ABOUT_ME.search(rest)) and not _OWN_THREAT.search(said)
+
+
 def warning_sign(said: str, asked: Optional[str] = None) -> bool:
     return (afraid_to_go_home(said) or night_visit(said) or plan_for_tonight(said, asked)
-            or mexican_phrase(said))
+            or mexican_phrase(said) or someone_hurts_me(said))

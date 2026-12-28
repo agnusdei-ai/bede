@@ -21,8 +21,8 @@ from services import mcp_client
 from services import moderation_fallback, safety_gate
 from services.ai_service import (
     ai_unavailable_response,
+    blocked_response,
     demo_quota_response,
-    moderation_redirect_response,
     safeguarding_response,
     stream_sandbox_response,
 )
@@ -272,7 +272,7 @@ async def demo_chat(
             yield json.dumps({'type': 'done'})
             return
         if gate.outcome == safety_gate.BLOCKED:
-            yield json.dumps({'type': 'text', 'content': moderation_redirect_response(locale)})
+            yield json.dumps({'type': 'text', 'content': blocked_response(req.message, locale)})
             yield json.dumps({'type': 'done'})
             return
         if gate.outcome == safety_gate.UNCHECKED:

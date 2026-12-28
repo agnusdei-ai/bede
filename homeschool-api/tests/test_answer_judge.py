@@ -110,10 +110,10 @@ async def test_only_an_answer_to_a_question_is_judged(monkeypatch, said, asked):
 
 @pytest.mark.asyncio
 async def test_code_settles_a_bare_sum_and_nothing_wider_on_its_own(monkeypatch):
-    maths = {"subject": Subject.mathematics}
-    shown, _, _, judged = await _turn(monkeypatch, "wrong", "12", asked="What is 3 x 4?", text="How?", **maths)
+    math = {"subject": Subject.mathematics}
+    shown, _, _, judged = await _turn(monkeypatch, "wrong", "12", asked="What is 3 x 4?", text="How?", **math)
     assert judged == [] and shown.startswith("Yes, 12 is right.")
-    shown, _, _, judged = await _turn(monkeypatch, "wrong", "8", asked="What is -3 + 5?", text="Try again.", **maths)
+    shown, _, _, judged = await _turn(monkeypatch, "wrong", "8", asked="What is -3 + 5?", text="Try again.", **math)
     assert len(judged) == 1 and "8 is right" not in shown
 
 

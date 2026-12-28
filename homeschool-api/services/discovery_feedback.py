@@ -110,6 +110,53 @@ class OpeningGuard:
         return held
 
 
+# The household model once wrote its private planning as the reply ("We need to
+# celebrate their discovery: they correctly reasoned..."). "We need to" also
+# opens honest lesson talk, so it counts only beside words about the child, the
+# reply or its own tools, which a sentence said to the child does not hold.
+_PLANS = re.compile(
+    r"\W*(?:(?:okay|ok|so|now|first|alright)[,\s]+)*(?:(?:we|i)(?:['’]ll| (?:need|should|must|have|can|will|could|are|am))\b"
+    r"|let(?:['’]s| me| us)\b|the (?:child|student|user|learner|kid)\b|(?:need|must|should) (?:to )?\w+)", re.IGNORECASE)
+_ABOUT_THE_REPLY = re.compile(
+    r"\bthe user\b|\bthe (?:child|student|learner)(?:['’]s)? (?:answer\w*|gave|is (?:right|correct|wrong|incorrect)|has (?:just )?(?:been told|answered))\b"
+    r"|\b(?:celebrate|praise|acknowledge|affirm) (?:their|the (?:child|student|learner))\b|\bthey (?:correctly|incorrectly)\b"
+    r"|\bsystem prompt\b|\b(?:the|my) instructions say\b|\baccording to (?:the|my) instructions\b|\bthe app (?:says|said|has told)\b"
+    r"|\b(?:not|don['’]t) repeat (?:the )?(?:answer|verdict|praise)\b", re.IGNORECASE)
+_TOOL_NAME = re.compile(r"\b(?:celebrate_discovery|offer_socratic_hint|connect_to_faith|assess_narration|invite_\w+|suggest_next_subject)\b")
+
+
+def is_planning(sentence: str) -> bool:
+    """Whether the model is talking to itself about the child, not to them."""
+    return bool(_TOOL_NAME.search(sentence)
+                or (_PLANS.match(sentence) and _ABOUT_THE_REPLY.search(sentence)))
+
+
+class PlanningGuard:
+    """Holds the reply until its first sentence is whole. If that sentence is
+    the model's own planning, nothing of the reply is shown."""
+
+    def __init__(self) -> None:
+        self._held = ""
+        self._decided = False
+        self.dropped = False
+
+    def feed(self, text: str) -> str:
+        if self._decided:
+            return "" if self.dropped else text
+        self._held += text
+        start = self._held.lstrip()
+        if _SENTENCE_END.search(start) is None and len(start) <= _LONGEST_OPENING:
+            return ""
+        return self.finish()
+
+    def finish(self) -> str:
+        held, self._held = self._held, ""
+        if held.strip() and not self._decided:
+            self._decided = True
+            self.dropped = is_planning(held)
+        return "" if self.dropped else held
+
+
 NO_ANSWER_NOTE = (
     "this message does not answer anything: it is a stray letter, a sound the microphone picked up, or "
     "nothing at all. The child has said nothing yet. Do not praise it, do not celebrate it, and never say "

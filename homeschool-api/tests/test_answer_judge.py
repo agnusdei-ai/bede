@@ -490,3 +490,35 @@ async def test_the_second_try_saves_nothing_twice(monkeypatch):
     tool = ("record_history_evidence", '{"domain": "chronology", "outcome": "correct"}')
     _, _, calls = await _two_rounds(monkeypatch, "wrong", ("", [tool]), ("", [tool]))
     assert len(calls) == 2 and len(saves) == 1
+
+
+# ── The model's own planning is never the reply ─────────────────────────────
+
+PLANNING = ("We need to celebrate their discovery: they correctly reasoned by multiplying 8 by 12 equals 96. "
+            "But we must not repeat answer. We should celebrate a real discovery.")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("verdict", ["right", "wrong", "open"])
+async def test_the_models_planning_is_never_shown(monkeypatch, verdict):
+    shown, tools, _, _ = await _turn(monkeypatch, verdict, "12, because 8 times 12 is 96", text=PLANNING)
+    assert "celebrate" not in shown and "they correctly" not in shown
+    assert "?" in shown  # the child is still asked something
+
+
+@pytest.mark.parametrize("said", [
+    PLANNING, "The child has answered 12, so I should ask more.", "Okay, the user is asking about Rome.",
+    "I should call offer_socratic_hint here.", "The student's answer is correct."])
+def test_planning_is_recognized_however_it_is_split(said):
+    guard = discovery_feedback.PlanningGuard()
+    assert "".join(guard.feed(c) for c in said) + guard.finish() == "" and guard.dropped
+
+
+@pytest.mark.parametrize("said", [
+    "We need to find how many eights make 96. What could you try?", "Let's read the instructions together. What comes first?",
+    "The child in the story gave his coat away. Why?", "We can look at their discovery on the map. Where did they land?",
+    "Let me ask one question: what would happen if the river ran dry?", "The student in the parable was tired. What did he do?",
+    "Necesitamos encontrar cuántos ochos hay en 96. ¿Qué probarías?", "Good", "What a fine thought"])
+def test_words_said_to_the_child_pass_whole(said):
+    guard = discovery_feedback.PlanningGuard()
+    assert "".join(guard.feed(c) for c in said) + guard.finish() == said

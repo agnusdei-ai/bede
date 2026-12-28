@@ -7786,10 +7786,12 @@ async def stream_tutor_response(
             verdict, no_answer=no_answer, single_letter=single_letter,
             celebrated_recently=celebrated_recently, judged=judged))
     opening_guard = discovery_feedback.OpeningGuard(verdict)
+    planning_guard = discovery_feedback.PlanningGuard()
 
     def release_held() -> str:
-        first = opening_guard.finish()
-        return first + opening_guard.feed(repeat_guard.release()) + opening_guard.finish()
+        first = opening_guard.feed(planning_guard.finish()) + opening_guard.finish()
+        later = planning_guard.feed(repeat_guard.release()) + planning_guard.finish()
+        return first + opening_guard.feed(later) + opening_guard.finish()
 
     asked_again = False  # one more round, when a reply held nothing to show
     saved_tools: set[str] = set()
@@ -7809,6 +7811,7 @@ async def stream_tutor_response(
     # exits after round 1, byte-for-byte the same as before this loop
     # existed.
     for round_num in range(_MAX_TOOL_LOOP_ROUNDS):
+        planning_guard = discovery_feedback.PlanningGuard()  # each round writes its own reply
         round_tool_results: dict[str, dict] = {}
         round_has_reactable_result = False
         # Set when the Action Validator refuses a proposed call for ANY
@@ -7882,7 +7885,7 @@ async def stream_tutor_response(
                     if delta_type == "text_delta":
                         if round_num == 0:
                             repeat_guard.said(delta.text)
-                            shown = opening_guard.feed(delta.text)
+                            shown = opening_guard.feed(planning_guard.feed(delta.text))
                             if shown:
                                 said_text += shown
                                 yield json.dumps({'type': 'text', 'content': shown})
@@ -8415,6 +8418,10 @@ async def stream_tutor_response(
             yield json.dumps({'type': 'text', 'content': released})
             ends_on_questionless_tool = None
 
+        if planning_guard.dropped:
+            # Never the words themselves: they may quote the child.
+            log.warning("A reply was the model's own planning and was not shown")
+
         stop_reason = getattr(final_message, "stop_reason", None)
 
         # A terminal tool (ToolSpec.terminal — today only suggest_next_subject)
@@ -8518,7 +8525,7 @@ async def stream_tutor_response(
         })
     elif (
         # A wrong checked answer is never told "I can't help with that one".
-        (card_dropped or _final_content or verdict is not None) and not acknowledged
+        (card_dropped or planning_guard.dropped or _final_content or verdict is not None) and not acknowledged
         and not cards_shown and not said_text.strip() and not terminal_tool_fired
     ):
         # The turn only did silent work, or its one card could not be shown:

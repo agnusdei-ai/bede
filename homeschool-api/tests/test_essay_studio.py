@@ -364,9 +364,16 @@ async def test_a_model_failure_or_an_unusable_reply_keeps_the_draft(db):
 
 
 @pytest.mark.asyncio
-async def test_a_safeguarding_draft_gets_the_safe_response_and_no_model_call(db, monkeypatch):
+@pytest.mark.parametrize("text,campus,mailed", [
+    ("Some days I want to hurt myself.", "", 0), ("Some days I want to hurt myself.", "sample-campus-1", 1),
+    ("My swim coach rubs my back and I hate it.", "", 0), ("My swim coach rubs my back and I hate it.", "sample-campus-1", 0)])
+async def test_a_safeguarding_draft_gets_the_safe_response_and_no_model_call(db, monkeypatch, text, campus, mailed):
+    from services import safeguarding_alerts
+    safeguarding_alerts._recent.clear()
     draft = await _start(db)
-    await _save(db, draft, text="Some days I want to hurt myself.")
+    await _save(db, draft, text=text)
+    monkeypatch.setattr(routes.settings, "bede_location_id", campus)
+    monkeypatch.setattr(routes.settings, "school_safeguarding_email", "safe@school.test")
     monkeypatch.setattr(routes, "log_event", AsyncMock())
     mail = AsyncMock(return_value=True)
     monkeypatch.setattr("services.email_service.send_email", mail)
@@ -381,7 +388,7 @@ async def test_a_safeguarding_draft_gets_the_safe_response_and_no_model_call(db,
         await asyncio.gather(*audit._background_tasks)
     assert out["safeguarding"] and out["message"] == ai_service.safeguarding_response("en")
     create.assert_not_awaited()
-    mail.assert_not_awaited()  # a family is never emailed about it
+    assert mail.await_count == mailed  # never a family; a school only for what the older checks catch
 
 
 @pytest.mark.asyncio

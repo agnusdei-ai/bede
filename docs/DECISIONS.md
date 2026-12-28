@@ -4674,6 +4674,14 @@ parent can open are unchanged. A school's own safeguarding contact, if it names 
 Bede does not provide human monitoring, emergency help or a promise that an adult will be told. School
 notification, retention, legal and professional review questions stay open.
 
+**Two touch patterns added (2026-12-28).** A person touching the child when the child says it is unwanted,
+and any mention of a child's private parts being touched or shown, now get the supportive reply
+(`services/touch_concern.py`). They add to the older checks and are not a definition of abuse. The owner
+directed that records are kept and nothing is emailed until a repeated pattern surfaces, so these two are
+recorded and their school notice is held. Nothing counts repeats yet. Still open: what counts as repeated,
+who is told, whether the older school emails should wait too, and what should happen when the child names a
+parent. Bede contacts no authority; the reply gives the child Childhelp and 911.
+
 ## 71. `[PRODUCT]` A two-step judge: a verdict on the answer before the reply
 
 **Status:** closed

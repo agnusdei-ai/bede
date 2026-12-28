@@ -20,7 +20,6 @@ import ParentSecuritySettings from '../components/ParentSecuritySettings'
 import DeviceSettings from '../components/DeviceSettings'
 import LicenseSettings from '../components/LicenseSettings'
 import ParentGreetingSettings from '../components/ParentGreetingSettings'
-import SafetyContactSettings from '../components/SafetyContactSettings'
 import { useParentName } from '../hooks/useParentName'
 import AIProviderSettings from '../components/AIProviderSettings'
 import VoiceStatusNotice from '../components/VoiceStatusNotice'
@@ -723,7 +722,6 @@ export default function ParentSetup() {
         </div>
 
         <ParentGreetingSettings token={token!} name={parentName} onChange={setParentName} />
-        <SafetyContactSettings token={token!} />
         <ParentSecuritySettings token={token!} />
         <DeviceSettings token={token!} />
         <LicenseSettings token={token!} />

@@ -757,6 +757,8 @@ async def _coach_locked(db, student_name, auth, draft_id, record, config, band, 
         run_in_background(safeguarding_alerts.deliver(
             role=auth.get("role"), student_name=student_name, display_name=config.display_name,
             trigger_excerpt="(in an essay draft)", dedupe_source=words, audit=audit,
+            model_flagged=not gate.by_regex,
+            model_check=lambda: safety_gate.classify_child_message(words, student_name),
         ))
         return {"safeguarding": True, "message": ai_service.safeguarding_response(locale)}
     if gate.outcome == safety_gate.BLOCKED:
@@ -995,6 +997,8 @@ async def _make_proposal(db: AsyncSession, student_name: str, auth: dict, record
         run_in_background(safeguarding_alerts.deliver(
             role=auth.get("role"), student_name=student_name, display_name=config.display_name,
             trigger_excerpt="(in an essay draft)", dedupe_source=words, audit=audit,
+            model_flagged=not gate.by_regex,
+            model_check=lambda: safety_gate.classify_child_message(words, student_name),
         ))
         return None
     redacted = {**d, "text": ai_service._redact_credentials(d.get("text")) or "",

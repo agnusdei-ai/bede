@@ -16,7 +16,7 @@ from core.audit import AuditEvent, audit_from_request, log_event, read_audit_log
 from core.api_usage import get_loop_stats, get_usage_summary
 from core.config import settings
 from core.database import DeviceRecord, LicenseConfig, get_db
-from core import account_hold, device_registry, elevation, identity, license_heartbeat
+from core import device_registry, elevation, identity, license_heartbeat
 from core.deps import require_elevated_parent, require_parent
 from core import license_state, licensing, provider_state
 from models.schemas import AgenticLoopStats, DeviceInfo, UsageSummary
@@ -143,7 +143,6 @@ async def apply_license(
     else:
         row.license_text = key
     await db.commit()
-    await account_hold.load(db)  # a hold is bound to the key it closed
 
     # A cached server answer describes the OLD key; refresh() re-binds it by
     # digest, so a different pasted key simply ignores it — but re-pasting

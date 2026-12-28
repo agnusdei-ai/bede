@@ -380,7 +380,8 @@ async def chat(
     )
 
     async def _trigger_safeguarding(trigger_excerpt: str, source: str = "pattern",
-                                    picture: str | None = None, dedupe_source: str | None = None) -> None:
+                                    picture: str | None = None, dedupe_source: str | None = None,
+                                    model_check=None) -> None:
         await log_event(
             AuditEvent.SAFEGUARDING,
             role=auth.get("role"),
@@ -403,8 +404,9 @@ async def chat(
             trigger_excerpt=trigger_excerpt,
             dedupe_source=dedupe_source if dedupe_source is not None else req.child_message,
             picture=picture,
-            dialogue=[(m.role, m.content[:400]) for m in req.conversation_history[-6:]],
             audit=audit_from_request(request),
+            model_flagged=source == "moderation",
+            model_check=model_check,
         ))
 
     async def event_generator():
@@ -430,7 +432,8 @@ async def chat(
         # moderation classification call at all.
         asked = next((m.content for m in reversed(req.conversation_history) if m.role == "assistant"), None)
         if check_safeguarding(req.child_message, asked):
-            await _trigger_safeguarding(req.child_message[:80])
+            await _trigger_safeguarding(req.child_message[:80], model_check=lambda: classify_child_message(
+                req.child_message, req.session_config.student_name, asked=asked))
             yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
             yield json.dumps({'type': 'done'})
             return
@@ -507,9 +510,6 @@ async def chat(
                 await _trigger_safeguarding(req.child_message[:80], source="moderation")
                 yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
             else:
-                if ("violence" in moderation["categories"]
-                        and safeguarding_alerts.repeated_threat(req.session_config.student_name)):
-                    await _trigger_safeguarding(req.child_message[:80], source="repeated_threat")
                 yield json.dumps({'type': 'text', 'content': moderation_redirect_response(auth.get("locale", "en"))})
             yield json.dumps({'type': 'done'})
             return

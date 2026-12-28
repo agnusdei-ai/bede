@@ -523,22 +523,6 @@
     "error": "That did not save. Please try again.",
     "welcomeBack": "Welcome back, {{name}}."
   },
-  "safetyContacts": {
-    "title": "Who should Bede tell?",
-    "hint": "If your child says something in a lesson that may mean they are hurting or in danger, Bede quietly emails you. If your child says one of you is the cause, Bede writes only to the other. These stay on this computer, encrypted. Agnus Dei never receives them.",
-    "firstEmail": "Your email",
-    "firstCalled": "What your child calls you",
-    "secondEmail": "Second parent or guardian's email",
-    "secondCalled": "What your child calls them",
-    "calledPlaceholder": "e.g. {{example}}",
-    "firstExample": "Mom, Mommy, Anna",
-    "secondExample": "Dad, Daddy, Tom",
-    "save": "Save",
-    "saved": "Saved.",
-    "error": "That did not save. Please try again.",
-    "noSecond": "Please add a second person. Without one, Bede has no one to tell if your child names you.",
-    "noEmail": "Email is not set up on this computer yet, so Bede cannot write to anyone."
-  },
   "savedConversations": {
     "title": "Saved lesson conversations",
     "intro": "What your child and Bede said in lessons, saved because you turned this on in Setup. Each conversation is deleted automatically {{days}} days after it was saved.",

@@ -999,34 +999,6 @@ export async function clearParentName(token: string): Promise<ParentProfile> {
   return res.json()
 }
 
-export interface SafetyContacts {
-  first_email: string
-  first_called: string
-  second_email: string
-  second_called: string
-}
-
-/** Kept only on this install. email_works: whether it can send email at all. */
-export async function fetchSafetyContacts(token: string): Promise<SafetyContacts & { email_works: boolean }> {
-  const res = await fetch(`${BASE}/household/safety-contacts`, { headers: { Authorization: `Bearer ${token}` } })
-  if (!res.ok) throw new ApiRequestError(res.status, 'Failed to load safety contacts')
-  return res.json()
-}
-
-/** A 422 carries a sentence for the parent; anything else is a plain failure. */
-export async function saveSafetyContacts(token: string, contacts: SafetyContacts): Promise<SafetyContacts & { email_works: boolean }> {
-  const res = await fetch(`${BASE}/household/safety-contacts`, {
-    method: 'PUT',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(contacts),
-  })
-  if (!res.ok) {
-    const detail = res.status === 422 ? (await res.json().catch(() => null))?.detail : null
-    throw new ApiRequestError(res.status, typeof detail === 'string' ? detail : '')
-  }
-  return res.json()
-}
-
 export async function fetchHouseholdConsent(token: string): Promise<HouseholdConsent> {
   const res = await fetch(`${BASE}/household/consent`, {
     headers: { Authorization: `Bearer ${token}` },

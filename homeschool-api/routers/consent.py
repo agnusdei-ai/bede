@@ -19,14 +19,13 @@ Read routes, including this export, keep working while collection is paused.
 The grant/revoke/pause/resume writes are audited with counts and UUIDs only,
 never the child's name in the detail text.
 """
-from dataclasses import asdict
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core import consent, parent_profile, safety_contacts
+from core import consent, parent_profile
 from core.audit import AuditEvent, audit_from_request, log_event
 from core.database import get_db
 from core.deps import require_parent
@@ -146,49 +145,6 @@ async def clear_parent_profile(
         AuditEvent.PARENT_PROFILE_CHANGED, role="parent", detail="name cleared", **audit_from_request(request),
     )
     return {"parent_display_name": None}
-
-
-class SafetyContactsRequest(BaseModel):
-    first_email: str = Field("", max_length=safety_contacts.MAX_CHARS)
-    first_called: str = Field("", max_length=safety_contacts.MAX_CHARS)
-    second_email: str = Field("", max_length=safety_contacts.MAX_CHARS)
-    second_called: str = Field("", max_length=safety_contacts.MAX_CHARS)
-
-
-def _contacts_answer(contacts: safety_contacts.SafetyContacts) -> dict:
-    from services.email_service import email_configured
-
-    return {**asdict(contacts), "email_works": email_configured()}
-
-
-@router.get("/household/safety-contacts")
-async def get_safety_contacts(
-    _: dict = Depends(require_parent),
-    db: AsyncSession = Depends(get_db),
-) -> dict:
-    """Who Bede writes to about a worrying message, and whether this install
-    can send email at all."""
-    return _contacts_answer(await safety_contacts.get(db))
-
-
-@router.put("/household/safety-contacts")
-async def set_safety_contacts(
-    req: SafetyContactsRequest,
-    request: Request,
-    _: dict = Depends(require_parent),
-    db: AsyncSession = Depends(get_db),
-) -> dict:
-    before = await safety_contacts.get(db)
-    try:
-        after = await safety_contacts.save(db, safety_contacts.SafetyContacts(**req.model_dump()))
-    except safety_contacts.InvalidContacts as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    await safety_contacts.tell_removed(before, after)
-    await log_event(
-        AuditEvent.PARENT_PROFILE_CHANGED, role="parent", detail="safety contacts saved",
-        **audit_from_request(request),
-    )
-    return _contacts_answer(after)
 
 
 @router.get("/consent/notice")

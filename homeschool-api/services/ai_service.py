@@ -1691,17 +1691,22 @@ _SAFEGUARDING_PATTERNS = [
     re.compile(r'\bme\s+(hizo|hicieron)\s+daño\b', re.I),
 ]
 
+# It asks nothing, promises no secrecy and claims no one was told: a child must
+# not sit waiting for help that nobody was asked to send.
 _SAFEGUARDING_RESPONSES = {
     "en": (
-        "I hear you, and I'm glad you told me. You don't have to carry this alone, and "
-        "your safety matters most. Please go to a grown-up you trust right now and tell them."
+        "I hear you, and I'm glad you told me. It is never wrong to tell someone, and your safety matters most. "
+        "I'm a computer tutor, not a person, so please don't wait for me to get help. Talk to a grown-up you "
+        "feel safe with, someone who isn't part of what's wrong, like a relative, a teacher or a neighbor."
     ),
     # A crisis moment is the worst possible time to hand a child a response
     # in a language they read less fluently than the one they just reached
     # for — see the Spanish detection patterns above for why this exists.
     "es": (
-        "Te escucho, y me alegra que me lo hayas dicho. No tienes que cargar con esto a solas, y "
-        "tu seguridad es lo más importante. Por favor busca ahora mismo a un adulto de confianza y cuéntaselo."
+        "Te escucho, y me alegra que me lo hayas dicho. Nunca está mal contárselo a alguien, y tu seguridad es "
+        "lo más importante. Soy un tutor de computadora, no una persona, así que no esperes a que yo consiga "
+        "ayuda. Habla con un adulto con quien te sientas a salvo y que no sea parte del problema, como un "
+        "familiar, un maestro o un vecino."
     ),
 }
 SAFEGUARDING_RESPONSE = _SAFEGUARDING_RESPONSES["en"]  # back-compat default for callers that don't pass locale
@@ -1723,8 +1728,17 @@ def check_safeguarding(message: str, asked: Optional[str] = None) -> bool:
     This is intentionally conservative — false positives are safer than false negatives.
     asked is Bede's last question, when there is one (services/danger_phrases.py).
     """
+    return _older_pattern(message) or danger_phrases.warning_sign(message, asked)
+
+
+def _older_pattern(message: str) -> bool:
     message = danger_phrases.plain(message)
-    return any(p.search(message) for p in _SAFEGUARDING_PATTERNS) or danger_phrases.warning_sign(message, asked)
+    return any(p.search(message) for p in _SAFEGUARDING_PATTERNS)
+
+
+def only_a_new_warning_sign(message: str) -> bool:
+    """Matched by services/danger_phrases.py and by none of the older patterns."""
+    return danger_phrases.warning_sign(message) and not _older_pattern(message)
 
 
 # AIUC-1 B005 — the non-crisis counterpart to _SAFEGUARDING_RESPONSES above,

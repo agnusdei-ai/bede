@@ -12,7 +12,6 @@ import sys
 os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
 from contextlib import asynccontextmanager
 
-from core import account_hold
 from core.config import settings
 from core.offline_boundary import install_offline_boundary
 
@@ -503,7 +502,6 @@ async def lifespan(app: FastAPI):
             # once at first boot, persisted next to device_salt (core/
             # encryption.py). Harmless no-op when the heartbeat is disabled.
             await get_or_create_install_id(db)
-            await account_hold.load(db)
         license_server_report = None
         if license_heartbeat.enabled():
             # Seed the first refresh with the last successful heartbeat

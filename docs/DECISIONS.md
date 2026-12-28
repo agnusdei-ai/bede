@@ -4659,30 +4659,3 @@ tutoring rules, the constitution's "never fabricate certainty, evidence, mastery
 sealed constitution file is unchanged. An instruction lowers the risk and cannot remove it: in
 short sample lessons on one test Mac Bede accepted fewer wrong answers with it, but still accepted
 some. Nothing in the repository counts factual errors yet.
-
-**Owner ruling (2026-12-27): a worrying message from a child is handed on quietly, never to the person
-the child names.** Bede is a friend to the child, not an informer. In a family, the email about a
-possible danger goes to a parent, with the last few exchanges word for word. A parent the child names
-as the source of harm is not told; the second named parent is. If both are named, Bede closes access
-and asks Agnus Dei to review the account for deprovisioning. Agnus Dei gets the license key, the
-install id and a fixed reason code, never a name or anything the child said. In school mode the
-school's own safeguarding address is told, as before.
-
-**Fixed rules beside the model's check (2026-12-28, for the owner's review, not merged).** On the
-real local model the check missed a child afraid to go home, an adult's night visits and "doing it
-tonight finally". `services/danger_phrases.py` now looks for these three before any model is asked.
-It can only add a warning; a message it does not match still goes to the model. When a child is
-afraid to go home, no one at home is emailed, even if the model names a parent, because the child may
-not have said whom they fear. The same holds for "he hits me" with nobody named. Access still closes when the child names both parents.
-
-Added in building it, to protect the child: the household sees only a neutral notice, because the
-reason would tell the people named what the child said; when it is unclear who is meant, no one at home
-is told; the child is given a helpline every time; and access closes only when the check's answer and
-the child's own words both name both parents. A second life-threatening message in a day is also handed
-on. Self-harm and abuse are handed on the first time.
-
-**Owner ruling (2026-12-27): a family's safety contacts are never kept by Agnus Dei.** Parent Setup
-asks for both parents' email addresses and what the child calls each of them. They are stored only on
-the family's own computer, encrypted, and in no D1 or other cloud database, so that Agnus Dei does not
-become the custodian of that information. For the same reason the license server stores nothing about
-an account review request: it emails the operator the license record's id and keeps no row.

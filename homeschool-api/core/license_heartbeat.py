@@ -38,7 +38,7 @@ import random
 
 import httpx
 
-from core import account_hold, encryption, license_state
+from core import encryption, license_state
 from core.config import settings
 from core.database import EncryptionConfig, LicenseConfig
 
@@ -285,7 +285,6 @@ async def run_periodic() -> None:
                         await heartbeat_cycle(
                             db, license_text=license_text, install_id=install, activate=False
                         )
-                    await account_hold.tell_agnus_dei(db)
                 else:
                     log.debug("License heartbeat: no license key configured yet")
         except Exception as exc:

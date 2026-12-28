@@ -440,15 +440,17 @@ class Settings(BaseSettings):
     # security-alert address for core/audit.py's anomaly watch (AuditEvent.
     # ANOMALY_ALERT) — see docs/SECURITY.md.
     parent_email: str = ""
-    # A second parent or guardian, told instead when the child names the first
-    # as the source of harm (services/safeguarding_handoff.py). *_CALLED is
-    # what the child calls each one, comma separated ("Dad, Daddy, Tom").
-    parent_called: str = ""
-    second_parent_email: str = ""
-    second_parent_called: str = ""
-    # Shown to the child with the crisis reply, in every case.
-    child_helpline: str = "You can call or text 988 any time, or call Childhelp at 1-800-422-4453."
-    child_helpline_es: str = "Puedes llamar o enviar un mensaje al 988 a cualquier hora, o llamar a Childhelp al 1-800-422-4453."
+    # Added to the crisis reply a child sees. The defaults are United States
+    # services and say so, because an install does not know what country it is
+    # in. Checked 2026-12-28 on 988lifeline.org, childhelphotline.org and
+    # childwelfare.gov (Spanish: press 2, or text AYUDA). An install elsewhere
+    # sets its own; empty adds nothing.
+    child_helpline: str = (
+        "In the United States, you can call or text 988, or call Childhelp at 1-800-422-4453, at any time. "
+        "If you are in danger right now, call 911.")
+    child_helpline_es: str = (
+        "En Estados Unidos puedes llamar al 988 y marcar 2, enviar la palabra AYUDA al 988, o llamar a Childhelp "
+        "al 1-800-422-4453, a cualquier hora. Si estás en peligro ahora mismo, llama al 911.")
     # Where a possible safety concern goes in SCHOOL MODE: a teacher-led
     # session (the educator role) or any session on a campus-licensed
     # deployment (BEDE_LOCATION_ID set). The school designates this address

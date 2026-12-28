@@ -344,7 +344,8 @@ def test_only_the_last_question_is_kept(ctx):
     ai_service.empty_turn_response("en"),
     ai_service._CELEBRATION_FALLBACK_QUESTIONS["en"][0],
     "Which would you like to move to: Art & Music? Or shall we stay with Mathematics?",
-    discovery_feedback.line("why", "en"),
+    *discovery_feedback._LINES["en"]["sum_next"],
+    *discovery_feedback._LINES["es"]["next"],
     discovery_feedback.line("support", "es"),
     ai_service._FAITH_FALLBACK_QUESTIONS["en"][3],
 ])

@@ -50,7 +50,8 @@ _CANNED_QUESTIONS = (
     tuple(_EMPTY_TURN_RESPONSES.values())
     + tuple(q for fallbacks in (_CELEBRATION_FALLBACK_QUESTIONS, _FAITH_FALLBACK_QUESTIONS)
             for questions in fallbacks.values() for q in questions)
-    + tuple(lines[name] for lines in _FEEDBACK_LINES.values() for name in ("why", "support"))
+    + tuple(lines["support"] for lines in _FEEDBACK_LINES.values())
+    + tuple(q for lines in _FEEDBACK_LINES.values() for name in ("sum_next", "next") for q in lines[name])
 )
 #: "Which would you like to move to ...?" (the rest of it names subjects).
 _SUBJECT_ASKS = tuple(lines["ask"].split("{")[0] for lines in _SUBJECT_REQUEST_LINES.values())

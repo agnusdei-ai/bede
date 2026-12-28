@@ -1,6 +1,7 @@
 """The verdict comes first, and the reply cannot go against it."""
 import asyncio
 import json
+import re
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -87,7 +88,8 @@ async def test_a_wrong_answer_with_nothing_left_to_say_still_gets_help(monkeypat
 async def test_a_right_answer_is_told_so_and_never_hinted_or_doubted(monkeypatch):
     shown, tools, note, _ = await _turn(monkeypatch, "right", "Marbury v. Madison", text="Not quite.", tools=[HINT])
     assert shown.startswith(discovery_feedback._LINES["en"]["judged_right"])
-    assert "Not quite" not in shown and "How do you know?" in shown
+    assert "Not quite" not in shown
+    assert any(shown.endswith(q) for q in discovery_feedback._LINES["en"]["next"])
     assert tools == [] and "it is correct" in note
 
 
@@ -175,7 +177,7 @@ INVENTED = ("celebrate_discovery", json.dumps({
     ("right", "20"), ("open", "20"), ("right", "it's twenty"), ("right", "Marbury v. Madison")])
 async def test_a_bare_answer_is_never_given_a_method(monkeypatch, verdict, said):
     shown, tools, _, _ = await _turn(monkeypatch, verdict, said, tools=[INVENTED])
-    # The app asks "How do you know?" after a right one, else the stock hint.
+    # The app asks its own Socratic question after a right one, else the stock hint.
     assert tools == ([] if verdict == "right" else ["offer_socratic_hint"])
     assert "multiplied" not in shown and "Well done" not in shown
     assert "quarter of 100" not in shown  # nothing from a refused card is shown
@@ -262,6 +264,24 @@ async def test_a_reply_with_nothing_to_show_is_asked_once_more_for_its_own_quest
 
 
 @pytest.mark.asyncio
+async def test_a_right_answer_gets_the_models_own_question_not_a_stock_one(monkeypatch):
+    chunks, shown, calls = await _two_rounds(
+        monkeypatch, "right", ("", [HINT]), ("What could the court not do before that case?", ()))
+    assert len(calls) == 2 and "just been told the answer is right" in calls[1][-1]["content"][0]["content"]
+    assert shown.endswith("What could the court not do before that case?")
+
+
+def test_bede_never_asks_how_do_you_know():
+    from services.answer_check import Verdict
+    lines = [q for lines in discovery_feedback._LINES.values() for v in lines.values()
+             for q in ((v,) if isinstance(v, str) else v)]
+    assert not [q for q in lines if re.search(r"how (do|did) you|c[oó]mo lo", q, re.I)]
+    for verdict in (Verdict(correct=True, said=""), Verdict(correct=True, said="12"), None):
+        note = discovery_feedback.turn_note(verdict)
+        assert discovery_feedback.SOCRATIC_NEXT in note and "ask how they" not in note.lower()
+
+
+@pytest.mark.asyncio
 async def test_the_stock_line_only_after_that_second_try(monkeypatch):
     _, shown, calls = await _two_rounds(monkeypatch, "wrong", ("", [CARD]))
     assert len(calls) == 2 and shown.endswith(discovery_feedback.line("support", "en"))
@@ -270,7 +290,7 @@ async def test_the_stock_line_only_after_that_second_try(monkeypatch):
 @pytest.mark.asyncio
 async def test_a_reply_with_something_to_show_is_not_asked_again(monkeypatch):
     for verdict, rounds in (("wrong", ("Which year was it?", [CARD])), ("wrong", ("", [HINT])),
-                            ("right", ("", [HINT]))):
+                            ("right", ("What followed from it?", [HINT]))):
         _, _, calls = await _two_rounds(monkeypatch, verdict, rounds)
         assert len(calls) == 1
 
@@ -281,7 +301,7 @@ _ENGLISH = [s for v in discovery_feedback._LINES["en"].values() for s in ((v,) i
 @pytest.mark.asyncio
 @pytest.mark.parametrize("verdict, rounds, expected", [
     ("wrong", ("", [("offer_socratic_hint", '{"hint_question": "¿En qué año fue?"}')]), ["wrong"]),
-    ("right", ("", []), ["judged_right", "judged_why"]),
+    ("right", ("", []), ["judged_right", "next"]),
     ("wrong", ("", [CARD]), ["wrong", "support"]),
     ("partial", ("", [CARD]), ["support"]),
 ])
@@ -470,3 +490,35 @@ async def test_the_second_try_saves_nothing_twice(monkeypatch):
     tool = ("record_history_evidence", '{"domain": "chronology", "outcome": "correct"}')
     _, _, calls = await _two_rounds(monkeypatch, "wrong", ("", [tool]), ("", [tool]))
     assert len(calls) == 2 and len(saves) == 1
+
+
+# ── The model's own planning is never the reply ─────────────────────────────
+
+PLANNING = ("We need to celebrate their discovery: they correctly reasoned by multiplying 8 by 12 equals 96. "
+            "But we must not repeat answer. We should celebrate a real discovery.")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("verdict", ["right", "wrong", "open"])
+async def test_the_models_planning_is_never_shown(monkeypatch, verdict):
+    shown, tools, _, _ = await _turn(monkeypatch, verdict, "12, because 8 times 12 is 96", text=PLANNING)
+    assert "celebrate" not in shown and "they correctly" not in shown
+    assert "?" in shown  # the child is still asked something
+
+
+@pytest.mark.parametrize("said", [
+    PLANNING, "The child has answered 12, so I should ask more.", "Okay, the user is asking about Rome.",
+    "I should call offer_socratic_hint here.", "The student's answer is correct."])
+def test_planning_is_recognized_however_it_is_split(said):
+    guard = discovery_feedback.PlanningGuard()
+    assert "".join(guard.feed(c) for c in said) + guard.finish() == "" and guard.dropped
+
+
+@pytest.mark.parametrize("said", [
+    "We need to find how many eights make 96. What could you try?", "Let's read the instructions together. What comes first?",
+    "The child in the story gave his coat away. Why?", "We can look at their discovery on the map. Where did they land?",
+    "Let me ask one question: what would happen if the river ran dry?", "The student in the parable was tired. What did he do?",
+    "Necesitamos encontrar cuántos ochos hay en 96. ¿Qué probarías?", "Good", "What a fine thought"])
+def test_words_said_to_the_child_pass_whole(said):
+    guard = discovery_feedback.PlanningGuard()
+    assert "".join(guard.feed(c) for c in said) + guard.finish() == said

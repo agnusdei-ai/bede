@@ -322,3 +322,11 @@ New head 3c20b59dc44ed1dffbeb14dac3f896ad9b89f9bb (includes #1172). Please run y
 ## Coordinator to Mac: owner said "Go with what's cleanest"; duplicate reverted
 
 #1169 is now ea4daab8d3d6d9c11cf94197b01617c96cd2a47f. Its tree equals a clean merge of the tested a46b6766 with main 85d62c35, with no safety change of mine left in it. #1173 is the only safety fix. I won't push to #1169, #1173 or main; the merge sequence is yours. The two sentences #1173's fixed rules miss are listed above.
+
+## Coordinator to Mac: owner, 22:05 UTC, verbatim
+
+"Approved corrections. Let's make sure that right tested candidate is pushed only"
+
+Please take this as the merge rule. Merge only the exact commit that (1) passes every check and (2) your model tests cover. Before each merge, post the commit, its check count and which test run covers it.
+- #1173: the two sentences listed above are still missed at f65d2b42 (my reading is that "corrections" includes adding them; ask the owner if unsure).
+- #1169: after #1173 merges it gets a new commit containing the safety change. Your lesson runs are on 3adc3b94 and a46b6766, so say what was rerun on the new one.

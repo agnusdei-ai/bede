@@ -170,7 +170,7 @@ services:
       - SESSION_NOTES_EMAIL_ENABLED=${SESSION_NOTES_EMAIL_ENABLED:-false}
       # Optional — the parent's address for security, backend-failure and
       # harmful-file alerts and an adult's sign-in link. Reuses RESEND_API_KEY
-      # above. Never used for something a child said.
+      # above. Never used for a child who may be telling Bede about harm.
       - PARENT_EMAIL=${PARENT_EMAIL:-}
       - SCHOOL_SAFEGUARDING_EMAIL=${SCHOOL_SAFEGUARDING_EMAIL:-}
       # Optional — where in-app feedback is routed. Unset means POST

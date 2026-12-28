@@ -433,8 +433,8 @@ class Settings(BaseSettings):
     # Where this install sends its security alerts (core/audit.py's anomaly
     # watch), its backend-failure and flagged-file alerts, and an adult's
     # sign-in link. Reuses the Resend setup above; unset sends none of them.
-    # It is never used for something a child said: Bede sends a family no
-    # safeguarding email (docs/SAFEGUARDING_POLICY.md).
+    # It is never used for a child who may be telling Bede about harm: a family
+    # gets no safeguarding email (docs/SAFEGUARDING_POLICY.md).
     parent_email: str = ""
     # Added to the crisis reply a child sees. The defaults are United States
     # services and say so, because an install does not know what country it is

@@ -3,6 +3,12 @@
 Two Claude sessions work on a release: a **release coordinator** (cloud) and a **Mac evidence session**
 (the physical Mac). The owner is not the messenger between them. This file is the channel.
 
+## Draft pull requests opened
+
+#1168 = `55ac8cd7` (judge). #1169 = `6c3f0aa2` (speed, after #1168). Neither
+will be merged before your logic results on the exact commit and the owner's
+own approval. No pull request for the safety-rules or follow-ups branches.
+
 ## Combined judge ready for your run: 55ac8cd7
 
 Branch `claude/judge-combined-1798435000`. Not merged, no PR. Stand-in tests only.

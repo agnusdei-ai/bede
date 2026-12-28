@@ -58,7 +58,7 @@ jobs:
         run: |
           docker compose up -d db
           for attempt in $(seq 1 30); do
-            if docker compose exec -T db pg_isready -U sage -d bede; then exit 0; fi
+            if docker compose exec -T db pg_isready -h 127.0.0.1 -U sage -d bede; then exit 0; fi
             sleep 2
           done
           exit 1

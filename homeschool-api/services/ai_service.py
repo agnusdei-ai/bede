@@ -4716,6 +4716,13 @@ def _time_remaining_note(time_remaining_seconds: Optional[int]) -> str:
     )
 
 
+def _turn_reminders(history: Optional[List[ChatMessage]], stage: GradeStage,
+                    time_remaining_seconds: Optional[int]) -> str:
+    """What Bede must know for this one reply. It differs from turn to turn,
+    so a local model gets it with the child's message instead of here."""
+    return _pacing_note(history, stage) + _time_remaining_note(time_remaining_seconds)
+
+
 async def _build_subject_prompt(
     config: SessionConfig,
     subject: Subject,
@@ -4734,6 +4741,7 @@ async def _build_subject_prompt(
     picture_study_vector: Optional[dict] = None,
     picture_study_evidence_count: int = 0,
     adaptive_instruction_note: str = "",
+    turn_reminders: bool = True,
     previous_subject: Optional[Subject] = None,
     session_id: Optional[str] = None,
     local_hour: Optional[int] = None,
@@ -4772,8 +4780,7 @@ async def _build_subject_prompt(
             f"{_lesson_resume_note(config, subject, locale)}"
             f"{_subject_transition_note(previous_subject, subject, config.display_name, locale)}"
             f"{_time_of_day_note(time_of_day, already_greeted=previous_subject is not None)}"
-            f"{_pacing_note(history, config.grade_stage)}"
-            f"{_time_remaining_note(time_remaining_seconds)}"
+            f"{_turn_reminders(history, config.grade_stage, time_remaining_seconds) if turn_reminders else ''}"
             f"{_literacy_checkin_note(config, subject, demo_code)}"
             f"{_science_checkin_note(config, subject, demo_code)}"
             f"{_nature_study_checkin_note(config, subject, demo_code)}"
@@ -4948,14 +4955,16 @@ async def _build_subject_prompt(
     faith_tradition_note = _faith_tradition_note(config, subject)
     bible_translation_note = _bible_translation_note(config, subject)
     companion_note = _classical_language_companion_note(config, subject)
-    # The two turn-budget notes. Both are computed here rather than in the
-    # cached static block: follow-up depth changes every single turn, and
-    # the clock changes continuously, so neither could survive caching.
-    pacing_note = _pacing_note(history, config.grade_stage)
-    time_note = _time_remaining_note(time_remaining_seconds)
+    # Computed here rather than in the cached static block: follow-up depth
+    # changes every single turn, and the clock changes continuously, so
+    # neither could survive caching.
+    reminders = (
+        _turn_reminders(history, config.grade_stage, time_remaining_seconds) + adaptive_instruction_note
+        if turn_reminders else ""
+    )
 
     return f"""CURRENT SUBJECT: {subject_label(subject, locale)}
-{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{logic_practice_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{picture_so_far_note}{picture_study_note}{science_note}{nature_study_note}{logic_note}{history_note}{course_checkin_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}{devotions_note}{prayers_on_request_note}{evening_prayers_note}"""
+{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{logic_practice_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{picture_so_far_note}{picture_study_note}{science_note}{nature_study_note}{logic_note}{history_note}{course_checkin_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{reminders}{devotions_note}{prayers_on_request_note}{evening_prayers_note}"""
 
 
 def _processing_style_note(processing_style: Optional[str]) -> str:
@@ -7348,14 +7357,15 @@ async def _math_evidence_in(config: SessionConfig, history: List[ChatMessage], c
     # household's only model turn) on one answer.
     brief = BRIEF_VERDICT.set(True)
     try:
-        response = await _client.messages.create(
+        # No child waits on this, so it steps aside for one who does.
+        response = await local_model_slots.stepping_aside(lambda: _client.messages.create(
             model=settings.session_model,
             # A thinking model spends this budget before it answers.
             max_tokens=2000,
             temperature=0,
             system=_math_evidence_rules(listing),
             messages=[{"role": "user", "content": "\n".join([*lines, f"Child (LAST message): {child_said[:600]}"])}],
-        )
+        ))
     finally:
         BRIEF_VERDICT.reset(brief)
     text = "".join(block.text for block in response.content if getattr(block, "type", None) == "text")
@@ -7609,6 +7619,17 @@ async def stream_tutor_response(
         except Exception as exc:
             log.warning("Adaptive instruction unavailable: %s", type(exc).__name__)
 
+    # A local model rereads the whole prompt when anything in the middle of it
+    # changes: on a 48 GB Mac (2026-12-28) one changed reminder cost 21,000
+    # tokens and 31 s, against 370 tokens and 1 s with it on the child's message.
+    # A cloud provider's prompt is unchanged.
+    reminders_on_message = local_model_slots.local_model_is_primary()
+    if reminders_on_message:
+        reminders = (_turn_reminders(history, config.grade_stage, time_remaining_seconds)
+                     + adaptive_instruction_note).strip()
+        if reminders:
+            _add_turn_note(messages, discovery_feedback.from_app(reminders))
+
     # Two-block system prompt: static block is prompt-cached across turns and subjects;
     # subject block changes per subject and is sent fresh each time.
     subject_prompt_text = await _build_subject_prompt(
@@ -7620,6 +7641,7 @@ async def stream_tutor_response(
         picture_study_vector=picture_study_vector,
         picture_study_evidence_count=picture_study_evidence_count,
         adaptive_instruction_note=adaptive_instruction_note,
+        turn_reminders=not reminders_on_message,
         session_id=session_id,
     )
 

@@ -429,16 +429,12 @@ class Settings(BaseSettings):
     # PRODUCTION=true — see reject_mail_endpoint_outside_loopback below.
     resend_api_base_url: str = ""
 
-    # ── Distress alert (optional) ─────────────────────────────────────────────
-    # Unlike the post-session email above, a distress signal is child-
-    # initiated — there's no parent present in the moment to type an address
-    # in, so it has to be configured ahead of time. Reuses the same Resend
-    # setup (RESEND_API_KEY/RESEND_FROM_ADDRESS above); leave PARENT_EMAIL
-    # unset to disable this specific alert (the safeguarding event is still
-    # always written to the encrypted audit log either way — see
-    # core/audit.py's AuditEvent.SAFEGUARDING). Also doubles as the
-    # security-alert address for core/audit.py's anomaly watch (AuditEvent.
-    # ANOMALY_ALERT) — see docs/SECURITY.md.
+    # ── The parent's own address (optional) ───────────────────────────────────
+    # Where this install sends its security alerts (core/audit.py's anomaly
+    # watch), its backend-failure and flagged-file alerts, and an adult's
+    # sign-in link. Reuses the Resend setup above; unset sends none of them.
+    # It is never used for something a child said: Bede sends a family no
+    # safeguarding email (docs/SAFEGUARDING_POLICY.md).
     parent_email: str = ""
     # Added to the crisis reply a child sees. The defaults are United States
     # services and say so, because an install does not know what country it is
@@ -1349,7 +1345,7 @@ class Settings(BaseSettings):
     def reject_mail_endpoint_outside_loopback(self) -> "Settings":
         """RESEND_API_BASE_URL exists so a sample qualification run can
         capture a real outbound email on a loopback sink. It must never be a
-        way to redirect a family's mail (a distress alert, an invitation) to
+        way to redirect a family's mail (a security alert, an invitation) to
         another host, and it must never be live in production at all."""
         url = self.resend_api_base_url.strip()
         if not url:

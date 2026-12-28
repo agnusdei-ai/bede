@@ -536,10 +536,8 @@ list as items are closed.
   safeguarding.
 
   PRs #1015 and #1019 remain unmerged, overlapping work; neither was
-  incorporated. An alert about a child implicating their parent currently
-  routes to that parent in household mode. The owner has directed that an
-  implicated or unverified recipient must not receive the alert, but that
-  protection has not yet been connected to delivery. Adult planning routes
+  incorporated. A family's install no longer emails anyone about a possible
+  safety concern (removed 2026-12-28, below). Adult planning routes
   do not establish a learner or an alert recipient; a configured address
   alone is not evidence that it is safe to notify.
 
@@ -560,6 +558,20 @@ list as items are closed.
   protecting the other disclosure paths, and verifying their side effects.
   Removing these unused modules reverts the partial implementation without
   changing current safeguarding behavior.
+
+- **A family was emailed about what a child disclosed — removed 2026-12-28
+  (owner direction).** The email went to `PARENT_EMAIL` even when the child
+  named the person reading it. A family's install now emails no one about a
+  possible safety concern: `services/safeguarding_alerts.py` does nothing
+  outside school mode, and there is no setting that turns the email back on.
+  The general alarm could still have told a parent after three flags in ten
+  minutes, so `core/audit.py`'s `may_be_a_disclosure` leaves out every flagged
+  message or picture whose labels are not all plainly unrelated (insults,
+  manipulation, illicit or adult material). Those are recorded and not counted.
+  Other alerts to `PARENT_EMAIL` are unchanged. **Limits:** no adult is told of
+  a disclosure, self-harm included; and what a child wrote can still appear in
+  saved conversations, essays, summaries and exports a parent opens.
+  `tests/test_disclosure_consequences.py`, `docs/SAFEGUARDING_POLICY.md` (draft).
 
 - **A picture safety alert could repeat, go to the wrong place, or fail
   unseen — closed 2026-11-14 (owner direction).** The chat's crisis email
@@ -583,7 +595,8 @@ list as items are closed.
   no safeguarding address gets the audit entry and the in-session reply but
   no email. `tests/test_safeguarding_alerts.py` (mocked safety verdicts and
   mail transport only; no harmful imagery), each guard verified by breaking
-  it.
+  it. *The family half of this was removed on 2026-12-28 (the entry above); the
+  school half stands.*
 
 - **Uploaded pictures were not checked for content — closed 2026-11-11
   (owner request).** Practice Coach and quiz uploads, a teacher's quiz and
@@ -604,12 +617,9 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   moderated when the text is sent rather than at upload. A lesson picture
   showing self-harm or sexual content takes the chat's crisis path
   (`safeguarding_response`, `AuditEvent.SAFEGUARDING` with detail
-  `trigger=picture category=<label>`, and an immediate
-  `send_distress_alert` whose email says a picture was sent, what it was
-  flagged as possibly showing, and that it was not kept; routing, duplicate
-  suppression and delivery are now the entry above), owner rulings 2026-11-11. A child
-  sending a sexual picture can be a sign of harm being done to them, so it is
-  not left to the three-in-ten-minutes anomaly rule. Uploads by a parent or
+  `trigger=picture category=<label>`; the email it first sent is now the
+  entries above), owner rulings 2026-11-11. A child sending a sexual picture
+  can be a sign of harm being done to them. Uploads by a parent or
   teacher are refused and audited but do not raise this alert.
   `tests/test_content_screen.py`; each guard verified by breaking it.
 
@@ -1699,8 +1709,7 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   even a single blocked exfiltration attempt (`ExfiltrationGuard`'s
   `suspicious_request`) — and, once per pattern per 30-minute cooldown,
   records an `AuditEvent.ANOMALY_ALERT` entry and best-effort emails
-  `PARENT_EMAIL` via the same Resend path as the existing safeguarding
-  distress alert (`services/email_service.py`'s `send_security_alert`).
+  `PARENT_EMAIL` via the shared Resend path (`services/email_service.py`'s `send_security_alert`).
   In-process only (no new infra, resets on redeploy) — a defense-in-depth
   signal sized for a self-hosted single-family deployment, not a SIEM.
   Covered by `tests/test_audit_anomaly.py`.
@@ -1722,7 +1731,7 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   that a naive translation would have misfired on constantly.
 - **Formal incident response plan, closed 2026-07-17.**
   `docs/INCIDENT_RESPONSE.md` covers detection (tying together the audit
-  log, the E009 anomaly alert, and the safeguarding distress alert into one
+  log, the E009 anomaly alert, and the safeguarding record into one
   "what already tells you something's wrong" table), a severity scale,
   step-by-step response for both the self-hosted family instance and the
   public demo (including the crucial `SECRET_KEY`-vs-`MASTER_SECRET`

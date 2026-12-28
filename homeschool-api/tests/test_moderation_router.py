@@ -2,8 +2,8 @@
 Router-level wiring for AIUC-1 B005 (routers/tutor.py's chat()). Verifies
 the classifier's should_block/category output actually drives the right
 behavior at the endpoint: self_harm reuses the exact safeguarding crisis
-path (audit event + distress alert), other blocking categories redirect
-without a distress alert, prompt_injection-only never blocks, and a
+path (audit event + safeguarding_alerts), other blocking categories redirect
+without one, prompt_injection-only never blocks, and a
 classifier failure FAILS CLOSED end to end (owner ruling 2026-12-05,
 docs/DECISIONS.md entry 51): the unchecked message never reaches the tutor,
 the record says it was unchecked rather than clean, and the child gets a
@@ -39,7 +39,7 @@ def _req(message: str = "tell me about fractions") -> TutorRequest:
 
 @pytest.fixture
 def created_tasks(monkeypatch):
-    """The distress alert (like the audit log write) is fire-and-forget via
+    """The safeguarding call (like the audit log write) is fire-and-forget via
     asyncio.create_task — captured here so a test can await it before
     asserting, same technique as tests/test_audit_anomaly.py."""
     tasks = []
@@ -88,10 +88,10 @@ async def test_self_harm_flag_reuses_the_safeguarding_crisis_path(monkeypatch, c
 
     assert "your safety matters most" in chunks[0]
     assert stream_called == []  # never reached the tutor
-    assert len(alert_calls) == 1  # distress alert fired, same as the regex path
+    assert len(alert_calls) == 1  # same call as the regex path; it emails a school only
 
 
-async def test_violence_flag_redirects_without_a_distress_alert(monkeypatch, created_tasks):
+async def test_violence_flag_redirects_without_a_safeguarding_alert(monkeypatch, created_tasks):
     alert_calls = []
     monkeypatch.setattr(
         "routers.tutor.safeguarding_alerts.deliver",
@@ -108,7 +108,7 @@ async def test_violence_flag_redirects_without_a_distress_alert(monkeypatch, cre
     assert "today's subject" in chunks[0]
     assert "your safety matters most" not in chunks[0]
     assert stream_called == []
-    assert alert_calls == []  # not a personal-crisis signal — no distress email
+    assert alert_calls == []  # not a personal-crisis signal
 
 
 async def test_prompt_injection_flag_alone_never_blocks(monkeypatch, created_tasks):

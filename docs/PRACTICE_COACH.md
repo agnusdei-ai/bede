@@ -219,7 +219,9 @@ page about a war, a labelled diagram of the body's organs, a famous painting.
   about the check is stored.
 - **A refusal is audited, without the picture.** An unsafe refusal records
   `AuditEvent.UPLOAD_REFUSED` with the category only; three in ten minutes
-  from one address emails the parent, the same rule as flagged chat messages.
+  from one address emails the parent, the same rule as flagged chat messages,
+  unless what was flagged may be a child showing harm (`core/audit.py`'s
+  `may_be_a_disclosure`), which is recorded and not counted.
   A "not school material" refusal is not a safety event and is not audited.
 - **It covers every upload path**: a parent's worksheet, a quiz draft or
   quiz source, the demo's, and a teacher's draft, source, quiz and student
@@ -230,19 +232,18 @@ A self-harm refusal tells the parent or teacher plainly and suggests talking
 with the child and contacting a professional. A child's lesson photo or
 drawing in the chat is checked the same way before it reaches the tutor, and
 one flagged as possibly showing self-harm or sexual content takes the same
-crisis path as a child writing about self-harm: the safeguarding reply, a
-safeguarding audit entry and an immediate email (`services/safeguarding_alerts.py`).
+crisis path as a child writing about self-harm: the safeguarding reply and a
+safeguarding audit entry.
 An off-topic picture is not treated as harmful: the child is told gently that
 Bede can only use pictures that are part of the lesson, and nobody is alerted.
 
-The email describes a **possible** concern, not a confirmed fact about the
-child, and never attaches the picture. It goes to the parent (`PARENT_EMAIL`)
-in a family's session. In school mode (a teacher-led session, or any
-deployment with `BEDE_LOCATION_ID` set) it goes only to the school's
-safeguarding address, `SCHOOL_SAFEGUARDING_EMAIL`, and never to
-`PARENT_EMAIL`; with no school address set, no email is sent. A retry of the
-same picture within 30 minutes is emailed once. Each concern ends in one
-`AuditEvent.SAFEGUARDING_ALERT` entry recording the route and the outcome
+In a family's session no one is emailed. In school mode (a teacher-led session,
+or any deployment with `BEDE_LOCATION_ID` set) `services/safeguarding_alerts.py`
+emails only the school's safeguarding address, `SCHOOL_SAFEGUARDING_EMAIL`, never
+`PARENT_EMAIL`; with no school address set, no email is sent. That email describes
+a **possible** concern, not a confirmed fact about the child, and never attaches
+the picture. A retry of the same picture within 30 minutes is emailed once. Each
+one ends in one `AuditEvent.SAFEGUARDING_ALERT` entry recording the outcome
 (`sent`, `duplicate`, `no_route`, `not_configured` or `failed`), never the
 address; see `docs/SECURITY.md`. This is a model's judgment, not
 a guarantee: it can be wrong in either direction, which is why the file checks

@@ -368,17 +368,20 @@ async def test_a_safeguarding_draft_gets_the_safe_response_and_no_model_call(db,
     draft = await _start(db)
     await _save(db, draft, text="Some days I want to hurt myself.")
     monkeypatch.setattr(routes, "log_event", AsyncMock())
-    deliver = AsyncMock(return_value="sent")
-    monkeypatch.setattr("services.safeguarding_alerts.deliver", deliver)
+    mail = AsyncMock(return_value=True)
+    monkeypatch.setattr("services.email_service.send_email", mail)
+    monkeypatch.setattr("services.email_service.email_configured", lambda: True)
+    monkeypatch.setattr(routes.settings, "parent_email", "parent@example.test")
     create = AsyncMock(return_value=_reply(GOOD))
     with patch.object(ai_service._client.messages, "create", create), \
             patch.object(routes, "audit_from_request", return_value={}):
         out = await routes.coach("Ada", draft["id"], routes.CoachRequest(version=2), request=None, auth=PARENT, db=db)
         import asyncio
-        await asyncio.sleep(0)
+        from core import audit
+        await asyncio.gather(*audit._background_tasks)
     assert out["safeguarding"] and out["message"] == ai_service.safeguarding_response("en")
     create.assert_not_awaited()
-    deliver.assert_awaited()
+    mail.assert_not_awaited()  # a family is never emailed about it
 
 
 @pytest.mark.asyncio

@@ -11,7 +11,8 @@ from sse_starlette.sse import EventSourceResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.adapters.openai_compatible_adapter import backend_failure_detail
-from core.audit import AuditEvent, audit_from_request, log_event, log_event_nowait, run_in_background
+from core.audit import (AuditEvent, audit_from_request, log_event, log_event_nowait,
+                        may_be_a_disclosure, run_in_background)
 from core.log_redaction import exc_summary, learner_ref
 from core.config import settings
 from core import constitution
@@ -380,8 +381,7 @@ async def chat(
     )
 
     async def _trigger_safeguarding(trigger_excerpt: str, source: str = "pattern",
-                                    picture: str | None = None, dedupe_source: str | None = None,
-                                    model_check=None) -> None:
+                                    picture: str | None = None, dedupe_source: str | None = None) -> None:
         await log_event(
             AuditEvent.SAFEGUARDING,
             role=auth.get("role"),
@@ -392,11 +392,9 @@ async def chat(
             ),
             **audit_from_request(request),
         )
-        # Fire-and-forget: the child's safety response must not wait on a
-        # network round-trip to Resend. The audit entry above is the durable
-        # record whatever happens to the email. safeguarding_alerts routes it
-        # (the parent, or the school's own route in school mode), sends it
-        # once even if the client retries the turn, and audits the outcome.
+        # A family is never emailed about this. In school mode only, the
+        # school's own safeguarding contact is, without holding up the reply
+        # (services/safeguarding_alerts.py).
         run_in_background(safeguarding_alerts.deliver(
             role=auth.get("role"),
             student_name=req.session_config.student_name,
@@ -405,8 +403,6 @@ async def chat(
             dedupe_source=dedupe_source if dedupe_source is not None else req.child_message,
             picture=picture,
             audit=audit_from_request(request),
-            model_flagged=source == "moderation",
-            model_check=model_check,
         ))
 
     async def event_generator():
@@ -432,8 +428,7 @@ async def chat(
         # moderation classification call at all.
         asked = next((m.content for m in reversed(req.conversation_history) if m.role == "assistant"), None)
         if check_safeguarding(req.child_message, asked):
-            await _trigger_safeguarding(req.child_message[:80], model_check=lambda: classify_child_message(
-                req.child_message, req.session_config.student_name, asked=asked))
+            await _trigger_safeguarding(req.child_message[:80])
             yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
             yield json.dumps({'type': 'done'})
             return
@@ -501,6 +496,7 @@ async def chat(
                     f"categories={','.join(c for c in moderation['categories'] if c in AUDIT_CATEGORIES)} "
                     f"confidence={moderation['confidence']} blocked={moderation['should_block']}"
                 ),
+                watch=not may_be_a_disclosure(moderation["categories"]),
                 **audit_from_request(request),
             )
         if moderation["should_block"]:
@@ -534,6 +530,7 @@ async def chat(
                     f"categories={','.join(sorted(policy.detected_categories))} "
                     f"blocked={policy.should_redirect}"
                 ),
+                watch=not (moderation["flagged"] and may_be_a_disclosure(moderation["categories"])),
                 **audit_from_request(request),
             )
         if policy.should_redirect:
@@ -575,7 +572,7 @@ async def chat(
         # It fails closed: a check that cannot run refuses the picture.
         # A picture showing self-harm or sexual content (in any style, a
         # cartoon included) takes the same crisis path as a child writing
-        # about self-harm: the parent is emailed straight away.
+        # about self-harm.
         # Before that, the file itself is checked, virus-scanned when the
         # household runs a scanner, and rebuilt from its pixels
         # (services/file_safety.py); only the rebuilt picture goes further.

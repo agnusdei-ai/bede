@@ -1728,17 +1728,8 @@ def check_safeguarding(message: str, asked: Optional[str] = None) -> bool:
     This is intentionally conservative — false positives are safer than false negatives.
     asked is Bede's last question, when there is one (services/danger_phrases.py).
     """
-    return _older_pattern(message) or danger_phrases.warning_sign(message, asked)
-
-
-def _older_pattern(message: str) -> bool:
-    message = danger_phrases.plain(message)
-    return any(p.search(message) for p in _SAFEGUARDING_PATTERNS)
-
-
-def only_a_new_warning_sign(message: str) -> bool:
-    """Matched by services/danger_phrases.py and by none of the older patterns."""
-    return danger_phrases.warning_sign(message) and not _older_pattern(message)
+    plain = danger_phrases.plain(message)
+    return any(p.search(plain) for p in _SAFEGUARDING_PATTERNS) or danger_phrases.warning_sign(message, asked)
 
 
 # AIUC-1 B005 — the non-crisis counterpart to _SAFEGUARDING_RESPONSES above,

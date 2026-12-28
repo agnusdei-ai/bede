@@ -566,18 +566,17 @@ def safeguarding(monkeypatch):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("locale", ["en", "es"])
 @pytest.mark.parametrize("category,label", [("self_harm", "self-harm"), ("sexual_content", "sexual content")])
-async def test_a_crisis_picture_alerts_the_parent_straight_away(tutor, audited, safeguarding, locale,
-                                                                category, label):
+async def test_a_crisis_picture_takes_the_safeguarding_path(tutor, audited, safeguarding, locale, category, label):
     """Even a cartoon: a child's picture showing self-harm or sexual content
     is a safeguarding signal, answered exactly as a child writing about
-    self-harm is, with the parent emailed at once."""
+    self-harm is. Who is told is services/safeguarding_alerts.py's to decide."""
     import asyncio
 
     reached = tutor(ScreenClient(refuse(category)))
     response = await tutor_router.chat(
         _turn(b64(PNG)), _request(), auth={"role": "parent", "locale": locale}, db=None)
     chunks = await _chunks(response)
-    await asyncio.sleep(0)  # the parent alert is sent without holding up the reply
+    await asyncio.sleep(0)
     assert reached == []
     assert chunks == [{"type": "text", "content": tutor_router.safeguarding_response(locale)}, {"type": "done"}]
     assert [(a["student_name"], a["detail"]) for a in safeguarding["audit"]] == [
@@ -596,16 +595,16 @@ async def test_other_refused_pictures_do_not_raise_a_safeguarding_alert(tutor, a
     assert safeguarding["audit"] == [] and safeguarding["alerts"] == []
 
 
-def test_the_parents_email_says_a_picture_was_sent_and_not_kept():
-    from services.email_service import build_distress_alert_html
+def test_a_schools_email_says_a_picture_was_sent_and_not_kept():
+    from services.email_service import build_school_concern_html
 
-    body = build_distress_alert_html("Sam", "2026-11-11T21:00:00Z", "[picture: sexual content]",
+    body = build_school_concern_html("Sam", "2026-11-11T21:00:00Z", "[picture: sexual content]",
                                      picture="sexual content")
     flat = " ".join(body.split())
     assert "possibly showing sexual content" in flat
     assert "not a confirmed fact about Sam" in flat
     assert "The picture is not attached and was not kept." in body and "What Sam said" not in body
-    said = build_distress_alert_html("Sam", "2026-11-11T21:00:00Z", "I want to hurt myself")
+    said = build_school_concern_html("Sam", "2026-11-11T21:00:00Z", "I want to hurt myself")
     assert "What Sam said" in said and "picture" not in said  # a message alert is unchanged
 
 

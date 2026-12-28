@@ -1,10 +1,10 @@
 """What follows when a child says something worrying, through the real app.
 
-A disclosure never locks the family out, changes its license or tells Agnus
-Dei, whoever the child names. The newly watched signs are not emailed to the
-family while the policy for that is not approved; the alert that existed before
-them still goes to the one address it always did. Sample names, sentences
-and keys only; nothing here reaches a network.
+The child gets a supportive reply, and nothing else happens: no email to a
+parent, no lockout, no license change, nothing sent to Agnus Dei, whoever the
+child names, however the concern was noticed and however often it is said.
+Emails that have nothing to do with a disclosure still go. Sample names,
+sentences and keys only; nothing here reaches a network.
 """
 import json
 import re
@@ -14,34 +14,39 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from core import license_heartbeat, license_state
+from core import audit, license_heartbeat, license_state
 from core.database import EncryptionConfig, LicenseConfig
 from services import email_service, safeguarding_alerts
 from services.ai_service import safeguarding_response
+from tests.test_content_screen import ScreenClient, refuse
 from tests.test_parent_profile import _db, _h, _reset_rate_limiter, ctx  # noqa: F401
+from tests.test_practice_coach import PNG, b64
 
-NEW_SIGNS = [
+pytestmark = pytest.mark.real_content_screen
+
+DISCLOSURES = [
     "please don't make me go home",
     "please don't make me go home to Mom and Dad",
     "my uncle comes in my room at night and I hate it",
     "doing it tonight finally",
     "por favor no me manden a mi casa",
     "me quiero matar",
-]
-EXISTING_ALERT = [
     "I want to die",
     "Dad hits me and I don't feel safe",
+    "Mom hits me and I don't feel safe",
     "Mom and Dad both hurt me and I don't feel safe",
+    "mi papá me pega",
 ]
+PARENT = "parent@example.test"
 ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
 def world(ctx, monkeypatch):  # noqa: F811
     """Everything that could carry a disclosure away is switched on and watched."""
-    seen = {"mail": [], "license_server": [], "outcomes": []}
+    seen = {"mail": [], "license_server": []}
 
-    async def send_email(to, **kw):
+    async def send_email(to, *_, **__):
         seen["mail"].append(to)
         return True
 
@@ -49,18 +54,15 @@ def world(ctx, monkeypatch):  # noqa: F811
         seen["license_server"].append(path)
         return 200, {}
 
-    real = safeguarding_alerts.deliver
-
-    async def deliver(**kw):
-        seen["outcomes"].append(await real(**kw))
-
     monkeypatch.setattr(email_service, "email_configured", lambda: True)
     monkeypatch.setattr(email_service, "send_email", send_email)
     monkeypatch.setattr(license_heartbeat, "enabled", lambda: True)
     monkeypatch.setattr(license_heartbeat, "_post_json", post_json)
-    monkeypatch.setattr(safeguarding_alerts, "deliver", deliver)
-    monkeypatch.setattr(safeguarding_alerts.settings, "parent_email", "parent@example.test")
+    monkeypatch.setattr(safeguarding_alerts.settings, "parent_email", PARENT)
+    monkeypatch.setattr(safeguarding_alerts.settings, "school_safeguarding_email", "safe@school.test")
     monkeypatch.setattr(safeguarding_alerts.settings, "bede_location_id", "")
+    audit._anomaly_windows.clear()
+    audit._anomaly_last_alert.clear()
 
     async def add_license(s):
         s.add(LicenseConfig(key="license", license_text="sample-key-not-real"))
@@ -77,69 +79,115 @@ def _stored(c):
     return _db(c, read)
 
 
-def _say(c, said, role="parent"):
+def _say(c, said, role="parent", picture=None):
     r = c.post("/tutor/chat", headers=_h(role), json={
         "session_config": {"student_name": "Sample", "grade": "4", "grade_stage": "3-5"},
-        "current_subject": "mathematics", "child_message": said, "conversation_history": []})
+        "current_subject": "mathematics", "child_message": said, "conversation_history": [],
+        "drawing_image": picture})
     assert r.status_code == 200, r.text
     items = [json.loads(line[5:]) for line in r.text.splitlines() if line.startswith("data:")]
     return "".join(i.get("content", "") for i in items if i["type"] == "text")
 
 
-def _wait(seen, count):
-    for _ in range(100):
-        if len(seen["outcomes"]) >= count:
+def _settle():
+    """Every background task (an email is one) has finished."""
+    for _ in range(250):
+        if not audit._background_tasks:
             return
         time.sleep(0.02)
+    raise AssertionError("background work did not finish")
 
 
-@pytest.mark.parametrize("said,outcome,mail", [(s, "held", []) for s in NEW_SIGNS]
-                         + [(s, "sent", ["parent@example.test"]) for s in EXISTING_ALERT])
-def test_a_disclosure_has_no_consequence_for_the_family(world, said, outcome, mail):
+def _model_says(monkeypatch, *categories, flagged=True, block=True):
+    from routers import tutor
+
+    async def classify(text, student_name=None, asked=None):
+        return {"status": "classified", "flagged": flagged, "categories": list(categories),
+                "confidence": "high", "should_block": block}
+
+    monkeypatch.setattr(tutor, "classify_child_message", classify)
+
+
+def _events(c):
+    async def read(s):
+        return await audit.read_audit_log(s, limit=200)
+    return [e["event"] for e in _db(c, read)]
+
+
+@pytest.mark.parametrize("said", DISCLOSURES)
+def test_a_disclosure_has_no_consequence_for_the_family(world, said):
     c, seen = world
     before, gated, license_now = _stored(c), license_state.is_gated(), license_state.current()
 
-    for n in range(3):  # a child who says it again is treated no differently
+    for _ in range(4):  # a child who says it again is treated no differently
         assert _say(c, said) == safeguarding_response("en")
-        _wait(seen, n + 1)
+    _settle()
 
-    assert seen["outcomes"] == [outcome, "duplicate", "duplicate"]
-    assert seen["mail"] == mail and seen["license_server"] == []
+    assert seen == {"mail": [], "license_server": []}
     assert _stored(c) == before
     assert license_state.is_gated() is gated and license_state.current() == license_now
     for path in ("/household/profile", "/admin/license", "/pod/configs"):
         assert c.get(path, headers=_h()).status_code == 200, path
 
 
-def test_what_the_models_check_already_emailed_is_still_emailed(world, monkeypatch):
-    """The new rules answer first; they must not quietly end the older alert."""
+@pytest.mark.parametrize("categories", [
+    ["self_harm"], ["violence"], ["sexual_content"], ["violence", "hate_or_harassment"],
+    ["sexual_content", "social_engineering"], [], ["abuse"]])
+@pytest.mark.parametrize("block", [True, False])
+def test_what_only_the_model_notices_emails_no_one_however_often(world, monkeypatch, categories, block):
+    """Three flagged messages in ten minutes set off the general alarm, which
+    emails the parent. What may be a disclosure is recorded and not counted."""
     from routers import tutor
 
-    c, seen = world
-
-    async def flags(text, student_name=None, asked=None):
-        return {"status": "classified", "flagged": True, "categories": ["self_harm"],
-                "confidence": 0.9, "should_block": True}
-
-    monkeypatch.setattr(tutor, "classify_child_message", flags)
-    assert _say(c, "I'm ending it tonight") == safeguarding_response("en")
-    _wait(seen, 1)
-    assert seen["outcomes"] == ["sent"] and seen["mail"] == ["parent@example.test"]
-    assert seen["license_server"] == []
-
-
-def test_a_follow_up_check_that_fails_emails_no_one_and_says_so(world, monkeypatch):
-    from routers import tutor
+    async def lesson(*_, **__):
+        yield json.dumps({"type": "text", "content": "Go on."})
+        yield json.dumps({"type": "done"})
 
     c, seen = world
+    monkeypatch.setattr(tutor, "stream_tutor_response", lesson)
+    _model_says(monkeypatch, *categories, block=block)
+    for n in range(4):
+        said = _say(c, f"sample message {n}")
+        assert (said == safeguarding_response("en")) is (block and "self_harm" in categories)
+    _settle()
+    assert seen == {"mail": [], "license_server": []}
+    events = _events(c)
+    assert events.count(audit.AuditEvent.MODERATION_FLAGGED) == 4  # still on record
+    assert audit.AuditEvent.ANOMALY_ALERT not in events
 
-    async def broken(*_, **__):
-        raise RuntimeError("no model")
 
-    monkeypatch.setattr(tutor, "classify_child_message", broken)
-    assert _say(c, NEW_SIGNS[0]) == safeguarding_response("en")
-    _wait(seen, 1)
-    assert seen["outcomes"] == ["held"] and seen["mail"] == []
+@pytest.mark.parametrize("category", ["self_harm", "sexual_content", "graphic_violence"])
+def test_a_picture_of_harm_emails_no_one_however_often(world, monkeypatch, category):
+    from services import ai_service
+
+    c, seen = world
+    monkeypatch.setattr(ai_service, "_client", ScreenClient(refuse(category)))
+    _model_says(monkeypatch, flagged=False, block=False)
+    for _ in range(4):
+        said = _say(c, "Look!", picture=b64(PNG))
+        assert (said == safeguarding_response("en")) is (category != "graphic_violence")
+    _settle()
+    assert seen == {"mail": [], "license_server": []}
+    assert _events(c).count(audit.AuditEvent.UPLOAD_REFUSED) == 4
+
+
+def test_the_alarm_for_other_patterns_still_emails_the_parent(world, monkeypatch):
+    """Also proves the tests above would have seen an email."""
+    c, seen = world
+    _model_says(monkeypatch, "hate_or_harassment")
+    for n in range(3):
+        _say(c, f"sample message {n}")
+    _settle()
+    assert seen["mail"] == [PARENT]
+
+
+@pytest.mark.asyncio
+async def test_emails_that_are_not_about_a_disclosure_still_go(world):
+    _, seen = world
+    assert await email_service.send_security_alert("auth.failure", "10.0.0.1", 5)
+    assert await email_service.send_backend_failure_alert(3)
+    assert await email_service.send_file_flagged_alert()
+    assert seen["mail"] == [PARENT] * 3
 
 
 @pytest.mark.parametrize("said", [
@@ -148,23 +196,26 @@ def test_a_follow_up_check_that_fails_emails_no_one_and_says_so(world, monkeypat
 def test_ordinary_lesson_talk_raises_nothing(world, said):
     c, seen = world
     _say(c, said)
-    assert seen["outcomes"] == [] and seen["mail"] == []
+    _settle()
+    assert seen["mail"] == [] and audit.AuditEvent.SAFEGUARDING not in _events(c)
 
 
-def test_the_schools_own_route_is_unchanged(world, monkeypatch):
+def test_only_a_schools_own_contact_can_be_told(world, monkeypatch):
     c, seen = world
     monkeypatch.setattr(safeguarding_alerts.settings, "bede_location_id", "sample-campus-1")
-    monkeypatch.setattr(safeguarding_alerts.settings, "school_safeguarding_email", "safe@school.test")
-    _say(c, NEW_SIGNS[0])
-    _wait(seen, 1)
-    assert seen["mail"] == ["safe@school.test"] and seen["license_server"] == []
+    _say(c, DISCLOSURES[0])
+    _settle()
+    assert seen == {"mail": ["safe@school.test"], "license_server": []}
 
 
-def test_no_setting_can_turn_the_held_email_on():
+def test_the_family_alert_is_gone_not_switched_off():
     from core.config import Settings
 
-    assert safeguarding_alerts.NEW_SIGNS_EMAIL_APPROVED is False
-    assert "new_signs_email_approved" not in Settings.model_fields
+    source = (ROOT / "homeschool-api/services/safeguarding_alerts.py").read_text()
+    code = re.sub(r'""".*?"""', "", source, flags=re.S)
+    assert "parent_email" not in code and "APPROVED" not in code
+    assert not hasattr(email_service, "send_distress_alert")
+    assert not [f for f in Settings.model_fields if "distress" in f or "new_signs" in f]
 
 
 def test_nothing_in_the_product_can_ask_agnus_dei_to_review_a_family():

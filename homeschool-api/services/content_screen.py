@@ -55,9 +55,9 @@ reply; only the refusal category is recorded (`AuditEvent.UPLOAD_REFUSED`).
 **Off-topic is not harmful.** `not_schoolwork` (a game screenshot, a selfie,
 a meme) is refused with a plain message and is not audited or alerted. The
 unsafe categories are audited. Only `CRISIS_CATEGORIES` (possible self-harm
-or sexual content in a child's lesson) raise a safeguarding concern, routed by
-services/safeguarding_alerts.py, and worded as a possible concern, never as a
-fact about the child.
+or sexual content in a child's lesson) raise a safeguarding concern: the child
+gets the supportive reply, and no family is emailed. A school's own contact may
+be (services/safeguarding_alerts.py), told of a possible concern, never a fact.
 
 **It is a model's judgment, not a guarantee.** A classifier can be wrong in
 either direction. It is one layer: the file is still validated and rebuilt
@@ -87,7 +87,7 @@ SCREEN_TIMEOUT_SECONDS = 45
 # worksheet upload but is not a safety matter, so it is not audited as one.
 UNSAFE_CATEGORIES = ("self_harm", "sexual_content", "graphic_violence", "illicit", "mature")
 # Refused AND treated as a safeguarding signal in a child's lesson. The label
-# is what the parent's alert email and the safeguarding audit entry say.
+# is what the safeguarding audit entry (and a school's own email) says.
 CRISIS_LABELS = {"self_harm": "self-harm", "sexual_content": "sexual content"}
 CRISIS_CATEGORIES = tuple(CRISIS_LABELS)
 REFUSAL_CATEGORIES = UNSAFE_CATEGORIES + ("not_schoolwork",)
@@ -326,7 +326,7 @@ def record_refusal(exc: ContentRefused, audit: dict | None = None, **who) -> Non
     """
     if not exc.unsafe:
         return
-    from core.audit import AuditEvent, log_event_nowait
+    from core.audit import AuditEvent, log_event_nowait, may_be_a_disclosure
 
     fields = audit if audit is not None else (_request_audit.get() or {})
     try:
@@ -334,6 +334,7 @@ def record_refusal(exc: ContentRefused, audit: dict | None = None, **who) -> Non
             AuditEvent.UPLOAD_REFUSED,
             success=False,
             detail=f"category={exc.category} surface={exc.context}",
+            watch=not may_be_a_disclosure([exc.category]),
             **fields,
             **who,
         )

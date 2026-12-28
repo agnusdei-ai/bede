@@ -5,7 +5,7 @@ watched the pattern of events landing in it. Covers the in-process
 sliding-window watch (_check_anomaly) and log_event()'s integration with
 it: crossing a threshold for a security-relevant event from one IP writes
 an AuditEvent.ANOMALY_ALERT entry and (best-effort) emails the parent via
-the same Resend path as the existing safeguarding distress alert.
+the shared Resend path.
 """
 import asyncio
 import itertools
@@ -255,7 +255,7 @@ async def test_log_event_does_not_alert_below_threshold(demo_db, audit_tasks, mo
 
 @pytest.mark.asyncio
 async def test_log_event_skips_email_when_not_configured_but_still_records_alert(demo_db, audit_tasks, monkeypatch):
-    """Mirrors send_distress_alert's contract: an unconfigured PARENT_EMAIL/
+    """An unconfigured PARENT_EMAIL/
     Resend must never block the underlying audit record from being written."""
     monkeypatch.setattr("services.email_service.security_alert_configured", lambda: False)
 

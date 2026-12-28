@@ -3609,8 +3609,8 @@ default.
   that turned it on keeps it on a re-run. An installation that used the form
   before this setting existed made no explicit choice and now has it off until
   it adds the line.
-- **Safety alerts are unchanged.** The safeguarding alert, the security and
-  backend-failure alerts read `PARENT_EMAIL` and Resend as before and never
+- **Other alerts are unchanged.** The security and backend-failure alerts (and,
+  until it was removed on 2026-12-28, the safeguarding alert) read `PARENT_EMAIL` and Resend as before and never
   this setting.
 - **Keep everything on this computer** forces it off.
 - The public demo keeps its one notes email (`render.yaml` sets it true).
@@ -4659,3 +4659,10 @@ tutoring rules, the constitution's "never fabricate certainty, evidence, mastery
 sealed constitution file is unchanged. An instruction lowers the risk and cannot remove it: in
 short sample lessons on one test Mac Bede accepted fewer wrong answers with it, but still accepted
 some. Nothing in the repository counts factual errors yet.
+
+**Owner direction (2026-12-28): a safety concern never becomes an account action or a parent email.**
+What a child discloses does not lock a family out, change its license or ask Agnus Dei to review the
+household. The alert that emailed the parent's address was removed, not switched off, and repeated
+concerns no longer set off the general alarm that emails it. Existing audit entries are kept. A
+school's own safeguarding contact, if it names one, is still emailed. The draft policy, with its
+open questions, is `docs/SAFEGUARDING_POLICY.md`; it activates nothing.

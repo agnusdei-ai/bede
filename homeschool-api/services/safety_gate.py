@@ -33,7 +33,7 @@ import logging
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
-from core.audit import AuditEvent, log_event, log_event_nowait
+from core.audit import AuditEvent, log_event, log_event_nowait, may_be_a_disclosure
 from services import moderation_fallback
 from services.moderation import classify_child_message, is_unchecked, unavailable
 
@@ -96,6 +96,7 @@ async def check(
             AuditEvent.MODERATION_FLAGGED, role=role, student_name=student_name, success=True,
             detail=(f"categories={','.join(categories)} confidence={result['confidence']} "
                     f"blocked={result['should_block']} surface={surface}"),
+            watch=not may_be_a_disclosure(categories),
             **audit,
         )
     if result["should_block"]:

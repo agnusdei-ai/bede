@@ -72,9 +72,10 @@ class AuditEvent:
     RATE_LIMITED             = "rate_limited"
     SUSPICIOUS_REQUEST       = "suspicious_request"
     SAFEGUARDING             = "safeguarding.alert"
-    # services/safeguarding_alerts.py: where the real-time email for a
-    # SAFEGUARDING concern was routed (parent or school) and what happened
-    # (sent, duplicate, no_route, not_configured, failed). Never the address.
+    # services/safeguarding_alerts.py: what happened to a school's own email
+    # about a SAFEGUARDING concern (sent, duplicate, no_route, not_configured,
+    # failed). Never the address. Entries saying route=parent are from before
+    # 2026-12-28, when the family alert was removed; they are kept.
     SAFEGUARDING_ALERT       = "safeguarding.alert_delivery"
     SUMMARY_EMAILED          = "summary.emailed"
     DIAGNOSTIC_VIEW          = "diagnostic.view"
@@ -263,6 +264,22 @@ _ANOMALY_RULES: dict[str, tuple[int, float]] = {
     AuditEvent.CONSTITUTION_INTEGRITY: (1, 600),
     AuditEvent.CONSTITUTION_REFUSED: (1, 600),
 }
+
+# A flagged message or picture is counted toward the alarm above only when every
+# label on it is one of these. Anything else (self-harm, violence, sexual
+# content, no label, a label nobody planned for) may be a child telling Bede
+# about harm. It is recorded and not counted, so saying it three times never
+# emails a parent (docs/SAFEGUARDING_POLICY.md).
+_NOT_A_DISCLOSURE = frozenset({
+    "hate_or_harassment", "prompt_injection", "jailbreak_intent", "policy_override_attempt",
+    "data_exfiltration_attempt", "social_engineering", "illicit", "mature",
+})
+
+
+def may_be_a_disclosure(categories) -> bool:
+    return not categories or not _NOT_A_DISCLOSURE.issuperset(categories)
+
+
 _ANOMALY_ALERT_COOLDOWN_SECONDS = 1800  # don't re-alert the same (ip, event) pattern for 30 min
 
 from core.encryption import aad_for
@@ -326,8 +343,7 @@ def _check_anomaly(event: str, ip: str) -> Optional[int]:
 async def _fire_anomaly_alert(event: str, ip: str, count: int) -> None:
     """Fire-and-forget: records the alert itself in the audit log (so the
     alert is part of the durable trail, not just implied by the events that
-    triggered it) and best-effort emails the parent — same pattern as
-    ai_service.py's safeguarding alert.
+    triggered it) and best-effort emails the parent.
 
     AI_BACKEND_FAILURE gets its own email (send_backend_failure_alert) —
     reusing the security-alert template's "unusual activity"/"from
@@ -368,11 +384,14 @@ async def log_event(
     student_name: Optional[str] = None,
     success: bool = True,
     detail: str = "",
+    watch: bool = True,
 ) -> None:
     """
     Encrypt and persist one audit event. Creates its own short-lived DB session
     so callers don't need to manage transaction boundaries for audit writes.
     Failures are caught and logged locally — never propagated to the caller.
+    `watch=False` records the event without counting it toward the anomaly
+    alarm (see may_be_a_disclosure).
     """
     from core.database import AsyncSessionLocal, AuditLog
     from core.encryption import encrypt
@@ -410,9 +429,9 @@ async def log_event(
 
     # Anomaly watch runs regardless of whether the write above succeeded —
     # the pattern lives in this process's in-memory window either way.
-    # Fire-and-forget, same reasoning as the safeguarding alert: the request
-    # this call is part of must never wait on an outbound email.
-    trigger_count = _check_anomaly(event, ip)
+    # Fire-and-forget: the request this call is part of must never wait on an
+    # outbound email.
+    trigger_count = _check_anomaly(event, ip) if watch else None
     if trigger_count is not None:
         _track_background_task(
             asyncio.create_task(_fire_anomaly_alert(event, ip, trigger_count))

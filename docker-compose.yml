@@ -166,12 +166,11 @@ services:
       - RESEND_API_KEY=${RESEND_API_KEY:-}
       - RESEND_FROM_ADDRESS=${RESEND_FROM_ADDRESS:-Bede <bede@agnusdei.ai>}
       # Emailing the session notes is off unless chosen (docs/DECISIONS.md
-      # entry 53); safety alerts do not read this.
+      # entry 53); security alerts do not read this.
       - SESSION_NOTES_EMAIL_ENABLED=${SESSION_NOTES_EMAIL_ENABLED:-false}
-      # Optional — urgent parent notification when Bede detects a child in
-      # distress/danger and pauses the session. Reuses RESEND_API_KEY above.
-      # Leave unset to disable this specific alert (the safeguarding event is
-      # always recorded in the encrypted audit log regardless).
+      # Optional — the parent's address for security, backend-failure and
+      # harmful-file alerts and an adult's sign-in link. Reuses RESEND_API_KEY
+      # above. Never used for something a child said.
       - PARENT_EMAIL=${PARENT_EMAIL:-}
       - SCHOOL_SAFEGUARDING_EMAIL=${SCHOOL_SAFEGUARDING_EMAIL:-}
       # Optional — where in-app feedback is routed. Unset means POST

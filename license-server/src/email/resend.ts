@@ -58,6 +58,31 @@ function branded(lines: string[], preheader: string): string {
   });
 }
 
+/** No license, invitation or bearer credential belongs in a membership notice. */
+export function membershipConfirmation(membershipUrl: string) {
+  return {
+    subject: "Your Bede family membership is active",
+    html: branded([
+      "<p>Welcome to Bede. Your family's membership is active. Open Bede on the computer linked to your membership.</p>",
+      "<p>To view your bills, change your payment method, or manage renewal, choose Manage membership. We'll email you a one-time sign-in code when you request it.</p>",
+      emailButton(escapeHtml(membershipUrl), "Manage membership"),
+      "<p>Moving to a new computer? Use your backup to bring your family's learning records with you.</p>",
+    ], "Your family membership is ready."),
+  };
+}
+
+/** A separate, purpose-bound sign-in email. Not a license or installation credential. */
+export function membershipSignInCode(code: string) {
+  return {
+    subject: "Your Bede membership sign-in code",
+    html: branded([
+      "<p>Enter this code on the Manage membership page. It works once and expires in 10 minutes.</p>",
+      emailKeyBlock("Your sign-in code:", escapeHtml(code)),
+      "<p>Didn't ask for a code? You can ignore this email. Don't share your code with anyone.</p>",
+    ], "Your code expires in 10 minutes."),
+  };
+}
+
 export function licenseDeliveryEmail(input: {
   planName: string;
   licenseKey: string;

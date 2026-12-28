@@ -2,6 +2,7 @@
 # Remove one explicitly selected Bede installation, never the Docker engine.
 set -euo pipefail
 umask 077
+(( $# <= 2 )) || exit 2
 context="${1:-}"
 campus="${2:-}"
 case "$context" in
@@ -34,13 +35,24 @@ if grep -qx 'BEDE_LAN_ENABLED=true' "$operator/.env"; then
   [[ -f "$operator/compose.lan.yaml" ]] || { echo "Private-network settings are incomplete" >&2; exit 2; }
   compose+=(-f "$operator/compose.lan.yaml")
 fi
+# Household removal never authorizes data erasure. Keep the named volumes,
+# operator secrets and backup material together for a same-machine reinstall.
+down=(down --remove-orphans)
+if [[ "$context" == campus ]]; then
+  down+=(--volumes)
+fi
 (
   cd "$operator"
-  docker compose --project-name "$project" --env-file .env "${compose[@]}" down --volumes --remove-orphans >/dev/null
+  docker compose --project-name "$project" --env-file .env "${compose[@]}" "${down[@]}" >/dev/null
 ) || { echo "Docker removal failed; local files are preserved for recovery." >&2; exit 1; }
-# Confirm the selected project's resources are actually gone before deleting local metadata.
-if [[ -n "$(docker ps -aq --filter "label=com.docker.compose.project=$project")" ||
-      -n "$(docker volume ls -q --filter "label=com.docker.compose.project=$project")" ]]; then
+containers="$(docker ps -aq --filter "label=com.docker.compose.project=$project")"
+[[ -z "$containers" ]] || { echo "Some Bede containers remain." >&2; exit 1; }
+if [[ "$context" == homeschool ]]; then
+  echo 'BEDE_REMOVE|Services removed. Local volumes and installation files retained.'
+  exit 0
+fi
+volumes="$(docker volume ls -q --filter "label=com.docker.compose.project=$project")"
+if [[ -n "$volumes" ]]; then
   echo "Some Bede resources remain; local files are preserved for recovery." >&2; exit 1
 fi
 echo 'BEDE_REMOVE|Checking certificates and local files'

@@ -10,8 +10,9 @@ on:
       targets:
         description: >-
           Space-separated builds to produce. Choices: mac-arm64 mac-amd64
-          windows-amd64 linux-amd64 linux-arm64 bundles (standard and offline
-          tar.gz) checks (walkthrough and launcher syntax). The default is the
+          windows-amd64 linux-amd64 linux-arm64 bundles (add Offline tar.gz
+          archives) checks (walkthrough and launcher syntax). Standard bundles
+          are always uploaded for the native packagers. The default is the
           three bench machines: Mac mini, Windows Dell, Raspberry Pi 5.
           Pushes and pull requests always build everything.
         required: false
@@ -220,8 +221,10 @@ jobs:
           sha256sum bede-operator-standard-${SOURCE_SHA}-${{ matrix.arch }}.tar.gz > bede-operator-standard-${SOURCE_SHA}-${{ matrix.arch }}.tar.gz.sha256
           tar -czf bede-operator-${SOURCE_SHA}-${{ matrix.arch }}.tar.gz bede-operator
           sha256sum bede-operator-${SOURCE_SHA}-${{ matrix.arch }}.tar.gz > bede-operator-${SOURCE_SHA}-${{ matrix.arch }}.tar.gz.sha256
+      # Every native packager downloads this compact artifact. Publish it
+      # even when a manual run selects only a native target. Keep the much
+      # larger Offline archive behind the explicit bundles selection.
       - name: Publish standard network installer separately
-        if: ${{ contains(format(' {0} ', github.event_name == 'workflow_dispatch' && inputs.targets || 'mac-arm64 mac-amd64 windows-amd64 linux-amd64 linux-arm64 bundles checks'), ' bundles ') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: bede-standard-linux-${{ matrix.arch }}-${{ github.event.pull_request.head.sha || github.sha }}
@@ -707,7 +710,43 @@ jobs:
           hdiutil create -volname "Bede Intel Engineering Candidate" -srcfolder "$app" -ov -format UDZO dist/mac-intel-engineering/Bede-Engineering-Mac-amd64.dmg
           test "$(stat -f %z dist/mac-intel-engineering/Bede-Engineering-Mac-amd64.dmg)" -lt $((50 * 1024 * 1024))
           (cd dist/mac-intel-engineering && shasum -a 256 Bede-Engineering-Mac-amd64.dmg > Bede-Engineering-Mac-amd64.dmg.sha256)
-          cp "$RUNNER_TEMP/bede-intel-source/bede-operator-standard/RELEASE_PROVENANCE.json" dist/mac-intel-engineering/RELEASE_PROVENANCE.json
+          cmp "$RUNNER_TEMP/bede-intel-source/bede-operator-standard/RELEASE_PROVENANCE.json" "$app/Contents/Resources/bede-operator/RELEASE_PROVENANCE.json"
+          MACOS_VERSION="$(sw_vers -productVersion)" python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          root = Path("dist/mac-intel-engineering")
+          payload = Path(os.environ["RUNNER_TEMP"]) / "bede-intel-source/bede-operator-standard/RELEASE_PROVENANCE.json"
+          runtime_bytes = payload.read_bytes()
+          runtime = json.loads(runtime_bytes)
+          if (runtime["source_sha"], runtime["architecture"], runtime["os"]) != (os.environ["SOURCE_SHA"], "amd64", "ubuntu-24.04"):
+              raise SystemExit("Runtime provenance does not match the Intel Mac build inputs.")
+          dmg = root / "Bede-Engineering-Mac-amd64.dmg"
+          digest = hashlib.sha256(dmg.read_bytes()).hexdigest()
+          if digest != (root / (dmg.name + ".sha256")).read_text().split()[0]:
+              raise SystemExit("Intel Mac DMG checksum mismatch.")
+          (root / "RUNTIME_PROVENANCE.json").write_bytes(runtime_bytes)
+          evidence = {
+              "source_sha": os.environ["SOURCE_SHA"],
+              "architecture": "amd64",
+              "os": "macOS " + os.environ["MACOS_VERSION"],
+              "signing": "app ad hoc (codesign --sign -); codesign --verify --deep --strict passed; DMG not separately signed",
+              "notarization": "none (not notarized)",
+              "digest": digest,
+              "build_run_url": f'{os.environ["GITHUB_SERVER_URL"]}/{os.environ["GITHUB_REPOSITORY"]}/actions/runs/{os.environ["GITHUB_RUN_ID"]}',
+              "contents": "compact source-free Intel Mac engineering candidate (no embedded container images)",
+              "runtime_provenance": "RUNTIME_PROVENANCE.json",
+              "runtime_provenance_sha256": hashlib.sha256(runtime_bytes).hexdigest(),
+              "scope": "teacher-directed, sample-only Valor pilot evaluation",
+              "learner_delivery": "NOT_REQUESTED",
+              "physical_mac": "NOT_RUN",
+              "engineering_acceptance": "NOT_SIGNED",
+              "pilot_go": "HOLD",
+              "prior_qualification_carries_to_this_sha": False
+          }
+          (root / "RELEASE_PROVENANCE.json").write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n")
+          PY
+          test -s dist/mac-intel-engineering/RELEASE_PROVENANCE.json
+          test -s dist/mac-intel-engineering/RUNTIME_PROVENANCE.json
           echo "NOT FOR DISTRIBUTION: ad hoc signed, unnotarized, not qualified on physical Intel Mac, and NOT Pilot GO." > dist/mac-intel-engineering/NOT_FOR_DISTRIBUTION.txt
       - name: Upload unnotarized Intel Mac engineering DMG
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

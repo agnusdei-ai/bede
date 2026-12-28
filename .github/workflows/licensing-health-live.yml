@@ -1,0 +1,27 @@
+name: Live closed license server health
+
+# Pre-sales monitor. Keep the production policy aligned with the last approved
+# deployment; change it to membership-closed when the membership Worker serves.
+# Before opening sales, review the expected checkout status in a separate PR.
+on:
+  schedule:
+    - cron: '23 6,18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: licensing-health-live
+  cancel-in-progress: true
+
+jobs:
+  health:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Check public health and closed checkout
+        run: python3 scripts/check_licensing_health.py --production-policy legacy-closed

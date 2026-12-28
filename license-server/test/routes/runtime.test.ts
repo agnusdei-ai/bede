@@ -177,7 +177,7 @@ describe("POST /v1/activate", () => {
   it("defers on an active TRIAL row: 200 {status: unknown}, no activation row", async () => {
     const env = makeEnv();
     const { limiter } = makeLimiter();
-    const trialKey = await mintTrialLicenseKey({
+    const trialKey = await mintTrialLicenseKey({ activatedAt: new Date().toISOString(),
       privateKeyPem: env.ED25519_PRIVATE_KEY,
       licenseId: "lic_trial_1",
       customerEmail: "trialer@example.com",

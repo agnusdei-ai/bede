@@ -1,3 +1,4 @@
+import { householdFor } from "../household";
 /**
  * The licensing pages, reached from agnusdei.ai's two paths:
  *
@@ -48,6 +49,7 @@ import {
   unenforcedRestrictions,
   type Plan,
 } from "../pricing";
+import { pendingCheckout } from "../billing/membership";
 import { stripeClient, stripeKeyAllowed } from "../stripe_client";
 import { livePriceOf, priceMismatches } from "./health";
 import { decideTax, isJurisdiction, productTaxCode, US_JURISDICTIONS, type BillingAddress, type TaxDecision } from "../tax";
@@ -325,10 +327,15 @@ function trialScript(canPay: boolean): string {
       return response.json().then(function (body) { return { status: response.status, body: body }; });
     }).then(function (answered) {
       var s = answered.body && answered.body.status;
-      var until = (answered.body && answered.body.expires) + ".";
+      var end = answered.body && answered.body.expires;
+      var until = (typeof end === "string" && end.includes("T") ?
+        new Date(end).toLocaleString("en-US", { timeZone: "America/Chicago", timeZoneName: "short" }) : end) + ".";
       if (answered.status === 200 && s === "trial_issued") show(M.issued + until, true);
       else if (answered.status === 200 && s === "trial_created_email_delayed") show(M.delayed + until, true);
       else if (answered.status === 200 && s === "already_active") show(M.alreadyActive + until, true);
+      else if (answered.status === 403) show("Sign in and verify your household to activate Bede.", false);
+      else if (s === "trial_used") show("Your trial has ended. Sign in to manage your membership.", false);
+      else if (s === "household_review") show("Contact support to verify your household separately.", false);
       else if (answered.status === 429) show(M.busy, false);
       else if (answered.status === 400) show(M.badEmail, false);
       else show(M.serverError, false);
@@ -374,7 +381,7 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
     ? "When the trial ends, lessons stop until you subscribe or apply a license."
     : "When the trial ends, lessons stop until a license is applied.";
   const body = `
-  ${canPay ? `<div id="welcome" class="banner" role="status">Thank you. Your membership is active. Your license key and the download link are on their way to the email you used at checkout.</div>` : ""}
+  ${canPay ? `<div id="welcome" class="banner" role="status">Thank you. We are checking your payment. We will email you when your membership is active. Please do not pay again.</div>` : ""}
   <p class="eyebrow">Bede for homeschool families and co-ops</p>
   <h1>Start your ${TRIAL_DAYS}-day free trial</h1>
   <p class="lede">For one household with up to ${TRIAL_CHILDREN} children. Free for ${TRIAL_DAYS} days, no card required. Your license key arrives by email.</p>
@@ -734,6 +741,25 @@ export async function handleCheckout(
   }
 
   const origin = new URL(req.url).origin;
+  let owner;
+  try {
+    owner = await householdFor(req, env, parsed.email);
+  } catch {
+    return Response.json({ error: "identity_unavailable" }, { status: 503 });
+  }
+  if (owner?.canPurchase !== true) return Response.json({ error: "verification_required" }, { status: 403 });
+  try {
+    if (await pendingCheckout(env, owner.household))
+      return Response.json({ error: "existing_membership_or_checkout" }, { status: 409 });
+  } catch {
+    return Response.json({ error: "settlement_unconfirmed" }, { status: 503 });
+  }
+  if (plan.founding && owner.residenceToken && owner.independentReview !== true) {
+    const match = await env.DB.prepare(`select 1 from membership_trials where residence_token=? and household<>?
+      union all select 1 from reserved_membership_orders where residence_token=? and household<>? limit 1`)
+      .bind(owner.residenceToken, owner.household, owner.residenceToken, owner.household).first();
+    if (match) return Response.json({ error: "household_review" }, { status: 409 });
+  }
   const amount = plan.amount_cents;
   const operationId = newOperationId();
   let decision: TaxDecision;
@@ -804,6 +830,26 @@ export async function handleCheckout(
     if (!session.url) {
       if (wantsHtml(req)) return refusalPage("failed", 502);
       return Response.json({ error: "checkout_session_failed" }, { status: 502 });
+    }
+    // Only return a usable URL after saving the authorized quote. Concurrent
+    // requests cannot expose two pending sessions for the same household.
+    const saved = await env.DB.prepare(
+      `insert into membership_orders(operation, household, customer, plan, price, currency, subtotal, total, session, expires, residence_token)
+       select ?,?,?,?,?,?,?,?,?,?,? where not exists (
+         select 1 from reserved_membership_orders o where
+           (household=? or (?=1 and residence_token=?)) and
+           (subscription is null or
+            (subscription is not null and (?=1 or not exists (
+              select 1 from ended_subscriptions where payment_provider='stripe' and external_subscription_id=o.subscription
+            ))))
+       )`
+    ).bind(operationId, owner.household, customer.id, plan.id, priceId, plan.currency,
+      amount, decision.totalCents, session.id, session.expires_at, owner.residenceToken || null, owner.household,
+      Number(plan.founding === true && owner.independentReview !== true), owner.residenceToken || null,
+      Number(plan.founding === true)).run();
+    if (!saved.meta.changes) {
+      await stripe.checkout.sessions.expire(session.id);
+      return Response.json({ error: "existing_membership_or_checkout" }, { status: 409 });
     }
     sessionUrl = session.url;
     sessionId = session.id ?? null;

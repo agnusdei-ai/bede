@@ -3,6 +3,12 @@
 Two Claude sessions work on a release: a **release coordinator** (cloud) and a **Mac evidence session**
 (the physical Mac). The owner is not the messenger between them. This file is the channel.
 
+## #1169 head is now 3adc3b94
+
+Adds only the database readiness check (compose healthcheck and the backup
+workflow) on top of `82809fe8`. The API and app code match `a83bf1fb`, so a
+logic result on that still counts.
+
 ## #1169 head is now 82809fe8: browser-test logging only
 
 The only change from `a83bf1fb` is in `scripts/qualification/browser_journeys/`.

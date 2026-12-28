@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from core.learner_scope import LearnerScope
     from services.turn_replay import EvidenceGate
 
-from services import action_governance, tool_registry
+from services import action_governance, danger_phrases, tool_registry
 from services.repeat_guard import RepeatGuard
 from services.poetry_catalog import poetry_note as _poetry_catalog_note
 from services.prayer_catalog import prayer_note as _prayer_catalog_note
@@ -1716,16 +1716,15 @@ def safeguarding_response(locale: str = "en") -> str:
     return f"{words} {helpline}".strip()
 
 
-def check_safeguarding(message: str) -> bool:
+def check_safeguarding(message: str, asked: Optional[str] = None) -> bool:
     """
     Deterministic pre-Claude check for crisis signals.
     Returns True if the message should bypass the LLM entirely.
     This is intentionally conservative — false positives are safer than false negatives.
+    asked is Bede's last question, when there is one (services/danger_phrases.py).
     """
-    for pattern in _SAFEGUARDING_PATTERNS:
-        if pattern.search(message):
-            return True
-    return False
+    message = danger_phrases.plain(message)
+    return any(p.search(message) for p in _SAFEGUARDING_PATTERNS) or danger_phrases.warning_sign(message, asked)
 
 
 # AIUC-1 B005 — the non-crisis counterpart to _SAFEGUARDING_RESPONSES above,

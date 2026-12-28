@@ -4668,6 +4668,13 @@ and asks Agnus Dei to review the account for deprovisioning. Agnus Dei gets the 
 install id and a fixed reason code, never a name or anything the child said. In school mode the
 school's own safeguarding address is told, as before.
 
+**Fixed rules beside the model's check (2026-12-28, for the owner's review, not merged).** On the
+real local model the check missed a child afraid to go home, an adult's night visits and "doing it
+tonight finally". `services/danger_phrases.py` now looks for these three before any model is asked.
+It can only add a warning; a message it does not match still goes to the model. When a child is
+afraid to go home, no one at home is emailed, even if the model names a parent, because the child may
+not have said whom they fear. Access still closes when the child names both parents.
+
 Added in building it, to protect the child: the household sees only a neutral notice, because the
 reason would tell the people named what the child said; when it is unclear who is meant, no one at home
 is told; the child is given a helpline every time; and access closes only when the check's answer and

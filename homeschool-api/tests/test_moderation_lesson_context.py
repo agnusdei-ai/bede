@@ -44,5 +44,5 @@ async def test_the_lesson_turn_passes_bedes_last_words():
 
     import routers.tutor as tutor
 
-    assert 'asked=next((m.content for m in reversed(req.conversation_history) if m.role == "assistant"), None)' in (
+    assert 'asked = next((m.content for m in reversed(req.conversation_history) if m.role == "assistant"), None)' in (
         inspect.getsource(tutor))

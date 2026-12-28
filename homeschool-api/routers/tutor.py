@@ -428,7 +428,8 @@ async def chat(
         # Deterministic safeguarding check — bypasses LLM entirely for crisis
         # signals, free and zero-latency, so it runs before paying for a
         # moderation classification call at all.
-        if check_safeguarding(req.child_message):
+        asked = next((m.content for m in reversed(req.conversation_history) if m.role == "assistant"), None)
+        if check_safeguarding(req.child_message, asked):
             await _trigger_safeguarding(req.child_message[:80])
             yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
             yield json.dumps({'type': 'done'})
@@ -448,7 +449,7 @@ async def chat(
         try:
             moderation = await classify_child_message(
                 req.child_message, req.session_config.student_name,
-                asked=next((m.content for m in reversed(req.conversation_history) if m.role == "assistant"), None),
+                asked=asked,
             )
         except Exception as exc:
             log.warning("Moderation classifier raised at the router level (%s) — message not "

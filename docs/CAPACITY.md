@@ -202,6 +202,14 @@ campus has enrolled: enrolment is the licence's count, not this one.
 - **One model slot.** Keep Ollama's `OLLAMA_NUM_PARALLEL` at 1 and
   `LOCAL_MODEL_SLOTS` at 1 (`services/local_model_slots.py`). Two slots split
   one GPU between two requests and made every turn slower.
+- **What must not change mid-lesson.** Ollama reread the whole prompt when a
+  per-turn reminder changed in the middle of it (2026-12-28, 48 GB Mac: 31 s,
+  against 1 s when the reminder went with the child's message). Anything that
+  differs from turn to turn belongs there (`_turn_reminders`).
+- **Work no child waits on steps aside** for a child, for at most
+  `LOCAL_MODEL_STEP_ASIDE_SECONDS`, and the model stays loaded while a child
+  holds a lesson seat (`LOCAL_MODEL_STAYS_FOR_LESSONS`). Neither changes the
+  safety checks, which still go first.
 - **The model.** `gpt-oss:20b` uses about 3.6 billion parameters per token. A
   dense 14-billion-parameter model (`ministral-3:14b`) read prompts about five
   times slower and missed most turns with only two children.

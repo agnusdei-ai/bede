@@ -25,7 +25,7 @@ const steps = [], checks = [];
 const PROFILE = F.profile || 'desktop';
 const N = PROFILE === 'mobile' ? F.devices.length : F.browsers.length, LEARNERS = Object.keys(F.learners);
 
-function check(user, name, ok, note = '') { checks.push({ user, check: name, ok: !!ok, note: String(note).slice(0, 300) }); console.log(`${ok ? 'PASS' : 'FAIL'} ${user} ${name} ${String(note).slice(0, 200)}`); }
+function check(user, name, ok, note = '') { checks.push({ user, check: name, ok: !!ok, note: String(note).slice(0, 300) }); console.log(`${ok ? 'PASS' : 'FAIL'} ${user} ${name} ${String(note).slice(0, ok ? 200 : 2000)}`); }
 // Ask Bede for a note on the draft, once. The draft goes through the lesson's
 // safety check first. In a normal journey the model stub answers that check
 // well inside its 3-second limit (STUB_MODERATION_DELAY_S), so a refusal here
@@ -113,7 +113,11 @@ async function essayCheckFailures(who, studio, box, ask, base) {
 
 async function step(user, name, fn) {
   const t0 = now(); let ok = true, note = '', v;
-  try { v = await fn(); } catch (e) { ok = false; note = String(e).split('\n')[0].slice(0, 240); }
+  try { v = await fn(); } catch (e) {
+    ok = false; note = String(e).split('\n')[0].slice(0, 240);
+    // Playwright's call log says why a click or page load never finished.
+    console.log(`ERRLOG ${user} ${name}: ${String(e.message || e).slice(0, 2000)}`);
+  }
   steps.push({ user, step: name, t0: t0 - T0, ms: now() - t0, ok, note });
   console.log(`${ok ? 'ok  ' : 'ERR '} ${user} ${name} ${now() - t0}ms ${note}`);
   if (!ok) throw new Error(`${user}/${name}: ${note}`);

@@ -35,6 +35,7 @@ from typing import Optional, Tuple
 
 from core.audit import AuditEvent, log_event, log_event_nowait
 from services import moderation_fallback
+from services.danger_phrases import may_be_about_the_child
 from services.moderation import classify_child_message, is_unchecked, unavailable
 
 log = logging.getLogger(__name__)
@@ -52,6 +53,8 @@ class Gate:
     reason: str = ""
     streak: int = 0
     by_regex: bool = False
+    #: BLOCKED only: the child would see the supportive words (blocked_response).
+    about_the_child: bool = False
 
 
 async def check(
@@ -101,7 +104,7 @@ async def check(
     if result["should_block"]:
         if "self_harm" in categories:
             return Gate(SAFEGUARDING, categories=categories)
-        return Gate(BLOCKED, categories=categories)
+        return Gate(BLOCKED, categories=categories, about_the_child=may_be_about_the_child(text))
     return Gate(CLEAR, categories=categories)
 
 
@@ -125,13 +128,14 @@ def adult_message(gate: Gate, locale: str = "en") -> str:
     if gate.outcome == SAFEGUARDING:
         return (
             "In a lesson, this message would take Bede's safeguarding path: the "
-            "lesson stops, the child is shown the words below, and the parent is "
-            f"alerted. A child would see: \"{safeguarding_response(locale)}\" "
+            "lesson stops and the child is shown the words below. Bede does not "
+            f"email a parent about it. A child would see: \"{safeguarding_response(locale)}\" "
             "If these are your own feelings, you can call or text 988 (in the US) "
             "at any time."
         )
+    shown = safeguarding_response(locale) if gate.about_the_child else moderation_redirect_response(locale)
     flagged = ", ".join(c.replace("_", " ") for c in gate.categories) or "a blocked category"
     return (
         f"In a lesson, Bede would stop here: the safety check flagged this message "
-        f"({flagged}). A child would see: \"{moderation_redirect_response(locale)}\""
+        f"({flagged}). A child would see: \"{shown}\""
     )

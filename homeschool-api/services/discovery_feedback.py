@@ -24,7 +24,8 @@ _LINES = {
     "en": {
         "right": "Yes, {said} is right.",
         "judged_right": ("Yes, that's right.", "That's right.", "You're right."),
-        "wrong": ("Not quite yet.", "That's not quite it.", "That isn't right yet."),
+        "wrong": ("I don't think that's it yet. Let's test it together.", "Not there yet. Let's look at it again.",
+                  "Something doesn't fit yet. Let's find it."),
         "celebrate": "✨ You didn't just find it, you explained how you got there.",
         "why": "How did you work it out?",
         "judged_why": "How do you know?",
@@ -33,7 +34,8 @@ _LINES = {
     "es": {
         "right": "Sí, {said} es correcto.",
         "judged_right": ("Sí, es correcto.", "Eso es correcto.", "Tienes razón."),
-        "wrong": ("Todavía no.", "No es del todo así.", "Eso todavía no es correcto."),
+        "wrong": ("Creo que todavía no es eso. Vamos a probarlo juntos.", "Todavía no. Mirémoslo otra vez.",
+                  "Algo no encaja todavía. Vamos a encontrarlo."),
         "celebrate": "✨ No solo lo encontraste: explicaste cómo llegaste.",
         "why": "¿Cómo lo resolviste?",
         "judged_why": "¿Cómo lo sabes?",
@@ -118,6 +120,9 @@ CELEBRATE_RARELY = (
 CELEBRATED_RECENTLY = "You celebrated a moment ago, so do not call celebrate_discovery this turn."
 
 
+GRAVE = ("If it is about something grave (a death, a cruelty, a sin), do not celebrate: stay with it soberly and "
+         "ask what they make of it.")
+
 _JUDGED = {
     answer_judge.PARTIAL: (
         "this answer has been checked and it is only partly right. Say which part is right. Do not say or "
@@ -126,7 +131,7 @@ _JUDGED = {
     answer_judge.OPEN: (
         "this question has no single right answer, so do not call the child's answer right or wrong. Take "
         "their thought seriously and ask for the reason behind it, or offer another side to weigh. If they "
-        "state something as a fact and it is false, put that one fact right kindly. "),
+        "state something as a fact and it is false, put that one fact right kindly. " + GRAVE + " "),
     answer_judge.UNSURE: (
         "nobody could tell whether this answer is right. Do not call it right or wrong and do not celebrate "
         "it. Say you would like to look at it together, and ask them to show you how they got there."),
@@ -155,12 +160,14 @@ def turn_note(verdict: Optional[Verdict], *, no_answer: bool = False,
         what = f"{verdict.said} is" if verdict.said else "it is"
         text = (f"the app checked this answer and {what} not correct, and the child has just been told so. "
                 "That is settled: do not repeat it, do not say or suggest the answer is right, do not state it "
-                "as if it were true, and do not celebrate it. Do not give the right answer away. Help them "
-                "find it, with offer_socratic_hint.")
+                "as if it were true, and do not celebrate it. Treat their answer as something the two of you can "
+                "test, as a Socratic teacher would: with offer_socratic_hint, ask one question about this very "
+                "question that lets them see for themselves where the answer does not fit, such as a fact they "
+                "know, a case to try, or what would follow if it were true. Do not name the right answer.")
     elif not verdict.said:
         text = ("the app checked this answer and it is correct, and the child has just been told so. That is "
                 "settled: do not repeat it, do not correct the answer, and do not give a hint. " + rarely + " "
-                "If they gave no reason, ask how they know. If they did, take the idea one step further.")
+                "If they gave no reason, ask how they know. If they did, take the idea one step further. " + GRAVE)
     elif verdict.explained:
         text = (f"the app checked this answer: {verdict.said} is correct, and the child has just been told so. "
                 "Do not repeat that or give a hint. They explained how they got it: call celebrate_discovery, "

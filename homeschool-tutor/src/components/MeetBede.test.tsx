@@ -16,7 +16,7 @@ describe('MeetBede', () => {
     expect(screen.getByText(/press and hold the microphone button/i)).toBeTruthy()
     expect(screen.getByText(/tap the pencil button/i)).toBeTruthy()
     expect(screen.getByText(/break every hour/i)).toBeTruthy()
-    expect(screen.getByText(/find your mom or dad/i)).toBeTruthy()
+    expect(screen.getByText(/talk to a grown-up you feel safe with, someone who isn't part of what's wrong/i)).toBeTruthy()
   })
 
   it('calls onDone when the begin button is pressed', () => {
@@ -33,5 +33,7 @@ describe('MeetBede', () => {
 
     expect(screen.getByText('¡Hola Emma, soy Bede!')).toBeTruthy()
     expect(screen.getByRole('button', { name: '¡Empecemos!' })).toBeTruthy()
+    expect(screen.getByText(/habla con un adulto con quien te sientas a salvo y que no sea parte del problema/)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/mamá|papá/)
   })
 })

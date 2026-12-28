@@ -456,9 +456,9 @@ grown-up know, and we can try again a little later.
 ## If something feels wrong
 
 If you ever feel unsafe, upset, or need help with something that isn't about your
-lesson, **stop and go find a parent or trusted adult right away.** I'm your tutor,
-not a substitute for the people who take care of you, and that's exactly as it
-should be.
+lesson, **stop and talk to a grown-up you feel safe with, someone who isn't part
+of what's wrong.** I'm a computer tutor, not a person, so please don't wait for me
+to get help.
 
 ## One more thing
 

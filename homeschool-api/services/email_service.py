@@ -106,16 +106,12 @@ def build_summary_email_html(student_name: str, summary_text: str) -> str:
 </html>"""
 
 
-def build_distress_alert_html(student_name: str, timestamp_iso: str, trigger_excerpt: str,
+def build_school_concern_html(student_name: str, timestamp_iso: str, trigger_excerpt: str,
                               picture: str | None = None) -> str:
     """
-    Urgent parent notification when check_safeguarding() (ai_service.py)
-    matches a crisis signal in the child's message. Includes a short excerpt
-    of the triggering text — deliberately, since a parent deciding how
-    urgently to respond needs to know what was actually said, not just that
-    "something" happened; the audit log already keeps the same excerpt
-    (core/audit.py), so this isn't a new exposure, just the same signal
-    delivered somewhere a parent will actually see it in the moment.
+    A possible concern, for the safeguarding contact a school designates. Never
+    sent to a family (services/safeguarding_alerts.py). It carries a short
+    excerpt so the contact can judge how urgently to respond.
     """
     safe_name = html.escape(student_name)
     safe_excerpt = html.escape(trigger_excerpt)
@@ -269,7 +265,7 @@ def email_configured() -> bool:
     (non-empty) but can never actually deliver mail, since example.com can
     never be a verified sending domain in a real Resend account. Treating
     it as unconfigured here means every caller (send_email, the diagnostic
-    email button, the distress alert) fails fast and consistently instead
+    email button, the security alert) fails fast and consistently instead
     of silently trying and failing per-send."""
     return bool(
         settings.resend_api_key
@@ -310,34 +306,24 @@ async def send_email(
         return False
 
 
-def distress_alert_configured() -> bool:
-    return email_configured() and bool(settings.parent_email)
-
-
-async def send_distress_alert(student_name: str, timestamp_iso: str, trigger_excerpt: str,
-                              picture: str | None = None, to_address: str | None = None) -> bool:
-    """
-    Best-effort urgent notification to the configured PARENT_EMAIL when
-    check_safeguarding() (ai_service.py) fires. Returns False silently (never
-    raises) when PARENT_EMAIL/Resend aren't configured — the safeguarding
-    event is always recorded in the encrypted audit log regardless, this is
-    just the active, real-time notification on top of that passive record.
-    """
-    recipient = settings.parent_email if to_address is None else to_address
-    if not (email_configured() and recipient):
+async def send_school_concern(to_address: str, student_name: str, timestamp_iso: str,
+                              trigger_excerpt: str, picture: str | None = None) -> bool:
+    """Best-effort email to the school's own safeguarding contact. False, never
+    a raise, when mail is not configured or no address was given."""
+    if not (email_configured() and to_address):
         return False
-    html_body = build_distress_alert_html(student_name, timestamp_iso, trigger_excerpt, picture=picture)
+    html_body = build_school_concern_html(student_name, timestamp_iso, trigger_excerpt, picture=picture)
     subject = ("Possible safety concern in a Bede session — please check in"
                if picture is not None else "Bede paused a session — please check in")
-    return await send_email(recipient, subject=subject, html_body=html_body)
+    return await send_email(to_address, subject=subject, html_body=html_body)
 
 
 def build_security_alert_html(event: str, ip: str, count: int, window_label: str) -> str:
     """
     AIUC-1 E009 — anomalous-access-pattern alert. Reuses PARENT_EMAIL/Resend
-    (same config as the distress alert above) rather than adding a second
-    email setting, since for a self-hosted single-family deployment the
-    family running the instance IS the security contact.
+    rather than adding a second email setting, since for a self-hosted
+    single-family deployment the family running the instance IS the security
+    contact.
     """
     safe_event = html.escape(event)
     safe_ip = html.escape(ip)

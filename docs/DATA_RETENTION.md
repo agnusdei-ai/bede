@@ -407,7 +407,8 @@ resume notes or observations. The summary only says the subject was covered.
 In other subjects there is no private mode. An exchange that names prayer is
 left out, but one that does not name it is kept like the rest of the lesson.
 
-Two limits. A safety alert still records a short excerpt, whatever the subject.
+Two limits. The audit log still records that a safety concern came up, whatever
+the subject, without the child's words.
 Records saved before this change are still there: a parent can delete saved
 conversations on the Progress screen.
 

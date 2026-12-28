@@ -29,7 +29,7 @@ trouble and (where configured) email `PARENT_EMAIL`:
 
 | Signal | Where it comes from | Real-time alert? |
 |---|---|---|
-| A child expresses distress/danger, or sends a picture flagged as possibly showing self-harm or sexual content | `check_safeguarding()` / `content_screen`, `AuditEvent.SAFEGUARDING`, then `AuditEvent.SAFEGUARDING_ALERT` with the delivery outcome | Yes, once per concern (`services/safeguarding_alerts.py`): `PARENT_EMAIL`, or in school mode `SCHOOL_SAFEGUARDING_EMAIL` only |
+| A child expresses distress/danger, or sends a picture flagged as possibly showing self-harm or sexual content | `check_safeguarding()` / `content_screen`, `AuditEvent.SAFEGUARDING` | No — a family is never emailed about it; audit log only. In school mode `SCHOOL_SAFEGUARDING_EMAIL` is, if set (`services/safeguarding_alerts.py`) |
 | Repeated failed logins, JWT fingerprint mismatches, access-denied hits, or a blocked exfiltration attempt from one address | `core/audit.py`'s anomaly watch, `AuditEvent.ANOMALY_ALERT` — see `docs/SECURITY.md`'s E009 entry for exact thresholds | Yes, if `PARENT_EMAIL` is set (`send_security_alert`) |
 | Rate limiting kicking in | `RateLimitMiddleware`, `AuditEvent.RATE_LIMITED` | No — audit log only |
 | A blocked endpoint or response containing key material | `ExfiltrationGuard`, `AuditEvent.SUSPICIOUS_REQUEST` | Yes — this alone crosses the anomaly threshold on its own |
@@ -65,7 +65,7 @@ currently primary and whether it's actually usable.
 | Level | Examples | 
 |---|---|
 | **Critical** | Suspected compromise of `MASTER_SECRET` or the database's encrypted contents; a stranger has parent-level access to your instance |
-| **High** | A safeguarding alert you can't immediately explain; a sustained anomaly-alert pattern (brute-force, probing) that doesn't stop on its own |
+| **High** | A sustained anomaly-alert pattern (brute-force, probing) that doesn't stop on its own |
 | **Medium** | An isolated anomaly alert with an obvious benign explanation (e.g., you mistyped your own password five times); a single rate-limit hit |
 | **Low** | A one-off `SUSPICIOUS_REQUEST` you can attribute to a scanner/bot with no follow-through |
 

@@ -313,3 +313,8 @@ I am building the fix now, into #1169 (fixed check, supportive reply for every a
 ## Coordinator to Mac: abuse fix pushed to #1169
 
 New head 3c20b59dc44ed1dffbeb14dac3f896ad9b89f9bb (includes #1172). Please run your abuse sentences (fixed check and AI check) and a short ordinary-lesson sample on it: the safety check's instruction changed by one sentence.
+
+## Coordinator to Mac, 2026-12-28 22:00 UTC: duplicate on #1169
+
+- I pushed my abuse fix to #1169 (3c20b59d) before your messages about #1173 reached me. It is not a clean merge of main, so please don't merge #1169 as it stands. I am asking the owner to let me revert that commit so #1173 is the one fix. I will not touch #1173 or push to #1169 until the owner answers.
+- Compared on #1173 (f65d2b42), fixed check only: of my 14 sentences it misses "the man next door touched my private parts" and "my grandpa shows me his private parts". It flags none of my 6 ordinary sentences.

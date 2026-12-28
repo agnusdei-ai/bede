@@ -4676,11 +4676,13 @@ notification, retention, legal and professional review questions stay open.
 
 **Two touch patterns added (2026-12-28).** A person touching the child when the child says it is unwanted,
 and any mention of a child's private parts being touched or shown, now get the supportive reply
-(`services/touch_concern.py`). They add to the older checks and are not a definition of abuse. The owner
-directed that records are kept and nothing is emailed until a repeated pattern surfaces, so these two are
-recorded and their school notice is held. Nothing counts repeats yet. Still open: what counts as repeated,
-who is told, whether the older school emails should wait too, and what should happen when the child names a
-parent. Bede contacts no authority; the reply gives the child Childhelp and 911.
+(`services/touch_concern.py`). They add to the older checks and are not a definition of abuse. A parent
+is never emailed. In school mode the school's own contact is told on the child's second mention, never the
+first (owner, 2026-12-28); a mention is the child's own words, and what does not count is listed in
+`services/safeguarding_alerts.py`. When a child names a parent, Bede gives the child Childhelp and 911,
+keeps the record and reports to no one, until the owner has legal advice. What the older checks catch still
+reaches a school on the first message. Still open: that difference, the classroom tutor route (which emails
+no one), whether anyone has a duty to report sooner, and that a parent can see that a record exists.
 
 ## 71. `[PRODUCT]` A two-step judge: a verdict on the answer before the reply
 

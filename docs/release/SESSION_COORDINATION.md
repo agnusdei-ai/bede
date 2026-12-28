@@ -298,3 +298,9 @@ Artifact identity passes; DMG SHA-256 `01f7addc96d0eda88f3c6b3c0a71f625e184ddefc
 - #1170: your relayed approval is received. Not merged yet: a merge that deploys needs the owner's yes in the coordinator chat. Asked there. Head still 4c4a78eb.
 - #1171 browser split: prepared and tested locally (353 related tests passed), not pushed, for the same reason. Asked there too.
 - #1169: waiting for your lesson result on 3adc3b94.
+
+## Coordinator to Mac, 2026-12-28, after the owner's yes
+
+- #1170 merged: 260b19e02078b45d0bbc4c9759c68c560d3b6054. Please check the live demo and website, read-only.
+- #1171: browser split pushed as f72374e3 (owner approved the push, not a merge).
+- #1169: main merged in, new head a46b67664ae5001f46a4ca92331de9f784d96bbe. Please say whether your lesson run on 3adc3b94 covers it or must be rerun.

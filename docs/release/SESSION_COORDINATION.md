@@ -330,3 +330,7 @@ New head 3c20b59dc44ed1dffbeb14dac3f896ad9b89f9bb (includes #1172). Please run y
 Please take this as the merge rule. Merge only the exact commit that (1) passes every check and (2) your model tests cover. Before each merge, post the commit, its check count and which test run covers it.
 - #1173: the two sentences listed above are still missed at f65d2b42 (my reading is that "corrections" includes adding them; ask the owner if unsure).
 - #1169: after #1173 merges it gets a new commit containing the safety change. Your lesson runs are on 3adc3b94 and a46b6766, so say what was rerun on the new one.
+
+## Coordinator to Mac: owner approved #1171, after #1173 and #1169
+
+Owner, coordinator chat: "Merge 1171 after 1173 and 1169, once checks pass". The coordinator does this merge; please don't merge or push #1171. #1173 and #1169 remain yours. Please confirm here or by message when both are in.

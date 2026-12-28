@@ -37,11 +37,13 @@ export function rateLimitWait(status, headers, nowMs = Date.now()) {
   return 60000;
 }
 
-// This repository is private. Use a repository-scoped read credential for
-// Actions evidence and contents. Never fall back to an unauthenticated request.
+// GITHUB_READ_TOKEN is optional: while the repository is public, GitHub answers
+// these reads without a key. While it is private, GitHub answers 404 without a
+// key that can read it, and the gate refuses to publish.
 export function headersFor(token) {
-  return { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
-    Authorization: `Bearer ${token}` };
+  const headers = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
 }
 
 export class TemporaryLookupFailure extends Error {
@@ -53,9 +55,6 @@ export class TemporaryLookupFailure extends Error {
 export async function github(path, {
   token = (process.env.GITHUB_READ_TOKEN ?? "").trim(), request = fetch,
 } = {}) {
-  if (!token.trim()) {
-    throw new Error("Missing GITHUB_READ_TOKEN: configure the Workers Builds read-only build secret for the private Bede repository. Publication refused.");
-  }
   let response;
   try {
     response = await request(`https://api.github.com/repos/${repository}/${path}`, {
@@ -77,7 +76,7 @@ export async function github(path, {
     throw new TemporaryLookupFailure(`GitHub evidence service unavailable (HTTP ${response.status})`);
   }
   if ([401, 403, 404].includes(response.status)) {
-    throw new Error(`GitHub evidence lookup failed (HTTP ${response.status}); verify GITHUB_READ_TOKEN has read access to the Bede repository, Actions and contents. Publication refused.`);
+    throw new Error(`GitHub evidence lookup failed (HTTP ${response.status}); if the repository is private, GITHUB_READ_TOKEN must be able to read its Actions and contents. Publication refused.`);
   }
   if (!response.ok) throw new Error(`GitHub evidence lookup failed (HTTP ${response.status}); publication refused.`);
   return response.json();

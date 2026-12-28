@@ -608,6 +608,16 @@ class FailoverClient:
         self._built: Dict[str, Any] = {}
         self.messages = _FailoverMessages(self)
 
+    def primary_only(self) -> Any:
+        """The adapter a lesson would try first right now, and nothing else:
+        no failover and no breaker trip. For a call the lesson can do without
+        (services/answer_judge.py): its failure must not send the child's words
+        to a backup provider or move the reply that follows there."""
+        order = self._live_order()
+        if not order:
+            raise RuntimeError("No configured Bede adapter available")
+        return _NamedClient(order[0], self._adapter(order[0]))
+
     def _adapter(self, name: str) -> Any:
         if name not in self._built:
             self._built[name] = _build(name, self._settings)

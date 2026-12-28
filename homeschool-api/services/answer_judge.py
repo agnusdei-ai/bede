@@ -121,7 +121,8 @@ async def judge(
     locale: str, picture: Optional[str] = None, student_name: Optional[str] = None,
     usage_model: Optional[str] = None, local: Optional[bool] = None,
 ) -> Optional[Judgment]:
-    """One judgment on the lesson's own client, or None. Never raises."""
+    """One judgment from the provider the lesson tries first, or None. Never
+    raises, never tries a backup."""
     if not settings.answer_judge_enabled:
         return None
     if local is None:
@@ -134,7 +135,9 @@ async def judge(
                                               when=local):
                 medium = PIN_MEDIUM.set(True)
                 try:
-                    response = await asyncio.wait_for(client.messages.create(
+                    primary_only = getattr(client, "primary_only", None)
+                    one = primary_only() if primary_only else client
+                    response = await asyncio.wait_for(one.messages.create(
                         model=model, max_tokens=_MAX_TOKENS, temperature=0, system=_rules(),
                         messages=_request(history=history, child_said=child_said, grade=grade,
                                           subject=subject, locale=locale, picture=picture),

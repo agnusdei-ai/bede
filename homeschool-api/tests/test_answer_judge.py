@@ -9,6 +9,8 @@ import json
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
+import httpx
+import openai
 import pytest
 
 import routers.pilot_tutor as tut
@@ -16,6 +18,7 @@ from core import sse_utils
 from core.config import settings
 from models.schemas import ChatMessage, GradeStage, SessionConfig, Subject
 from services import ai_service, answer_judge, discovery_feedback, lesson_pace
+from services.adapters.router import FailoverClient
 from services.adapters.openai_compatible_adapter import PIN_MEDIUM
 from test_canonical_assessment_api import _reset_rate_limiter, client, world  # noqa: F401
 from test_constitution_on_every_prompt import _assert_governed
@@ -59,6 +62,11 @@ def usage(monkeypatch):
     return seen
 
 
+def _judge_answers(monkeypatch, judge):
+    one = SimpleNamespace(messages=SimpleNamespace(create=judge))
+    monkeypatch.setattr(ai_service._client, "primary_only", lambda: one)
+
+
 async def _turn(monkeypatch, judge, *, said=SAID, asked=ASKED, subject=Subject.history, grade="12",
                 locale="en", drawing=None, card=None, session_id=None):
     """One real turn. Returns (chunks, the note's message, the reply's kwargs)."""
@@ -83,7 +91,7 @@ async def _turn(monkeypatch, judge, *, said=SAID, asked=ASKED, subject=Subject.h
         yield Stream()
 
     monkeypatch.setattr(ai_service._client.messages, "stream", fake)
-    monkeypatch.setattr(ai_service._client.messages, "create", judge)
+    _judge_answers(monkeypatch, judge)
     stage = GradeStage.foundations if grade == "K" else GradeStage.independent
     config = SessionConfig(student_name="Sam", grade=grade, grade_stage=stage, subjects=[subject])
     history = [ChatMessage(role="assistant", content=asked)]
@@ -218,7 +226,7 @@ async def test_the_wait_is_neither_a_stall_nor_slow_thinking(monkeypatch, usage)
         await asyncio.sleep(0.3)
         return await _Judge(_verdict("WRONG"))()
 
-    monkeypatch.setattr(ai_service._client.messages, "create", _Judge(slow))
+    _judge_answers(monkeypatch, _Judge(slow))
 
     async def turn():
         yield answer_judge.settings.answer_judge_enabled
@@ -253,6 +261,56 @@ async def test_the_turn_excuses_the_judgments_time_from_the_pace(monkeypatch, us
 ])
 def test_the_closed_form(reply, expected):
     assert answer_judge.parse(reply) == expected
+
+
+def _provider_error(kind):
+    request = httpx.Request("POST", "http://127.0.0.1/v1/chat/completions")
+    if kind == "connection":
+        return openai.APIConnectionError(request=request)
+    cls, status = {"500": (openai.InternalServerError, 500), "400": (openai.BadRequestError, 400)}[kind]
+    return cls("refused", response=httpx.Response(status, request=request), body=None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["500", "connection", "400"])
+async def test_a_failed_judgment_tries_no_backup_and_leaves_the_reply_where_it_was(monkeypatch, usage, kind):
+    """The real FailoverClient, local first with a cloud backup."""
+    calls = []
+
+    def adapter(name):
+        async def create(**kwargs):
+            calls.append((name, "judge"))
+            raise _provider_error(kind)
+
+        @asynccontextmanager
+        async def stream(**kwargs):
+            calls.append((name, "reply"))
+
+            class Stream:
+                async def __aiter__(self):
+                    return
+                    yield
+
+                async def get_final_message(self):
+                    raise AttributeError
+
+            yield Stream()
+
+        return SimpleNamespace(messages=SimpleNamespace(create=create, stream=stream))
+
+    client = FailoverClient(settings.model_copy(update={
+        "bede_adapter_order": "local,anthropic", "bede_force_adapter": "",
+        "local_llm_base_url": "http://127.0.0.1:1/v1", "anthropic_api_key": "sk-test"}))
+    client._built = {name: adapter(name) for name in ("local", "anthropic")}
+    monkeypatch.setattr(ai_service, "_client", client)
+    config = SessionConfig(student_name="Sam", grade="12", grade_stage=GradeStage.independent,
+                           subjects=[Subject.history])
+    async for _ in ai_service.stream_tutor_response(
+            config=config, subject=Subject.history, history=[ChatMessage(role="assistant", content=ASKED)],
+            child_message=SAID):
+        pass
+    assert calls == [("local", "judge"), ("local", "reply")]
+    assert client._live_order() == ["local", "anthropic"]
 
 
 # ── the campus tutor ────────────────────────────────────────────────────────

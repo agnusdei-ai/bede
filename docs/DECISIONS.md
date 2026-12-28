@@ -4682,8 +4682,9 @@ that lessons are now right.
 
 **What it does (`services/answer_judge.py`).** Where the child's message may
 hold an answer (a drawing or photo included) and code has no verdict
-(entry 65), one non-streaming call goes to the client the lesson already uses
-before the reply: RIGHT, WRONG, UNSURE or NOT_AN_ANSWER, and whether the
+(entry 65), one non-streaming call goes before the reply to the provider the
+lesson tries first, never a backup (a failure does not mark that provider
+down): RIGHT, WRONG, UNSURE or NOT_AN_ANSWER, and whether the
 reason given is SOUND, UNSOUND or NONE. It carries the constitution. The
 verdict rides in the note on the child's message, so the system prompt and
 tool list never change by turn. WRONG, or an unsound reason, drops a

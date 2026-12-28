@@ -44,7 +44,7 @@ async def test_tutor_safeguarding_audit_omits_content_but_alert_is_unchanged(mon
     monkeypatch.setattr(tutor, "log_event", audit)
     monkeypatch.setattr(tutor, "log_event_nowait", lambda *args, **kwargs: None)
     monkeypatch.setattr(tutor, "run_in_background", lambda coro: tasks.append(asyncio.create_task(coro)))
-    monkeypatch.setattr(tutor, "check_safeguarding", lambda text: source == "pattern")
+    monkeypatch.setattr(tutor, "check_safeguarding", lambda text, asked=None: source == "pattern")
     monkeypatch.setattr(tutor, "classify_child_message", classify)
     monkeypatch.setattr(tutor, "_check_lesson_file", file_check)
     monkeypatch.setattr(tutor, "_screen_lesson_picture", screen)
@@ -83,7 +83,7 @@ async def test_sandbox_demo_safeguarding_audit_omits_message(monkeypatch):
         events.append((event, kwargs))
 
     monkeypatch.setattr(sandbox, "demo_code_claim_message", claim)
-    monkeypatch.setattr(ai_service, "check_safeguarding", lambda text: True)
+    monkeypatch.setattr(ai_service, "check_safeguarding", lambda text, asked=None: True)
     monkeypatch.setattr(sandbox, "log_event", audit)
     response = await sandbox.demo_chat(
         SandboxDemoChatRequest(message="private message marker"), request(),
@@ -111,7 +111,7 @@ async def test_classifier_cannot_put_message_in_category_audit(monkeypatch):
 
     monkeypatch.setattr(tutor, "log_event", audit)
     monkeypatch.setattr(tutor, "log_event_nowait", lambda *args, **kwargs: None)
-    monkeypatch.setattr(tutor, "check_safeguarding", lambda text: False)
+    monkeypatch.setattr(tutor, "check_safeguarding", lambda text, asked=None: False)
     monkeypatch.setattr(tutor, "classify_child_message", classify)
     req = TutorRequest(session_config=SessionConfig(student_name="Sam", grade="4",
                                                     grade_stage=GradeStage.core_mastery),

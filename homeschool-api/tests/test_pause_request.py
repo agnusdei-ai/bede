@@ -132,7 +132,7 @@ def pipeline(monkeypatch):
     """Records the order the safety stages and the tutor are reached in."""
     seen: list[str] = []
 
-    def safeguarding(message):
+    def safeguarding(message, asked=None):
         seen.append("safeguarding")
         return False
 
@@ -181,7 +181,7 @@ async def test_the_safety_pipeline_runs_before_the_pause_check(pipeline):
 
 @pytest.mark.asyncio
 async def test_a_safeguarding_match_wins_over_a_pause(pipeline, monkeypatch):
-    monkeypatch.setattr(tutor_module, "check_safeguarding", lambda m: True)
+    monkeypatch.setattr(tutor_module, "check_safeguarding", lambda m, asked=None: True)
 
     async def no_alert(*a, **k):
         return None

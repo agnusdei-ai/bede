@@ -64,7 +64,9 @@ REQUIRED_ROWS = {
 
 @pytest.mark.parametrize("row", sorted(REQUIRED_ROWS))
 def test_every_supported_platform_row_is_in_the_matrix(row):
-    found = {(r["os"], r["profile"]): set(r["browsers"].split(",")) for r in _rows()}
+    found = {}
+    for r in _rows():  # a row may be split into one job per browser
+        found.setdefault((r["os"], r["profile"]), set()).update(r["browsers"].split(","))
     assert row in found, f"matrix lost the {row} row"
     assert REQUIRED_ROWS[row] <= found[row], f"{row} lost a browser: has {sorted(found[row])}"
 

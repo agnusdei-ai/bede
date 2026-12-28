@@ -547,6 +547,42 @@ def test_normalizing_happens_before_the_line_is_split_so_sto_stays_with_its_name
         ["Santo Tomás de Aquino escribió mucho."]
 
 
+# A full stop after a title or initial cut the line and was a pause in the voice
+# ("mister", silence, "Tumnus"; owner report 2026-12-28).
+
+@pytest.mark.parametrize("lang,text,said", [
+    ("en-gb", "Imagine Mr. Tumnus helps the children feel safe.",
+     "Imagine Mister Tumnus helps the children feel safe."),
+    ("en-gb", "Mrs. Beaver met Ms. Lee and Dr. Luke.", "Mrs Beaver met Miz Lee and Doctor Luke."),
+    ("en-gb", "St. Francis and Fr. Brown spoke.", "St Francis and Father Brown spoke."),
+    ("en-gb", "C. S. Lewis knew J.R.R. Tolkien.", "C S Lewis knew J R R Tolkien."),
+    ("en-gb", "A. A. Milne wrote it.", "Eigh Eigh Milne wrote it."),
+    ("en-gb", "John F. Kennedy led the U.S. Navy.", "John F Kennedy led the U S Navy."),
+    ("en-gb", "Martin Luther King Jr. spoke at 5 p.m. today.",
+     "Martin Luther King Junior spoke at 5 p m today."),
+    ("en-gb", "Pick a tool, e.g. a saw.", "Pick a tool, for example a saw."),
+    ("es-419", "El Sr. Pérez y la Sra. Ruiz.", "El Señor Pérez y la Señora Ruiz."),
+    ("es-419", "Ud. conoce al Dr. Luna.", "usted conoce al Doctor Luna."),
+])
+def test_a_title_or_initial_does_not_break_a_name_in_two(lang, text, said):
+    assert mod.normalize(text, lang) == said
+    assert mod.pieces(mod.normalize(text, lang)) == [said]
+
+
+@pytest.mark.parametrize("text", [
+    "The bus came at 5 p.m. Then we ate.",
+    "Lemons have Vitamin C. Oranges do too.",
+    "We chose Plan B. Then it rained.",
+    "Shakespeare wrote Henry V. Actors love it.",
+    "The answer is B. Paris is in France.",
+    "It is 5 ft. Then measure again.",
+    "He was called Junior. Everyone knew King Jr. Then he spoke.",
+])
+def test_a_real_sentence_end_keeps_its_pause(text):
+    assert mod.normalize(text, "en-gb") == text
+    assert len(mod.pieces(text)) == text.count(". ") + 1
+
+
 def test_spanish_is_latin_american_and_the_double_l_is_one_sound():
     assert json.loads(MANIFEST.read_text())["languages"]["es"] == "es-419"
     seen = []

@@ -153,13 +153,13 @@ no longer decides it.
 
 ## GitHub's rate limit (2026-12-13)
 
-Bede is now a private repository. Set the Workers Builds **build** secret
-`GITHUB_READ_TOKEN` to an authorized credential scoped to Bede with Actions
-read and contents read permissions. Do not use a deployment or administrative
-credential. No credential is committed to the repository or printed by the
-gate. A missing secret, HTTP 401, non-rate-limited HTTP 403, or HTTP 404 blocks
-publication with an authentication diagnostic. The gate never retries without
-authentication.
+The Workers Builds **build** secret `GITHUB_READ_TOKEN` is optional. While the
+repository is public, GitHub answers the gate without it. While the repository is
+private, the gate can read nothing without it and refuses to publish, so set it
+to a credential scoped to Bede with Actions read and contents read permissions.
+Do not use a deployment or administrative credential. No credential is committed
+to the repository or printed by the gate. HTTP 401, non-rate-limited HTTP 403 and
+HTTP 404 block publication, with or without a key.
 
 A rate limit (HTTP 429, or HTTP 403 with `x-ratelimit-remaining: 0` or
 `retry-after`) is waited out inside the gate's 12-minute deadline. Temporary

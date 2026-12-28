@@ -140,15 +140,25 @@ test("only a real rate limit is waited out; any other 403 still refuses at once"
   assert.equal(rateLimitWait(429, h({})), 60000);
 });
 
-test("the private repository requires an explicit read credential and never falls back", async () => {
+test("the read key is optional, and a refused lookup always blocks publication", async () => {
   const calls = [];
   const token = "mock-secret";
   const request = status => async (url, options) => {
     calls.push({ url, options });
     return new Response(null, { status });
   };
-  await assert.rejects(github("actions/workflows/faq-reader.yml", { token: "", request: request(200) }),
-    /Missing GITHUB_READ_TOKEN/);
+  // Without a key: a public repository answers; a private one gives 404, which refuses.
+  const answered = await github("actions/workflows/faq-reader.yml", { token: "", request: async (url, options) => {
+    calls.push({ url, options });
+    return Response.json({ ok: true });
+  } });
+  assert.deepEqual(answered, { ok: true });
+  assert.equal("Authorization" in calls.pop().options.headers, false);
+  for (const status of [401, 403, 404]) {
+    await assert.rejects(github("actions/workflows/faq-reader.yml", { token: "", request: request(status) }),
+      new RegExp(`HTTP ${status}.*Publication refused`));
+    assert.equal("Authorization" in calls.pop().options.headers, false);
+  }
   assert.equal(calls.length, 0);
   for (const status of [401, 403, 404]) {
     await assert.rejects(github("actions/workflows/faq-reader.yml", { token, request: request(status) }),
@@ -248,20 +258,22 @@ test("only a named branch other than main is a branch build; absent, blank and m
 
 test("the real command skips a branch build with exit 0 and runs the full gate otherwise", () => {
   const script = new URL("./publication-gate.mjs", import.meta.url).pathname;
+  // GitHub's answer for a repository it will not show, so no network is needed.
+  const refused = "data:text/javascript," + encodeURIComponent(
+    "globalThis.fetch = async () => new Response(null, { status: 404 });");
   const run = branch => {
     const env = { ...process.env, GITHUB_READ_TOKEN: "" };
     delete env.WORKERS_CI_BRANCH;
     if (branch !== undefined) env.WORKERS_CI_BRANCH = branch;
-    return spawnSync(process.execPath, [script], { encoding: "utf8", timeout: 15000, env });
+    return spawnSync(process.execPath, ["--import", refused, script], { encoding: "utf8", timeout: 15000, env });
   };
   const skipped = run("claude/some-feature");
   assert.equal(skipped.status, 0);
   assert.match(skipped.stdout, /branch build; nothing is published from a branch/);
-  // Deliberately omit the credential so this test does not need the network.
   for (const branch of ["main", "", undefined]) {
     const result = run(branch);
     assert.equal(result.status, 1, String(branch));
-    assert.match(result.stderr, /Missing GITHUB_READ_TOKEN/, String(branch));
+    assert.match(result.stderr, /HTTP 404.*Publication refused/, String(branch));
     assert.doesNotMatch(result.stdout, /branch build; nothing is published/, String(branch));
   }
 });

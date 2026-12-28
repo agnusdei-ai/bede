@@ -151,7 +151,7 @@ async def _requests(monkeypatch, subject="mathematics", grade="4", stage="3-5", 
     monkeypatch.setattr(ai_service, "_client", MagicMock(messages=Model(), primary_only=None))
     config = SessionConfig(student_name=name, grade=grade, grade_stage=stage)
     history = []
-    for asked, said in (("What is 84 divided by 4?", "21"), ("How did you do it?", "I split it"), ("Why?", "it is easier")):
+    for asked, said in (("What is 84 divided by 4?", "21"), ("How did you do it?", "I split it"), ("Why?", "both parts share evenly")):
         history.append(ChatMessage(role="assistant", content=asked))
         with pytest.raises(RuntimeError, match="captured"):
             async for _ in ai_service.stream_tutor_response(
@@ -170,6 +170,16 @@ async def test_a_local_model_gets_the_same_instructions_every_turn(monkeypatch, 
     assert "<pacing>" not in system and "<time_remaining>" not in system
     assert "3 turn(s) in a" in said and "<time_remaining>" in said
     assert said.index("[Note from the app, not from the child: ") < said.index("<pacing>")
+
+
+@pytest.mark.parametrize("verdict,hint", [("right", False), ("wrong", True), (None, True)])
+async def test_the_reminder_never_asks_for_a_hint_after_a_right_answer(monkeypatch, verdict, hint):
+    async def judge(*args, **kwargs):
+        return verdict
+    monkeypatch.setattr(ai_service, "_judge_answer", judge)
+    reminder = (await _requests(monkeypatch, "history", "7", "6-8"))[2][1].split("<pacing>")[1].split("</pacing>")[0]
+    assert ("offer_socratic_hint" in reminder) == hint
+    assert ("Do not offer a hint" in reminder) == (not hint)
 
 
 async def test_a_cloud_prompt_is_left_as_it_was(monkeypatch):

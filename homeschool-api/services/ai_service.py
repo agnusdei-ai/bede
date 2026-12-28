@@ -4637,7 +4637,7 @@ def _consecutive_question_turns(history: Optional[List[ChatMessage]]) -> int:
     return depth
 
 
-def _pacing_note(history: Optional[List[ChatMessage]], stage: GradeStage) -> str:
+def _pacing_note(history: Optional[List[ChatMessage]], stage: GradeStage, *, right: bool = False) -> str:
     """Tell Bede the follow-up depth it has actually reached on this thread.
 
     `_build_static_prompt`'s persona paragraph already caps consecutive
@@ -4652,6 +4652,10 @@ def _pacing_note(history: Optional[List[ChatMessage]], stage: GradeStage) -> str
     Returns "" below the limit - under the cap there is nothing to say, and
     a note on every turn reading "you have asked 1 question" would spend
     prompt budget teaching Bede to worry about a thread that is going fine.
+
+    `right`: this turn's answer was judged right. Telling Bede to "offer a
+    real hint" then made it hint at a right answer in 13 of 23 replies on
+    gpt-oss:20b, against none without (2026-12-28), so it moves on instead.
     """
     depth = _consecutive_question_turns(history)
     limit = (
@@ -4661,6 +4665,16 @@ def _pacing_note(history: Optional[List[ChatMessage]], stage: GradeStage) -> str
     )
     if depth < limit:
         return ""
+    if right:
+        return (
+            "\n\n<pacing>\n"
+            f"You have now answered this child with a question {depth} turn(s) in a row, and this answer "
+            "is right, so they have got somewhere. Do not offer a hint and do not ask how they know "
+            "something they have just explained. Say what they worked out, then move the lesson on: take "
+            "the idea one step further, or give them something to do (tell it back, draw it, a practice "
+            "round)."
+            "\n</pacing>"
+        )
     return (
         "\n\n<pacing>\n"
         f"You have now answered this child with a question {depth} turn(s) in a "
@@ -4717,10 +4731,10 @@ def _time_remaining_note(time_remaining_seconds: Optional[int]) -> str:
 
 
 def _turn_reminders(history: Optional[List[ChatMessage]], stage: GradeStage,
-                    time_remaining_seconds: Optional[int]) -> str:
+                    time_remaining_seconds: Optional[int], *, right: bool = False) -> str:
     """What Bede must know for this one reply. It differs from turn to turn,
     so a local model gets it with the child's message instead of here."""
-    return _pacing_note(history, stage) + _time_remaining_note(time_remaining_seconds)
+    return _pacing_note(history, stage, right=right) + _time_remaining_note(time_remaining_seconds)
 
 
 async def _build_subject_prompt(
@@ -7623,12 +7637,8 @@ async def stream_tutor_response(
     # changes: on a 48 GB Mac (2026-12-28) one changed reminder cost 21,000
     # tokens and 31 s, against 370 tokens and 1 s with it on the child's message.
     # A cloud provider's prompt is unchanged.
+    # The reminders are added below, once the answer has been judged.
     reminders_on_message = local_model_slots.local_model_is_primary()
-    if reminders_on_message:
-        reminders = (_turn_reminders(history, config.grade_stage, time_remaining_seconds)
-                     + adaptive_instruction_note).strip()
-        if reminders:
-            _add_turn_note(messages, discovery_feedback.from_app(reminders))
 
     # Two-block system prompt: static block is prompt-cached across turns and subjects;
     # subject block changes per subject and is sent fresh each time.
@@ -7801,6 +7811,12 @@ async def stream_tutor_response(
         child_message in ("[START]", "[CONTINUE]") or (
             stuck and len(child_message.split()) <= 6
             and bool(_NOT_AN_ANSWER.search(child_message) or _PLAIN_HELP.search(child_message)))))
+    if reminders_on_message:
+        reminders = (_turn_reminders(history, config.grade_stage, time_remaining_seconds,
+                                     right=verdict is not None and verdict.correct)
+                     + adaptive_instruction_note).strip()
+        if reminders:
+            _add_turn_note(messages, discovery_feedback.from_app(reminders))
     if tutor_said and child_message not in ("[START]", "[CONTINUE]") and (
             no_answer or single_letter or verdict is not None or choice.reason in (
                 "answer", "support", "parent_setting", "slow_sitting", "child_choice", "parent_quicker")):

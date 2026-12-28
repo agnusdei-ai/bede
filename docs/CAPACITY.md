@@ -192,6 +192,9 @@ beside the children (`children_at_once` in `GET /admin/status`). It applies to
 every lesson on the installation, however many children the household or
 campus has enrolled: enrolment is the licence's count, not this one.
 
+- **Measured before the answer verdict.** These runs had no verdict call
+  (`services/answer_judge.py`), which adds one model call to most turns. Run
+  them again, or read them as optimistic.
 - **One model slot.** Keep Ollama's `OLLAMA_NUM_PARALLEL` at 1 and
   `LOCAL_MODEL_SLOTS` at 1 (`services/local_model_slots.py`). Two slots split
   one GPU between two requests and made every turn slower.

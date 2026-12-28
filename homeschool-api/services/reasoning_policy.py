@@ -79,6 +79,16 @@ def is_not_an_answer(said: str) -> bool:
     return sum(len(w) for w in real) < 2
 
 
+def may_hold_an_answer(said: str, last_tutor_message: Optional[str], *, has_drawing: bool = False) -> bool:
+    """False only for what plainly holds no answer: an opener, a filler sound,
+    a greeting, moving about or a plain acknowledgment. A picture may."""
+    if has_drawing:
+        return True
+    if (said or "").strip() in ("[START]", "[CONTINUE]") or is_not_an_answer(said):
+        return False
+    return choose(said, last_tutor_message).reason not in ("greeting", "navigation", "acknowledgment")
+
+
 # Only when it is the last thing asked: "Ready? Is 8 even?" asks a real question.
 _ASKS_IF_READY = re.compile(
     r"\b(ready|shall we|do you want to (?:begin|start)|list[oa]|empezamos|comenzamos)\b[^.?!:]*\?\W*$",

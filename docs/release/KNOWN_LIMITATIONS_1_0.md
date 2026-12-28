@@ -12,9 +12,18 @@ notices come first.
 - **Every other answer is judged by the local model, which can be wrong.** That
   includes word problems, "groups of", area, rounding, fractions, a sum the
   child states, an answer with a unit or a reason, drawings and photos, and
-  every other subject. Bede sends the model a note asking it to work the answer
-  out first; a note is not a check, and the reply text is shown as the model
-  writes it.
+  every other subject. Before replying, Bede asks the same model once for a
+  verdict alone and tells the reply what it was. That verdict can be wrong too,
+  and then Bede may doubt a right answer. The reply text is still shown as the
+  model writes it, so it may not follow the verdict.
+- **That verdict makes replies start later.** It is one more model call on most
+  turns. How much later, and how often it is right in lessons, has not been
+  measured on the family computer. If it takes too long Bede replies without
+  it. `ANSWER_JUDGE_ENABLED=false` switches it off.
+- **A drawing may be judged by the smaller picture model**, where
+  `LOCAL_LLM_PICTURE_MODEL` is set. It can misread handwriting.
+- **The campus tutor's verdict is made without the question**, because that
+  route receives no earlier turns.
 - **A stray letter is usually the model's call.** Unless the question is a
   plain sum, code can't tell whether one letter answers it ("a", "I", "B"), so
   the model is told both cases. Bede

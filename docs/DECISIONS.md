@@ -4666,3 +4666,33 @@ tutoring rules, the constitution's "never fabricate certainty, evidence, mastery
 sealed constitution file is unchanged. An instruction lowers the risk and cannot remove it: in
 short sample lessons on one test Mac Bede accepted fewer wrong answers with it, but still accepted
 some. Nothing in the repository counts factual errors yet.
+
+## 71. `[PRODUCT]` A two-step judge: a verdict on the answer before the reply
+
+**Status:** closed for the design; **open** to measurement, since nothing is measured on the family computer yet
+
+**Decided (2026-12-28, owner).** A two-step judge for 1.0, and: judge the
+reasoning directly. Never prepare or solve answers ahead of time, no
+self-check pass, no answer keys.
+
+**Why.** In one Mac run on a small sample, the full tutoring reply agreed with
+or praised 8 of 25 wrong grade 12 answers, while the same model asked only for
+a verdict judged 50 of 50 correctly. That is evidence for trying it, not proof
+that lessons are now right.
+
+**What it does (`services/answer_judge.py`).** Where the child's message may
+hold an answer (a drawing or photo included) and code has no verdict
+(entry 65), one non-streaming call goes to the client the lesson already uses
+before the reply: RIGHT, WRONG, UNSURE or NOT_AN_ANSWER, and whether the
+reason given is SOUND, UNSOUND or NONE. It carries the constitution. The
+verdict rides in the note on the child's message, so the system prompt and
+tool list never change by turn. WRONG, or an unsound reason, drops a
+celebration card. It writes no record, estimate or evidence, and the app says
+no line of its own from it. A failure, a timeout or a reply that is not exactly
+the closed form leaves the lesson as it was. `ANSWER_JUDGE_ENABLED=false`
+switches it off.
+
+**What it costs.** One more model call on most turns, so a later first word.
+The campus tutor receives no earlier turns, so its judge sees the reply without
+the question.
+

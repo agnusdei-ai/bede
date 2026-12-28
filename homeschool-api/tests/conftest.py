@@ -191,8 +191,23 @@ def pytest_configure(config):
     )
     config.addinivalue_line(
         "markers",
+        "real_answer_judge: leave the answer judgment (services/answer_judge.py) switched on",
+    )
+    config.addinivalue_line(
+        "markers",
         "real_moderation: run the real moderation classifier (services/moderation.py) in the tutor route instead of the test stub",
     )
+
+
+@pytest.fixture(autouse=True)
+def _no_answer_judgment(request, monkeypatch):
+    """The judgment is one more model call before a lesson reply. Tests that
+    stub only the reply would otherwise send it to a real client; tests about
+    it carry `@pytest.mark.real_answer_judge`."""
+    if request.node.get_closest_marker("real_answer_judge"):
+        return
+    from core.config import settings
+    monkeypatch.setattr(settings, "answer_judge_enabled", False)
 
 
 @pytest.fixture(autouse=True)

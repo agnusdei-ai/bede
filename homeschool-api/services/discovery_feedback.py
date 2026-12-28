@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Optional
 
 from services.answer_check import Verdict
+from services.answer_judge import Judgment
 
 _FROM_APP = "\n\n[Note from the app, not from the child: "
 
@@ -67,16 +68,55 @@ JUDGE = (
     "what the text or lesson says, never what anyone believes.")
 
 
-def campus_note() -> str:
+_UNSAID = " Do not mention this note or that anything was checked."
+
+
+def _judged(judgment: Optional[Judgment]) -> Optional[str]:
+    """What to tell the model about a judged answer. None when there is nothing
+    to add: no judgment, or nothing to mark, so the usual note stands. Names
+    no tool: the campus tutor has none."""
+    if judgment is None or judgment.answer == "NOT_AN_ANSWER":
+        return None
+    unsound = judgment.reasoning == "UNSOUND"
+    if judgment.answer == "WRONG":
+        return ("this answer has been judged not right. Do not agree with it, praise it or repeat it as true. "
+                "Kindly ask about it, or point to what to look at again, without giving the answer." + _UNSAID)
+    if judgment.answer == "UNSURE":
+        return ("it is not clear whether this answer is right. Do not call it right or wrong, and do not "
+                "praise it as right: ask how they got there." + _UNSAID
+                + (" The reason they gave does not hold up, so ask about that step." if unsound else ""))
+    if unsound:
+        return ("this answer has been judged right, but the reason given does not hold. Say the answer is "
+                "right, say kindly that the reason needs another look, and ask about it. Do not praise the "
+                "reason." + _UNSAID)
+    if judgment.reasoning == "SOUND":
+        return "this answer has been judged right and the reason given holds. You may say so plainly." + _UNSAID
+    return "this answer has been judged right, with no reason given. Say it is right, then ask how they know." + _UNSAID
+
+
+def campus_note(judgment: Optional[Judgment] = None) -> str:
     """The judging note for the campus tutor, which has no tools."""
+    judged = _judged(judgment)
+    if judged is not None:
+        return _FROM_APP + judged + "]"
     return _FROM_APP + JUDGE + " If it is right but not explained, ask how they know.]"
 
 
 def turn_note(verdict: Optional[Verdict], *, no_answer: bool = False, single_letter: bool = False,
-              celebrated_recently: bool = False) -> str:
-    """The note to add to a child's answer or request."""
+              celebrated_recently: bool = False, judgment: Optional[Judgment] = None) -> str:
+    """The note to add to a child's answer or request. A checked verdict comes
+    before a judged one."""
+    judged = _judged(judgment) if verdict is None else None
     if no_answer:
         text = NO_ANSWER_NOTE
+    elif judged is not None:
+        text = judged
+        if judgment.no_praise or single_letter or judgment.answer == "UNSURE":
+            text += " Do not call celebrate_discovery this turn."
+        else:
+            text += " " + CELEBRATE_RARELY
+            if celebrated_recently:
+                text += " " + CELEBRATED_RECENTLY
     elif single_letter:
         text = (SINGLE_LETTER + " And " + JUDGE + " "
                 "Right but not explained: say it is right, then ask how they know.")

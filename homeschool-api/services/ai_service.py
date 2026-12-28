@@ -101,7 +101,7 @@ from services.diagnostic import (
 )
 from services.diagnostic.course_engine import engines_enabled as _new_evidence_engines_enabled
 from services.subject_requests import subject_request
-from services import answer_check, discovery_feedback, reasoning_policy
+from services import answer_check, answer_judge, discovery_feedback, reasoning_policy
 from services.adapters.openai_compatible_adapter import BRIEF_VERDICT, DEEPER_REPLIES, PIN_MEDIUM
 from models.schemas import (
     SessionConfig,
@@ -7755,10 +7755,31 @@ async def stream_tutor_response(
             and bool(_NOT_AN_ANSWER.search(child_message) or _PLAIN_HELP.search(child_message)))))
     # Every message of the child's may hold an answer, whatever the subject,
     # grade or reasoning level, so each one carries the note.
+    # Where code has no verdict and there may be an answer, the same client is
+    # first asked for the verdict alone (services/answer_judge.py). It shapes
+    # this reply only: nothing below records it.
+    judgment = None
+    if (settings.answer_judge_enabled and verdict is None and not no_answer
+            and not (offered_nothing and not single_letter)
+            and reasoning_policy.may_hold_an_answer(
+                child_message, tutor_said, has_drawing=drawing_image is not None)):
+        # A stored-nothing wait: the DB connection goes back first.
+        if db is not None:
+            from core.database import release_idle_connection
+
+            await release_idle_connection(db)
+        judging = time.monotonic()
+        judgment = await answer_judge.judge(
+            _client, settings.tutor_model, history=messages[:-1], child_said=child_message,
+            grade=config.grade, subject=subject.value, locale=locale, picture=drawing_image,
+            # Labelled apart, so loop statistics do not read it as a second round.
+            student_name=config.student_name, usage_model=f"{settings.tutor_model}#judge",
+        )
+        lesson_pace.excuse(session_id, time.monotonic() - judging)
     if child_message not in ("[START]", "[CONTINUE]"):
         _add_turn_note(messages, discovery_feedback.turn_note(
             verdict, no_answer=no_answer, single_letter=single_letter,
-            celebrated_recently=celebrated_recently))
+            celebrated_recently=celebrated_recently, judgment=judgment))
     if verdict is not None:
         # "verified" tells the router this is not the model's first word.
         yield json.dumps({'type': 'text', 'verified': True,
@@ -8250,6 +8271,11 @@ async def stream_tutor_response(
                                     # a wrong one.
                                     if verdict is not None and tc["name"] == (
                                             "offer_socratic_hint" if verdict.correct else "celebrate_discovery"):
+                                        tool_response = ""
+                                    # Judged wrong, or right for a wrong
+                                    # reason: nothing to celebrate.
+                                    if judgment is not None and judgment.no_praise \
+                                            and tc["name"] == "celebrate_discovery":
                                         tool_response = ""
                                     # Nothing was said, so nothing was discovered:
                                     # a celebration here can only be invented.

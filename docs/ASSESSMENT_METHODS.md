@@ -91,7 +91,9 @@ watches the child answer during a lesson.
   or wrong only when Bede asked one plain sum and nothing else ("What is 3 x
   4?", "¿Cuánto es 3 más 4?", "3 + 4 = ?", with or without "and how did you
   get it?") and the child's whole answer was a number ("7", "it's 7").
-  Everything else is judged by the model alone, which can be wrong. "Asked"
+  Everything else is judged by the model alone, which can be wrong. It is asked
+  once for a verdict before it replies; that verdict shapes the reply only and
+  records nothing. "Asked"
   covers everything Bede said since the child last answered with just a number,
   so "what?" or "ok" doesn't drop an earlier "round to the nearest ten". A
   right answer after a hint card or a request for help is not recorded as done

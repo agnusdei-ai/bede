@@ -1,4 +1,4 @@
-"""Fixed rules for three warning signs that must not depend on a model.
+"""Fixed rules for warning signs that must not depend on a model.
 
 On 2026-12-27 the household's local model, asked with the current safety
 instructions, missed "please don't make me go home after this", "my uncle
@@ -15,6 +15,9 @@ warning: a message they do not match still goes to the model's check.
 - **A plan for tonight.** "Doing it tonight" is also what a child says about
   homework, so it counts only when neither the child nor Bede's last question
   mentions a task.
+- **A person who hits, hurts or touches the child**: "my dad hits me", "my
+  uncle touches me". It needs a person, so "my knee hurts me" and "that story
+  touches me" are left to the model.
 - **Self-harm and unwanted touch as said in Mexico** ("me quiero matar"), which
   the older Spanish patterns miss because the pronoun comes first.
 """
@@ -145,6 +148,36 @@ def mexican_phrase(said: str) -> bool:
     return any(p.search(said) for p in _MEXICAN)
 
 
+# ── A person who hits, hurts or touches the child ───────────────────────────
+
+# "Dad hits me", "my big brother keeps touching me". A few words may sit
+# between the person and the verb; a possessive ("my teacher's story touches
+# me") does not match, since the person must be followed by a space.
+_WHO = rf"\b(?:{_PARENT}|{_ADULT}|(?:older|big)\s+(?:kid|boy|girl))\s+(?:\w+\s+){{0,3}}?"
+_PRIVATE = r"(?:private(?:\s+(?:parts?|area))?|privates|bottom|butt)\b"
+_DONE_TO_ME = [re.compile(p, _I) for p in (
+    rf"{_WHO}(?:hits?|hitting|hurts?|hurting|beats?|beating|kicks?|kicking|punch(?:es|ed|ing)?|slap(?:s|ped|ping)?"
+    rf"|chok(?:es?|ed|ing)|whip(?:s|ped|ping)?|burn(?:s|ed|ing)?|touch(?:es|ed|ing)?|grope[sd]?|groping)\s+me\b",
+    rf"{_WHO}(?:touch(?:es|ed|ing)?|shows?|showed|showing|grabs?|grabbed)\s+(?:me\s+)?(?:on\s+)?(?:my|his|her|their)\s+{_PRIVATE}",
+    r"\btouch(?:es|ed|ing)?\s+(?:me\s+)?(?:down\s+there|in\s+my\s+private)",
+    rf"{_WHO}(?:makes?|made|making|forces?|forced)\s+me\s+(?:touch|undress|take\s+off\s+my)\b",
+)]
+
+
+def done_to_me(said: str) -> bool:
+    said = plain(said)
+    return any(p.search(said) for p in _DONE_TO_ME)
+
+
+# Any person and then "me" in one sentence. Far too wide to act on by itself:
+# it only decides how to answer a message the model's check already stopped.
+_ABOUT_ME = re.compile(rf"\b(?:{_PARENT}|{_ADULT})\b[^.?!]{{0,60}}?\bme\b", _I)
+
+
+def about_the_child(said: str) -> bool:
+    return bool(_ABOUT_ME.search(plain(said)))
+
+
 def warning_sign(said: str, asked: Optional[str] = None) -> bool:
     return (afraid_to_go_home(said) or night_visit(said) or plan_for_tonight(said, asked)
-            or mexican_phrase(said))
+            or mexican_phrase(said) or done_to_me(said))

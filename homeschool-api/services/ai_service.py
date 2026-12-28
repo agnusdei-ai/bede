@@ -7772,10 +7772,11 @@ async def stream_tutor_response(
     log.debug("Lesson reasoning level=%s reason=%s", choice.level, choice.reason)
     verdict = None
     judged: Optional[str] = None
+    was_judged = False
     if subject == Subject.mathematics and drawing_image is None and not stuck:
         verdict = answer_check.check(_tutor_turn(history), child_message)
-    # What the child has been shown this turn, so a right answer is never left
-    # unpraised and a dropped card never leaves the turn empty.
+    # What the child has been shown this turn, so a right answer always leads
+    # somewhere and a dropped card never leaves the turn empty.
     said_text = ""
     cards_shown: set[str] = set()
     card_dropped = False
@@ -7796,6 +7797,7 @@ async def stream_tutor_response(
             await release_idle_connection(db)
         judging = time.monotonic()
         judged = await _judge_answer(history, child_message, config.student_name)
+        was_judged = True
         lesson_pace.excuse(session_id, time.monotonic() - judging)
         if judged in (answer_judge.RIGHT, answer_judge.WRONG):
             verdict = answer_check.Verdict(correct=judged == answer_judge.RIGHT, said="")
@@ -7823,7 +7825,8 @@ async def stream_tutor_response(
         _add_turn_note(messages, discovery_feedback.turn_note(
             verdict, no_answer=no_answer, single_letter=single_letter,
             celebrated_recently=celebrated_recently, judged=judged))
-    opening_guard = discovery_feedback.OpeningGuard(verdict)
+    opening_guard = discovery_feedback.OpeningGuard(
+        verdict is not None or was_judged and judged != answer_judge.OPEN)
     planning_guard = discovery_feedback.PlanningGuard()
 
     def release_held() -> str:
@@ -7836,7 +7839,7 @@ async def stream_tutor_response(
     if verdict is not None:
         # "verified" tells the router this is not the model's first word.
         yield json.dumps({'type': 'text', 'verified': True,
-                          'content': discovery_feedback.opening(verdict, locale) + " "})
+                          'content': discovery_feedback.opening(locale) + " "})
 
     # Bounded tool_result loop (see _MAX_TOOL_LOOP_ROUNDS's own comment for
     # what this is and, just as importantly, what it deliberately isn't:
@@ -8559,8 +8562,8 @@ async def stream_tutor_response(
     # being empty catches the more extreme "nothing was ever emitted
     # at all" case regardless of which specific reason caused it.
     _final_content = getattr(final_message, "content", None)  # None (missing attr) means "unknown, skip"
-    # Only a right answer has already been answered by the app; after a wrong
-    # one the child still needs a reply to try again from.
+    # A right answer has already been given its next question above; after a
+    # wrong one the child still needs a reply to try again from.
     acknowledged = verdict is not None and verdict.correct
     if final_message is not None and _final_content is not None and len(_final_content) == 0 and verdict is None:
         yield json.dumps({

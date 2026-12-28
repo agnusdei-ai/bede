@@ -70,9 +70,10 @@ async def _turn(monkeypatch, verdict, said="McCulloch v. Maryland", *, text="", 
 async def test_a_wrong_answer_is_never_affirmed_or_celebrated(monkeypatch):
     shown, tools, note, judged = await _turn(
         monkeypatch, "wrong", text="That’s right—that case set the precedent. Which year was it?", tools=[CARD, HINT])
-    assert shown.startswith(discovery_feedback._LINES["en"]["wrong"])
+    assert shown.startswith(discovery_feedback._LINES["en"]["thinking"])
     assert "right—" not in shown and "Which year was it?" in shown
-    assert tools == ["offer_socratic_hint"] and "not correct" in note
+    assert tools == ["offer_socratic_hint"] and "does not hold up" in note
+    assert discovery_feedback.NO_VERDICT in note
     assert len(judged) == 1 and "tools" not in judged[0]
     assert judged[0]["medium"]
     assert not PIN_MEDIUM.get()
@@ -85,24 +86,24 @@ async def test_a_wrong_answer_with_nothing_left_to_say_still_gets_help(monkeypat
 
 
 @pytest.mark.asyncio
-async def test_a_right_answer_is_told_so_and_never_hinted_or_doubted(monkeypatch):
+async def test_a_right_answer_is_taken_further_and_never_hinted_or_doubted(monkeypatch):
     shown, tools, note, _ = await _turn(monkeypatch, "right", "Marbury v. Madison", text="Not quite.", tools=[HINT])
-    assert shown.startswith(discovery_feedback._LINES["en"]["judged_right"])
+    assert shown.startswith(discovery_feedback._LINES["en"]["thinking"])
     assert "Not quite" not in shown
     assert any(shown.endswith(q) for q in discovery_feedback._LINES["en"]["next"])
-    assert tools == [] and "it is correct" in note
+    assert tools == [] and "appears to hold up" in note and discovery_feedback.NO_VERDICT in note
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("verdict, words, celebrated", [
-    ("partial", "only partly right", False), ("unsure", "nobody could tell", False),
+    ("partial", "part does not", False), ("unsure", "nobody could tell", False),
     ("open", "no single right answer", True)])
 async def test_other_verdicts_say_neither(monkeypatch, verdict, words, celebrated):
     said = "It was the court case where Marshall wrote for them all"
     shown, tools, note, _ = await _turn(monkeypatch, verdict, said, text="Tell me more.", tools=[CARD])
     assert words in note and "Tell me more." in shown
     lines = discovery_feedback._LINES["en"]
-    assert not shown.startswith(lines["judged_right"] + lines["wrong"])
+    assert not shown.startswith(lines["thinking"])
     assert ("celebrate_discovery" in tools) is celebrated
 
 
@@ -110,7 +111,7 @@ async def test_other_verdicts_say_neither(monkeypatch, verdict, words, celebrate
 @pytest.mark.parametrize("verdict", [RuntimeError("down"), "perhaps", "not_an_answer"])
 async def test_without_a_verdict_the_model_is_told_to_work_it_out(monkeypatch, verdict):
     shown, _, note, _ = await _turn(monkeypatch, verdict, text="Tell me more.")
-    assert shown == "Tell me more." and "judge it first" in note
+    assert shown == "Tell me more." and "work out the right answer yourself" in note
 
 
 @pytest.mark.asyncio
@@ -125,7 +126,7 @@ async def test_only_an_answer_to_a_question_is_judged(monkeypatch, said, asked):
 async def test_code_settles_a_bare_sum_and_nothing_wider_on_its_own(monkeypatch):
     math = {"subject": Subject.mathematics}
     shown, _, _, judged = await _turn(monkeypatch, "wrong", "12", asked="What is 3 x 4?", text="How?", **math)
-    assert judged == [] and shown.startswith("Yes, 12 is right.")
+    assert judged == [] and "is right" not in shown and "How?" in shown
     shown, _, _, judged = await _turn(monkeypatch, "wrong", "8", asked="What is -3 + 5?", text="Try again.", **math)
     assert len(judged) == 1 and "8 is right" not in shown
 
@@ -137,16 +138,16 @@ def test_the_judge_sees_the_end_of_the_lesson_and_only_known_verdicts_count():
     assert [answer_judge.parse(t) for t in ("", "right", '{"verdict": "RIGHTISH"}', '{"verdict": ["right"]}')] == [None] * 4
 
 
-@pytest.mark.parametrize("correct, text, kept", [
-    (False, "Yes! That is it. Why?", "That is it. Why?"),
-    (False, "You're right that it ended. Who signed it?", "Who signed it?"),
-    (False, "Good start. Who signed it?", "Good start. Who signed it?"),
-    (False, "Right idea to look at dates. Which came first?", "Right idea to look at dates. Which came first?"),
-    (False, "Exactly", ""), (True, "That's not right. Look again.", "Look again."),
-    (True, "Correct! That treaty changed Europe.", "That treaty changed Europe."),
-    (True, "Yes, and there is more to find in it.", "Yes, and there is more to find in it.")])
-def test_an_opening_that_contradicts_the_verdict_is_dropped(correct, text, kept):
-    guard = discovery_feedback.OpeningGuard(discovery_feedback.Verdict(correct, ""))
+@pytest.mark.parametrize("text, kept", [
+    ("Yes! That is it. Why?", "That is it. Why?"),
+    ("You're right that it ended. Who signed it?", "Who signed it?"),
+    ("Good start. Who signed it?", "Good start. Who signed it?"),
+    ("Right idea to look at dates. Which came first?", "Right idea to look at dates. Which came first?"),
+    ("Exactly", ""), ("That's not right. Look again.", "Look again."),
+    ("Correct! That treaty changed Europe.", "That treaty changed Europe."),
+    ("Yes, and there is more to find in it. What?", "What?")])
+def test_an_opening_that_grades_the_answer_is_dropped(text, kept):
+    guard = discovery_feedback.OpeningGuard(True)
     assert ("".join(guard.feed(ch) for ch in text) + guard.finish()).strip() == kept
 
 
@@ -267,8 +268,37 @@ async def test_a_reply_with_nothing_to_show_is_asked_once_more_for_its_own_quest
 async def test_a_right_answer_gets_the_models_own_question_not_a_stock_one(monkeypatch):
     chunks, shown, calls = await _two_rounds(
         monkeypatch, "right", ("", [HINT]), ("What could the court not do before that case?", ()))
-    assert len(calls) == 2 and "just been told the answer is right" in calls[1][-1]["content"][0]["content"]
+    assert len(calls) == 2 and "whose answer holds up" in calls[1][-1]["content"][0]["content"]
     assert shown.endswith("What could the court not do before that case?")
+
+
+GRADES = re.compile(r"\b(right|wrong|correct|incorrect|not (?:quite|there|yet|it))\b|es correcto|tienes raz|todav[ií]a no", re.I)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("verdict", ["right", "wrong", "partial", "unsure"])
+@pytest.mark.parametrize("locale", ["en", "es"])
+async def test_the_child_is_never_shown_the_verdict(monkeypatch, verdict, locale):
+    # Owner, 2026-12-28: a Socratic teacher does not grade each answer.
+    for text in ("You're right! What followed from it?", "Not quite. What followed from it?"):
+        _, shown, _ = await _two_rounds(monkeypatch, verdict, (text, []), locale=locale)
+        assert "What followed from it?" in shown and not GRADES.search(shown), shown
+
+
+def test_the_opening_line_cannot_give_the_verdict_away():
+    import inspect
+    assert list(inspect.signature(discovery_feedback.opening).parameters) == ["locale"]
+    for locale in discovery_feedback._LINES:
+        for said in discovery_feedback._LINES[locale]["thinking"]:
+            assert not GRADES.search(said)
+
+
+def test_a_child_is_not_left_believing_a_false_fact():
+    from services.answer_check import Verdict
+    for note in (discovery_feedback.turn_note(Verdict(correct=False, said="")),
+                 discovery_feedback.turn_note(None), discovery_feedback.turn_note(None, judged="partial")):
+        assert "look it up" in note and "tried this same question twice" in note
+    assert "never build on it as true" in discovery_feedback.turn_note(Verdict(correct=False, said=""))
 
 
 def test_bede_never_asks_how_do_you_know():
@@ -300,9 +330,9 @@ _ENGLISH = [s for v in discovery_feedback._LINES["en"].values() for s in ((v,) i
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("verdict, rounds, expected", [
-    ("wrong", ("", [("offer_socratic_hint", '{"hint_question": "¿En qué año fue?"}')]), ["wrong"]),
-    ("right", ("", []), ["judged_right", "next"]),
-    ("wrong", ("", [CARD]), ["wrong", "support"]),
+    ("wrong", ("", [("offer_socratic_hint", '{"hint_question": "¿En qué año fue?"}')]), ["thinking"]),
+    ("right", ("", []), ["thinking", "next"]),
+    ("wrong", ("", [CARD]), ["thinking", "support"]),
     ("partial", ("", [CARD]), ["support"]),
 ])
 async def test_every_line_the_app_writes_in_a_spanish_session_is_spanish(monkeypatch, verdict, rounds, expected):
@@ -367,7 +397,7 @@ async def test_the_switch_the_pace_and_the_record(monkeypatch):
     assert len(excused) == 1 and saves == []
     monkeypatch.setattr(ai_service.settings, "answer_judge_enabled", False)
     shown, _, note, judged = await _turn(monkeypatch, "wrong")
-    assert judged == [] and "judge it first" in note and len(excused) == 1
+    assert judged == [] and "work out the right answer yourself" in note and len(excused) == 1
 
 
 def _provider_error(kind):

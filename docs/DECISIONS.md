@@ -4699,3 +4699,12 @@ of those changes has been measured on the local model.
 **What it costs.** One more model call on most turns, so a later first word.
 The campus tutor receives no earlier turns, so its judge sees no question and
 the app says no line there.
+
+**Owner direction (2026-12-28): Bede does not grade each answer.** The verdict above stays, but it is
+private: it chooses Bede's next question and the child is never told "right" or "wrong". The app opens
+with the same neutral lines whatever the verdict, and an opening sentence that grades the answer is
+dropped before it is shown. An answer that holds up is taken further; one that does not gets a question
+the child can test it with. Two limits: Bede never builds on a wrong answer as if it were true, and after
+two tries at a plain fact it kindly gives the fact. The household model is itself sure of some false
+facts (it accepts McCulloch v. Maryland for judicial review), which this does not mend; for a name or a
+date Bede points the child to their book.

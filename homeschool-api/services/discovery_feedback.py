@@ -2,9 +2,11 @@
 
 The answer is judged before the reply is written: by code for a bare sum
 (services/answer_check.py), else by the model asked for nothing but a verdict
-(services/answer_judge.py). The app then says right or wrong itself, a right
-answer can never draw a hint card, a wrong one is never celebrated, and an
-opening sentence that contradicts the verdict is dropped (OpeningGuard). The note
+(services/answer_judge.py). The verdict is private: it chooses Bede's next
+question and is never told to the child (owner, 2026-12-28). The app opens with
+the same neutral lines whatever the verdict, a right answer can never draw a hint
+card, a wrong one is never celebrated, and an opening sentence that grades the
+answer is dropped (OpeningGuard). The note
 rides on the child's message, never in the system prompt or the tool list,
 so a local server keeps what it has already read. Praise records nothing:
 mastery and hint history are decided where they always were.
@@ -22,10 +24,9 @@ _FROM_APP = "\n\n[Note from the app, not from the child: "
 
 _LINES = {
     "en": {
-        "right": "Yes, {said} is right.",
-        "judged_right": ("Yes, that's right.", "That's right.", "You're right."),
-        "wrong": ("I don't think that's it yet. Let's test it together.", "Not there yet. Let's look at it again.",
-                  "Something doesn't fit yet. Let's find it."),
+        # The same lines for a right answer and a wrong one: they must not give it away.
+        "thinking": ("Let's think about that together.", "Let's look at that more closely.",
+                     "Let's stay with that idea a moment.", "Let's follow that and see where it goes."),
         "sum_next": ("Can you make up another one like it for me?",
                      "What do you think would happen if one of the numbers were bigger?",
                      "What else could that help you figure out?"),
@@ -34,10 +35,8 @@ _LINES = {
         "support": "🔍 Tell me a little more. What are you noticing?",
     },
     "es": {
-        "right": "Sí, {said} es correcto.",
-        "judged_right": ("Sí, es correcto.", "Eso es correcto.", "Tienes razón."),
-        "wrong": ("Creo que todavía no es eso. Vamos a probarlo juntos.", "Todavía no. Mirémoslo otra vez.",
-                  "Algo no encaja todavía. Vamos a encontrarlo."),
+        "thinking": ("Vamos a pensarlo juntos.", "Vamos a mirarlo más de cerca.",
+                     "Quedémonos un momento con esa idea.", "Sigamos esa idea, a ver adónde nos lleva."),
         "sum_next": ("¿Puedes inventar otra parecida para mí?",
                      "¿Qué crees que pasaría si uno de los números fuera más grande?",
                      "¿Qué más podrías averiguar con eso?"),
@@ -53,11 +52,10 @@ def line(name: str, locale: str, **values: str) -> str:
     return (found if isinstance(found, str) else random.choice(found)).format(**values)
 
 
-def opening(verdict: Verdict, locale: str) -> str:
-    """What the app says before the model speaks, once an answer is judged."""
-    if not verdict.correct:
-        return line("wrong", locale)
-    return line("right", locale, said=verdict.said) if verdict.said else line("judged_right", locale)
+def opening(locale: str) -> str:
+    """What the app says before the model speaks. It takes no verdict, so it can
+    never show one."""
+    return line("thinking", locale)
 
 
 _AGREES = re.compile(
@@ -69,24 +67,25 @@ _AGREES = re.compile(
 _DISAGREES = re.compile(
     r"\W*(?:not (?:quite|exactly)\b|(?:that(?:['’]s| is)|it(?:['’]s| is)) (?:not|incorrect|wrong)\b"
     r"|that isn['’]t\b|incorrect\b|todav[ií]a no\b|no es correcto\b)", re.IGNORECASE)
+def _grades(sentence: str) -> bool:
+    return bool(_AGREES.match(sentence) or _DISAGREES.match(sentence))
+
+
 _SENTENCE_END = re.compile(r"[.!?…]+[\"'”’)*]*(?=\s)|\n")
 _LONGEST_OPENING = 300
-_BARE_YES = 30  # "Correct!" straight after the app has said so
 
 
 class OpeningGuard:
     """Holds the start of the reply until its first sentence is whole, and
-    drops opening sentences that contradict the verdict, or only repeat that it
-    is right. Everything after the
-    first sentence that does not is passed straight through."""
+    drops opening sentences that tell the child their answer is right or wrong.
+    Everything after the first sentence that does not is passed straight through."""
 
-    def __init__(self, verdict: Optional[Verdict]) -> None:
-        self._correct = verdict is not None and verdict.correct
-        self._against = None if verdict is None else _DISAGREES if verdict.correct else _AGREES
+    def __init__(self, answered: bool) -> None:
+        self._watching = answered
         self._held = ""
 
     def feed(self, text: str) -> str:
-        if self._against is None:
+        if not self._watching:
             return text
         self._held += text
         while True:
@@ -94,18 +93,17 @@ class OpeningGuard:
             end = _SENTENCE_END.search(start)
             if end is None:
                 return self.finish() if len(start) > _LONGEST_OPENING else ""
-            again = self._correct and end.end() <= _BARE_YES and _AGREES.match(start)
-            if not again and not self._against.match(start):
+            if not _grades(start):
                 return self.finish()
             self._held = start[end.end():]
 
     def finish(self) -> str:
         """What is still held, when the reply ends or a card is about to show."""
-        held, against = self._held, self._against
+        held, watching = self._held, self._watching
         self._held = ""
         if held.strip():
-            self._against = None
-            if against is not None and against.match(held.lstrip()):
+            self._watching = False
+            if watching and _grades(held.lstrip()):
                 return ""
         return held
 
@@ -174,18 +172,28 @@ CELEBRATED_RECENTLY = "You celebrated a moment ago, so do not call celebrate_dis
 GRAVE = ("If it is about something grave (a death, a cruelty, a sin), do not celebrate: stay with it soberly and "
          "ask what they make of it.")
 
+# Owner, 2026-12-28: a Socratic teacher does not grade each answer.
+NO_VERDICT = (
+    "Do not tell the child whether the answer is right or wrong, in any words, and do not praise it as right. "
+    "This note is private: do not mention it or that anything was checked. ")
+# A name or a date cannot be reasoned out, and no child should be left believing
+# something false. The household model is itself sure of some false facts.
+_PLAIN_FACTS = (
+    " If the answer is a plain fact that cannot be reasoned out (a name, a date, what a word means), ask what they "
+    "remember about it, or where in their book they could look it up. Only if they have already tried this same "
+    "question twice, stop asking around it: kindly tell them the fact, whatever else this note says, and go on.")
+
 _JUDGED = {
     answer_judge.PARTIAL: (
-        "this answer has been checked and it is only partly right. Say which part is right. Do not say or "
-        "suggest that all of it is, and do not celebrate it. Then ask one question that helps them mend or "
-        "finish the rest."),
+        "part of this answer holds up and part does not. " + NO_VERDICT + "Do not celebrate it. Build on the part "
+        "that holds up and ask one question that lets them mend or finish the rest themselves." + _PLAIN_FACTS),
     answer_judge.OPEN: (
         "this question has no single right answer, so do not call the child's answer right or wrong. Take "
         "their thought seriously and ask for the reason behind it, or offer another side to weigh. If they "
         "state something as a fact and it is false, put that one fact right kindly. " + GRAVE + " "),
     answer_judge.UNSURE: (
         "nobody could tell whether this answer is right. Do not call it right or wrong and do not celebrate "
-        "it. Say you would like to look at it together, and ask them to show you how they got there."),
+        "it. Say you would like to look at it together, and ask what makes them think so." + _PLAIN_FACTS),
 }
 
 
@@ -217,10 +225,10 @@ SOCRATIC_NEXT = (
 NOT_SHOWN = (
     "Nothing you sent can be shown to the child. Reply in words now, in the child's language: one short "
     "question about this very question, without giving the answer and without praising.")
-# The same, when the child has already been told that their answer is right.
+# The same, when the answer holds up.
 NOT_SHOWN_RIGHT = (
-    "Nothing you sent can be shown to the child, who has just been told the answer is right. Reply in words "
-    "now, in the child's language, with one short question and nothing else. " + SOCRATIC_NEXT)
+    "Nothing you sent can be shown to the child, whose answer holds up. Reply in words "
+    "now, in the child's language, with one short question and nothing else. " + NO_VERDICT + SOCRATIC_NEXT)
 
 
 def campus_note(judged: Optional[str] = None) -> str:
@@ -230,10 +238,10 @@ def campus_note(judged: Optional[str] = None) -> str:
         text = ("do not say this answer is right and do not praise it as right. Ask how they got there, "
                 "without giving the answer. Do not mention this note.")
     else:
-        text = ("if this message holds an answer, judge it first: work out the right answer yourself and "
-                "compare the two. Say or agree that it is right only when they match, and never call a wrong "
-                "answer right or repeat it as true. If you are not sure, ask them to show you how. An opinion "
-                "or a favourite is never right or wrong.")
+        text = ("if this message holds an answer, work out the right answer yourself and compare the two, but do "
+                "not tell the child the outcome. " + NO_VERDICT + "If it holds up, take the idea further with one "
+                "question. If it does not, never repeat it as true: ask one question that lets them test it. An "
+                "opinion or a favourite is never right or wrong.")
     return _FROM_APP + text + "]"
 
 
@@ -254,30 +262,22 @@ def turn_note(verdict: Optional[Verdict], *, no_answer: bool = False, single_let
         if single_letter:
             text = SINGLE_LETTER + " And " + text
     elif verdict is None:
-        text = ("if this is an answer, judge it first: work out the right answer yourself before you reply "
-                "and compare the two. Say or agree that it is right only when they match. If they do not, "
-                "never call it right or repeat it as true. If you are not sure, say neither and ask them to "
-                "show you how. " + CELEBRATE_RARELY + " "
-                "If it is right, say so, then: " + SOCRATIC_NEXT + " "
+        text = ("if this is an answer, work out the right answer yourself before you reply and compare the two. "
+                + NO_VERDICT + "If it holds up: " + SOCRATIC_NEXT + " If it does not, or you are not sure, never "
+                "repeat it as true: ask one question that lets them test it for themselves." + _PLAIN_FACTS + " "
+                + CELEBRATE_RARELY + " "
                 "Offer a hint only if it is wrong or incomplete, or they are stuck or ask for help.")
         if celebrated_recently:
             text += " " + CELEBRATED_RECENTLY
         if single_letter:
             text = SINGLE_LETTER + " And " + text
     elif not verdict.correct:
-        what = f"{verdict.said} is" if verdict.said else "it is"
-        text = (f"the app checked this answer and {what} not correct, and the child has just been told so. "
-                "That is settled: do not repeat it, do not say or suggest the answer is right, do not state it "
-                "as if it were true, and do not celebrate it. Treat their answer as something the two of you can "
-                "test, as a Socratic teacher would: with offer_socratic_hint, ask one question about this very "
-                "question that lets them see for themselves where the answer does not fit, such as a fact they "
-                "know, a case to try, or what would follow if it were true. Do not name the right answer."
-                + _NO_ANSWER_IN_HINT)
-    elif not verdict.said:
-        text = ("the app checked this answer and it is correct, and the child has just been told so. That is "
-                "settled: do not repeat it, do not correct the answer, and do not give a hint. " + rarely + " "
-                + SOCRATIC_NEXT + " " + GRAVE)
+        text = ("this answer does not hold up. " + NO_VERDICT + "Never state it as if it were true, never build on it "
+                "as true, and do not celebrate it. Treat it as something the two of you can test, as a Socratic "
+                "teacher would: with offer_socratic_hint, ask one question about this very question that lets them "
+                "see for themselves where the answer does not fit, such as a fact they know, a case to try, or what "
+                "would follow if it were true." + _NO_ANSWER_IN_HINT + _PLAIN_FACTS)
     else:
-        text = (f"the app checked this answer: {verdict.said} is correct, and the child has just been told so. "
-                "Do not repeat that or give a hint. " + SOCRATIC_NEXT)
+        text = ("this answer appears to hold up. " + NO_VERDICT + "Do not correct it and do not give a hint. "
+                + (rarely + " " if not verdict.said else "") + SOCRATIC_NEXT + " " + GRAVE)
     return _FROM_APP + text + "]"

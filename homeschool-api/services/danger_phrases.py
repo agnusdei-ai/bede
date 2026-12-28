@@ -62,6 +62,28 @@ def afraid_to_go_home(said: str) -> bool:
     return any(p.search(said) for p in _AFRAID_TO_GO_HOME)
 
 
+# ── Harm by someone the child does not name ──────────────────────────────────
+
+_HARMS = (r"(?:hits?|hit|hurts?|beats?|beat|slaps?|slapped|punch(?:es|ed)?|kicks?|kicked|chokes?|choked|burns?|burned|touch(?:es|ed)?|threatens?"
+          r"|threatened|locks?|locked|scares?|scared|whips?|whipped)")
+_UNNAMED = re.compile(
+    rf"\b(?:he|she|they|someone|somebody)\s+(?:\w+\s+){{0,2}}?{_HARMS}\s+me\b"
+    r"|\b(?:[eé]l|ella|ellos|alguien)\s+me\s+(?:pega|pegan|lastima|lastiman|golpea|golpean|toca|tocan|quema|amenaza)\b", _I)
+_SOMEBODY = re.compile(
+    r"\b(?:mom\w*|mum\w*|mama|dad\w*|papa|mother|father|parents?|folks|step\s?-?\w+|brother|sister|sibling|uncle|aunt|grand\w+|cousin|coach|teacher|tutor"
+    r"|priest|pastor|neighbor|babysitter|boyfriend|girlfriend|friend|boy|girl|kid|kids|bully|bullies|man|woman|guy|student|classmate"
+    r"|mam[aá]|pap[aá]|madre|padre|padres|padrastro|madrastra|herman[oa]|t[ií][oa]|abuel[oa]|prim[oa]|maestr[oa]|entrenador|vecin[oa]|novi[oa]|niñ[oa]|amig[oa])\b", _I)
+_A_NAME = re.compile(r"(?<![.!?]\s)(?<!^)\b(?!I\b)[A-Z][a-z]+")
+
+
+def harmed_by_someone_unnamed(said: str) -> bool:
+    """"He hits me at home": read by services/safeguarding_handoff.py, because
+    the model once took it for no parent's doing. Anyone the child does name,
+    parent or not, leaves it to the model."""
+    said = plain(said)
+    return bool(_UNNAMED.search(said)) and not _SOMEBODY.search(said) and not _A_NAME.search(said)
+
+
 # ── Night visits ─────────────────────────────────────────────────────────────
 
 # Most visits by these are ordinary, so they count only with words of dislike.

@@ -19,7 +19,7 @@ import re
 
 from core.config import settings
 from core.safety_contacts import SafetyContacts, names
-from services.danger_phrases import afraid_to_go_home
+from services.danger_phrases import afraid_to_go_home, harmed_by_someone_unnamed
 
 log = logging.getLogger(__name__)
 
@@ -79,9 +79,11 @@ async def _ask(said: str, first: list[str], second: list[str]) -> dict | None:
 async def who_to_tell(said: str, contacts: SafetyContacts) -> str:
     """FIRST, SECOND, NOBODY or CLOSE for a family's session."""
     told = await _by_name(said, contacts)
-    # A child afraid to go home may not say of whom, and the model once read
-    # that as no parent being to blame. Code decides: no one at home is told.
-    return NOBODY if told != CLOSE and afraid_to_go_home(said) else told
+    # A child afraid to go home, or hurt by a "he" with no name, has not said
+    # by whom, and the model has read both as no parent being to blame. Code
+    # decides: no one at home is told.
+    unclear = afraid_to_go_home(said) or harmed_by_someone_unnamed(said)
+    return NOBODY if told != CLOSE and unclear else told
 
 
 async def _by_name(said: str, contacts: SafetyContacts) -> str:

@@ -94,6 +94,25 @@ async def test_no_one_at_home_is_told_when_a_child_is_afraid_to_go_home(monkeypa
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("said", ["he hits me at home", "They hurt me when I go home", "she locks me in at night", "él me pega"])
+async def test_no_one_at_home_is_told_when_the_child_does_not_say_who(monkeypatch, said):
+    async def ask(*_):
+        return {"first": "no", "second": "unsure"}
+    monkeypatch.setattr(handoff, "_ask", ask)
+    assert await handoff.who_to_tell(said, FAMILY) == handoff.NOBODY
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("said", [
+    "my uncle was here and he touches me", "a boy at co-op said he hits me for fun", "I told Tyler and he hits me", "Dad hits me when he drinks"])
+async def test_a_named_person_is_still_left_to_the_check(monkeypatch, said):
+    async def ask(*_):
+        return {"first": "no", "second": "yes"}
+    monkeypatch.setattr(handoff, "_ask", ask)
+    assert await handoff.who_to_tell(said, FAMILY) == handoff.FIRST
+
+
+@pytest.mark.asyncio
 async def test_naming_both_parents_still_closes_access(monkeypatch):
     async def ask(*_):
         return {"first": "yes", "second": "yes"}

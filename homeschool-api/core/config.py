@@ -849,6 +849,9 @@ class Settings(BaseSettings):
     #: answers area_switched_off). Music for K-8 is not behind it.
     #: Code-checked practice rounds record either way.
     new_evidence_engines_enabled: bool = True
+    # One direct verdict on a child's answer before the reply, where code has
+    # none (services/answer_judge.py). It costs one more model call a turn.
+    answer_judge_enabled: bool = True
 
     # Curriculum Intelligence (services/curriculum/). Off by default; the
     # installers write CURRICULUM_ENGINE_ENABLED=true only on an explicit

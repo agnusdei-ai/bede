@@ -4252,18 +4252,23 @@ The level is chosen before the reply, needs no failed reply, and is logged at
 debug as level and reason only. The math check stays at medium.
 
 **What an answer is owed (`services/discovery_feedback.py`).** Where code can
-check the arithmetic (`services/answer_check.py`: one problem of a known shape
-and one stated number, otherwise no verdict), its verdict is final: a right
-answer is acknowledged before the model speaks, never draws a hint card, and is
-celebrated when explained; a wrong one is never celebrated. Where code cannot
-check, the model judges with a note on the child's message. Praise records
-nothing: mastery and hint history are decided where they were.
+check the arithmetic (`services/answer_check.py`, see the amendment below), its
+verdict is final: the app says it before the model speaks, a right answer never
+draws a hint card and a wrong one is never celebrated. Everywhere else the model
+judges, with a note on the child's message. Praise records nothing: mastery and
+hint history are decided where they were.
 
-**Narrowed (2026-12-25, freeze exception 3).** "Not correct" and any override
-of the model's recorded outcome now need both sides bare: Bede's whole turn is
-nothing but the sum, and the child's whole message is nothing but a number.
-Word problems, roundings, estimates, remainders and units are the model's to
-judge, since code had marked right answers to them wrong.
+**Amendment (owner decision, freeze exception 3): the checker gets smaller.** No
+new parsing rules for more phrasings. Code decides right or wrong only when both
+Bede's question is one plain sum and nothing else (a fixed lead such as "What
+is" or "Cuánto es", and a fixed how-ask such as "and how did you get it?",
+allowed) and the child's whole message is a plain number (punctuation and a
+fixed lead such as "it's" or "es" allowed). Every story-problem, "groups of",
+"each", half and double reader, and every reading of a child's reasons, is
+removed. Everything else gets no verdict from code, and the model judges
+(entry 71). A single letter or sign is
+never decided by code to be no answer unless the question is a plain sum. A model can be wrong; this
+decision accepts that rather than have code be wrong.
 
 **Cache.** The tool list and system prompt do not change with the level or the
 verdict; a local server takes about 16 s to read a lesson prompt it has not
@@ -4668,3 +4673,38 @@ code until sensitive content can be kept out of them reliably. Saved records, au
 parent can open are unchanged. A school's own safeguarding contact, if it names one, is still emailed.
 Bede does not provide human monitoring, emergency help or a promise that an adult will be told. School
 notification, retention, legal and professional review questions stay open.
+
+## 71. `[PRODUCT]` A two-step judge: a verdict on the answer before the reply
+
+**Status:** closed
+
+**Decided** (2026-12-28, owner). A two-step judge for 1.0, and: judge the
+reasoning directly. Never prepare or solve answers ahead of time, no
+self-check pass, no answer keys.
+
+**Why.** A reply written in one step often agreed with a wrong answer the same
+model marks wrong when that is all it is asked (grade 12 sample questions on
+one test Mac: 8 of 25 wrong answers affirmed in the reply, 0 of 25 when only
+judged).
+
+**What it does (`services/answer_judge.py`).** Where the child answered a
+question and code has no verdict (entry 65), one call goes before the reply to
+the provider the lesson tries first, never a backup: right, wrong, partial,
+open, unsure or not an answer. It carries the constitution. On right or wrong
+the app says so itself and an opening sentence that contradicts it is dropped.
+It writes no record, estimate or evidence. A failure, a timeout or a reply that
+is not exactly the closed form leaves the reply to judge for itself.
+`ANSWER_JUDGE_ENABLED=false` switches it off.
+
+**Measured, and what changed after.** On the real local model the first build
+called 0 of 135 wrong answers right and confirmed 72 of 75 and 60 of 60 right
+answers. The same run marked opinions right 2 times in 5, showed the stock hint
+often, and showed celebration cards that claimed a method the child never
+stated. The judge is now told an opinion is never right or wrong; a bare answer
+gets no celebration card; a reply with nothing to show is asked once more; hints
+are told never to hold the answer; and the arithmetic checker is smaller. None
+of those changes has been measured on the local model.
+
+**What it costs.** One more model call on most turns, so a later first word.
+The campus tutor receives no earlier turns, so its judge sees no question and
+the app says no line there.

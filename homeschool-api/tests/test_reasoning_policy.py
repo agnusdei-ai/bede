@@ -26,6 +26,8 @@ def test_substantive_turns_start_at_medium(said):
 
 def test_yes_to_are_you_ready_is_only_consent():
     assert choose("yes", "Shall we begin?").level == "low"
+    # A real question after it is answered, not consented to.
+    assert choose("yes", "Are you ready? Is nine a prime number?").reason == "answer"
 
 
 def test_help_and_drawings_are_medium():
@@ -68,23 +70,23 @@ def test_no_path_reaches_a_level_above_medium():
 
 
 
-@pytest.mark.parametrize("said,asked,expected", [
-    ("G", "What happened next?", True),
-    ("um", "What happened next?", True),
-    ("hmm...", None, True),
-    ("?", None, True),
-    ("", None, False),
-    ("[CONTINUE]", None, False),
-    ("7", "What is 3 + 4?", False),
-    ("no", "Is it big?", False),
-    ("He flew", None, False),
-    ("B", "Which one? A) a cat B) a dog", False),
-    ("b)", "Pick one: (a) red (b) blue", False),
-    ("B", "What happened next?", True),
+@pytest.mark.parametrize("said,expected", [
+    ("um", True), ("hmm...", True), ("uh m", True), ("?", True),
+    ("", False), ("[CONTINUE]", False), ("7", False), ("no", False), ("He flew", False),
+    ("G", False), ("m", False), ("b)", False), ("B?", False), ("um, B", False), ("'a'", False), ("<", False),
 ])
-def test_what_counts_as_no_answer(said, asked, expected):
-    assert reasoning_policy.is_not_an_answer(said, asked) is expected
+def test_what_counts_as_no_answer(said, expected):
+    assert reasoning_policy.is_not_an_answer(said) is expected
 
 
-def test_a_stray_letter_is_reasoned_about_lightly():
-    assert reasoning_policy.choose("G", "What happened next?").reason == "no_answer"
+@pytest.mark.parametrize("said,expected", [
+    ("G", True), ("m", True), ("b)", True), ("um, B", True), ("'a'", True), ("<", True), ("I", True),
+    ("um", False), ("?", False), ("7", False), ("no", False), ("la a", False), ("[START]", False),
+])
+def test_what_is_a_single_letter(said, expected):
+    assert reasoning_policy.is_single_letter(said) is expected
+
+
+def test_a_filler_sound_is_reasoned_about_lightly():
+    assert reasoning_policy.choose("um", "What happened next?").reason == "no_answer"
+    assert reasoning_policy.choose("G", "What happened next?").reason == "answer"

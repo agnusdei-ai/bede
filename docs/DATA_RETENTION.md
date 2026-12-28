@@ -143,7 +143,10 @@ Off by default for every child. Nothing is written to this table unless a
 parent ticks **Keep this child's lesson conversations for me to read** in
 that child's Setup card (`SessionConfig.save_lesson_conversations`). Until
 then the conversation exists only in the tablet's memory and in the request
-to the AI provider for each turn, as before.
+to the AI provider for each turn, as before. A turn that holds an answer goes
+to that same provider twice: once for a verdict on the answer
+(`services/answer_judge.py`, never stored), then for the reply. The verdict
+call is never retried with a backup provider.
 
 - **What is kept:** what the child and Bede said in each lesson, one row per
   subject (saved when the child moves to the next subject, and when they

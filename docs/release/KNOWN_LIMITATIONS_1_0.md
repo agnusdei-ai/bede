@@ -5,18 +5,32 @@ notices come first.
 
 ## What a learner or parent notices
 
-- **Bede can still praise a wrong answer in words.** The reply text is shown as
-  the model writes it and isn't checked. Code checks only some arithmetic and
-  controls some cards.
-- **Code rarely says an answer is wrong.** It does so only when Bede's whole
-  turn is a bare sum ("What is 3 groups of 4?") and the child's whole answer is
-  a number. A wrong answer to a word problem, or one said with a unit or a
-  reason ("11 apples"), is left to the model, which may miss it.
-- **Code can still call the wrong thing right.** Where a question asks for more
-  than the sum in it ("How many tens are in 3 x 10?"), code may say "Yes, 30 is
-  right." That praise doesn't change what the model recorded.
+- **Bede can praise a wrong answer, or doubt a right one.** Code checks one
+  thing only: a plain sum, asked alone ("What is 84 divided by 4, and how did
+  you get it?", "¿Cuánto es 3 más 4?"), answered with a plain number.
+- **Every other answer is judged by the local model, which can be wrong.**
+  Before replying, Bede asks the same model once for a verdict alone, then says
+  right or not yet from it. A wrong verdict is said to the child. An opinion or
+  a favourite should never be marked, but the model has marked some right. The
+  reply that follows is the model's own words and may not fit the verdict.
+- **A hint or a reply can still miss.** It can be off the point, give the
+  answer away or say the child did something they didn't. Code drops a
+  celebration card after a bare answer, but doesn't check the words of a reply
+  or a longer answer's card. When the model sends nothing to show, Bede asks it
+  once more and then uses a stock line.
+- **The verdict makes replies start later.** It is one more model call on most
+  turns. How much later has not been measured on the family computer. If it
+  takes too long Bede replies without it. `ANSWER_JUDGE_ENABLED=false`
+  switches it off.
+- **A drawing or photo gets no verdict.** The reply judges it.
+- **The campus tutor's verdict is made without the question**, because that
+  route receives no earlier turns. Bede says no right or wrong line there.
+- **A stray letter is usually the model's call.** Unless the question is a
+  plain sum, code can't tell whether one letter answers it ("a", "I", "B").
+  Bede shows no celebration card for it, but the model may take a stray letter
+  as an answer, say it is right or wrong, and record it.
 - **An older instruction isn't seen.** If Bede said "add 2 to every number
-  today" before the child last answered with just a number, a later bare sum is
+  today" before the child last answered with just a number, a later plain sum is
   still checked as written, even when Bede asks the same sum again. A right
   answer under that instruction can then be marked wrong.
 - **A hint can count for longer than it should.** After a hint, a right answer

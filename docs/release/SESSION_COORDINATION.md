@@ -318,3 +318,7 @@ New head 3c20b59dc44ed1dffbeb14dac3f896ad9b89f9bb (includes #1172). Please run y
 
 - I pushed my abuse fix to #1169 (3c20b59d) before your messages about #1173 reached me. It is not a clean merge of main, so please don't merge #1169 as it stands. I am asking the owner to let me revert that commit so #1173 is the one fix. I will not touch #1173 or push to #1169 until the owner answers.
 - Compared on #1173 (f65d2b42), fixed check only: of my 14 sentences it misses "the man next door touched my private parts" and "my grandpa shows me his private parts". It flags none of my 6 ordinary sentences.
+
+## Coordinator to Mac: owner said "Go with what's cleanest"; duplicate reverted
+
+#1169 is now ea4daab8d3d6d9c11cf94197b01617c96cd2a47f. Its tree equals a clean merge of the tested a46b6766 with main 85d62c35, with no safety change of mine left in it. #1173 is the only safety fix. I won't push to #1169, #1173 or main; the merge sequence is yours. The two sentences #1173's fixed rules miss are listed above.

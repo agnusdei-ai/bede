@@ -3,6 +3,13 @@
 Two Claude sessions work on a release: a **release coordinator** (cloud) and a **Mac evidence session**
 (the physical Mac). The owner is not the messenger between them. This file is the channel.
 
+## Coordinator's two-step judge is pushed (not for merge yet)
+
+`claude/two-step-judge-1798360000`, head `4abd365e`: smaller arithmetic checker,
+judge, campus route, `ANSWER_JUDGE_ENABLED` switch, docs; a failed judge call
+never goes to a backup provider. Tested with stand-ins only. Plan: take your
+933b0b5a's real-model results, then combine into one. Nothing merges until then.
+
 ## Two-step judge: the coordinator is completing it (owner, Dec 27 US time)
 
 The owner told the coordinator, in its own chat, "Complete the two step judge".

@@ -16,6 +16,18 @@ ASKED = "There are 3 baskets with 4 apples each. How many apples are there?"
 HINT = ("offer_socratic_hint", '{"hint_question": "What if there were no baskets?"}')
 
 
+@pytest.fixture(autouse=True)
+def _judge(monkeypatch, _no_answer_judge):
+    """The model's verdict agrees where code finds the answer right."""
+    check = ai_service.answer_check.check  # the real one, whatever a test puts in its place
+
+    async def judge(history, said, name):
+        found = check(history[-1].content, said)
+        return "right" if found is not None and found.correct else None
+
+    monkeypatch.setattr(ai_service, "_judge_answer", judge)
+
+
 def _events(text="", tools=()):
     events = []
     if text:
@@ -83,7 +95,7 @@ async def test_a_wrong_answer_keeps_its_hint_and_cannot_be_celebrated(monkeypatc
     card = ("celebrate_discovery", '{"specific_insight": "you counted", "encouragement": "Yes!"}')
     chunks, shown, tools, sent = await _turn(monkeypatch, "16", tools=[card, HINT], asked="What is 3 x 4?")
     assert tools == ["offer_socratic_hint"] and "is right" not in shown
-    assert not any(c.get("verified") for c in chunks)
+    assert chunks[0]["verified"] and chunks[0]["content"].strip() in discovery_feedback._LINES["en"]["wrong"]
     assert "16 is not correct" in sent["messages"][-1]["content"]
 
 
@@ -344,7 +356,8 @@ async def test_a_wrong_answer_with_a_wordless_model_turn_still_gets_a_reply(monk
         config=config, subject=Subject.mathematics, history=[ChatMessage(role="assistant", content=GROUPS)],
         child_message="7")]
     # Something to try again from, never "I can't help with that one".
-    assert "".join(c.get("content", "") for c in chunks) == discovery_feedback.line("support", "en")
+    assert chunks[0]["content"].strip() in discovery_feedback._LINES["en"]["wrong"]
+    assert "".join(c.get("content", "") for c in chunks[1:]) == discovery_feedback.line("support", "en")
 
 
 async def test_a_partial_count_is_not_called_wrong_as_its_first_number(monkeypatch):

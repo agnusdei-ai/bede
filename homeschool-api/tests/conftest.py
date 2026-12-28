@@ -299,3 +299,16 @@ def _child_messages_pass_moderation_unless_a_test_asks_otherwise(request, monkey
 
     monkeypatch.setattr(safety_gate_module, "classify_child_message", clean)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _no_answer_judge(monkeypatch):
+    """The verdict asked for before a lesson reply is a real model call, so a
+    test that stubs only the reply must not reach the network. A test about
+    the verdict puts its own in place (tests/test_answer_judge.py)."""
+    from services import ai_service
+
+    async def no_verdict(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(ai_service, "_judge_answer", no_verdict)

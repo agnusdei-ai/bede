@@ -137,8 +137,19 @@ def as_check() -> Iterator[None]:
         _KIND.reset(token)
 
 
+@contextmanager
+def as_lesson() -> Iterator[None]:
+    """Mark a call with no tools that a child is waiting on (the verdict on
+    their answer), so it is not queued behind other children as background."""
+    token = _KIND.set(LESSON)
+    try:
+        yield
+    finally:
+        _KIND.reset(token)
+
+
 def priority_for(request: dict) -> int:
-    """A request's place in the queue: a marked safety check, else a lesson
+    """A request's place in the queue: what it was marked as, else a lesson
     reply if it offers tools, else background work."""
     kind = _KIND.get()
     if kind is not None:

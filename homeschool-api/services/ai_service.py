@@ -101,7 +101,7 @@ from services.diagnostic import (
 )
 from services.diagnostic.course_engine import engines_enabled as _new_evidence_engines_enabled
 from services.subject_requests import subject_request
-from services import answer_check, discovery_feedback, reasoning_policy
+from services import answer_check, answer_judge, discovery_feedback, local_model_slots, reasoning_policy
 from services.adapters.openai_compatible_adapter import BRIEF_VERDICT, DEEPER_REPLIES, PIN_MEDIUM
 from models.schemas import (
     SessionConfig,
@@ -7398,6 +7398,36 @@ async def _save_math_evidence_after_reply(
         log.warning("Math evidence check failed for %s: %s", learner_ref(config.student_name), exc_text(exc, config.student_name))
 
 
+async def _judge_answer(history: List[ChatMessage], child_said: str, student_name: str) -> Optional[str]:
+    """The model's verdict on the child's answer, asked for on its own before
+    the reply (services/answer_judge.py), or None when it did not give one."""
+    local = local_model_slots.local_model_is_primary()
+    level = PIN_MEDIUM.set(True)  # accuracy comes before speed, even in a slow sitting
+    try:
+        with local_model_slots.as_lesson():
+            response = await _client.messages.create(
+                model=settings.tutor_model,
+                max_tokens=1000,  # a thinking model spends this before it answers
+                system=_constitution_preamble() + answer_judge.RULES,
+                messages=[{"role": "user", "content": answer_judge.transcript(history, child_said)}],
+                **({"temperature": 0} if local else {}),
+            )
+        judged = answer_judge.parse("".join(
+            block.text for block in response.content if getattr(block, "type", None) == "text"))
+    except Exception as exc:
+        log.warning("Answer check failed for %s: %s", learner_ref(student_name), exc_text(exc, student_name))
+        return None
+    finally:
+        PIN_MEDIUM.reset(level)
+    try:
+        from core.api_usage import record_usage
+        await record_usage(student_name=student_name, model=settings.tutor_model,
+                           input_tokens=response.usage.input_tokens, output_tokens=response.usage.output_tokens)
+    except Exception:
+        log.warning("Failed to capture usage for an answer check", exc_info=True)
+    return judged
+
+
 def _add_turn_note(messages: List[dict], note: str) -> None:
     """Put the app's note on the last user message, for this request only."""
     if not messages or messages[-1]["role"] != "user":
@@ -7731,8 +7761,22 @@ async def stream_tutor_response(
     )
     log.debug("Lesson reasoning level=%s reason=%s", choice.level, choice.reason)
     verdict = None
+    judged: Optional[str] = None
     if subject == Subject.mathematics and drawing_image is None and not stuck:
         verdict = answer_check.check(tutor_said, child_message, turn=_tutor_turn(history))
+    # Code settles only a bare sum answered with a bare number. Every other
+    # answer is judged by the model on its own, before the reply is written.
+    if ((verdict is None or not verdict.strict) and drawing_image is None and not stuck
+            and "?" in _tutor_turn(history)
+            and reasoning_policy.choose(child_message, tutor_said).reason == "answer"):
+        if db is not None:
+            from core.database import release_idle_connection
+            await release_idle_connection(db)
+        judged = await _judge_answer(history, child_message, config.student_name)
+        if judged == answer_judge.WRONG or (judged == answer_judge.RIGHT and verdict is None):
+            verdict = answer_check.Verdict(correct=judged == answer_judge.RIGHT, said="", explained=False)
+        elif judged != answer_judge.RIGHT:
+            verdict = None  # code alone is not sure enough here
     # What the child has been shown this turn, so a right answer is never left
     # unpraised and a dropped card never leaves the turn empty.
     said_text = ""
@@ -7752,11 +7796,12 @@ async def stream_tutor_response(
             no_answer or verdict is not None or choice.reason in (
                 "answer", "support", "parent_setting", "slow_sitting", "child_choice", "parent_quicker")):
         _add_turn_note(messages, discovery_feedback.turn_note(
-            verdict, no_answer=no_answer, celebrated_recently=celebrated_recently))
-    if verdict is not None and verdict.correct:
+            verdict, no_answer=no_answer, celebrated_recently=celebrated_recently, judged=judged))
+    opening_guard = discovery_feedback.OpeningGuard(verdict)
+    if verdict is not None:
         # "verified" tells the router this is not the model's first word.
         yield json.dumps({'type': 'text', 'verified': True,
-                          'content': discovery_feedback.line("right", locale, said=verdict.said) + " "})
+                          'content': discovery_feedback.opening(verdict, locale) + " "})
 
     # Bounded tool_result loop (see _MAX_TOOL_LOOP_ROUNDS's own comment for
     # what this is and, just as importantly, what it deliberately isn't:
@@ -7825,7 +7870,7 @@ async def stream_tutor_response(
                             # Text this later round held back (see
                             # repeat_guard below) belongs before the card
                             # that is about to start, so release it now.
-                            released = repeat_guard.release()
+                            released = opening_guard.finish() + repeat_guard.release()
                             if released:
                                 said_text += released
                                 yield json.dumps({'type': 'text', 'content': released})
@@ -7842,9 +7887,11 @@ async def stream_tutor_response(
                     if delta_type == "text_delta":
                         if round_num == 0:
                             repeat_guard.said(delta.text)
-                            said_text += delta.text
-                            yield json.dumps({'type': 'text', 'content': delta.text})
-                            ends_on_questionless_tool = None
+                            shown = opening_guard.feed(delta.text)
+                            if shown:
+                                said_text += shown
+                                yield json.dumps({'type': 'text', 'content': shown})
+                                ends_on_questionless_tool = None
                         else:
                             # A later round, reached because a tool's result
                             # went back to the model. It often writes its
@@ -8244,6 +8291,8 @@ async def stream_tutor_response(
                                     if verdict is not None and tc["name"] == (
                                             "offer_socratic_hint" if verdict.correct else "celebrate_discovery"):
                                         tool_response = ""
+                                    if judged in (answer_judge.PARTIAL, answer_judge.UNSURE) and tc["name"] == "celebrate_discovery":
+                                        tool_response = ""
                                     # Nothing was said, so nothing was discovered:
                                     # a celebration here can only be invented.
                                     if offered_nothing and tc["name"] == "celebrate_discovery":
@@ -8252,7 +8301,8 @@ async def stream_tutor_response(
                                     # celebration is still on the screen, the
                                     # model's next one is held back, and its
                                     # question, if it asked one, is kept.
-                                    if (celebrated_recently and verdict is None and not offered_nothing
+                                    if (celebrated_recently and (verdict is None or verdict.correct and not verdict.said)
+                                            and not offered_nothing
                                             and tc["name"] == "celebrate_discovery" and tool_response):
                                         tool_response = ""
                                         kept_question = _tool_text(tool_input, "next_question")
@@ -8351,7 +8401,7 @@ async def stream_tutor_response(
             except Exception:
                 log.warning("Failed to capture usage for a tutor turn", exc_info=True)
 
-        released = repeat_guard.release()
+        released = opening_guard.finish() + repeat_guard.release()
         if released:
             said_text += released
             yield json.dumps({'type': 'text', 'content': released})
@@ -8421,7 +8471,8 @@ async def stream_tutor_response(
             yield json.dumps({'type': 'tool', 'tool': 'celebrate_discovery',
                               'content': discovery_feedback.line("celebrate", locale) + follow})
         elif not verdict.explained and not asked_something and "celebrate_discovery" not in cards_shown:
-            yield json.dumps({'type': 'text', 'content': " " + discovery_feedback.line("why", locale)})
+            yield json.dumps({'type': 'text', 'content': " " + discovery_feedback.line(
+                "why" if verdict.said else "judged_why", locale)})
 
     if ends_on_questionless_tool == "celebrate_discovery":
         questions = _CELEBRATION_FALLBACK_QUESTIONS.get(locale, _CELEBRATION_FALLBACK_QUESTIONS["en"])

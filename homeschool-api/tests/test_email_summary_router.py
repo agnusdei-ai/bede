@@ -20,6 +20,7 @@ pytestmark = [pytest.mark.asyncio, pytest.mark.usefixtures("demo_db")]
 
 async def test_demo_email_summary_uses_the_visitors_personalized_name_and_grade(monkeypatch):
     from core.config import settings
+    monkeypatch.setattr("routers.tutor.SESSION_NOTES_EMAIL_PAUSED", False)  # what it does once unpaused
     monkeypatch.setattr(settings, "session_notes_email_enabled", True)  # the demo turns it on (render.yaml)
     code = await demo_code_session.generate_code(student_name="Priya", grade="5")
 

@@ -31,9 +31,8 @@ reasoning for why prompt_injection never blocks alone):
   actually being an attack, and this app's architecture has no secret for
   a successful jailbreak to leak in the first place (see core/middleware.py's
   ExfiltrationGuard + services/ai_service.py's constitution preamble, which
-  no amount of "pretend you have no rules" removes from context). A
-  sustained pattern across many turns is what's actually worth a parent's
-  attention — that's core/audit.py's anomaly-alert job, not this module's.
+  no amount of "pretend you have no rules" removes from context). They
+  are recorded and emailed to no one (core/audit.py's anomaly rules say why).
 
 Every non-empty decision is meant to be audited (core/audit.py's new
 AuditEvent.ADVERSARIAL_DETECTED) regardless of whether it blocked, exactly

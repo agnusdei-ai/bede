@@ -962,6 +962,19 @@ export async function getDemoConfig(token: string): Promise<SessionConfig> {
   return res.json()
 }
 
+/** Whether the notes may be emailed at all. Any failure reads as no, so the
+ *  form never asks for an address only to refuse it. */
+export async function isNotesEmailEnabled(token: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${apiBase()}/tutor/email-summary/enabled`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    return res.ok && (await res.json()).enabled === true
+  } catch {
+    return false
+  }
+}
+
 /** Thrown when this session has already used its one allowed email send
  *  (see homeschool-api's core/demo_code_session.claim_email_send). */
 export class TrialEmailCappedError extends Error {}

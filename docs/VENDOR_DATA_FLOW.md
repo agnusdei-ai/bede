@@ -205,7 +205,7 @@ address plus generated HTML to `https://api.resend.com/emails`
 | Trigger | Recipient setting | Content |
 |---|---|---|
 | Post-session diagnostic notes | typed in by the parent at send time, never stored | Bede's end-of-session notes |
-| Distress/danger safeguarding alert | `PARENT_EMAIL`; in school mode `SCHOOL_SAFEGUARDING_EMAIL` only | A short excerpt of what triggered it, or for a picture the flagged category. The picture is never attached |
+| Safeguarding concern, school mode only (never a family's install) | `SCHOOL_SAFEGUARDING_EMAIL` | A short excerpt of what triggered it, or for a picture the flagged category. The picture is never attached |
 | Security anomaly alert (AIUC-1 E009) | `PARENT_EMAIL` | Event type, IP, occurrence count — no message content |
 | Beta feedback | `FEEDBACK_EMAIL` (operator's own inbox) | Whatever the submitter wrote |
 
@@ -213,7 +213,7 @@ None of these addresses are ever written to the database or the audit log
 (`services/email_service.py`'s module docstring) — each is used for
 exactly the one outbound send that triggered it. That is about Bede's own
 database: Resend itself keeps each email's content and logs for 30 days, so a
-safeguarding alert's short excerpt about a child stays with Resend for that
+school safeguarding email's short excerpt about a child stays with Resend for that
 long (see "What each vendor's own terms say" above).
 
 ## Free recording links — the family's own navigation, not a request Bede makes

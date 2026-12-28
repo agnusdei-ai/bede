@@ -15,7 +15,7 @@ def test_a_queued_out_campus_turn_is_not_a_backend_failure(world, monkeypatch):
     calls = []
 
     async def safe(*_args, **_kwargs):
-        return None
+        return True
 
     monkeypatch.setattr(settings, "local_llm_base_url", "http://127.0.0.1:8766/v1")
     monkeypatch.setattr(settings, "local_model_slots", 1)

@@ -5,7 +5,7 @@ import type { TFunction } from 'i18next'
 import { BookOpenCheck, Calculator, AudioLines, Map as MapIcon, Send, Loader2, Mic, Volume2, VolumeX, PenLine, FileUp, X, ShieldAlert, Lock, Sparkles, KeyRound, Mail, Check, FlaskConical, ArrowLeft, ChevronDown, ChevronUp, AlertCircle, MessageSquare, Star, GraduationCap, Coffee, Globe, LogOut, CheckCircle2, Radio, Footprints, Pause, Play } from 'lucide-react'
 import {
   streamTutorChat, deriveTimeOfDay, deriveLocalHour, logout, getDemoConfig,
-  generateDemoCode, loginWithCode, emailTrialSummary, streamSandboxDemoChat,
+  generateDemoCode, loginWithCode, emailTrialSummary, isNotesEmailEnabled, streamSandboxDemoChat,
   isFeedbackEnabled, submitFeedback, extractNarrationText,
   fetchDiagnosticSummary, streamDiagnosticChat, fetchAvailableLocales, fetchDemoActivity,
   TrialSessionEndedError, TrialEmailCappedError, DiagnosticPreviewQuotaExceededError, DEMO_GRADES,
@@ -2698,6 +2698,8 @@ function DemoSummaryScreen({ token, config, sessionState, durationMinutes, feedb
   onDone: () => void
 }) {
   const { t } = useTranslation()
+  const [notesEmailEnabled, setNotesEmailEnabled] = useState(false)
+  useEffect(() => { isNotesEmailEnabled(token).then(setNotesEmailEnabled) }, [token])
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
   const [errorMsg, setErrorMsg] = useState('')
@@ -2792,7 +2794,7 @@ function DemoSummaryScreen({ token, config, sessionState, durationMinutes, feedb
             <Check size={18} className="shrink-0" />
             {t('summary.sentTo', { email })}
           </div>
-        ) : (
+        ) : notesEmailEnabled && (
           <form onSubmit={handleSend} className="mb-6">
             <label htmlFor="demo-email" className="flex items-center gap-1.5 text-xs font-semibold text-navy-500 uppercase tracking-wide mb-1.5">
               <Mail size={14} />

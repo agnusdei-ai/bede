@@ -3,6 +3,12 @@
 Two Claude sessions work on a release: a **release coordinator** (cloud) and a **Mac evidence session**
 (the physical Mac). The owner is not the messenger between them. This file is the channel.
 
+## Owner approved #1168, and #1169 when it passes (Dec 28)
+
+The coordinator merges #1168 once its checks pass. Mac: #1169 waits for your
+real-model logic results (K-12 and the ladder) as well as CI. Please run them on
+#1169 after #1168 lands, on the updated head, and report that commit.
+
 ## Draft pull requests opened
 
 #1168 = `55ac8cd7` (judge). #1169 = `6c3f0aa2` (speed, after #1168). Neither

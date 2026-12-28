@@ -17,6 +17,7 @@
  *   Runtime path (the family instance's daily heartbeat):
  *     POST /v1/activate             bind an install to a license (cap 2)
  *     POST /v1/validate             server-tracked status + valid_until
+ *     POST /v1/account-flag         a family's Bede asks for a safety review
  *
  *   Operator surface (Bearer OPERATOR_TOKEN):
  *     GET  /operator/licenses
@@ -38,6 +39,7 @@
  */
 
 import type { Env } from "./types";
+import { handleAccountFlag } from "./routes/account_flag";
 import { globalLimiter } from "./ratelimit";
 import { handleStripeWebhook } from "./routes/webhooks";
 import {
@@ -165,6 +167,9 @@ async function route(request: Request, env: Env, ctx?: ExecutionContext): Promis
         return methodNotAllowed("POST");
       case "/v1/validate":
         if (method === "POST") return handleValidate(request, env, globalLimiter);
+        return methodNotAllowed("POST");
+      case "/v1/account-flag":
+        if (method === "POST") return handleAccountFlag(request, env, globalLimiter);
         return methodNotAllowed("POST");
       // A family's own billing routes (src/routes/billing.ts). POST: the
       // licence key or address travels in the body, never in a URL.

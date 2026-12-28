@@ -299,3 +299,18 @@ def _child_messages_pass_moderation_unless_a_test_asks_otherwise(request, monkey
 
     monkeypatch.setattr(safety_gate_module, "classify_child_message", clean)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _no_handoff_model(monkeypatch):
+    """Which parent a message names is asked of the model: no network here.
+    tests/test_safeguarding_handoff.py answers it."""
+    import services.safeguarding_handoff as handoff
+
+    async def no_answer(said, first, second):
+        return None
+
+    monkeypatch.setattr(handoff, "_ask", no_answer)
+    import services.safeguarding_alerts as alerts
+    monkeypatch.setattr(alerts, "_threats", {})
+    yield

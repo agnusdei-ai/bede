@@ -440,6 +440,15 @@ class Settings(BaseSettings):
     # security-alert address for core/audit.py's anomaly watch (AuditEvent.
     # ANOMALY_ALERT) — see docs/SECURITY.md.
     parent_email: str = ""
+    # A second parent or guardian, told instead when the child names the first
+    # as the source of harm (services/safeguarding_handoff.py). *_CALLED is
+    # what the child calls each one, comma separated ("Dad, Daddy, Tom").
+    parent_called: str = ""
+    second_parent_email: str = ""
+    second_parent_called: str = ""
+    # Shown to the child with the crisis reply, in every case.
+    child_helpline: str = "You can call or text 988 any time, or call Childhelp at 1-800-422-4453."
+    child_helpline_es: str = "Puedes llamar o enviar un mensaje al 988 a cualquier hora, o llamar a Childhelp al 1-800-422-4453."
     # Where a possible safety concern goes in SCHOOL MODE: a teacher-led
     # session (the educator role) or any session on a campus-licensed
     # deployment (BEDE_LOCATION_ID set). The school designates this address

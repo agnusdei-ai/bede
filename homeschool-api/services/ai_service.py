@@ -1693,16 +1693,15 @@ _SAFEGUARDING_PATTERNS = [
 
 _SAFEGUARDING_RESPONSES = {
     "en": (
-        "I hear you. Please find a parent or a trusted adult right now — "
-        "your safety matters most. You can stop this session and go to them."
+        "I hear you, and I'm glad you told me. You don't have to carry this alone, and "
+        "your safety matters most. Please go to a grown-up you trust right now and tell them."
     ),
     # A crisis moment is the worst possible time to hand a child a response
     # in a language they read less fluently than the one they just reached
     # for — see the Spanish detection patterns above for why this exists.
     "es": (
-        "Te escucho. Por favor busca a tus padres o a un adulto de confianza "
-        "ahora mismo — tu seguridad es lo más importante. Puedes "
-        "detener esta sesión e ir con ellos."
+        "Te escucho, y me alegra que me lo hayas dicho. No tienes que cargar con esto a solas, y "
+        "tu seguridad es lo más importante. Por favor busca ahora mismo a un adulto de confianza y cuéntaselo."
     ),
 }
 SAFEGUARDING_RESPONSE = _SAFEGUARDING_RESPONSES["en"]  # back-compat default for callers that don't pass locale
@@ -1712,7 +1711,9 @@ def safeguarding_response(locale: str = "en") -> str:
     """Localized crisis response — falls back to English for any locale
     without a translation yet (safe default: still a real, correct answer,
     just not in the child's own language)."""
-    return _SAFEGUARDING_RESPONSES.get(locale, _SAFEGUARDING_RESPONSES["en"])
+    words = _SAFEGUARDING_RESPONSES.get(locale, _SAFEGUARDING_RESPONSES["en"])
+    helpline = settings.child_helpline_es if locale == "es" else settings.child_helpline
+    return f"{words} {helpline}".strip()
 
 
 def check_safeguarding(message: str) -> bool:

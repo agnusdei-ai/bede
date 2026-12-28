@@ -16,6 +16,11 @@ the operator's address and not the school's safeguarding route. The teacher
 in the session still sees the reply, and the audit log still holds the
 concern.
 
+**A parent the child names.** In a family, a parent the child names as the
+source of harm is not told; the second named parent is. If it may be either,
+no one at home is told, and if it is both, access closes
+(services/safeguarding_handoff.py, core/account_hold.py).
+
 **Duplicates.** The tutor client retries a turn whose connection dropped
 (services/api.ts), and a retry re-sends the same message or picture. The
 same concern for the same learner within `DUPLICATE_WINDOW_SECONDS` is
@@ -35,6 +40,7 @@ import time
 from datetime import datetime, timezone
 
 from core.config import settings
+from services import safeguarding_handoff
 
 log = logging.getLogger(__name__)
 
@@ -73,9 +79,37 @@ def _forget(key: str) -> None:
     _recent.pop(key, None)
 
 
+async def _close_account() -> None:
+    from core import account_hold
+    from core.database import AsyncSessionLocal
+
+    if settings.is_demo_deployment:
+        return
+    try:
+        async with AsyncSessionLocal() as db:
+            await account_hold.close(db)
+    except Exception as exc:
+        log.error("The account could not be closed after a safety concern (%s)", type(exc).__name__)
+
+
+_THREAT_WINDOW_SECONDS = 24 * 60 * 60
+_threats: dict[str, float] = {}
+
+
+def repeated_threat(student_name: str) -> bool:
+    """Whether this is the learner's second life-threatening message in a day.
+    One alone gets the gentle redirect; a repeat is worth an adult's time."""
+    now = time.monotonic()
+    earlier = _threats.get(student_name)
+    if len(_threats) >= _MAX_REMEMBERED:
+        _threats.clear()
+    _threats[student_name] = now
+    return earlier is not None and now - earlier < _THREAT_WINDOW_SECONDS
+
+
 async def deliver(*, role: str | None, student_name: str, trigger_excerpt: str,
                   dedupe_source: str, picture: str | None = None, audit: dict | None = None,
-                  display_name: str | None = None) -> str:
+                  display_name: str | None = None, dialogue: list[tuple[str, str]] | None = None) -> str:
     """Email the concern to its route once, then audit the outcome.
 
     `dedupe_source` is what identifies the same concern on a retry (the
@@ -89,9 +123,16 @@ async def deliver(*, role: str | None, student_name: str, trigger_excerpt: str,
 
     route, recipient = route_for(role)
     key = _key(student_name, dedupe_source)
+    told = safeguarding_handoff.FIRST
     if _seen_recently(key, time.monotonic()):
         outcome = "duplicate"
-    elif not recipient:
+    elif route == "parent" and picture is None and (
+            told := await safeguarding_handoff.who_to_tell(dedupe_source)) in (
+            safeguarding_handoff.NOBODY, safeguarding_handoff.CLOSE):
+        outcome = "recorded"
+        if told == safeguarding_handoff.CLOSE:
+            await _close_account()
+    elif not (recipient := settings.second_parent_email if told == safeguarding_handoff.SECOND else recipient):
         outcome = "no_route"
     elif not email_configured():
         outcome = "not_configured"
@@ -99,7 +140,8 @@ async def deliver(*, role: str | None, student_name: str, trigger_excerpt: str,
         try:
             sent = await send_distress_alert(
                 display_name or student_name, datetime.now(timezone.utc).isoformat(), trigger_excerpt,
-                picture=picture, to_address=recipient,
+                picture=picture, to_address=recipient, dialogue=dialogue,
+                only_you=told == safeguarding_handoff.SECOND,
             )
         except Exception:  # an alert must never break the child's turn
             log.warning("Safeguarding alert send raised; recipient omitted from this log")
@@ -110,7 +152,9 @@ async def deliver(*, role: str | None, student_name: str, trigger_excerpt: str,
     try:
         await log_event(
             AuditEvent.SAFEGUARDING_ALERT,
-            role=role, student_name=student_name, success=outcome in ("sent", "duplicate"),
+            role=role, student_name=student_name, success=outcome in ("sent", "duplicate", "recorded"),
+            # The household can read this log, so it never says that a parent
+            # was named, or that the other one was told.
             detail=f"route={route} outcome={outcome}" + (" kind=picture" if picture else " kind=message"),
             **(audit or {}),
         )

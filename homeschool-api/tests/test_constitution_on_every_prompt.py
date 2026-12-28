@@ -60,6 +60,8 @@ GOVERNED = {
 EXEMPT = {
     ("services/moderation.py", "classify_child_message", "_SYSTEM_PROMPT"):
         "a classifier that returns category labels for a child's message; it never speaks as Bede",
+    ("services/safeguarding_handoff.py", "_ask", "_SYSTEM"):
+        "a yes/no/unsure check of which parent a child's message names; never speaks as Bede",
     ("services/contextual_safety.py", "classify_contextual_safety", "_SYSTEM_PROMPT"):
         "classifies safety labels only; it never speaks as Bede or chooses a response or recipient",
     ("services/content_screen.py", "screen_images", "_rules(context)"):

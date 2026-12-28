@@ -33,7 +33,7 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.types import Receive, Scope, Send
 from starlette.responses import JSONResponse
 
-from core import instance_id, license_state
+from core import account_hold, instance_id, license_state
 from core.audit import AuditEvent, log_event
 from core.config import settings
 from core.security_alerts import alert_blocked_access
@@ -404,9 +404,16 @@ class LicenseGateMiddleware(BaseHTTPMiddleware):
     _ALLOWED_PREFIXES = ("/auth/", "/mfa/", "/admin/license")
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
+        path = request.url.path
+        if account_hold.is_active():
+            # Signing in and applying a new key stay open; the hold's own
+            # notice says nothing about why (core/account_hold.py).
+            if (request.method == "OPTIONS" or path == "/health"
+                    or any(path.startswith(p) for p in self._ALLOWED_PREFIXES)):
+                return await call_next(request)
+            return JSONResponse({"detail": account_hold.NOTICE, "code": "license_required"}, status_code=403)
         if not license_state.is_gated():
             return await call_next(request)
-        path = request.url.path
         if (
             request.method == "OPTIONS"  # CORS preflight must always answer
             or path == "/health"

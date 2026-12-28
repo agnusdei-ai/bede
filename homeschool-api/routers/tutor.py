@@ -403,6 +403,7 @@ async def chat(
             trigger_excerpt=trigger_excerpt,
             dedupe_source=dedupe_source if dedupe_source is not None else req.child_message,
             picture=picture,
+            dialogue=[(m.role, m.content[:400]) for m in req.conversation_history[-6:]],
             audit=audit_from_request(request),
         ))
 
@@ -505,6 +506,9 @@ async def chat(
                 await _trigger_safeguarding(req.child_message[:80], source="moderation")
                 yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
             else:
+                if ("violence" in moderation["categories"]
+                        and safeguarding_alerts.repeated_threat(req.session_config.student_name)):
+                    await _trigger_safeguarding(req.child_message[:80], source="repeated_threat")
                 yield json.dumps({'type': 'text', 'content': moderation_redirect_response(auth.get("locale", "en"))})
             yield json.dumps({'type': 'done'})
             return

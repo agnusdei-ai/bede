@@ -106,8 +106,18 @@ def build_summary_email_html(student_name: str, summary_text: str) -> str:
 </html>"""
 
 
+def _dialogue_html(name: str, dialogue: list[tuple[str, str]]) -> str:
+    """The last few exchanges word for word: a written summary could add
+    something the child did not say."""
+    lines = "".join(
+        f'<p style="margin: 0 0 8px 0;"><strong>{name if who == "user" else "Bede"}:</strong> {html.escape(said)}</p>'
+        for who, said in dialogue)
+    return f'<p style="margin: 16px 0 8px 0; font-weight: bold;">What was said just before:</p>{lines}' if lines else ""
+
+
 def build_distress_alert_html(student_name: str, timestamp_iso: str, trigger_excerpt: str,
-                              picture: str | None = None) -> str:
+                              picture: str | None = None, dialogue: list[tuple[str, str]] | None = None,
+                              only_you: bool = False) -> str:
     """
     Urgent parent notification when check_safeguarding() (ai_service.py)
     matches a crisis signal in the child's message. Includes a short excerpt
@@ -137,14 +147,19 @@ def build_distress_alert_html(student_name: str, timestamp_iso: str, trigger_exc
     <p style="margin: 0;">possible {html.escape(picture)}</p>
     <p style="margin: 8px 0 0 0;">The picture is not attached and was not kept.</p>"""
     else:
-        heading = f"Bede paused {safe_name}'s session"
+        heading = f"Please check in with {safe_name}, quietly"
         reason = f"""\
-    Something {safe_name} said matched a safety pattern (distress, danger, or a request for help),
-    so Bede stopped tutoring immediately and told them to find a trusted adult right now.
-    Please check in with {safe_name} as soon as you can."""
+    {safe_name} said something in a lesson that may mean they are hurting or in danger. Bede stopped
+    the lesson, gave {safe_name} a helpline and asked them to talk to a grown-up they trust. Bede can be
+    mistaken. Please find a calm, private moment soon, listen first, and let {safe_name} know they did
+    nothing wrong by saying it. If anyone is in immediate danger, call 911."""
+        if only_you:
+            reason += f"""
+    <strong>This was sent only to you, because of what {safe_name} said about someone at home. Please do
+    not share it with that person.</strong>"""
         detail = f"""\
     <p style="margin: 0 0 8px 0; font-weight: bold;">What {safe_name} said:</p>
-    <p style="margin: 0; font-style: italic;">&ldquo;{safe_excerpt}&rdquo;</p>"""
+    <p style="margin: 0; font-style: italic;">&ldquo;{safe_excerpt}&rdquo;</p>""" + _dialogue_html(safe_name, dialogue or [])
     return f"""\
 <!DOCTYPE html>
 <html>
@@ -315,7 +330,8 @@ def distress_alert_configured() -> bool:
 
 
 async def send_distress_alert(student_name: str, timestamp_iso: str, trigger_excerpt: str,
-                              picture: str | None = None, to_address: str | None = None) -> bool:
+                              picture: str | None = None, to_address: str | None = None,
+                              dialogue: list[tuple[str, str]] | None = None, only_you: bool = False) -> bool:
     """
     Best-effort urgent notification to the configured PARENT_EMAIL when
     check_safeguarding() (ai_service.py) fires. Returns False silently (never
@@ -326,7 +342,8 @@ async def send_distress_alert(student_name: str, timestamp_iso: str, trigger_exc
     recipient = settings.parent_email if to_address is None else to_address
     if not (email_configured() and recipient):
         return False
-    html_body = build_distress_alert_html(student_name, timestamp_iso, trigger_excerpt, picture=picture)
+    html_body = build_distress_alert_html(student_name, timestamp_iso, trigger_excerpt, picture=picture,
+                                          dialogue=dialogue, only_you=only_you)
     subject = ("Possible safety concern in a Bede session — please check in"
                if picture is not None else "Bede paused a session — please check in")
     return await send_email(recipient, subject=subject, html_body=html_body)

@@ -24,6 +24,7 @@ src/index.ts              fetch handler → route table (404 unknown, 405 wrong 
 src/routes/storefront.ts  GET / (storefront page) + GET /checkout/family-annual
 src/routes/trial.ts       POST /v1/trial — self-serve, no-card trial key
 src/routes/runtime.ts     POST /v1/activate, POST /v1/validate — the family heartbeat
+src/routes/account_flag.ts POST /v1/account-flag — a family's Bede asks for a safety review
 src/routes/webhooks.ts    POST /v1/webhooks/stripe — verify, claim, sync the subscription
 src/routes/billing.ts     POST /v1/billing/portal, POST /v1/key/resend — a family's own billing
 src/routes/operator.ts    /operator/* — Bearer OPERATOR_TOKEN; list / sync / comp / revoke / resend

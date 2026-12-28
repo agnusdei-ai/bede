@@ -49,6 +49,7 @@ EXEMPT = {
     "quiz_answer_check": "answers a drafted quiz blind, only to compare with the draft's key",
     "parent_draft": "drafts one message in the parent's own voice for the parent to edit; never speaks to a child",
     "provider_check": "a parent-pressed one-word request that only checks a provider answers",
+    "safeguarding_handoff": "classifier that returns whether a child names a parent as the cause of harm; never speaks as Bede",
     "contextual_safety": "classifier that returns safety labels for a conversation; never speaks as Bede",
 }
 

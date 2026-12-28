@@ -52,7 +52,7 @@ RESEND_API_HOST = "api.resend.com"
 
 # Settings that name a recipient for an email Bede sends.
 EMAIL_RECIPIENT_SETTINGS = (
-    "PARENT_EMAIL", "SCHOOL_SAFEGUARDING_EMAIL", "FEEDBACK_EMAIL", "SALES_EMAIL",
+    "PARENT_EMAIL", "SECOND_PARENT_EMAIL", "SCHOOL_SAFEGUARDING_EMAIL", "FEEDBACK_EMAIL", "SALES_EMAIL",
 )
 
 # Names that always mean "this computer" in an install.

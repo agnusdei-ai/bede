@@ -376,7 +376,7 @@ def test_every_exempt_call_site_names_a_registered_exemption():
         "services/moderation.py", "services/content_screen.py", "services/practice/extract.py",
         "services/practice/generate.py", "services/practice/teacher_quiz.py", "services/orators_studio.py",
         "services/locuto_ipc/draft_capability.py", "routers/pilot_tutor.py",
-        "services/contextual_safety.py")}
+        "services/contextual_safety.py", "services/safeguarding_handoff.py")}
     used = set()
     for text in src.values():
         used |= set(re.findall(r'exempt\("([a-z_]+)"\)', text))

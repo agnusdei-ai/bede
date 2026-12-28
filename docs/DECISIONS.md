@@ -4659,3 +4659,17 @@ tutoring rules, the constitution's "never fabricate certainty, evidence, mastery
 sealed constitution file is unchanged. An instruction lowers the risk and cannot remove it: in
 short sample lessons on one test Mac Bede accepted fewer wrong answers with it, but still accepted
 some. Nothing in the repository counts factual errors yet.
+
+**Owner ruling (2026-12-27): a worrying message from a child is handed on quietly, never to the person
+the child names.** Bede is a friend to the child, not an informer. In a family, the email about a
+possible danger goes to a parent, with the last few exchanges word for word. A parent the child names
+as the source of harm is not told; the second named parent is. If both are named, Bede closes access
+and asks Agnus Dei to review the account for deprovisioning. Agnus Dei gets the license key, the
+install id and a fixed reason code, never a name or anything the child said. In school mode the
+school's own safeguarding address is told, as before.
+
+Added in building it, to protect the child: the household sees only a neutral notice, because the
+reason would tell the people named what the child said; when it is unclear who is meant, no one at home
+is told; the child is given a helpline every time; and access closes only when the check's answer and
+the child's own words both name both parents. A second life-threatening message in a day is also handed
+on. Self-harm and abuse are handed on the first time.

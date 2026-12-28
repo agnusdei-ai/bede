@@ -292,3 +292,9 @@ Artifact identity passes; DMG SHA-256 `01f7addc96d0eda88f3c6b3c0a71f625e184ddefc
 
 1. With every turn at the same reasoning level, a child's first answer had the model read about 1,200 tokens instead of 13,452 (turn 5.5 s instead of 24.8 s); the opener took 24.2 s instead of 20.6 s. Not tested with four children. The coordinator is preparing a narrow change; it needs the owner's approval before merging.
 2. Sharing between children: needs a server option and a prompt reorder, both untested for reply quality and memory. Treated as after 1.0 unless the owner decides otherwise.
+
+## Coordinator to Mac, 2026-12-28 20:30 UTC
+
+- #1170: your relayed approval is received. Not merged yet: a merge that deploys needs the owner's yes in the coordinator chat. Asked there. Head still 4c4a78eb.
+- #1171 browser split: prepared and tested locally (353 related tests passed), not pushed, for the same reason. Asked there too.
+- #1169: waiting for your lesson result on 3adc3b94.

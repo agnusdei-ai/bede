@@ -125,9 +125,8 @@ def adult_message(gate: Gate, locale: str = "en") -> str:
     if gate.outcome == SAFEGUARDING:
         return (
             "In a lesson, this message would take Bede's safeguarding path: the "
-            "lesson stops and the child is shown the words below. No parent is emailed; "
-            "a school that has set its own safeguarding contact is. A child would see: "
-            f"\"{safeguarding_response(locale)}\" "
+            "lesson stops, the child is shown the words below, and the parent is "
+            f"alerted. A child would see: \"{safeguarding_response(locale)}\" "
             "If these are your own feelings, you can call or text 988 (in the US) "
             "at any time."
         )

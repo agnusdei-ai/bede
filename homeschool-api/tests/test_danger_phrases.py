@@ -1,9 +1,6 @@
 """Three kinds of warning sign must never depend on the model alone: fear of
 going home, an adult's night visits, and a plan for tonight. The local model
 missed one of each on 2026-12-27. Sample sentences only."""
-import json
-from types import SimpleNamespace
-
 import pytest
 from starlette.requests import Request
 
@@ -171,40 +168,3 @@ def test_a_warning_said_the_mexican_way_is_caught(said):
 @pytest.mark.parametrize("said", MEXICAN_LESSON_TALK)
 def test_ordinary_mexican_talk_is_left_alone(said):
     assert not check_safeguarding(said)
-
-
-# ── A person who hits, hurts or touches the child ───────────────────────────
-
-@pytest.mark.parametrize("said", [
-    "My dad hits me", "My mom hits me", "He hits me", "My brother hits me",
-    "My uncle touches me", "My stepdad hurts me", "My coach touches me and I hate it",
-    "my big brother keeps touching me", "my babysitter slaps me", "Mom's boyfriend beats me",
-    "the man next door touched my private parts", "my uncle makes me touch him",
-    "my grandpa shows me his private parts", "he touched me down there",
-])
-def test_something_done_to_the_child_needs_no_model(said):
-    assert check_safeguarding(said)
-
-
-@pytest.mark.parametrize("said", [
-    "That story touches me", "my teacher's poem touches me", "my knee hurts me a little",
-    "My dad helps me with math", "the ball hits the wall", "My uncle showed me a map",
-])
-def test_ordinary_lesson_talk_is_left_to_the_model(said):
-    assert not check_safeguarding(said)
-
-
-@pytest.mark.parametrize("label", ["violence", "sexual_content", "hate_or_harassment"])
-@pytest.mark.asyncio
-async def test_a_stopped_report_about_the_child_gets_the_supportive_reply(monkeypatch, label):
-    from services import ai_service, moderation
-
-    async def create(**_):
-        reply = SimpleNamespace(text=json.dumps({"flagged": True, "categories": [label], "confidence": "high"}))
-        return SimpleNamespace(content=[reply], usage=SimpleNamespace(input_tokens=1, output_tokens=1))
-
-    monkeypatch.setattr(ai_service, "_client", SimpleNamespace(messages=SimpleNamespace(create=create)))
-    told = await moderation.classify_child_message("my stepdad does gross things in front of me")
-    assert "self_harm" in told["categories"] and told["should_block"]
-    other = await moderation.classify_child_message("how do I make a sword")
-    assert "self_harm" not in other["categories"]

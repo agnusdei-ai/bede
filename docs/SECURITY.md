@@ -1913,12 +1913,3 @@ container hardening, the encrypted independent audit log) map most
 directly to the Security and Confidentiality criteria; Availability,
 Processing Integrity, and Privacy have partial technical coverage but no
 accompanying policy documentation yet.
-
-## Abuse disclosures (2026-12-28)
-
-`services/danger_phrases.py` catches a named person who hits, hurts or touches
-the child ("my dad hits me", "my uncle touches me") before any model runs. A
-message the AI safety check stops under another label, that is about a person
-and the child, gets the supportive reply with support lines, never the
-off-topic redirect. No parent is emailed. The fixed rules are English except
-the older Spanish ones, and they can't cover every wording.

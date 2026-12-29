@@ -24,7 +24,7 @@ import type { Env } from "./types";
 import { clientIp } from "./ratelimit";
 
 /** POST routes a browser reaches: the storefront's trial card, the billing
- * routes, the cancel pages. */
+ * routes, checkout, the membership pages, the cancel pages. */
 const BROWSER_POST_PATHS: ReadonlySet<string> = new Set([
   "/v1/trial",
   "/v1/billing/portal",
@@ -38,6 +38,13 @@ const BROWSER_POST_PATHS: ReadonlySet<string> = new Set([
   "/cancel/contract",
   "/cancel/request",
   "/cancel/email-link",
+  "/checkout/family-annual",
+  "/account/code",
+  "/account/verify",
+  "/account/sign-out",
+  "/account/billing",
+  "/account/end",
+  "/account/refund",
 ]);
 
 /** Of those, the ones whose body is JSON (the /cancel/* pages post forms). */
@@ -57,6 +64,7 @@ const EMAIL_SENDING_PATHS: ReadonlySet<string> = new Set([
   "/v1/key/resend",
   "/v1/cancel/email-link",
   "/cancel/email-link",
+  "/account/code",
 ]);
 
 /**

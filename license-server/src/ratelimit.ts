@@ -35,7 +35,7 @@ export interface RateLimitConfig {
 }
 
 export const RATE_LIMITS: Record<
-  "activate" | "validate" | "trial" | "checkout" | "operator" | "cancel",
+  "activate" | "validate" | "trial" | "checkout" | "operator" | "cancel" | "sign_in" | "account",
   RateLimitConfig
 > = {
   activate: { bucket: "activate", limit: 30 },
@@ -58,6 +58,11 @@ export const RATE_LIMITS: Record<
   // customer cancelling. A family retrying on a bad connection, or working
   // through all three tiers in one sitting, stays well inside it.
   cancel: { bucket: "cancel", limit: 30 },
+  // Asking for or typing a sign-in code. Each address also has its own
+  // stored limits (src/identity/buyer.ts).
+  sign_in: { bucket: "sign_in", limit: 10 },
+  // The membership page, which refreshes itself while a payment settles.
+  account: { bucket: "account", limit: 30 },
 };
 
 const WINDOW_MS_DEFAULT = 60_000;

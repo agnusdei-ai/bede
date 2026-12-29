@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { useTranslation, Trans } from 'react-i18next'
 import { Copy, Check, ExternalLink, Settings, BarChart2, Sparkles, FlaskConical, Trash2, AlertTriangle, BookOpen } from 'lucide-react'
 import { useSessionStore } from '../store/sessionStore'
@@ -18,7 +18,12 @@ export default function PodDashboard() {
   const navigate = useNavigate()
   const { podStudents, setPodStudents, setSessionConfig, startSession, logout, token } = useSessionStore()
   const [parentName] = useParentName(token)
-  const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
+  // Setup sends a parent here to remove a saved child. That opens the same
+  // confirmation as the button below; nothing is deleted without it.
+  const requestedDelete = (useLocation().state as { deleteStudent?: string } | null)?.deleteStudent
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(
+    podStudents.find((s) => s.student_name === requestedDelete)?.student_name ?? null,
+  )
   const [capacity, setCapacity] = useState<RosterCapacity | null>(null)
 
   useEffect(() => {

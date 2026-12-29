@@ -2527,7 +2527,7 @@ Bede tutors. Setup instructions and the full reasoning are in
 
 ## 13. Checking in afterward
 
-- **Progress page** (from the Pod Dashboard): narration scores, concept coverage, and
+- **Progress page** (**View Progress** at the top of Setup or the Pod Dashboard): narration scores, concept coverage, and
   Bede's sense of how that child learns best: available from the very first session
   (an initial, tentative read that sharpens as more sessions accumulate), not just
   after 3+. If Bede profiles your child as a kinesthetic ("learns by doing"),
@@ -2592,7 +2592,7 @@ Bede tutors. Setup instructions and the full reasoning are in
 - If a child's voice changes enough that verification starts failing (common after
   a cold, or over months of growth), re-run enrollment from the Pod Dashboard.
 - **Deleting a child's data:** Pod Dashboard → that student's card → **Delete all
-  data…**, then type their name to confirm. This permanently removes everything
+  data…** (the same button on a saved child's card in Setup takes you there), then type their name to confirm. This permanently removes everything
   Bede has stored for them: narration history, learner profile, mastery tracking,
   session transcripts, voice enrollment, all of it, not just today's plan. It
   cannot be undone. See `docs/DATA_RETENTION.md` for the full, table-by-table list

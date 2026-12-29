@@ -1,5 +1,5 @@
 /**
- * The first-30-days cancellation form and its result (decision 72).
+ * The first-30-days cancellation form and its result (decision 73).
  *
  * Opening a link or a page changes nothing: only the signed form does. The
  * credential travels in the form body, or in the link's fragment, which a

@@ -402,7 +402,7 @@ export function cancellationLinkEmail(link: string): { subject: string; html: st
   };
 }
 
-/** The family's copy of the 30-day cancellation they signed (decision 72). */
+/** The family's copy of the 30-day cancellation they signed (decision 73). */
 export function contractCancelledEmail(input: {
   statement: string; signedName: string; signedAtIso: string; amount: number; currency: string;
   refunded: boolean; reference: string;

@@ -234,6 +234,8 @@ async function membershipCard(env: Env, row: Member): Promise<string> {
     actions.push(button("/account/billing", { license: row.id }, "Change card or see bills"),
       button("/cancel/view", { license_key: row.license_key }, row.signed ? "See my cancellation" : stopped ? "See cancellation choices" : "Cancel or turn off renewal"));
   }
+  // A payment problem comes before the key the family already has.
+  const needsAction = overdue || renewing !== null;
   const key = working && !row.ending ? `
     <h3>Your license key</h3>
     <p class="ref" data-key>${esc(row.license_key)}</p>
@@ -241,8 +243,8 @@ async function membershipCard(env: Env, row: Member): Promise<string> {
     <p>Install Bede, then paste this key when it asks. If Bede is already installed, open Parent Setup and find License.</p>
     <p><a class="text-link" href="${esc(DOWNLOAD_URL)}">Download Bede</a></p>` : "";
   return `<section class="lic-card"><h2>Family Membership</h2>
-    ${lines.map((line) => `<p>${line}</p>`).join("\n    ")}${key}
-    ${actions.join("\n    ")}</section>`;
+    ${lines.map((line) => `<p>${line}</p>`).join("\n    ")}
+    ${(needsAction ? [...actions, key] : [key, ...actions]).join("\n    ")}</section>`;
 }
 
 const SCRIPT = `

@@ -4709,7 +4709,7 @@ of those changes has been measured on the local model.
 The campus tutor receives no earlier turns, so its judge sees no question and
 the app says no line there.
 
-## 72. `[COMMERCIAL]` Canceling the contract in the first 30 days
+## 73. `[COMMERCIAL]` Canceling the contract in the first 30 days
 
 **Status:** closed
 
@@ -4748,7 +4748,7 @@ enforced.
 **What it does.** The buyer signs in with a code (`src/identity/buyer.ts`), which proves an email address and
 nothing else. The trial code never reads it. `/account` then does everything after payment: the key, the
 paid-through date, the card, an overdue renewal, and a payment that matched no order. The first 30 days follow
-entry 72 and a failed renewal follows entry 70.
+entry 73 and a failed renewal follows entry 70.
 
 **Keys now last for the paid year plus 7 days.** They were signed for five years, so an installation that never
 checks in would have kept working long after a membership ended. Each renewal makes a new key, emails it and shows

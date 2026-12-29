@@ -1,5 +1,5 @@
 /**
- * Cancelling a membership contract in its first 30 days (decision 72).
+ * Canceling a membership contract in its first 30 days (decision 73).
  *
  * The order is fixed: record the signed form, stop the renewal, then refund.
  * Each step is confirmed by Stripe before the next, and an interrupted one is

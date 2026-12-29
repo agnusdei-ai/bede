@@ -1,4 +1,4 @@
--- The signed first-30-days cancellation (decision 72): one per license and
+-- The signed first-30-days cancellation (decision 73): one per license and
 -- per subscription, so a second press can never start a second refund.
 -- Apply before deploying the code that reads it; /v1/health reports it.
 create table if not exists contract_cancellations (

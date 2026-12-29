@@ -101,7 +101,7 @@ Staging runs `/account` and `/cancel` too, and sells what its own
 not match its order, a finished checkout whose payment cannot be read back, a
 key email that failed six times, a renewal email that failed 12 times (it is
 still being tried), a refund Stripe could not complete, and a refund the
-cancellation form cannot decide (entry 72). In all but the second and the last
+cancellation form cannot decide (entry 73). In all but the second and the last
 the family already has a way forward on `/account`.
 
 **Do the sections in order.** The keypair handover (next section) is first

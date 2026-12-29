@@ -37,10 +37,10 @@ years and nothing here assumes otherwise.
 |---|---|
 | `student_configs` | The day's subject/grade/context plan |
 | `voice_profiles` | The encrypted voice-biometric embedding |
-| `narration_assessments` | Rubric scores from narration/discussion |
+| `narration_assessments` | Rubric scores from narration/discussion, with a sentence or two in Bede's words (scores only when a safety check matched earlier in that subject's conversation) |
 | `learner_profiles` | Bede's synthesized learner-type read (trivium stage, processing style, etc.) |
 | `learner_behavior_checks` | The minimal kinesthetic/reading-writing/visual adaptation counter (see `CLAUDE.md`'s "processing_style adaptation" note for what this is and isn't) |
-| `lesson_bookmarks` | One short, internal, Bede-authored resume-point note per subject (the last lesson question Bede asked there, kept when the learner moves on, logs out or is signed out for idleness, whether or not lesson saving is on; or the parent summary's sentence. Not saved for faith subjects, prayer or safety exchanges, a visit where the learner said nothing, while consent is missing or collection is paused, or when the page is closed, the connection drops or the sign-in has expired) — where that subject left off, for continuity into the next session (see `CLAUDE.md`'s "Lesson continuity (bookmarks)" note). Never shown in the app; not a tracked metric |
+| `lesson_bookmarks` | One short, internal, Bede-authored resume-point note per subject (the last lesson question Bede asked there, kept when the learner moves on, logs out or is signed out for idleness, whether or not lesson saving is on; or the parent summary's sentence, which is not written when a safety check matched in that conversation. The app's own note is not saved for faith subjects, prayer or safety exchanges, a visit where the learner said nothing, while consent is missing or collection is paused, or when the page is closed, the connection drops or the sign-in has expired) — where that subject left off, for continuity into the next session (see `CLAUDE.md`'s "Lesson continuity (bookmarks)" note). Never shown in the app; not a tracked metric |
 | `mastery_profiles` | The math skill-mastery vector (IRT/CDM/KST — see `docs/diagnostic/`) |
 | `diagnostic_evidence_log` | Derived probe deltas (skill_id, prior→posterior, probe_id, model_used, timestamp — never a transcript or probe text) feeding both the vector above and the end-of-session Math Skill Growth report; on by default (`DIAGNOSTIC_EVIDENCE_LOG_ENABLED`) |
 | `skill_activity_log` | Encrypted events describing completed academic work, including the support needed; never child answers |
@@ -267,7 +267,8 @@ log". The technical behaviour an operator needs is:
   `AUDIT_IP_TRUNCATE_DAYS` (default 30) keep their event, but their stored IP
   becomes a keyed pseudonym and their user-agent is cleared. The IP sits inside
   the encrypted payload, so the change decrypts, minimises and re-encrypts the
-  row. Re-running it is harmless.
+  row. Re-running it is harmless. Protected safety entries are neither deleted
+  nor rewritten, and have no end date yet; see "Protected safety entries" there.
 - **Application logs** are not written to the database. They go to standard
   output, and retention is whatever the container runtime keeps. Set
   `max-size` and `max-file` on the Docker log driver; see the policy for the

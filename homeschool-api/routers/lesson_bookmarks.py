@@ -30,9 +30,10 @@ from core.deps import require_family_data_write, require_learner_access
 from models.schemas import Subject
 from services.ai_service import (
     _CELEBRATION_FALLBACK_QUESTIONS, _EMPTY_TURN_RESPONSES, _FAITH_FALLBACK_QUESTIONS,
-    _MODERATION_REDIRECT_RESPONSES, _SAFEGUARDING_RESPONSES, _persist_lesson_bookmarks, _redact_credentials, check_safeguarding,
+    _MODERATION_REDIRECT_RESPONSES, _SAFEGUARDING_RESPONSES, _persist_lesson_bookmarks, _redact_credentials,
 )
 from services.devotional_privacy import drop_prayer_exchanges, is_private_subject, mentions_prayer
+from services.disclosure_privacy import holds_disclosure
 from services.discovery_feedback import _LINES as _FEEDBACK_LINES
 from services.subject_requests import _LINES as _SUBJECT_REQUEST_LINES
 
@@ -69,9 +70,7 @@ class LessonBookmarkRequest(BaseModel):
 
 
 def _held_back(m: BookmarkLine) -> bool:
-    if m.role == "user":
-        return check_safeguarding(m.content)
-    return any(line in m.content for line in _SAFETY_LINES)
+    return m.role == "assistant" and any(line in m.content for line in _SAFETY_LINES)
 
 
 def _last_question(messages: List[BookmarkLine]) -> str:
@@ -95,7 +94,7 @@ def resume_note(messages: List[BookmarkLine]) -> str:
     Takes the whole visit, uncut. The safety check runs before prayer exchanges
     are dropped, so a disclosure made while praying still holds the visit back.
     """
-    if any(_held_back(m) for m in messages):
+    if holds_disclosure(messages) or any(_held_back(m) for m in messages):
         return ""
     said = [m for m in drop_prayer_exchanges(messages)
             if m.content.strip() and m.content.strip() not in _SENTINELS]

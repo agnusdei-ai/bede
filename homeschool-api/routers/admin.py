@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from core.audit import AuditEvent, audit_from_request, log_event, read_audit_log
 from core.api_usage import get_loop_stats, get_usage_summary
-from core.config import settings
+from core.config import DEPLOYMENT_SCHOOL_PILOT, settings
 from core.database import DeviceRecord, LicenseConfig, get_db
 from core import device_registry, elevation, identity, license_heartbeat
 from core.deps import require_elevated_parent, require_parent
@@ -37,7 +37,9 @@ async def view_audit_log(
 ):
     """View recent audit log entries (parent only, inline display, max 200 records)."""
     safe_limit = min(limit, 200)
-    entries = await read_audit_log(db, safe_limit)
+    # A family's own view leaves protected entries out (core/audit.py). A
+    # school's administrator keeps the view they had.
+    entries = await read_audit_log(db, safe_limit, include_protected=settings.deployment_profile == DEPLOYMENT_SCHOOL_PILOT)
     await log_event(
         AuditEvent.ADMIN_VIEW_AUDIT,
         role="parent",
@@ -45,6 +47,18 @@ async def view_audit_log(
         **audit_from_request(request),
     )
     return {"entries": entries, "count": len(entries)}
+
+
+@router.api_route("/audit", methods=["DELETE", "PATCH", "POST", "PUT"], include_in_schema=False)
+@router.api_route("/audit/{entry_id}", methods=["DELETE", "PATCH", "POST", "PUT"], include_in_schema=False)
+async def refuse_audit_change(request: Request, _: dict = Depends(require_parent)):
+    """Audit entries cannot be changed or deleted here. The attempt is recorded
+    by its method only: not the path, the body or which entry was asked for."""
+    await log_event(
+        AuditEvent.AUDIT_CHANGE_DENIED, role="parent", success=False,
+        detail=f"request={request.method.lower()}", **audit_from_request(request),
+    )
+    raise HTTPException(status_code=403, detail="Audit entries cannot be changed or deleted.")
 
 
 def _license_status_payload() -> dict | None:

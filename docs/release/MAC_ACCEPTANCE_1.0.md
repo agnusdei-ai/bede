@@ -107,10 +107,15 @@ what it would download.
 bash scripts/mac/collect-g3-evidence.sh --session \
   --candidate $SHA \
   --dmg ~/Bede-1.0-release/$SHA/unzipped/Bede-Engineering-Mac-arm64.dmg \
-  --license-file <your Family licence file> --context homeschool --voice none --approve-downloads --go
+  --license-file <your Family licence file> --context homeschool --model gpt-oss:20b \
+  --voice none --approve-downloads --go
 ```
 
-Evidence lands in `~/Bede-Acceptance/$SHA/`; report `SUMMARY.md`
+For the measured Apple Silicon Mac mini, select the shipping `gpt-oss:20b` model explicitly. The
+preflight reads the public licence key from the exact candidate Git object or, if it is absent locally,
+through the signed-in GitHub CLI. A stale local copy or anonymous fetch is not a substitute.
+
+Evidence lands in `~/Bede-Acceptance/$SHA/evidence/`; report `SUMMARY.md`
 and `SHA256SUMS`.
 
 As soon as Bede is installed, and before the scenarios, check that what is running is the candidate's own

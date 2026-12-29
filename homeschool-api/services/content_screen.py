@@ -332,6 +332,7 @@ def record_refusal(exc: ContentRefused, audit: dict | None = None, **who) -> Non
             AuditEvent.UPLOAD_REFUSED,
             success=False,
             detail=f"category={exc.category} surface={exc.context}",
+            restricted=exc.crisis and exc.context == "lesson",
             **fields,
             **who,
         )

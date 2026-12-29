@@ -38,6 +38,7 @@ from core.sse_utils import (
 )
 from services import answer_judge, discovery_feedback, pilot_authz, reasoning_policy
 from services.adapters.router import LocalAdapterUnavailableError, resolve_local_only
+from services import touch_concern
 from services.ai_service import _redact_credentials, check_safeguarding, safeguarding_response
 
 router = APIRouter(prefix="/pilot/me/learners", tags=["valor-pilot-tutor"])
@@ -97,7 +98,7 @@ async def _classify_local(client, message: str, *, request: Optional[Request] = 
     """
     if message == "[START]":
         return True
-    if check_safeguarding(message):
+    if check_safeguarding(message) or touch_concern.concern(message):
         return False
     try:
         with exempt("campus_safety_classifier"):

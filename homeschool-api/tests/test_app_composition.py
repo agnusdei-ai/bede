@@ -266,6 +266,15 @@ GUARDS = {
     # request per provider) is bounded by a 30-second server-side limit.
     ('POST', '/admin/ai-provider/check'): 'require_parent',
     ('GET', '/admin/audit'): 'require_elevated_parent',
+    # Refused for everyone; the guard only decides whose attempt is recorded.
+    ('DELETE', '/admin/audit'): 'require_parent',
+    ('PATCH', '/admin/audit'): 'require_parent',
+    ('POST', '/admin/audit'): 'require_parent',
+    ('PUT', '/admin/audit'): 'require_parent',
+    ('DELETE', '/admin/audit/{entry_id}'): 'require_parent',
+    ('PATCH', '/admin/audit/{entry_id}'): 'require_parent',
+    ('POST', '/admin/audit/{entry_id}'): 'require_parent',
+    ('PUT', '/admin/audit/{entry_id}'): 'require_parent',
     ('GET', '/admin/devices'): 'require_parent',
     ('POST', '/admin/devices/{device_id}/revoke'): 'require_elevated_parent',
     ('GET', '/admin/license'): 'require_parent',

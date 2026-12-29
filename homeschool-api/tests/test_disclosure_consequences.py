@@ -117,7 +117,7 @@ def _model_says(monkeypatch, *categories, flagged=True, block=True):
 
 def _events(c):
     async def read(s):
-        return await audit.read_audit_log(s, limit=200)
+        return await audit.read_audit_log(s, limit=200, include_protected=True)
     return [e["event"] for e in _db(c, read)]
 
 

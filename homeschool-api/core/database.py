@@ -23,18 +23,19 @@ PostgreSQL remains the only officially documented choice
 (docs/PRODUCTION_SETUP.md).
 """
 
+import asyncio
 import uuid
 from datetime import datetime, timezone
 from typing import AsyncIterator, Optional
 
-from sqlalchemy import BigInteger, DateTime, Integer, LargeBinary, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, DateTime, Integer, LargeBinary, String, Text, UniqueConstraint, event
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
 
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from core.config import settings
 
@@ -129,6 +130,45 @@ class AuditLog(Base):
         nullable=False,
     )
     event_enc: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+#: Execution option only core/audit.py's retention job sets on its statements.
+AUDIT_RETENTION = "bede_audit_retention"
+
+
+class AuditAppendOnly(RuntimeError):
+    """Application code tried to change or delete audit rows."""
+
+
+def _refuse_audit_change(kind: str) -> None:
+    from core.audit import AuditEvent, log_event, run_in_background
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        pass  # no loop to record it on; the change is still refused
+    else:
+        run_in_background(log_event(AuditEvent.AUDIT_CHANGE_DENIED, success=False, detail=f"request={kind}"))
+    raise AuditAppendOnly("audit entries are append-only")
+
+
+# These cover ordinary updates, deletes and object changes sent through a
+# session. Raw SQL text, a direct connection, upserts, aliased updates and the
+# legacy session.bulk_* methods are not covered (no application code uses them
+# on this table), and neither is anyone who administers the database.
+@event.listens_for(Session, "do_orm_execute")
+def _audit_no_bulk_change(state) -> None:
+    if (state.is_update or state.is_delete) and not state.execution_options.get(AUDIT_RETENTION):
+        if getattr(getattr(state.statement, "table", None), "name", None) == AuditLog.__tablename__:
+            _refuse_audit_change("delete" if state.is_delete else "update")
+
+
+@event.listens_for(Session, "before_flush")
+def _audit_no_row_change(session, _context, _instances) -> None:
+    if any(isinstance(row, AuditLog) for row in session.deleted):
+        _refuse_audit_change("delete")
+    if any(isinstance(row, AuditLog) and session.is_modified(row) for row in session.dirty):
+        _refuse_audit_change("update")
 
 
 class StudentKey(Base):

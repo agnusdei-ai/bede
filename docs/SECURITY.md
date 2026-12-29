@@ -584,13 +584,15 @@ list as items are closed.
   safeguarding route, a failed send left no record, and the email described
   the check's verdict as what the picture "appeared to show". Now
   `services/safeguarding_alerts.py` routes every concern: a family's session
-  to `PARENT_EMAIL`; school mode (the `educator` role, or `BEDE_LOCATION_ID`
+  to `PARENT_EMAIL` (removed 2026-12-28: a family is never emailed); school mode (the `educator` role, or `BEDE_LOCATION_ID`
   set) to `SCHOOL_SAFEGUARDING_EMAIL` only, never falling back to
   `PARENT_EMAIL`. The same concern for the same learner within 30 minutes
   is emailed once, recognised by a SHA-256 digest held in memory, never the
-  picture or message. Every concern ends in one `AuditEvent.SAFEGUARDING_ALERT`
-  entry (`route=... outcome=sent|duplicate|no_route|not_configured|failed
-  kind=picture|message`, no address), and a failed send is forgotten so a
+  picture or message. Every school concern from a lesson, essay or recitation passage (the
+  classroom tutor records only `SAFEGUARDING`) ends in one `AuditEvent.SAFEGUARDING_ALERT`
+  entry (`route=... outcome=sent|duplicate|no_route|not_configured|failed|not_emailed
+  kind=picture|message`, no address; `not_emailed` is for the patterns in
+  `services/touch_concern.py`, which are recorded and never sent), and a failed send is forgotten so a
   retry can try again. The picture email now says the check flagged a
   *possible* concern that may be wrong, and never attaches the image.
   Off-topic pictures are refused gently and alert no one. **Limits:** the

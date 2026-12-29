@@ -19,8 +19,17 @@ no email is sent. It never falls back to `PARENT_EMAIL`.
 memory to recognize it, never the picture or the message.
 
 **Delivery.** Each school-mode concern ends in one `SAFEGUARDING_ALERT` audit
-entry saying what happened (`sent`, `duplicate`, `no_route`, `not_configured`
-or `failed`), never the address. It never changes what the child was shown.
+entry saying what happened (`sent`, `duplicate`, `no_route`, `not_configured`,
+`failed` or `not_emailed`), never the address. It is marked successful only for
+`sent` and for `duplicate`, a repeat of a concern whose email was sent
+or is being sent at that moment (that send can still fail).
+
+**Not emailed.** The touch patterns in services/touch_concern.py are recorded and
+not emailed (`hold`). Nothing is queued, sent later or waiting for anyone's
+review. Whether and when a school should be told of them is a separate decision
+(docs/DECISIONS.md entry 70). Every concern that was emailed before still is.
+
+None of this changes what the child was shown.
 """
 from __future__ import annotations
 
@@ -63,7 +72,7 @@ def _forget(key: str) -> None:
 
 async def deliver(*, role: str | None, student_name: str, trigger_excerpt: str,
                   dedupe_source: str, picture: str | None = None, audit: dict | None = None,
-                  display_name: str | None = None) -> str:
+                  display_name: str | None = None, hold: bool = False) -> str:
     """Email the concern to the school's route once, then audit the outcome.
 
     Outside school mode it does nothing at all and returns "family".
@@ -82,12 +91,16 @@ async def deliver(*, role: str | None, student_name: str, trigger_excerpt: str,
 
     recipient = settings.school_safeguarding_email
     key = _key(student_name, dedupe_source)
-    if _seen_recently(key, time.monotonic()):
+    if hold:
+        outcome = "not_emailed"
+    elif _seen_recently(key, time.monotonic()):
         outcome = "duplicate"
     elif not recipient:
         outcome = "no_route"
+        _forget(key)  # nothing was sent, so a repeat is not a duplicate
     elif not email_configured():
         outcome = "not_configured"
+        _forget(key)
     else:
         try:
             sent = await send_school_concern(

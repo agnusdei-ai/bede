@@ -2540,7 +2540,7 @@
     "goBack": "Regresar",
     "helpTitle": "Pida ayuda en la computadora de Bede",
     "helpStep1": "Vaya a la computadora donde está instalado Bede y revise que Bede esté encendido.",
-    "helpStep2": "En Windows, abra el menú Inicio y elija “Help me sign in to Bede”. En Mac o Linux, abra la carpeta de Bede y haga doble clic en bede-sign-in-help.",
+    "helpStep2": "En Windows, abra el menú Inicio y elija “Help me sign in to Bede”. En Mac, abra Bede Installer y elija “Help me sign in”. En Linux, abra el menú de aplicaciones y elija “Ayúdeme a entrar a Bede”. Si Bede se instaló desde una carpeta, ábrala y haga doble clic en bede-sign-in-help.",
     "helpStep3": "Responda Sí cuando pregunte si es usted. Se abrirá una página para configurar el acceso.",
     "helpNote": "El trabajo y los ajustes de sus hijos se quedan como están.",
     "unlockQuestion": "¿Este equipo se desbloquea con su huella, rostro o un código?",

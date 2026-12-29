@@ -3,10 +3,19 @@
 # administrator sets up, or gets back into, their sign-in. Runs on the computer
 # that runs Bede. Asks and answers in dialogs, never in commands.
 #   --first-time   only if nobody has set up sign-in yet (used after setup)
-cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
-
+#   <folder>       the installation to help with; otherwise the one this file
+#                  is in. The Mac app passes it, so its own copy of this file
+#                  also helps an installation that came without one.
+folder="$(dirname "${BASH_SOURCE[0]}")/.."
 first_time=false
-[ "${1:-}" = "--first-time" ] && first_time=true
+for arg in "$@"; do
+  case "$arg" in
+    --first-time) first_time=true ;;
+    *) folder="$arg" ;;
+  esac
+done
+cd "$folder" || exit 1
+folder="$(pwd)"
 engine_wait="${BEDE_ENGINE_WAIT:-180}"
 
 language="${LC_ALL:-${LANG:-}}"
@@ -23,6 +32,7 @@ case "$language" in
     not_running="Bede no inició. Reinicie la computadora e inténtelo de nuevo."
     opening="Abriendo la página de acceso en su navegador. Funciona una sola vez, durante 30 minutos."
     set_up="El acceso ya está configurado."
+    not_installed="Bede todavía no está configurado en esta computadora. Termine primero la instalación."
     address="Abra esta dirección en esta computadora:" ;;
   *)
     question="This lets the grown-up in charge of Bede choose a new PIN and sign-in. Is that you?"
@@ -32,6 +42,7 @@ case "$language" in
     not_running="Bede did not start. Restart your computer and try again."
     opening="Opening the sign-in page in your browser. It works once, for 30 minutes."
     set_up="Sign-in is already set up."
+    not_installed="Bede is not set up on this computer yet. Finish installing it first."
     address="Open this address on this computer:" ;;
 esac
 
@@ -63,6 +74,27 @@ confirmed() {
   esac
 }
 
+# An installed release (compose.yaml, no source code) has its own project name
+# and files, the same ones start.sh and uninstall.sh use. The optional parts,
+# such as the local database, come from COMPOSE_PROFILES in its .env.
+compose=(docker compose)
+up=(up -d)
+if [ -f compose.yaml ] && [ -f RELEASE ]; then
+  if [ ! -s .env ]; then
+    [ "$first_time" = true ] || say "$not_installed"
+    exit 0
+  fi
+  # A family that signs in with a password already has a sign-in.
+  if [ "$first_time" = true ] && ! grep -qx 'BEDE_PASSWORDLESS_SETUP=true' .env; then exit 0; fi
+  project=bede_homeschool_local
+  if [[ "$folder" =~ /Campus/([^/]+)/bede-operator$ ]]; then
+    project="bede_campus_${BASH_REMATCH[1]//-/_}"
+  fi
+  compose+=(--project-name "$project" --env-file .env -f compose.yaml)
+  if grep -qx 'BEDE_LAN_ENABLED=true' .env; then compose+=(-f compose.lan.yaml); fi
+  up+=(--no-build --pull never)
+fi
+
 if [ "$first_time" = false ] && ! confirmed; then
   say "$nothing"
   exit 0
@@ -80,15 +112,15 @@ fi
 
 link_command() {
   if [ "$first_time" = true ]; then
-    docker compose exec -T api python -m scripts.adult_enrol_link --if-needed 2>/dev/null
+    "${compose[@]}" exec -T api python -m scripts.adult_enrol_link --if-needed 2>/dev/null
   else
-    docker compose exec -T api python -m scripts.adult_enrol_link 2>/dev/null
+    "${compose[@]}" exec -T api python -m scripts.adult_enrol_link 2>/dev/null
   fi
 }
 
 if ! out="$(link_command)"; then
   # Bede was not running: start it, then try once more.
-  docker compose up -d >/dev/null 2>&1
+  "${compose[@]}" "${up[@]}" >/dev/null 2>&1
   waited=0
   until out="$(link_command)"; do
     if [ "$waited" -ge "$engine_wait" ]; then say "$not_running"; exit 1; fi

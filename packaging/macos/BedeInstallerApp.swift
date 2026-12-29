@@ -217,7 +217,7 @@ final class InstallerController: ObservableObject {
     var verifiedPercent: Int { finished.count * 100 / SetupStage.allCases.count }
     var pullingImages: Bool { running && current == .files && !finished.contains(.files) }
     @Published var architecture: DeploymentArchitecture = .containerized
-    @Published var context: InstallContext = .campus
+    @Published var context: InstallContext = .homeschool
     @Published var campusID = "bede-mac-pilot-2026"
     @Published var check = MacCheck(architecture: "Checking", memoryGiB: 0, diskGiB: 0, dockerReady: false, dockerInstalled: false)
     @Published var checkingMac = false
@@ -227,6 +227,35 @@ final class InstallerController: ObservableObject {
     // A stage the script reported as failed carries its own next step (for
     // example what to do about Docker); it replaces the generic sentence.
     private var stageFailure: String? = nil
+
+    init() {
+        // Open on the Bede this Mac already has; a new Mac starts on Homeschool.
+        if let campus = Self.onlyInstalledCampus(in: Self.supportDirectory) {
+            context = .campus
+            campusID = campus
+        }
+    }
+
+    /// The campus set up on this Mac, when there is no family Bede on it. Only
+    /// a finished setup (a saved .env) counts, so a campus install started by
+    /// mistake and left at its first step never hides the family choice.
+    nonisolated static func onlyInstalledCampus(in base: URL) -> String? {
+        let fm = FileManager.default
+        func ready(_ location: URL) -> Bool {
+            ["RELEASE", ".env"].allSatisfy {
+                fm.fileExists(atPath: location.appendingPathComponent("bede-operator/" + $0).path)
+            }
+        }
+        if ready(base.appendingPathComponent("Homeschool/local")) { return nil }
+        let campuses = base.appendingPathComponent("Campus")
+        let names = (try? fm.contentsOfDirectory(atPath: campuses.path)) ?? []
+        return names.sorted().first { ready(campuses.appendingPathComponent($0)) }
+    }
+
+    nonisolated static var supportDirectory: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Bede", isDirectory: true)
+    }
 
     nonisolated static func commandEnvironment() -> [String: String] {
         var env = ProcessInfo.processInfo.environment
@@ -267,13 +296,14 @@ final class InstallerController: ObservableObject {
     }
 
     var prepared: Bool {
-        let resourcesReady = check.diskGiB >= 30 && check.memoryGiB >= 16 && validContext
+        // The free space is for installing. A Bede that is already set up has
+        // its images and settings on this Mac and only needs starting.
+        let resourcesReady = (check.diskGiB >= 30 || setUp) && check.memoryGiB >= 16 && validContext
         return resourcesReady && (architecture == .containerized ? check.engineCanStart : nativeRuntimeReady)
     }
 
     private var installationDirectory: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Bede", isDirectory: true)
+        let base = Self.supportDirectory
         if context == .campus {
             return base.appendingPathComponent("Campus", isDirectory: true)
                 .appendingPathComponent(campusID, isDirectory: true)
@@ -284,6 +314,50 @@ final class InstallerController: ObservableObject {
 
     var installed: Bool {
         FileManager.default.fileExists(atPath: installationDirectory.appendingPathComponent("bede-operator/RELEASE").path)
+    }
+
+    /// Installed, and the setup questions were answered.
+    var setUp: Bool {
+        installed && FileManager.default.fileExists(atPath: installationDirectory.appendingPathComponent("bede-operator/.env").path)
+    }
+
+    @Published var helpingSignIn = false
+    private var firstSignInOffered = false
+
+    /// "Help me sign in": the sealed script asks in a dialog, then opens a
+    /// one-time page. `firstTime` asks nothing and does nothing when sign-in
+    /// is already set up. The script's output is discarded, never shown or saved.
+    func helpSignIn(firstTime: Bool = false) {
+        guard !running && !removing && !snapshotting && !helpingSignIn && installed && validContext else { return }
+        guard let script = bundleDirectory?.appendingPathComponent("scripts/sign_in_help.sh"),
+              FileManager.default.fileExists(atPath: script.path) else {
+            message = "The sign-in helper is missing from this installer. Please use an updated Bede installer."
+            return
+        }
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/bash")
+        task.arguments = [script.path] + (firstTime ? ["--first-time"] : [])
+            + [installationDirectory.appendingPathComponent("bede-operator").path]
+        task.environment = Self.commandEnvironment()
+        task.standardInput = FileHandle.nullDevice
+        task.standardOutput = FileHandle.nullDevice
+        task.standardError = FileHandle.nullDevice
+        task.terminationHandler = { [weak self] _ in
+            Task { @MainActor [weak self] in self?.helpingSignIn = false }
+        }
+        helpingSignIn = true
+        do { try task.run() } catch {
+            helpingSignIn = false
+            message = "Could not start the sign-in helper."
+        }
+    }
+
+    /// Once for each setup run: a second link would cancel the page the first
+    /// one opened while the adult is still filling it in.
+    private func offerFirstSignIn() {
+        guard !firstSignInOffered else { return }
+        firstSignInOffered = true
+        helpSignIn(firstTime: true)
     }
 
     @Published var snapshotting = false
@@ -312,7 +386,7 @@ final class InstallerController: ObservableObject {
     /// One-click full snapshot or restore. The sealed script asks its own
     /// questions in dialogs; nothing is typed into a terminal.
     func snapshot(_ action: String) {
-        guard !running && !removing && !snapshotting && installed && validContext,
+        guard !running && !removing && !snapshotting && !helpingSignIn && installed && validContext,
               let script = bundleDirectory?.appendingPathComponent("snapshot.sh"),
               FileManager.default.fileExists(atPath: script.path) else {
             message = "Backup tools are missing from this installer. Please use an updated Bede installer."
@@ -454,6 +528,7 @@ final class InstallerController: ObservableObject {
         stopped = false
         completed = false
         browserTrustReady = false
+        firstSignInOffered = false
         modelReady = nil
         stageFailure = nil
         finished = []
@@ -608,6 +683,7 @@ final class InstallerController: ObservableObject {
                 guard let self else { return }
                 self.browserTrustReady = trusted
                 if trusted { self.modelReady = lessonsReady ?? false }
+                if trusted { self.offerFirstSignIn() }
                 if self.modelReady == true { self.finished.insert(.model) } else { self.finished.remove(.model) }
                 if !trusted {
                     self.message = "Bede services are installed, but macOS has not trusted the Bede HTTPS certificate. Review the certificate in Keychain Access, approve it explicitly, then check again."
@@ -810,9 +886,9 @@ struct InstallerView: View {
     @ViewBuilder private var toolButtons: some View {
         if installer.installed && !installer.running && !installer.removing {
             Button("Back up Bede") { installer.snapshot("backup") }
-                .disabled(installer.snapshotting)
+                .disabled(installer.snapshotting || installer.helpingSignIn)
             Button("Restore from a backup…") { installer.snapshot("restore") }
-                .disabled(installer.snapshotting)
+                .disabled(installer.snapshotting || installer.helpingSignIn)
         }
         Button(installer.details ? "Hide Mac details" : "Mac details") {
             installer.details.toggle()
@@ -839,7 +915,13 @@ struct InstallerView: View {
                 installer.refreshBackupStatus()
                 confirmRemoval = true
             }
-                .disabled(installer.snapshotting)
+                .disabled(installer.snapshotting || installer.helpingSignIn)
+            // Until macOS trusts Bede's certificate the sign-in page cannot
+            // open, and the certificate steps are the next thing to do.
+            if !installer.completed || installer.browserTrustReady {
+                Button("Help me sign in") { installer.helpSignIn() }
+                    .disabled(installer.snapshotting || installer.helpingSignIn)
+            }
         }
         if installer.removing {
             Text("Removing…").foregroundStyle(softGreen)

@@ -9,7 +9,7 @@ class UnifiedArchitectureSelection(unittest.TestCase):
         self.assertIn('case containerized = "Containerized"', SWIFT)
         self.assertIn('Picker("Runtime (requires a container engine)"', SWIFT)
         self.assertIn('DeploymentArchitecture.allCases.filter { $0 == .containerized || installer.nativeRuntimeReady }', SWIFT)
-        self.assertIn('@Published var context: InstallContext = .campus', SWIFT)
+        self.assertIn('@Published var context: InstallContext = .homeschool', SWIFT)
         self.assertIn('@Published var architecture: DeploymentArchitecture = .containerized', SWIFT)
         self.assertNotIn('@Published var architecture: DeploymentArchitecture = .native', SWIFT)
 
@@ -24,7 +24,7 @@ class UnifiedArchitectureSelection(unittest.TestCase):
         self.assertIn('Native campus removal is not available', SWIFT)
 
     def test_containerized_runtime_preserves_existing_gate(self):
-        self.assertIn('check.diskGiB >= 30 && check.memoryGiB >= 16 && validContext', SWIFT)
+        self.assertIn('(check.diskGiB >= 30 || setUp) && check.memoryGiB >= 16 && validContext', SWIFT)
         self.assertIn('Text("Container engine:', SWIFT)
 
 if __name__ == "__main__":

@@ -1438,3 +1438,48 @@ def test_no_parent_password_is_asked_and_password_sign_in_is_closed(running_wiza
     env = open(wizard.ENV_PATH).read()
     assert "BEDE_PASSWORDLESS_SETUP=true\n" in env
     assert "PARENT_PASSWORD=pbkdf2:" in env
+
+
+def _family_fields(**extra):
+    return {"provider": "anthropic", "anthropic_key": "sk-ant-test", "db_choice": "local",
+            "child_pin": TEST_PIN, "license_key": MOCK_ENTITLEMENT, **extra}
+
+
+def _env_lines():
+    with open(wizard.ENV_PATH, encoding="utf-8") as f:
+        return f.read().splitlines()
+
+
+def test_a_family_is_asked_once_about_languages_and_english_is_the_default(running_wizard):
+    body = urllib.request.urlopen(f"{running_wizard}/").read().decode()
+    assert 'name="languages" value="en" checked' in body
+    assert 'name="languages" value="es" >' in body
+    _post(running_wizard, _family_fields(languages="en"))
+    # LOCALE is what makes Parent Setup require each child's sex, so an
+    # English-only family never gets the line.
+    assert not [line for line in _env_lines() if line.startswith("LOCALE")]
+
+
+def test_choosing_spanish_is_saved_and_shown_on_the_next_run(running_wizard):
+    _post(running_wizard, _family_fields(languages="es"))
+    assert _env_lines().count("LOCALE=es") == 1
+    body = urllib.request.urlopen(f"{running_wizard}/").read().decode()
+    assert 'name="languages" value="es" checked' in body
+    _post(running_wizard, _family_fields(languages="en"))
+    assert "LOCALE=es" not in _env_lines()
+
+
+def test_a_form_without_the_language_question_keeps_the_existing_setting(running_wizard, monkeypatch):
+    with open(wizard.ENV_PATH, "w", encoding="utf-8") as f:
+        f.write("LOCALE=es\n")
+    _post(running_wizard, _family_fields())
+    assert _env_lines().count("LOCALE=es") == 1
+    monkeypatch.setattr(wizard, "DEPLOYMENT_CONTEXT", "campus")
+    assert 'name="languages"' not in wizard.render_form()
+
+
+def test_an_unknown_language_answer_is_refused(running_wizard):
+    with pytest.raises(urllib.error.HTTPError) as refused:
+        _post(running_wizard, _family_fields(languages="fr\nX=1"))
+    assert refused.value.code == 400
+    assert not os.path.exists(wizard.ENV_PATH)

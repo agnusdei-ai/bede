@@ -34,7 +34,13 @@ function check(user, name, ok, note = '') { checks.push({ user, check: name, ok:
 // job 146108016774). Refusals are tested on purpose, deliberately, by
 // essayCheckFailures below.
 async function askForEssayNote(studio, ask) {
+  // An earlier note can still be showing, so wait for this ask's own answer.
+  // Asking also saves first, so by then the server has the child's words.
+  const answered = studio.page().waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/coach'), { timeout: 60000 });
+  answered.catch(() => {});  // a failed click reports its own reason
   await ask.click();
+  await answered;
+  await ask.waitFor({ timeout: 60000 });  // the button reads differently until the answer is shown
   const coaching = studio.getByTestId('essay-coaching');
   const notice = studio.getByText("Bede can't read essays right now", { exact: false });
   await Promise.race([coaching.waitFor({ timeout: 60000 }), notice.waitFor({ timeout: 60000 })]
@@ -1089,8 +1095,10 @@ async function essayEnrichment(br, tag, ctxOpts, otherSetupSaves = Promise.resol
     });
     const note = await studio.getByTestId('essay-coaching').innerText().catch(() => '');
     const afterNote = (await draftOf()).text;
-    check(who, 'enrichment_note_writes_nothing_into_the_essay', /\?/.test(note) && afterNote === STORY_FIRST + STORY_MORE,
-      `note=${JSON.stringify(note.slice(0, 80))} text_changed=${afterNote !== STORY_FIRST + STORY_MORE}`);
+    const onScreen = await box.inputValue().catch(() => '');
+    const written = STORY_FIRST + STORY_MORE;
+    check(who, 'enrichment_note_writes_nothing_into_the_essay', /\?/.test(note) && afterNote === written && onScreen === written,
+      `note=${JSON.stringify(note.slice(0, 80))} saved_changed=${afterNote !== written} screen_changed=${onScreen !== written} saved_end=${JSON.stringify(afterNote.slice(-60))}`);
     await step(who, 'enrichment_revise_and_finish', async () => {
       if (!(await box.isVisible())) await studio.getByRole('button', { name: 'My essay' }).click();
       await box.fill(STORY_FIRST + STORY_MORE + STORY_REVISION);

@@ -276,6 +276,7 @@ export function templateFor(
   return licenseDeliveryEmail({
     planName: row.plan_name ?? "Annual Family Membership",
     licenseKey: row.license_key,
+    cancelUrl: `${storefrontUrl(env)}/cancel`,
   });
 }
 

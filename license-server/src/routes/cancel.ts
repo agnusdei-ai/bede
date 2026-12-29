@@ -37,8 +37,9 @@ import type { SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
 import { describe, describeOutcome, alternativeRouteMayAsk } from "../cancellation";
 import { ADOPTED_PROMISES, type PromiseAuthorisation, mayPromise } from "../promises";
-import { cancellationConfirmedEmail, createResendClient, sendFailureReason } from "../email/resend";
+import { cancellationConfirmedEmail, cancellationLinkEmail, createResendClient, sendFailureReason } from "../email/resend";
 import { storefrontUrl } from "../config";
+import { sendOperatorAlert } from "../alerts";
 import type { OriginalExpiryRule, RemainingTrialAccess } from "../cancellation";
 import { maskEmail, record as recordBillingEvent } from "../audit/billing_events";
 import type { ActorKind } from "../audit/billing_events";
@@ -84,6 +85,8 @@ export const CURRENT_POLICY: CancellationPolicy = {
   refundPolicyApplies: false,
   cardGateOpen: false,
 };
+
+export type IdentifiedSubscription = SubscriptionRef & { readonly actorKind: ActorKind };
 
 interface SubscriptionRef {
   readonly licenseId: string;
@@ -145,6 +148,7 @@ async function subscriptionForToken(
   db: D1Database,
   token: string,
   nowIso: string,
+  allowUsed = false,
 ): Promise<SubscriptionRef | null> {
   const tokenHash = await hashToken(token);
   const row = await db
@@ -153,11 +157,11 @@ async function subscriptionForToken(
          from cancel_tokens t
          join licenses l on l.id = t.license_id
          join customers c on c.id = l.customer_id
-        where t.token_hash = ? and t.used_at is null and t.expires_at > ?
+        where t.token_hash = ? and (t.used_at is null or ?) and t.expires_at > ?
           and l.external_subscription_id is not null
           and l.external_subscription_id != ''`,
     )
-    .bind(tokenHash, nowIso)
+    .bind(tokenHash, Number(allowUsed), nowIso)
     .first<{ license_id: string; external_subscription_id: string; email: string }>();
   if (row === null) return null;
   return {
@@ -195,6 +199,53 @@ async function identify(
     return ref === null ? null : { ...ref, actorKind: "customer_license_key" };
   }
   return null;
+}
+
+/** Whose subscription a credential names, without spending it. */
+export function peekSubscription(db: D1Database, body: Record<string, unknown>): Promise<IdentifiedSubscription | null> {
+  return identify(db, body, new Date().toISOString());
+}
+
+/**
+ * Identify for the signed 30-day form. An emailed link is spent by the first
+ * press; after that it can only reopen the cancellation that press signed.
+ */
+export async function identifyForContract(
+  db: D1Database,
+  body: { token: string; license_key: string },
+): Promise<IdentifiedSubscription | null> {
+  if (!body.token) return identify(db, body, "");
+  const nowIso = new Date().toISOString();
+  const ref = await subscriptionForToken(db, body.token, nowIso, true);
+  if (ref === null) return null;
+  const spent = await db.prepare(`update cancel_tokens set used_at = ? where token_hash = ? and used_at is null`)
+    .bind(nowIso, await hashToken(body.token)).run();
+  const signed = await db.prepare("select id from contract_cancellations where license_id = ?").bind(ref.licenseId).first();
+  return spent.meta.changes === 1 || signed ? { ...ref, actorKind: "customer_email_link" } : null;
+}
+
+/** Keep a request a person has to finish, and tell the owner. Without the
+ * alert a saved request would wait where nobody looks. */
+export async function recordRequest(env: Env, input: {
+  email: string; name: string | null; licenseId: string | null; actorKind: ActorKind;
+  detail: string | null; reference?: string | null;
+}): Promise<string> {
+  const id = crypto.randomUUID();
+  await env.DB.prepare(
+    `insert into cancellation_requests
+       (id, received_at, account_email, name, subscription_reference, license_id, status, provider_detail)
+     values (?, ?, ?, ?, ?, ?, 'received', ?)`,
+  ).bind(id, new Date().toISOString(), normalizeEmail(input.email), input.name, input.reference ?? null, input.licenseId, input.detail).run();
+  await recordBillingEvent(env.DB, { action: "cancellation_requested", actorKind: input.actorKind,
+    actorDetail: maskEmail(input.email), licenseId: input.licenseId, outcome: "pending", requestId: id });
+  await alertRequest(env, id);
+  return id;
+}
+
+async function alertRequest(env: Env, id: string): Promise<void> {
+  await sendOperatorAlert(env, { subject: "Bede: a cancellation request needs you", lines: [
+    `Request ${id} was received and nothing has been stopped yet. Find it with GET /operator/cancellations.`,
+  ] });
 }
 
 /** The answer when we cannot say whose subscription this is. Always points at
@@ -354,6 +405,7 @@ export async function handleCancelConfirm(
       providerDetail: "provider did not confirm the change",
       requestId,
     });
+    await alertRequest(env, requestId);
     return Response.json(
       {
         ok: false,
@@ -512,7 +564,6 @@ export async function handleCancelRequest(
   if (email === null) return Response.json({ error: "account_email_required" }, { status: 400 });
 
   const nowIso = new Date().toISOString();
-  const requestId = crypto.randomUUID();
   const reference = str(body, "subscription_reference");
 
   // Best-effort association, so an operator sees which subscription this
@@ -520,25 +571,10 @@ export async function handleCancelRequest(
   // that the customer could not identify their subscription.
   const matched = reference === null ? null : await subscriptionForLicenseKey(env.DB, reference);
 
-  await env.DB.prepare(
-    `insert into cancellation_requests
-       (id, received_at, account_email, name, subscription_reference, license_id, status)
-     values (?, ?, ?, ?, ?, ?, 'received')`,
-  )
-    .bind(requestId, nowIso, normalizeEmail(email), str(body, "name"), reference, matched?.licenseId ?? null)
-    .run();
-
-  await recordBillingEvent(env.DB, {
-    action: "cancellation_requested",
-    // Recorded as unauthenticated on purpose: the authority here is weaker
-    // than either other tier, and a ledger that hid that would overstate
-    // what was proven.
-    actorKind: "customer_unauthenticated",
-    actorDetail: maskEmail(email),
-    licenseId: matched?.licenseId ?? null,
-    outcome: "pending",
-    requestId,
-  });
+  // Recorded as unauthenticated on purpose: the authority here is weaker than
+  // either other tier, and a ledger that hid that would overstate it.
+  const requestId = await recordRequest(env, { email, name: str(body, "name"), licenseId: matched?.licenseId ?? null,
+    actorKind: "customer_unauthenticated", detail: null, reference });
 
   return Response.json(
     {
@@ -568,7 +604,7 @@ export async function handleCancelEmailLink(
   request: Request,
   env: Env,
   limiter: SlidingWindowLimiter,
-  deps: { send?: (to: string, link: string) => Promise<void> } = {},
+  deps: { send?: (to: string, link: string) => Promise<void>; ctx?: Pick<ExecutionContext, "waitUntil"> } = {},
 ): Promise<Response> {
   const ip = clientIp(request);
   if (!limiter.check(ip, RATE_LIMITS.cancel)) {
@@ -579,6 +615,25 @@ export async function handleCancelEmailLink(
   const email = str(body, "account_email");
   if (email === null) return Response.json({ error: "account_email_required" }, { status: 400 });
 
+  // After the answer, so its timing does not say whether the address matched.
+  const work = emailCancelLink(env, email, deps.send);
+  if (deps.ctx) deps.ctx.waitUntil(work);
+  else await work;
+
+  return Response.json(
+    {
+      ok: true,
+      // Said whether or not anything matched. The alternative routes are named
+      // here too, so a customer whose address no longer works is not left
+      // waiting for an email that is never coming.
+      message: "If that address has a subscription, a cancellation link is on its way.",
+      alternative_routes: ["/v1/cancel/state (with your licence key)", "/v1/cancel/request"],
+    },
+    { status: 202 },
+  );
+}
+
+async function emailCancelLink(env: Env, email: string, send?: (to: string, link: string) => Promise<void>): Promise<void> {
   const nowIso = new Date().toISOString();
   const row = await env.DB.prepare(
     `select l.id as license_id
@@ -587,7 +642,7 @@ export async function handleCancelEmailLink(
         and l.external_subscription_id is not null
         and l.external_subscription_id != ''
         and l.status = 'active'
-      limit 1`,
+      order by l.created_at desc limit 1`,
   )
     .bind(normalizeEmail(email))
     .first<{ license_id: string }>();
@@ -601,7 +656,17 @@ export async function handleCancelEmailLink(
     )
       .bind(await hashToken(token), row.license_id, nowIso, expiresAt)
       .run();
-    if (deps.send) await deps.send(email, token);
+    try {
+      if (send) await send(email, token);
+      else await createResendClient(env).send({
+        to: normalizeEmail(email),
+        // In the fragment: a browser never sends it, so no log holds it.
+        ...cancellationLinkEmail(`${storefrontUrl(env)}/cancel/link#${token}`),
+      });
+    } catch (err) {
+      console.error(`[license-server] cancellation link not sent (${sendFailureReason(err)})`);
+      return;
+    }
     await recordBillingEvent(env.DB, {
       action: "cancellation_link_issued",
       actorKind: "customer_email_link",
@@ -610,16 +675,4 @@ export async function handleCancelEmailLink(
       outcome: "confirmed",
     });
   }
-
-  return Response.json(
-    {
-      ok: true,
-      // Said whether or not anything matched. The alternative routes are named
-      // here too, so a customer whose address no longer works is not left
-      // waiting for an email that is never coming.
-      message: "If that address has a subscription, a cancellation link is on its way.",
-      alternative_routes: ["/v1/cancel/state (with your licence key)", "/v1/cancel/request"],
-    },
-    { status: 202 },
-  );
 }

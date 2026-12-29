@@ -279,6 +279,8 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    | `charges.retrieve`, `refunds.retrieve`, `refunds.list` | Verify reversal status and totals | Charges and refunds read |
    | `invoicePayments.list`, `invoices.retrieve`, `paymentIntents.retrieve` | Verify settlement and scope | Invoice and payment read |
    | `checkout.sessions.retrieve`, `checkout.sessions.expire` | Verify orders and close duplicate sessions | Checkout Sessions read and write |
+   | `refunds.create` | The signed first-30-days cancellation | Charges and refunds: write |
+   | `invoices.list` (all statuses) | The same form: the first payment and its date | Invoices: read |
    | `subscriptions.cancel` | Stop renewal of the fully refunded current term without proration or invoicing | Subscriptions write |
    | `customers.retrieve` | The staging-only test-clock route | Customers: read (test mode only) |
 
@@ -558,6 +560,7 @@ following the same in-repo small-service precedent as
    | `0011_membership.sql` | Household eligibility, purchase orders, renewal recovery and scoped review records. Requires a verified identity service before enabling new trials or sales. |
    | `0012_checkout_release.sql` | Preserve pending orders until Stripe confirms an expired, unpaid session. Apply after 0011. |
    | `0013_founding_reservations.sql` | Founding capacity and replay protection ledger. No checkout or Stripe handler uses it yet; applying it does not open sales. |
+   | `0014_contract_cancellations.sql` | `contract_cancellations`: the signed first-30-days cancellation, one per license, and its one refund. Apply before deploying the code. |
    | `0010_sync_from_stripe.sql` | `ended_subscriptions` (subscriptions Stripe reported cancelled, never issued again) and `key_resends` (the family resend cooldown). The `fulfilments` table from 0008 is kept with its rows, unused: the licence now follows the subscription's state in Stripe |
 
    ```bash

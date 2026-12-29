@@ -19,6 +19,7 @@
  * that will do nothing.
  */
 
+import { PLAN_METADATA_KEY, planById } from "../pricing";
 import type Stripe from "stripe";
 import { stripeClient, stripeKeyAllowed } from "../stripe_client";
 import type { Env } from "../types";
@@ -218,7 +219,9 @@ function toSnapshot(sub: Stripe.Subscription): SubscriptionSnapshot {
       (sub as unknown as { current_period_end?: number }).current_period_end ??
       null,
     trial_end: sub.trial_end ?? null,
-    plan_nickname: price?.nickname ?? null,
+    // The plan Bede sold, by the name on the price list. A price in Stripe has
+    // no nickname unless someone types one, and that must not block canceling.
+    plan_nickname: planById(sub.metadata?.[PLAN_METADATA_KEY])?.label ?? price?.nickname ?? null,
     interval: price?.recurring?.interval ?? null,
     amount_minor_units: price?.unit_amount ?? null,
     currency: price?.currency ?? null,

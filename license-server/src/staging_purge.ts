@@ -48,7 +48,7 @@ export async function purgeStagingData(env: Env, nowIso: string): Promise<PurgeR
     .bind(nowIso, cutoff)
     .run();
   // Children first, so a foreign key never refuses the licence delete.
-  for (const table of ["activations", "trial_reminders", "cancel_tokens", "license_deliveries", "key_resends"]) {
+  for (const table of ["activations", "trial_reminders", "cancel_tokens", "contract_cancellations", "license_deliveries", "key_resends"]) {
     await db.prepare(`delete from ${table} where license_id in (${old})`).bind(cutoff).run();
   }
   await db

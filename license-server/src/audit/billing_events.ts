@@ -45,6 +45,10 @@ export type BillingAction =
   | "cancellation_requested"
   | "renewal_cancelled"
   | "cancellation_link_issued"
+  /** An adult signed the first-30-days cancellation. */
+  | "contract_cancelled"
+  /** Bede asked Stripe for the full refund that form promises. */
+  | "refund_requested"
   | "renewal_reviewed"
   /** A refund arrived from the provider. */
   | "refund_received"

@@ -541,7 +541,7 @@ describe("the routes are actually reachable", () => {
       ["/v1/cancel/request", "handleCancelRequest"],
     ]) {
       expect(code).toContain(`case "${path}":`);
-      expect(code).toContain(`${handler}(request, env, globalLimiter)`);
+      expect(code).toContain(`${handler}(request, env, globalLimiter`);
     }
   });
 

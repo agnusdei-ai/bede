@@ -35,6 +35,7 @@ const BROWSER_POST_PATHS: ReadonlySet<string> = new Set([
   "/v1/cancel/request",
   "/cancel/view",
   "/cancel/confirm",
+  "/cancel/contract",
   "/cancel/request",
   "/cancel/email-link",
 ]);

@@ -20,6 +20,7 @@
  *
  *   Operator surface (Bearer OPERATOR_TOKEN):
  *     GET  /operator/licenses
+ *     GET  /operator/cancellations              requests and signed 30-day forms
  *     POST /operator/comp
  *     POST /operator/licenses/:id/revoke
  *     POST /operator/licenses/:id/resend
@@ -53,6 +54,8 @@ import {
   handleCancelRequest,
   handleCancelState,
 } from "./routes/cancel";
+import { cancelLinkPage, handleContractCancelPage } from "./routes/contract_cancel";
+import { finishContractCancellations } from "./billing/contract_cancellation";
 import { handleStorefront, handleSchools, handleFamilyAnnualCheckout, handleFamilyDepositCheckout, pageHeaders as cancelPageHeaders } from "./routes/storefront";
 import { handleMembership } from "./routes/membership";
 import { handleBillingPortal, handleKeyResend } from "./routes/billing";
@@ -101,6 +104,11 @@ export default {
       console.log(
         `license deliveries ${nowIso}: considered=${retried.considered} sent=${retried.sent} failed=${retried.failed}`,
       );
+      try {
+        await finishContractCancellations(env);
+      } catch (err) {
+        console.error(`[license-server] 30-day cancellations not checked: ${err instanceof Error ? err.name : "error"}`);
+      }
       // The tick in the first quarter of each hour syncs every Bede
       // subscription from Stripe (src/reconcile.ts). It never throws into
       // this handler.
@@ -183,6 +191,14 @@ async function route(request: Request, env: Env, ctx?: ExecutionContext): Promis
           return new Response(cancelEntryPage(), { status: 200, headers: cancelPageHeaders() });
         }
         return methodNotAllowed("GET, HEAD");
+      // Where the emailed link lands. Its code is in the fragment, which is
+      // never sent here, and opening it changes nothing.
+      case "/cancel/link":
+        if (method === "GET") return cancelLinkPage();
+        return methodNotAllowed("GET");
+      case "/cancel/contract":
+        if (method === "POST") return handleContractCancelPage(request, env, globalLimiter);
+        return methodNotAllowed("POST");
       case "/cancel/view":
         if (method === "POST") return handleCancelViewPage(request, env, globalLimiter);
         return methodNotAllowed("POST");
@@ -193,13 +209,13 @@ async function route(request: Request, env: Env, ctx?: ExecutionContext): Promis
         if (method === "POST") return handleCancelRequestPage(request, env, globalLimiter);
         return methodNotAllowed("POST");
       case "/cancel/email-link":
-        if (method === "POST") return handleCancelEmailLinkPage(request, env, globalLimiter);
+        if (method === "POST") return handleCancelEmailLinkPage(request, env, globalLimiter, { ctx });
         return methodNotAllowed("POST");
       // The three cancellation tiers. Each is more available than the last
       // and less able to confirm an outcome — see src/routes/cancel.ts. None
       // requires an agent conversation, a reason, or any entitlement.
       case "/v1/cancel/email-link":
-        if (method === "POST") return handleCancelEmailLink(request, env, globalLimiter);
+        if (method === "POST") return handleCancelEmailLink(request, env, globalLimiter, { ctx });
         return methodNotAllowed("POST");
       case "/v1/cancel/state":
         // POST although it only reads: the credential is in the body, and a

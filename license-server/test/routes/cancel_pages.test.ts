@@ -145,7 +145,7 @@ const TRIAL_DECIDED: CancellationPolicy = {
 describe("the entry page needs no credential and names all three routes", () => {
   const html = cancelEntryPage();
 
-  it("offers the licence key, the emailed link, and the no-sign-in request", () => {
+  it("offers the license key, the emailed link, and the no-sign-in request", () => {
     expect(html).toContain('action="/cancel/view"');
     expect(html).toContain('action="/cancel/email-link"');
     expect(html).toContain('action="/cancel/request"');
@@ -438,7 +438,7 @@ describe("tier 3's own pages", () => {
     const e = env();
     const res = await handleCancelEmailLinkPage(form({ account_email: EMAIL }), e, limiter);
     const html = await res.text();
-    expect(html).toMatch(/licence key/i);
+    expect(html).toMatch(/license key/i);
     expect(html).toContain("/cancel");
   });
 });
@@ -582,7 +582,7 @@ describe("the routes are reachable, and none of them is a GET with a credential"
       ["/cancel/email-link", "handleCancelEmailLinkPage"],
     ]) {
       expect(source).toContain(`case "${path}":`);
-      expect(source).toContain(`${handler}(request, env, globalLimiter)`);
+      expect(source).toContain(`${handler}(request, env, globalLimiter`);
     }
     // The credential-bearing pages must not be reachable by GET.
     const block = source.slice(

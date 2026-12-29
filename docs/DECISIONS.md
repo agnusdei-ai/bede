@@ -4708,3 +4708,25 @@ of those changes has been measured on the local model.
 **What it costs.** One more model call on most turns, so a later first word.
 The campus tutor receives no earlier turns, so its judge sees no question and
 the app says no line there.
+
+## 72. `[COMMERCIAL]` Canceling the contract in the first 30 days
+
+**Status:** closed
+
+**Decided** (2026-12-28, owner). A family leaves within its first 30 days with a self-service form, not
+an email to us. The adult types their name, confirms "My family will not be enrolling in Bede", and
+presses **Cancel my contract**. The contract is canceled, the payment is refunded in full, and no later
+installment is owed. An optional question asks what we should know or improve.
+
+**What it does (`license-server/src/billing/contract_cancellation.ts`).** The family proves the purchase
+with a one-time emailed link or its license key. Opening a link or a page changes nothing. The signed form
+is recorded first, then renewal is stopped and read back, then one full refund is requested. A second press
+reopens the same record. The page and email say "started" until Stripe confirms the refund, and access
+continues until then. The 15-minute job finishes anything interrupted and alerts the owner when a person is
+needed. The 30 days are entry 70's. After them, only renewal can be canceled.
+
+**Left to the owner.** A dispute, an earlier refund, more than one invoice, or more than 30 days since
+payment with no activation on record. The request is kept and the owner is alerted; nothing is refunded.
+
+**Not covered.** The two-installment founding purchase is not sold, so its refund is not built. An installed
+app that does not check in with the license server does not learn that access ended. Checkout stays closed.

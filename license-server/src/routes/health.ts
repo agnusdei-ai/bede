@@ -48,6 +48,7 @@ export interface HealthReport {
     schema_0010: boolean;
     schema_0011: boolean;
     schema_0012: boolean;
+    schema_0014: boolean;
     signing_key: boolean;
     email_key: boolean;
     email_sender: boolean;
@@ -194,6 +195,7 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
     schema_0010: false,
     schema_0011: false,
     schema_0012: false,
+    schema_0014: false,
     signing_key: false,
     email_key: false,
     email_sender: false,
@@ -253,6 +255,12 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
     checks.schema_0012 = true;
   } catch {
     checks.schema_0012 = false;
+  }
+  try {
+    await env.DB.prepare("select id from contract_cancellations limit 0").first();
+    checks.schema_0014 = true;
+  } catch {
+    checks.schema_0014 = false;
   }
   try {
     checks.signing_key =

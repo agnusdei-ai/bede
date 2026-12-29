@@ -191,6 +191,14 @@ export async function handleOperator(
   if (req.method === "GET" && path === "/operator/deliveries") {
     return listDeliveries(env, url);
   }
+  if (req.method === "GET" && path === "/operator/cancellations") {
+    const requests = await env.DB.prepare(`select id, received_at, account_email, name, license_id, status, provider_detail
+      from cancellation_requests order by status='received' desc, received_at desc limit 200`).all();
+    const contracts = await env.DB.prepare(`select id, license_id, state, amount, currency, signed_name, signed_at,
+      feedback, refund_id, renewal_stopped_at, refunded_at, email_sent_at
+      from contract_cancellations order by signed_at desc limit 200`).all();
+    return Response.json({ requests: requests.results, contracts: contracts.results });
+  }
   if (req.method === "POST" && path === "/operator/comp") {
     return compLicense(req, env);
   }

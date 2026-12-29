@@ -17,7 +17,7 @@
  * markup had started deciding — `phase`, `providerConfirmed`,
  * `openInvoices.length`, `status` — and fails if one appears.
  *
- * **Pages are GET; credentials travel by POST.** A licence key or a one-time
+ * **Pages are GET; credentials travel by POST.** A license key or a one-time
  * token in a query string is written into every access log and `Referer`
  * header between here and the customer, so the entry page needs no
  * credential and every form posts. A POST that renders a page means a refresh
@@ -42,9 +42,11 @@ import {
   handleCancelEmailLink,
   handleCancelRequest,
   handleCancelState,
+  peekSubscription,
   type CancellationPolicy,
 } from "./cancel";
 import type { BillingProvider } from "../billing/subscription";
+import { contractSection } from "./contract_cancel";
 import type { PromiseAuthorisation } from "../promises";
 
 /** Escaped for interpolation. Customer-supplied data never reaches HTML raw. */
@@ -83,11 +85,11 @@ function cancelEntryBody(): string {
   return `<h1>Cancel a Bede subscription</h1>
 <p>Choose whichever of these you can do. Any of them works on its own.</p>
 
-<h2>Use your licence key</h2>
+<h2>Use your license key</h2>
 <p>The key is in the email we sent when you subscribed, and in
 <strong>Parent Setup &rarr; License</strong> on your own Bede instance.</p>
 <form method="post" action="/cancel/view">
-  <label for="license_key">Licence key</label>
+  <label for="license_key">License key</label>
   <input id="license_key" name="license_key" required autocomplete="off" />
   <button type="submit">Continue</button>
 </form>
@@ -101,7 +103,7 @@ hour.</p>
   <button class="secondary" type="submit">Send me a link</button>
 </form>
 
-<h2>Can’t do either?</h2>
+<h2 id="request">Can’t do either?</h2>
 <p>Send us the request without signing in. We will verify it and confirm the
 outcome to you.</p>
 <form method="post" action="/cancel/request">
@@ -251,7 +253,13 @@ affected.</p>`,
     );
   }
   const body = (await res.json()) as ScreenPayload;
+  const credentialField = fields.has("token") ? "token" : "license_key";
+  const who = await peekSubscription(env.DB, { [credentialField]: fields.get(credentialField) ?? "" });
+  const contract = who === null ? "" : await contractSection(env, who, {
+    field: credentialField, value: fields.get(credentialField) ?? "" });
   if (!body.ok || body.screen === undefined) {
+    if (contract !== "") return page("Your Bede membership", `<h1>Your Bede membership</h1>\n${contract}
+<p><a href="/cancel">Back to the cancellation options</a></p>`);
     return cannotConfirmPage(res.status === 404 ? 404 : 409);
   }
 
@@ -325,6 +333,7 @@ your renewal. Cancelling takes effect either way.</p></div>`;
   return page(
     heading,
     `<h1>${esc(heading)}</h1>
+${contract}
 ${lead}
 ${invoiceNote}
 ${action}
@@ -457,7 +466,7 @@ export async function handleCancelEmailLinkPage(
   request: Request,
   env: Env,
   limiter: SlidingWindowLimiter,
-  deps: { send?: (to: string, link: string) => Promise<void> } = {},
+  deps: { send?: (to: string, link: string) => Promise<void>; ctx?: Pick<ExecutionContext, "waitUntil"> } = {},
 ): Promise<Response> {
   const { req } = await asJsonRequest(request);
   const res = await handleCancelEmailLink(req, env, limiter, deps);
@@ -476,7 +485,7 @@ export async function handleCancelEmailLinkPage(
 <p>If that address has a subscription, a cancellation link is on its way. It
 works for one hour.</p>
 <p>If it does not arrive, you can
-<a href="/cancel">cancel with your licence key, or send a request without
+<a href="/cancel">cancel with your license key, or send a request without
 signing in</a> — neither needs that mailbox.</p>`,
     202,
   );

@@ -68,9 +68,17 @@ export async function reconcileReversal(env: Env, event: PaymentEvent) {
     else if (item.status === "failed") failed = true;
     else if (item.status !== "canceled") pending = true;
   }
-  if (failed) await review("failed refund", subId, invoiceId);
+  if (failed) {
+    await review("failed refund", subId, invoiceId);
+    await env.DB.prepare(`update contract_cancellations set state='refund_failed'
+      where charge=? and refund_id is ? and state in ('refund_started','refunded')`).bind(id, refund?.id ?? null).run();
+  }
   if (dispute || pending || !charge.refunded || total <= 0 || total !== charge.amount_refunded ||
       total !== charge.amount_captured || total !== invoice.amount_paid || total !== payment.amount_paid) {
+    // Our own 30-day refund, still on its way: nothing to review or hold.
+    if (pending && !dispute && !failed && !refunds.has_more && await env.DB.prepare(
+      "select 1 from contract_cancellations where charge=? and state in ('signed','refund_started')").bind(id).first())
+      return { held: 0, pending: true };
     const reason = dispute ? "dispute" : failed ? "failed refund" : pending ? "pending refund" : "partial refund";
     const result = await review(reason, subId, invoiceId);
     if (!license) return result;
@@ -93,5 +101,7 @@ export async function reconcileReversal(env: Env, event: PaymentEvent) {
     const stopped = await stripe.subscriptions.cancel(subId, { invoice_now: false, prorate: false });
     if (stopped.id !== subId || stopped.status !== "canceled") throw Error("Renewal stop not confirmed");
   }
+  await env.DB.prepare(`update contract_cancellations set state='refunded',refunded_at=?
+    where charge=? and state<>'refunded'`).bind(new Date().toISOString(), id).run();
   return { held: 0, refunded: true };
 }

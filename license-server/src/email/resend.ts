@@ -86,6 +86,8 @@ export function membershipSignInCode(code: string) {
 export function licenseDeliveryEmail(input: {
   planName: string;
   licenseKey: string;
+  /** Where a paid membership is canceled. */
+  cancelUrl?: string;
 }): { subject: string; html: string } {
   return {
     subject: `Your Bede license: ${input.planName}`,
@@ -95,6 +97,9 @@ export function licenseDeliveryEmail(input: {
         `<p>Your ${escapeHtml(input.planName)} is active.</p>`,
         ...activationSteps(input.licenseKey, "Your license key:"),
         "<p>Keep this email, since it holds your key. If you lose it, write to us and we will send it again.</p>",
+        input.cancelUrl
+          ? `<p>To cancel a paid membership: <a href="${escapeHtml(input.cancelUrl)}">${escapeHtml(input.cancelUrl)}</a></p>`
+          : "",
         "<p>The Bede team</p>",
       ],
       `Your ${input.planName} is active. Your key and download link are inside.`,
@@ -319,6 +324,49 @@ export function cancellationConfirmedEmail(input: {
       `<p>Your account: <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a></p>`,
       "<p>The Bede team</p>",
     ], "Your subscription will not renew."),
+  };
+}
+
+/** For a family to read: Central time, as the trial's end is shown. */
+export function formatInstantCentral(iso: string): string {
+  return new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", dateStyle: "long", timeStyle: "short" }) + " Central time";
+}
+
+export function formatMoney(minorUnits: number, currency: string): string {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() }).format(minorUnits / 100);
+}
+
+export function cancellationLinkEmail(link: string): { subject: string; html: string } {
+  return {
+    subject: "Your Bede cancellation link",
+    html: branded([
+      "<p>Use this link to cancel your renewal, or to cancel your contract if you are in your first 30 days. Opening it changes nothing.</p>",
+      emailButton(escapeHtml(link), "Continue"),
+      "<p>It works once, for one hour. If you did not ask for it, you can ignore this email.</p>",
+    ], "Opening this link changes nothing."),
+  };
+}
+
+/** The family's copy of the 30-day cancellation they signed (decision 72). */
+export function contractCancelledEmail(input: {
+  statement: string; signedName: string; signedAtIso: string; amount: number; currency: string;
+  refunded: boolean; reference: string; storefrontUrl: string;
+}): { subject: string; html: string } {
+  const money = escapeHtml(formatMoney(input.amount, input.currency));
+  return {
+    subject: "Your Bede contract is canceled",
+    html: branded([
+      input.refunded
+        ? `<p>Stripe confirmed your refund of <strong>${money}</strong>. Your bank may take several business days to show it.</p>`
+        : `<p>Your refund of <strong>${money}</strong> has started. It is finished when Stripe confirms it.</p>`,
+      "<p>Your membership will not renew, and you owe no later payment or installment.</p>",
+      `<p>${input.refunded ? "Your access has ended." : "Lessons work until the refund is complete."} Your family's records stay on your computer.</p>`,
+      `<p><strong>You signed:</strong> ${escapeHtml(input.statement)}</p>`,
+      `<p>${escapeHtml(input.signedName)}, ${escapeHtml(formatInstantCentral(input.signedAtIso))}</p>`,
+      `<p><strong>Reference:</strong> ${escapeHtml(input.reference)}</p>`,
+      `<p>Your account: <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a></p>`,
+      "<p>The Bede team</p>",
+    ], "Your contract is canceled."),
   };
 }
 

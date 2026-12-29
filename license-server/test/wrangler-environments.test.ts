@@ -67,6 +67,11 @@ describe("wrangler environments", () => {
     expect(config.triggers).toEqual({ crons: ["0 14 * * *", "*/15 * * * *"] });
   });
 
+  it("production starts no free trial; staging can, so the trial stays testable", () => {
+    expect(config.vars!["FAMILY_TRIALS"]).toBe("");
+    expect(staging!.vars!["FAMILY_TRIALS"]).toBe("enabled");
+  });
+
   it("both blocks declare every var either block uses (bar the staging-only switch), so a deploy never wipes one", () => {
     const names = new Set([...Object.keys(config.vars ?? {}), ...Object.keys(staging!.vars ?? {})]);
     names.delete("STRIPE_TEST_CLOCK_CHECKOUT");
@@ -74,6 +79,7 @@ describe("wrangler environments", () => {
       "BEDE_ENVIRONMENT",
       "EMAIL_RECIPIENT_ALLOWLIST",
       "FAMILY_DEPOSIT_CHECKOUT",
+      "FAMILY_TRIALS",
       "OPERATOR_ALERT_EMAIL",
       "PUBLIC_BASE_URL",
       "STRIPE_CHECKOUT_LOOKUP_KEYS",

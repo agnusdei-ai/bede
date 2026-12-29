@@ -86,6 +86,7 @@ describe("GET /v1/health", () => {
       portal_configuration: "unset",
       product_tax_code: "unset",
       tax_obligations: { required: 0, none: 0, unresolved: 51 },
+      trials: "closed",
       deposit_checkout: "off",
     });
   });

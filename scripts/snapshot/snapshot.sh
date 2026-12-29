@@ -67,8 +67,8 @@ case "$lang" in
     t_kit_password="Al configurar la entrada, se reemplaza su contraseña de padre o madre."
     t_kit_keep_old="Guarde su código de restauración: las copias hechas con él todavía lo necesitan."
     t_moved="Su Kit de recuperación reemplaza a su código de restauración. Las copias nuevas se abren con su Kit, no con el código. Guarde el código anterior: las copias hechas con él todavía lo necesitan. Kit:"
-    t_kit_unread="Bede no pudo leer el Kit de recuperación de esta computadora, así que la restauración se detuvo antes de reemplazar nada. Compruebe que Bede esté funcionando y vuelva a intentarlo. Si sus registros están dañados, instale Bede de nuevo y luego restaure."
-    t_kit_lost="Los registros de esta computadora ya no tienen su Kit de recuperación, así que aquí solo se puede restaurar una copia hecha con ese Kit. No se cambió nada. Para otra copia, instale Bede de nuevo y luego restaure. Kit:"
+    t_kit_unread="Bede no pudo leer el Kit de recuperación de esta computadora, así que la restauración se detuvo antes de reemplazar nada. Compruebe que Bede esté funcionando y vuelva a intentarlo. Si sus registros están dañados, no borre nada y escriba a bede@agnusdei.ai."
+    t_kit_lost="Los registros de esta computadora ya no tienen su Kit de recuperación, así que aquí solo se puede restaurar una copia hecha con ese Kit. No se cambió nada. Para otra copia, restaure en otra computadora con un Bede nuevo, o escriba a bede@agnusdei.ai. Kit:"
     t_kit_from="Las próximas copias se abren con el Kit de recuperación de esta copia. Kit:"
     t_needs_kit="Esta computadora todavía no tiene Kit de recuperación. Antes de la próxima copia, elija Ayúdame a entrar en Bede y configure la entrada. Guarde este código de restauración: la copia que restauró todavía lo necesita."
     t_st_restored="Última restauración en esta computadora" ;;
@@ -124,8 +124,8 @@ case "$lang" in
     t_kit_password="Setting up sign-in replaces your parent password."
     t_kit_keep_old="Keep your restore code: backups made with it still need it."
     t_moved="Your Recovery Kit replaces your restore code. New backups open with your Kit, not the restore code. Keep the old restore code: backups made with it still need it. Kit:"
-    t_kit_unread="Bede could not read this computer's Recovery Kit, so the restore stopped before replacing anything. Check that Bede is running, then try again. If its records are damaged, install Bede fresh, then restore."
-    t_kit_lost="This computer's records no longer hold its Recovery Kit, so only a backup made with that Kit can be restored here. Nothing was changed. For another backup, install Bede fresh, then restore. Kit:"
+    t_kit_unread="Bede could not read this computer's Recovery Kit, so the restore stopped before replacing anything. Check that Bede is running, then try again. If its records are damaged, do not delete anything, and write to bede@agnusdei.ai."
+    t_kit_lost="This computer's records no longer hold its Recovery Kit, so only a backup made with that Kit can be restored here. Nothing was changed. For another backup, restore on another computer with a new Bede, or write to bede@agnusdei.ai. Kit:"
     t_kit_from="Future backups open with the Recovery Kit from this backup. Kit:"
     t_needs_kit="This computer has no Recovery Kit yet. Before the next backup, choose Help me sign in to Bede and set up sign-in. Keep this restore code: the backup you restored still needs it."
     t_st_restored="Last restore on this computer" ;;

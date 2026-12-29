@@ -134,8 +134,8 @@ def test_first_time_opens_nothing_when_it_should_not(tmp_path, env, enrolled):
 
 @pytest.mark.parametrize("down", [False, True])
 @pytest.mark.parametrize("language,words", [
-    ("en_US.UTF-8", "this version is too old for this help. Update Bede"),
-    ("es_MX.UTF-8", "esta versión es demasiado antigua para esta ayuda. Actualice Bede"),
+    ("en_US.UTF-8", "this version is too old for this help. Write to bede@agnusdei.ai"),
+    ("es_MX.UTF-8", "esta versión es demasiado antigua para esta ayuda. Escriba a bede@agnusdei.ai"),
 ])
 def test_an_older_bede_is_told_to_update_without_a_wait(tmp_path, down, language, words):
     folder = _install(tmp_path, "Homeschool/local")

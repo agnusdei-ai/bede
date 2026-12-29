@@ -63,7 +63,8 @@ waits for your yes.
   without one takes the Kit from the backup.
 - If Bede cannot read this computer's Kit, the restore stops before changing
   anything. If the records are damaged, only a backup made with the last Kit
-  restores in place; for any other, install Bede fresh, then restore.
+  restores in place; for any other, restore on another computer with a new Bede, or write to
+  bede@agnusdei.ai. Do not delete anything first.
 - If a restore fails part way, Bede puts things back and says so.
 - If Bede says its settings file is missing, Restore cannot run on that
   computer yet. Do not delete anything. Keep your backups and your Kit, and

@@ -184,7 +184,7 @@ def model_host_resolution_problem(url: str, resolve) -> str | None:
         and not _is_home_or_loopback(_normal_address(item[4][0]))
     })
     if outside:
-        return (f"LOCAL_LLM_BASE_URL={url} names {host}, which resolves to {outside[0]}, "
+        return (f"LOCAL_LLM_BASE_URL names {host}, which resolves to {outside[0]}, "
                 "an address outside this computer and home network")
     return None
 
@@ -217,6 +217,45 @@ def validate_local_model_url(url: str) -> None:
             "host.docker.internal, a compose service name, a private home-network address, "
             "or a name for one), with no password in the address"
         )
+
+
+def local_model_url_problem(url: str, resolve=None) -> str | None:
+    """A sentence naming LOCAL_LLM_BASE_URL when the "local" model is not on
+    this computer or the home network, else None. Applies in every mode, not
+    only "keep everything on this computer": the local adapter is reported to
+    the parent as local, so it must not be a cloud service such as an
+    OpenAI-compatible router. A deployment that really runs its own model
+    server elsewhere sets LOCAL_LLM_ALLOW_REMOTE=true and is then reported as
+    remote (see is_remote_model_url), never as local.
+
+    `resolve` (socket.getaddrinfo's shape) checks a host name's addresses;
+    without it only the address text is judged. A name that does not resolve
+    right now is not refused here (the model computer may be off)."""
+    try:
+        parsed = urlsplit(url or "")
+        hostname = parsed.hostname
+    except ValueError:
+        parsed, hostname = None, None
+    if (parsed is None or parsed.scheme not in ("http", "https") or not hostname
+            or parsed.username or parsed.password or not is_model_host(hostname)):
+        # The host only: an address can carry a password, and this is logged.
+        return (f"LOCAL_LLM_BASE_URL (host {hostname or 'missing'}) is not a model server on this computer or the home "
+                "network (localhost, host.docker.internal, a compose service name, a private "
+                "home-network address, or a name for one), with no password in the address. "
+                "To use a model server you run elsewhere, set LOCAL_LLM_ALLOW_REMOTE=true; "
+                "Bede then reports it as remote, not local")
+    if resolve is not None:
+        problem = model_host_resolution_problem(url, resolve)
+        if problem:
+            return (problem + ". To use a model server you run elsewhere, set "
+                    "LOCAL_LLM_ALLOW_REMOTE=true; Bede then reports it as remote, not local")
+    return None
+
+
+def is_remote_model_url(url: str, resolve=None) -> bool:
+    """True when LOCAL_LLM_BASE_URL is set and fails local_model_url_problem,
+    i.e. the model is reachable only because LOCAL_LLM_ALLOW_REMOTE allows it."""
+    return bool(url) and local_model_url_problem(url, resolve) is not None
 
 
 # ── Contradictions, shared by core/config.py and the setup wizard ──────────
@@ -261,6 +300,8 @@ def offline_problems(env: Mapping[str, object], *, serves_http: bool = True,
         problems.append("MCP_EXTERNAL_ENABLED reaches outside tool servers; turn it off")
     if get("LICENSE_SERVER_URL"):
         problems.append("LICENSE_SERVER_URL checks the license online; remove it (the license key works offline)")
+    if _truthy(get("LOCAL_LLM_ALLOW_REMOTE")):
+        problems.append("LOCAL_LLM_ALLOW_REMOTE allows a model server outside the home; turn it off")
     model_url = get("LOCAL_LLM_BASE_URL")
     if not model_url:
         problems.append("LOCAL_LLM_BASE_URL is empty; a model on this computer is required")

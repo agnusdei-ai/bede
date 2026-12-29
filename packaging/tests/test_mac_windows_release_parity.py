@@ -170,7 +170,7 @@ class MacWindowsCandidateContract(unittest.TestCase):
         # Exercise the actual workflow shell block without a signing key or an Apple service.
         signing = workflow.split('          identity="$(security find-identity', 1)[1]
         signing = '          identity="$(security find-identity' + signing.split(
-            '          hdiutil create', 1)[0]
+            "          # Apple's approval", 1)[0]
         script = "set -euo pipefail\n" + textwrap.dedent(signing)
         expected_team = "TEAMID1234"
         wrong_team = "WRONG12345"

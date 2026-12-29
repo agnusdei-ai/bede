@@ -83,9 +83,7 @@ non-destructive cross-version migration has been qualified.
 ## Trusted distribution is separate and manual
 
 1. Finish the scope PRs, separate agent-led content/security reviews,
-   exact-head CI, and merged `main` qualification. Complete counsel review
-   where applicable legal obligations require it; do not treat it as a
-   substitute for agent review. Before advertising the **full five-target
+   exact-head CI, and merged `main` qualification. Before advertising the **full five-target
    matrix**, require device installation and launch evidence for Apple Silicon
    Mac, Intel Mac, Windows x64, Linux AMD64, and Linux ARM64 (including the
    declared DEB/RPM distributions). A physical test on only one machine does
@@ -96,10 +94,29 @@ non-destructive cross-version migration has been qualified.
    substitute a PR-branch or earlier SHA's artifacts.
 3. For both Mac architectures, dispatch `macos-trusted-distribution.yml`
    from protected main with that source run ID/SHA and the selected
-   `architecture` (arm64 or amd64). Its protected `mac-trusted-distribution`
-   environment requires real Developer ID credentials, an Apple notarization
-   success, a valid staple and a security assessment. Output:
-   `bede-trusted-mac-arm64-<sha>`.
+   `architecture` (arm64 or amd64). It works in this order, and stops at the
+   first failure:
+   - **Check:** the source commit must be in main's history, the build must
+     be a successful run of the operator workflow and match the digest GitHub
+     recorded, and every file in the app, its program included, must match a
+     fresh rebuild from that commit.
+   - **Scan:** the seven container images are fetched by digest and scanned
+     with ClamAV. This finds known malware only.
+   - **Owner approves signing** (`mac-trusted-distribution` environment).
+     Only this step can read the Apple credentials. The app and the DMG are
+     both signed, notarized and stapled. Output: `bede-trusted-mac-arm64-<sha>`.
+   - **Owner approves publishing,** only when `publish` was chosen with a
+     `version` the app itself reports. The installer goes to a GitHub release
+     as `Bede-Installer-Mac.dmg`, at one address that always serves the
+     newest version. A published version is never replaced. The address
+     works only while the repository is public.
+
+   Builds made before the program was compiled by its short name cannot pass
+   the check. Neither can one made with a different Xcode: build again. When
+   publishing a commit that is not main's newest, workflow files must not
+   have changed since. None of this proves
+   software free of malware. As of December 29, 2026 the signing steps have
+   not yet completed a run: the Apple credentials were not set up.
 4. For Windows, dispatch `windows-trusted-distribution.yml` from protected
    main with the **same** source run ID/SHA. Its protected
    `windows-trusted-distribution` environment requires configured

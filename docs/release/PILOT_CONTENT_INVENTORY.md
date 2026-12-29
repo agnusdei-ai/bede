@@ -35,8 +35,8 @@ counsel, or school-administrator certification.
   needed.
 
 These are agent reviews, not human or educator certification. No external
-educator review is required. Counsel and school-administrator authorization
-remain separate obligations before real learner data is used.
+educator review is required. School-administrator authorization remains a
+separate requirement before real learner data is used.
 
 Statuses are `accepted`, `needs_revision` and `excluded_from_pilot`.
 Nothing required is excluded here. Two items that ship on the teacher desk
@@ -52,7 +52,7 @@ decisions**, not excluded.
 | `teacher-plan-sheet` | yes | needs_revision | exact-candidate print checks; pilot Mac/Safari |
 | `assessment-framework-catalog` | yes | accepted | check against the publisher's guide |
 | `teacher-screen-copy` | yes | accepted | Spanish scope decision |
-| `school-data-notice` | yes | accepted for sample data | counsel review before any real learner data |
+| `school-data-notice` | yes | accepted for sample data | school-administrator authorization before any real learner data |
 | `valor-sample-records` | yes | accepted | none |
 | `teacher-quiz-studio` | owner to decide | accepted | scope decision |
 | `educator-quiz-drafting` | owner to decide | needs_revision | scope decision; output depends on the campus's local model |
@@ -243,7 +243,7 @@ content_item:
     instructional_accuracy: not applicable
     classical_socratic_fit: not applicable
     age_appropriateness: adult reader
-    source_and_usage_rights: our own text; wording is counsel's to settle
+    source_and_usage_rights: our own text
     answer_key_accuracy: not applicable
     printable_layout: not printed
     language_review_if_in_scope: English only
@@ -258,7 +258,7 @@ content_item:
     evidence_refs:
       - homeschool-api/data/school_data_notice.txt
       - docs/SCHOOL_DATA_AUTHORIZATION.md
-    blocking_findings: [accepted for sample data only; counsel review is required before real learner data]
+    blocking_findings: [accepted for sample data only; school-administrator authorization is required before real learner data]
 ```
 
 ```yaml

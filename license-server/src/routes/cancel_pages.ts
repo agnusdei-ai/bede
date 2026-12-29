@@ -293,8 +293,8 @@ ${trialAccessSentence}`
 subscription, so the scheduled subscription charge will not be made. It does
 not restart or extend the trial.</p>
 ${trialAccessSentence}`
-        : `<p>This stops your next charge. Bede works until your paid time ends.
-This does not automatically refund you.</p>`;
+        : `<p>You can use Bede until the time you paid for ends. We will not charge you for
+another year. You will not get a refund.</p>`;
 
   const invoiceNote = screen.mayClaimNoFurtherCharges
     ? ""
@@ -310,7 +310,7 @@ This does not automatically refund you.</p>`;
       ? ""
       : `<form method="post" action="/cancel/confirm">
   <input type="hidden" name="${fields.has("token") ? "token" : "license_key"}" value="${esc(credential)}" />
-  <button type="submit">${screen.action === "cancel_subscription" ? "Confirm cancellation" : "Cancel renewal"}</button>
+  <button type="submit">${screen.action === "cancel_subscription" ? "Confirm cancellation" : "Turn off renewal"}</button>
 </form>
 <p><a href="/cancel">Keep Bede</a></p>`;
 
@@ -368,7 +368,7 @@ ${body.confirmed_at ? `<p class="fine">Confirmed ${when(body.confirmed_at)}</p>`
       "Renewal is canceled",
       `<h1>Renewal is canceled</h1>
 ${claims.mayClaimChargesStopped ? `<p>Your subscription will not renew.</p>` : ""}
-${endsAt ? `<p>Bede works until ${when(endsAt)}.</p>` : ""}
+${endsAt ? `<p>You can use Bede until ${when(endsAt)}.</p>` : ""}
 ${body.confirmed_at ? `<p class="fine">Confirmed ${when(body.confirmed_at)}</p>` : ""}
 <p>${
   claims.mayClaimEmailSent

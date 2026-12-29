@@ -177,7 +177,7 @@ describe("the paid screen", () => {
     expect(html).toContain('action="/cancel/confirm"');
     // The disclaimer must be present: it is what stops a customer assuming
     // that cancelling refunds them.
-    expect(html).toMatch(/does not automatically refund/i);
+    expect(html).toMatch(/will not get a refund/i);
   });
 
   it("carries the credential forward by POST, never in a link", async () => {

@@ -357,9 +357,9 @@ export function contractCancelledEmail(input: {
     subject: "Your Bede contract is canceled",
     html: branded([
       input.refunded
-        ? `<p>Your <strong>${money}</strong> refund is done. Your bank may take a few days to show it.</p>`
-        : `<p>Your <strong>${money}</strong> refund has started. It is done once Stripe confirms it.</p>`,
-      `<p>You owe nothing more. ${input.refunded ? "Your access has ended." : "Bede works until the refund goes through."} Your records stay on your computer.</p>`,
+        ? `<p>Your <strong>${money}</strong> refund is complete. It may take your bank a few days to show it.</p>`
+        : `<p>Your <strong>${money}</strong> refund has started. It is not complete yet. Stripe, our payment company, is processing it.</p>`,
+      `<p>We will not charge you again. ${input.refunded ? "You can no longer use Bede." : "You can use Bede until your refund is complete."} Your family's lesson records stay on your computer.</p>`,
       `<p><strong>You signed:</strong> ${escapeHtml(input.statement)}</p>`,
       `<p>${escapeHtml(input.signedName)}, ${escapeHtml(formatInstantCentral(input.signedAtIso))}</p>`,
       `<p><strong>Reference:</strong> ${escapeHtml(input.reference)}</p>`,

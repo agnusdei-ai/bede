@@ -62,38 +62,38 @@ export async function contractSection(env: Env, who: IdentifiedSubscription, cre
   if (can.kind === "review") {
     return show(`<p class="note">Want a 30-day refund? We need to check your payment first. <a href="/cancel#request">Send a request</a>.</p>`);
   }
-  return show(`<section class="lic-card"><h2>Cancel and get a full refund</h2>
-<p><strong>${esc(formatMoney(can.amount, can.currency))}</strong>, tax included. Available until ${esc(formatInstantCentral(can.deadlineIso))}.</p>
+  return show(`<section class="lic-card"><h2>Cancel and get your money back</h2>
+<p>Cancel by ${esc(formatInstantCentral(can.deadlineIso))} and we will refund the full <strong>${esc(formatMoney(can.amount, can.currency))}</strong> you paid, including tax.</p>
 <ul>
-  <li>You owe nothing more.</li>
-  <li>Bede works until the refund goes through.</li>
-  <li>Your records stay on your computer.</li>
+  <li>We will not charge you again.</li>
+  <li>You can use Bede until your refund is complete.</li>
+  <li>Your family's lesson records stay on your computer.</li>
 </ul>
 <form method="post" action="/cancel/contract">
   <input type="hidden" name="${credential.field}" value="${esc(credential.value)}" />
   <label><input type="checkbox" name="agree" value="yes" required /> ${esc(CONTRACT_STATEMENT)}</label>
-  <label for="signed_name">Your full name</label>
+  <label for="signed_name">Type your full name to sign</label>
   <input id="signed_name" name="signed_name" required maxlength="${MAX_NAME}" autocomplete="name" />
   <label for="feedback">Anything you'd like us to know or improve? (optional)</label>
   <textarea id="feedback" style="box-sizing:border-box;width:100%;font:inherit;padding:.7rem .9rem" name="feedback" rows="3" maxlength="${MAX_FEEDBACK}"></textarea>
   <button type="submit">Cancel my contract</button>
 </form></section>
-<h2>Or just stop the renewal</h2>`);
+<h2>Or keep Bede this year and don't renew</h2>`);
 }
 
 function result(row: ContractRow): string {
   const money = `<strong>${esc(formatMoney(row.amount, row.currency))}</strong>`;
   const refund = {
     signed: `<p>We have your cancellation. Your ${money} refund has not started yet. We will keep trying, so please don't send it again.</p>`,
-    refund_started: `<p>Your ${money} refund has started. It is done once Stripe confirms it.</p>`,
-    refunded: `<p>Your ${money} refund is done. Your bank may take a few days to show it.</p>`,
+    refund_started: `<p>Your ${money} refund has started. It is not complete yet. Stripe, our payment company, is processing it.</p>`,
+    refunded: `<p>Your ${money} refund is complete. It may take your bank a few days to show it.</p>`,
     refund_failed: `<p>We have your cancellation, but your ${money} refund did not go through. We are looking into it.</p>`,
     review: `<p>We have your cancellation. We need to check your payment before refunding ${money}.</p>`,
   }[row.state];
   return `<section class="lic-card">${refund}
-<p>${row.renewal_stopped_at ? "You owe nothing more." : "Your renewal is not stopped yet."} ${
-    row.state === "refunded" ? "Your access has ended." : "Bede works until the refund goes through."}</p>
-<p>${row.email_sent_at ? "We emailed you a copy." : "Keep this page as your record."}</p>
+<p>${row.renewal_stopped_at ? "We will not charge you again." : "We have not been able to turn off your renewal yet. We are still trying."} ${
+    row.state === "refunded" ? "You can no longer use Bede." : "You can use Bede until your refund is complete."}</p>
+<p>${row.email_sent_at ? "We emailed you a confirmation." : "Keep this page as your record."}</p>
 <p class="fine">Signed by ${esc(row.signed_name)}, ${esc(formatInstantCentral(row.signed_at))}<br>
 Reference <span class="ref">${esc(row.id)}</span></p></section>`;
 }

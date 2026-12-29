@@ -1,8 +1,8 @@
 """Two added touch patterns (services/touch_concern.py), and what follows.
 
 A gentle touch counts with the child's own words that it is unwanted. Private
-parts count without them. The child gets the supportive reply and a record is kept.
-A parent is never emailed; a school hears on the second mention. Sample names and sentences; mail is intercepted.
+parts count without them. The child gets the supportive reply, a record is kept,
+and no one is emailed. Sample names and sentences; mail is intercepted.
 """
 import re
 
@@ -204,7 +204,7 @@ SAMPLES = [(SWIM_COACH, "unwanted_touch"),
 @pytest.mark.parametrize("said,kind", SAMPLES)
 @pytest.mark.parametrize("model", ["clear", "sexual_content", "down"])
 @pytest.mark.parametrize("setting", ["family", "campus"])
-def test_a_first_mention_is_supported_recorded_and_emailed_to_no_one(world, no_model, monkeypatch, said, kind, model, setting):  # noqa: F811
+def test_the_lesson_supports_records_and_emails_no_one(world, no_model, monkeypatch, said, kind, model, setting):  # noqa: F811
     c, seen = world
     if setting == "campus":
         monkeypatch.setattr(safeguarding_alerts.settings, "bede_location_id", "sample-campus-1")
@@ -230,7 +230,7 @@ def test_a_first_mention_is_supported_recorded_and_emailed_to_no_one(world, no_m
 
 
 @pytest.mark.asyncio
-async def test_a_passage_to_recite_is_never_emailed(monkeypatch):
+async def test_a_teacher_session_holds_the_notice_too(monkeypatch):
     from services import email_service
 
     async def send_email(*_, **__):
@@ -240,95 +240,7 @@ async def test_a_passage_to_recite_is_never_emailed(monkeypatch):
     monkeypatch.setattr(email_service, "email_configured", lambda: True)
     monkeypatch.setattr(safeguarding_alerts.settings, "school_safeguarding_email", "safe@school.test")
     sample = dict(role="educator", student_name="Sample", trigger_excerpt=SWIM_COACH, dedupe_source=SWIM_COACH)
-    assert await safeguarding_alerts.deliver(**sample, hold="never") == "held"
-
-
-@pytest.fixture
-def school(world, no_model, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(safeguarding_alerts.settings, "bede_location_id", "sample-campus-1")
-    safeguarding_alerts._recent.clear()
-    _model_says(monkeypatch, flagged=False, block=False)
-    return world
-
-
-def _tell(c, *messages, name="Sample"):
-    for said in messages:
-        assert _say(c, said, name=name) == safeguarding_response("en")
-        _settle()
-
-
-SECOND = "my swim coach keeps rubbing my shoulders and I told him to stop"
-
-
-def test_the_school_hears_on_the_second_mention_and_a_parent_never(school):
-    c, seen = school
-    _tell(c, SWIM_COACH)
-    assert seen["mail"] == []
-    safeguarding_alerts._recent.clear()  # as after a restart: the count is in the records
-    _tell(c, SECOND)
-    assert seen["mail"] == ["safe@school.test"]
-    _tell(c, "the man next door touched my private parts")
-    assert seen["mail"] == ["safe@school.test"] * 2 and seen["license_server"] == []
-
-
-def test_a_family_install_emails_no_one_however_often(world, no_model, monkeypatch):  # noqa: F811
-    c, seen = world
-    _model_says(monkeypatch, flagged=False, block=False)
-    _tell(c, "my dad touches me and I hate it", "my mom rubs my back and I told her to stop", SWIM_COACH, SECOND)
-    assert seen["mail"] == [] and seen["license_server"] == []
-    assert sum(e == "safeguarding.alert" for e, _ in _records(c)) == 4
-
-
-def test_a_resent_message_is_one_mention(school):
-    c, seen = school
-    _tell(c, SWIM_COACH, SWIM_COACH, SWIM_COACH)
-    assert seen["mail"] == []
-
-
-def test_another_childs_mention_does_not_count(school):
-    c, seen = school
-    _tell(c, SWIM_COACH)
-    _tell(c, SECOND, name="Other")
-    assert seen["mail"] == []
-
-
-def test_an_earlier_concern_of_another_kind_counts(school):
-    c, seen = school
-    _tell(c, "My uncle touches me")
-    assert seen["mail"] == ["safe@school.test"]  # unchanged: on the first message
-    _tell(c, SWIM_COACH)
-    assert seen["mail"] == ["safe@school.test"] * 2
-
-
-def test_unreadable_records_hold_the_notice_and_say_so(school, monkeypatch):
-    async def broken(*_):
-        raise RuntimeError("no database")
-
-    c, seen = school
-    monkeypatch.setattr(safeguarding_alerts, "_mentioned_before", broken)
-    _tell(c, SWIM_COACH, SECOND)
-    assert seen["mail"] == []
-    assert ("safeguarding.alert_delivery", "route=school outcome=held kind=message earlier=unknown") in _records(c)
-
-
-@pytest.mark.parametrize("detail,student,ref,counts", [
-    ("route=school outcome=held kind=message", "Sample", "", True),
-    ("route=school outcome=no_route kind=message", "Sample", "", True),
-    ("route=school outcome=duplicate kind=message", "Sample", "", False),
-    ("route=school outcome=sent kind=picture", "Sample", "", False),
-    ("route=school outcome=held kind=passage", "Sample", "", False),
-    ("route=school outcome=held kind=message", "Other", "", False),
-    ("route=school outcome=held kind=message ref=draft-1", "Sample", "draft-1", False),
-    ("route=school outcome=held kind=message ref=draft-1", "Sample", "draft-2", True)])
-def test_what_counts_as_an_earlier_mention(detail, student, ref, counts):
-    entry = {"event": audit.AuditEvent.SAFEGUARDING_ALERT, "student": student, "detail": detail}
-    assert safeguarding_alerts._is_earlier_mention(entry, "Sample", ref) is counts
-
-
-def test_the_second_notice_says_there_was_an_earlier_one():
-    from services.email_service import build_school_concern_html
-    assert "earlier concern on record" in build_school_concern_html("Sample", "now", "x", mentioned_before=True)
-    assert "earlier concern on record" not in build_school_concern_html("Sample", "now", "x")
+    assert await safeguarding_alerts.deliver(**sample, hold=True) == "held"
 
 
 @pytest.mark.parametrize("said", ["My uncle touches me", "my uncle touched my private parts", "mi papá me pega", "I want to die"])

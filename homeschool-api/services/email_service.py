@@ -107,7 +107,7 @@ def build_summary_email_html(student_name: str, summary_text: str) -> str:
 
 
 def build_school_concern_html(student_name: str, timestamp_iso: str, trigger_excerpt: str,
-                              picture: str | None = None, mentioned_before: bool = False) -> str:
+                              picture: str | None = None) -> str:
     """
     A possible concern, for the safeguarding contact a school designates. Never
     sent to a family (services/safeguarding_alerts.py). It carries a short
@@ -138,8 +138,6 @@ def build_school_concern_html(student_name: str, timestamp_iso: str, trigger_exc
     Something {safe_name} said matched a safety pattern (distress, danger, or a request for help),
     so Bede stopped tutoring immediately and told them to find a trusted adult right now.
     Please check in with {safe_name} as soon as you can."""
-        if mentioned_before:
-            reason += " Bede has an earlier concern on record for this learner."
         detail = f"""\
     <p style="margin: 0 0 8px 0; font-weight: bold;">What {safe_name} said:</p>
     <p style="margin: 0; font-style: italic;">&ldquo;{safe_excerpt}&rdquo;</p>"""
@@ -309,14 +307,12 @@ async def send_email(
 
 
 async def send_school_concern(to_address: str, student_name: str, timestamp_iso: str,
-                              trigger_excerpt: str, picture: str | None = None,
-                              mentioned_before: bool = False) -> bool:
+                              trigger_excerpt: str, picture: str | None = None) -> bool:
     """Best-effort email to the school's own safeguarding contact. False, never
     a raise, when mail is not configured or no address was given."""
     if not (email_configured() and to_address):
         return False
-    html_body = build_school_concern_html(student_name, timestamp_iso, trigger_excerpt, picture=picture,
-                                          mentioned_before=mentioned_before)
+    html_body = build_school_concern_html(student_name, timestamp_iso, trigger_excerpt, picture=picture)
     subject = ("Possible safety concern in a Bede session — please check in"
                if picture is not None else "Bede paused a session — please check in")
     return await send_email(to_address, subject=subject, html_body=html_body)

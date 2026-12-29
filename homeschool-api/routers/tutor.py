@@ -382,7 +382,7 @@ async def chat(
 
     async def _trigger_safeguarding(trigger_excerpt: str, source: str = "pattern",
                                     picture: str | None = None, dedupe_source: str | None = None,
-                                    hold: str = "") -> None:
+                                    hold: bool = False) -> None:
         await log_event(
             AuditEvent.SAFEGUARDING,
             role=auth.get("role"),
@@ -454,8 +454,7 @@ async def chat(
             moderation = moderation_unavailable("error")
         # Two more touch patterns (services/touch_concern.py). They add to what the
         # checks decide and never replace a crisis the classifier found, so they are
-        # used below only where that path was not taken. Recorded; a school
-        # hears on the second mention (services/safeguarding_alerts.py).
+        # used below only where that path was not taken. Recorded; no one is emailed.
         touch = touch_concern.concern(req.child_message)
         if is_unchecked(moderation):
             # Normalized to the known reasons, so the audit detail never
@@ -483,7 +482,7 @@ async def chat(
                 **audit_from_request(request),
             )
             if touch:
-                await _trigger_safeguarding(req.child_message[:80], source=touch, hold="second_mention")
+                await _trigger_safeguarding(req.child_message[:80], source=touch, hold=True)
                 yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
                 yield json.dumps({'type': 'done'})
                 return
@@ -514,7 +513,7 @@ async def chat(
                 await _trigger_safeguarding(req.child_message[:80], source="moderation")
                 yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
             elif touch:
-                await _trigger_safeguarding(req.child_message[:80], source=touch, hold="second_mention")
+                await _trigger_safeguarding(req.child_message[:80], source=touch, hold=True)
                 yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
             else:
                 yield json.dumps({'type': 'text', 'content': blocked_response(req.child_message, auth.get("locale", "en"))})
@@ -522,7 +521,7 @@ async def chat(
             return
 
         if touch:
-            await _trigger_safeguarding(req.child_message[:80], source=touch, hold="second_mention")
+            await _trigger_safeguarding(req.child_message[:80], source=touch, hold=True)
             yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
             yield json.dumps({'type': 'done'})
             return

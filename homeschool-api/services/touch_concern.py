@@ -14,8 +14,9 @@ they dislike something: "My uncle touches me" is caught without it, as before.
 
 `concern` is asked AFTER the older checks, so it changes none of their outcomes.
 A match shows the supportive reply and keeps a SAFEGUARDING record, without the
-child's words. A parent is never emailed. In school mode the school's own contact
-is told on the second mention (services/safeguarding_alerts.py).
+child's words. It emails no one: in school mode the audit log says the notice was
+held. When repeated concerns should reach a school, and who decides, is an open
+policy question (docs/DECISIONS.md entry 70). Nothing here counts or escalates.
 """
 from __future__ import annotations
 

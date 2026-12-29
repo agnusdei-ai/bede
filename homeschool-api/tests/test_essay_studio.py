@@ -5,7 +5,7 @@ Sample learners only. Every guard here was verified by breaking the code it
 guards (see the PR's test plan)."""
 import json
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import pytest_asyncio
@@ -543,6 +543,50 @@ async def test_finishing_a_disclosure_answers_the_child_as_coaching_does(db, mon
         assert out["message"] not in json.dumps([full, listed])
         status, detail = await _code(routes.request_proposal("Ada", draft["id"], request=None, auth=PARENT, db=db))
         assert (status, detail) == (503, "Bede could not read this piece just now. Try again later.")
+
+
+@pytest.mark.asyncio
+async def test_finishing_with_drafts_not_saved_answers_the_touch_patterns_too(db, monkeypatch):
+    """The patterns arrive with services/touch_concern.py, which coaching reaches
+    through the gate. Until it is installed a stand-in shows the wiring."""
+    import inspect
+    import sys
+    from dataclasses import fields, make_dataclass
+    from types import SimpleNamespace
+
+    from services import safeguarding_alerts, safety_gate
+
+    told = "My swim coach rubs my back and I hate it."
+    assert not ai_service.check_safeguarding(told)
+    try:
+        from services import touch_concern  # noqa: F401
+    except ImportError:
+        stand_in = SimpleNamespace(concern=lambda said: "unwanted_touch" if "rubs my back" in said else None)
+        monkeypatch.setitem(sys.modules, "services.touch_concern", stand_in)
+    if "held" not in {f.name for f in fields(safety_gate.Gate)}:
+        monkeypatch.setattr(safety_gate, "Gate", make_dataclass(
+            "Gate", [("held", str, "")], bases=(safety_gate.Gate,), frozen=True))
+
+    monkeypatch.setattr(settings, "essay_studio_save_drafts", False)
+    monkeypatch.setattr(safety_gate, "check", AsyncMock(side_effect=AssertionError("no model call")))
+    monkeypatch.setattr(routes, "log_event", AsyncMock())
+    monkeypatch.setattr(routes, "run_in_background", lambda coro: coro.close())
+    takes_hold = "hold" in inspect.signature(safeguarding_alerts.deliver).parameters
+    deliver = MagicMock()
+    monkeypatch.setattr(safeguarding_alerts, "deliver", deliver)
+
+    async def finish(text):
+        draft = await _start(db)
+        await _save(db, draft, text=text)
+        return await routes.complete("Ada", draft["id"], request=None, auth=PARENT, db=db)
+
+    assert "message" not in await finish("The river rose.")
+    deliver.assert_not_called()
+    out = await finish(told)
+    assert out["status"] == "finished" and out["message"] == ai_service.safeguarding_response("en")
+    deliver.assert_called_once()
+    if takes_hold:  # a touch pattern is recorded, not emailed
+        assert deliver.call_args.kwargs["hold"] is True
 
 
 @pytest.mark.asyncio

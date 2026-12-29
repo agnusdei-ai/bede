@@ -537,7 +537,7 @@
   "parentGreeting": {
     "title": "¿Cómo quiere que Bede lo llame? (opcional)",
     "hint": "Solo se usa para saludarlo en sus propias pantallas. Bede nunca lo envía a la IA, nunca se lo muestra a su hijo y nunca necesita un apellido ni su nombre legal.",
-    "placeholder": "p. ej. Kristian",
+    "placeholder": "p. ej. Susan",
     "save": "Guardar",
     "clear": "Quitar mi nombre",
     "saved": "Guardado.",

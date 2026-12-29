@@ -537,7 +537,7 @@
   "parentGreeting": {
     "title": "What should Bede call you? (optional)",
     "hint": "Only used to greet you on your own screens. Bede never sends it to the AI, never shows it to your child, and never needs a surname or your legal name.",
-    "placeholder": "e.g. Kristian",
+    "placeholder": "e.g. Susan",
     "save": "Save",
     "clear": "Remove my name",
     "saved": "Saved.",

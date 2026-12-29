@@ -26,8 +26,7 @@
   // origin from. It is the trial page the setup screen links to.
   // STRIPE_CHECKOUT_LOOKUP_KEYS: the Stripe price lookup keys this deployment
   // sells by checkout, comma separated, each a plan in src/pricing.json (for
-  // example "bede_family_annual"). Empty: no checkout, and the storefront
-  // offers only the trial.
+  // example "bede_family_annual"). Empty: no checkout.
   // STRIPE_PORTAL_CONFIGURATION: the Customer Portal configuration (bpc_...)
   // /v1/billing/portal opens. Empty uses the account's default portal.
   // OPERATOR_ALERT_EMAIL: where operator alerts go. Required (by /v1/health)
@@ -45,6 +44,9 @@
     "STRIPE_PRODUCT_TAX_CODE": "",
     "TAX_COLLECTION_REQUIRED_STATES": "",
     "TAX_NO_OBLIGATION_STATES": "",
+    // "enabled" lets families start a free trial. Empty: new trials are
+    // refused and the page says sign-up is not open. Issued trials keep working.
+    "FAMILY_TRIALS": "",
     // The deposit checkout stays closed whatever this says (src/pricing.ts).
     "FAMILY_DEPOSIT_CHECKOUT": "",
     "OPERATOR_ALERT_EMAIL": "",
@@ -110,6 +112,8 @@
         "STRIPE_PRODUCT_TAX_CODE": "txcd_10202001",
         "TAX_COLLECTION_REQUIRED_STATES": "",
         "TAX_NO_OBLIGATION_STATES": "",
+        // Open here so the trial can be tested before production opens it.
+        "FAMILY_TRIALS": "enabled",
         "FAMILY_DEPOSIT_CHECKOUT": "",
         // Replace with a role address on @agnusdei.ai (for example a shared
         // operations mailbox) and COMMIT it, so a deploy from any checkout

@@ -34,7 +34,7 @@ for (const page of ["", "homeschool"]) {
     assert.match(html, /<h3>Classical educators<\/h3>/);
     assert.match(html, /<h3>Homeschooling families &amp; co-ops<\/h3>/);
     assert.match(html, /nominal professional-services fee/);
-    assert.match(html, /Families begin with 30 days at no charge; co-op options are discussed during onboarding/);
+    assert.match(html, /Free trials and online purchase are not open yet\. Contact us and we will reply by email\./);
     assert.match(html, /mailto:info@agnusdei.ai\?subject=Classical%20educator%20onboarding/);
     assert.match(html, /mailto:info@agnusdei.ai\?subject=Family%20or%20co-op%20onboarding/);
   });

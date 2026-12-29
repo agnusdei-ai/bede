@@ -452,3 +452,23 @@ describe('adding pages one pick at a time', () => {
     expect(screen.getByText('a.png')).toBeTruthy()
   })
 })
+
+describe('leaving the page', () => {
+  // True when the browser would ask before a refresh or a closed tab.
+  const asks = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+
+  it('asks first from the reading until the parent approves, then stops', async () => {
+    await openAndPick()
+    expect(asks()).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Read the quiz' }))
+    await screen.findByText('3 of 4, by the teacher\'s marks')
+    expect(asks()).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: /Looks right/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Confirm and plan practice/ }))
+    const approve = await screen.findByRole('button', { name: /Approve/ })
+    expect(asks()).toBe(true)
+    fireEvent.click(approve)
+    await waitFor(() => expect(mocks.approvePracticeSet).toHaveBeenCalled())
+    await waitFor(() => expect(asks()).toBe(false))
+  })
+})

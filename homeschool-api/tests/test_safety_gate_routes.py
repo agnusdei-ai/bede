@@ -167,7 +167,8 @@ async def test_essay_coaching_shows_the_childs_redirect_for_a_blocked_draft(db, 
     client = stand_in(VIOLENT)
     draft = await _draft(db)
     out = await _coach(db, draft)
-    assert out == {"safeguarding": True, "message": ai_service.moderation_redirect_response("en")}
+    # Marked as a redirect, so the finished essay does not carry it over.
+    assert out == {"safeguarding": True, "redirect": True, "message": ai_service.moderation_redirect_response("en")}
     assert client.other_calls == []
 
 

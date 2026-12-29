@@ -115,6 +115,31 @@ class RemovalContract(unittest.TestCase):
         self.assertNotEqual(self.invoke("campus", "campus_test", BEDE_MOCK_DOCKER_DOWN=1).returncode, 0)
         self.assertTrue(base.exists())
 
+    def test_a_running_backup_or_restore_refuses_removal(self):
+        script = self.root / "snapshot.sh"
+        script.write_text("read -r _\n")
+        for context, campus in (("campus", "campus_test"), ("homeschool", "")):
+            with self.subTest(context=context):
+                base, operator = self.install(context)
+                (operator / "snapshot-lock").mkdir()
+                running = subprocess.Popen(["bash", str(script)], stdin=subprocess.PIPE)
+                (operator / "snapshot-lock/pid").write_text(f"{running.pid}\n")
+                try:
+                    r = self.invoke(context, campus)
+                finally:
+                    running.communicate(b"\n")
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("backup or restore is running", r.stderr)
+                self.assertTrue((operator / ".env").exists())
+                self.assertFalse(self.log.exists())
+
+    def test_a_leftover_backup_lock_does_not_block_removal(self):
+        base, operator = self.install()
+        (operator / "snapshot-lock").mkdir()
+        (operator / "snapshot-lock/pid").write_text(f"{os.getpid()}\n")
+        self.assertEqual(self.invoke("campus", "campus_test").returncode, 0)
+        self.assertFalse(base.exists())
+
     def test_compose_failure_preserves_files(self):
         base, _ = self.install()
         self.assertNotEqual(self.invoke("campus", "campus_test", BEDE_MOCK_COMPOSE_FAIL=1).returncode, 0)

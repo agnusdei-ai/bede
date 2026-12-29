@@ -445,12 +445,17 @@ async def household_status(db) -> dict:
     ack_valid = install_ack_time() is not None
     for name in names:
         rec = await active_record(db, name)
-        covered = rec is None and ack_valid and not await _ever_had_consent(db, name)
+        had_consent = rec is not None or await _ever_had_consent(db, name)
+        covered = not had_consent and ack_valid
         stale = rec is not None and rec.notice_hash != current_hash
         students.append({
             "student_name": name,
             "consented": (rec is not None and not stale) or covered,
             "stale": stale,
+            # Both stop a save for this child, so Parent Setup leaves an
+            # unchanged one out and saves the others.
+            "withdrawn": rec is None and had_consent,
+            "paused": await is_paused(db, name),
         })
     return {
         "needs_consent": any((not s["consented"]) or s["stale"] for s in students),

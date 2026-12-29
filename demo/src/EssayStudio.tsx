@@ -92,6 +92,10 @@ function sameFields(a: EssayFields, b: EssayFields): boolean {
     && a.plan.filter((p) => p.trim()).join('\n') === b.plan.filter((p) => p.trim()).join('\n')
 }
 
+/** The finished view opens wherever the last step was scrolled to; bring the
+ *  message into sight. */
+const showFinishedMessage = (el: HTMLElement | null) => { el?.scrollIntoView?.({ block: 'center' }) }
+
 function countWords(text: string): number {
   const s = text.trim()
   return s ? s.split(/\s+/).length : 0
@@ -155,6 +159,8 @@ export default function EssayStudio({
   const [notice, setNotice] = useState<string | null>(null)
   const [conflictCopy, setConflictCopy] = useState<string | null>(null)
   const [safeguardingMessage, setSafeguardingMessage] = useState<string | null>(null)
+  // The last supportive reply coaching gave; the finished view keeps it.
+  const supportiveRef = useRef<string | null>(null)
   const [view, setView] = useState<View>('draft')
   const [unreadCoaching, setUnreadCoaching] = useState(false)
   const [announcement, setAnnouncement] = useState('')
@@ -482,6 +488,7 @@ export default function EssayStudio({
       const res = await requestEssayCoaching(token, studentName, draftId, versionRef.current)
       if (!mountedRef.current) return
       if (res.safeguarding) {
+        if (!res.redirect) supportiveRef.current = res.message
         setSafeguardingMessage(res.message)
         return
       }
@@ -525,8 +532,11 @@ export default function EssayStudio({
     try {
       const saved = await save()
       if (!saved) { setNotice((n) => n ?? t('essayStudio.saveFirst')); return }
-      const d = await completeEssayDraft(token, studentName, draftId)
+      const { safeguarding, message, ...d } = await completeEssayDraft(token, studentName, draftId)
       if (!mountedRef.current) return
+      // A supportive reply coaching already gave stays when this one carries
+      // none; an ordinary "back to the lesson" redirect does not.
+      setSafeguardingMessage(safeguarding && message ? message : supportiveRef.current)
       clearTimer()
       clearSafetyCopy(copyKey)
       applyDraft(d)
@@ -685,6 +695,9 @@ export default function EssayStudio({
               )}
               {finished && (
                 <p className="mb-3 rounded-lg border border-sage-300 bg-sage-50 px-3 py-2 text-sm text-gray-800">{t('essayStudio.completed')}</p>
+              )}
+              {finished && safeguardingMessage && (
+                <p ref={showFinishedMessage} role="alert" className={`mb-3 rounded-lg bg-parchment-100 px-3 py-2 text-gray-800 ${textClass}`} data-testid="essay-finished-safeguarding">{safeguardingMessage}</p>
               )}
 
               {/* The question, once. */}

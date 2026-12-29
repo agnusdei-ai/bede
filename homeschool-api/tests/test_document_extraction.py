@@ -8,6 +8,7 @@ import io
 
 import pytest
 
+from models.schemas import TutorRequest
 from services import document_extraction
 from services.document_extraction import (
     extract_narration_text,
@@ -99,6 +100,23 @@ def test_truncates_to_the_child_message_length_cap():
     long_text = "a" * (MAX_NARRATION_CHARS + 500)
     text = extract_narration_text("narration.txt", _b64(long_text.encode()))
     assert len(text) == MAX_NARRATION_CHARS
+
+
+def test_the_limit_is_one_chat_message():
+    field = TutorRequest.model_fields["child_message"]
+    assert MAX_NARRATION_CHARS == next(m.max_length for m in field.metadata if hasattr(m, "max_length"))
+
+
+def test_a_pdf_whose_later_pages_were_not_read_says_so(monkeypatch):
+    def cut(texts):
+        pages = [_CountingPage(t, [0]) for t in texts]
+        monkeypatch.setattr(document_extraction, "preflight_pdf", lambda _raw: _CountingReader(pages))
+        return document_extraction.read_narration_file("narration.pdf", _b64(b"fake"))[1]
+
+    full = "x" * MAX_NARRATION_CHARS
+    assert cut([full]) is False
+    assert cut([full, "y"]) is True
+    assert cut(["x" * 500] * 5) is False
 
 
 # ───────────────────────────────────────────────────────────────────────────

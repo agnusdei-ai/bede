@@ -73,14 +73,12 @@ export interface AvailableLocale {
 // English-only deployment (the default), same "toggle just isn't there"
 // behavior as before this feature existed.
 export async function fetchAvailableLocales(): Promise<AvailableLocale[]> {
-  try {
-    const res = await fetch(`${BASE}/auth/locales`)
-    if (!res.ok) return []
-    const data = await res.json()
-    return data.locales ?? []
-  } catch {
-    return []
-  }
+  // Throws when the server did not answer: "could not ask" must not read as
+  // "only English is offered", which Login.tsx acts on.
+  const res = await fetch(`${BASE}/auth/locales`)
+  if (!res.ok) throw new ApiRequestError(res.status, 'Could not load the language choices')
+  const data = await res.json()
+  return data.locales ?? []
 }
 
 export async function login(
@@ -114,7 +112,7 @@ export async function login(
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
-    throw new Error(err.detail || 'Login failed')
+    throw new ApiRequestError(res.status, typeof err.detail === 'string' ? err.detail : err.detail?.message || 'Login failed')
   }
   return toLoginResult(await res.json())
 }
@@ -745,10 +743,11 @@ export async function* streamTutorChat(
  * inq API to integrate against, so this is the realistic integration
  * surface: the family exports the file themselves and uploads it here. The
  * returned text is meant to be dropped into the normal chat input for the
- * child to review/edit before sending — see homeschool-api's
+ * child to review/edit before sending, and `cut` says the end of a long file
+ * was left out — see homeschool-api's
  * services/document_extraction.py.
  */
-export async function extractNarrationText(token: string, filename: string, contentBase64: string): Promise<string> {
+export async function extractNarrationText(token: string, filename: string, contentBase64: string): Promise<{ text: string; cut: boolean }> {
   const res = await fetch(`${BASE}/tutor/extract-narration`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -759,7 +758,7 @@ export async function extractNarrationText(token: string, filename: string, cont
     throw new Error(err.detail || 'Could not read that file — try a .txt or .pdf export instead.')
   }
   const data = await res.json()
-  return data.text
+  return { text: data.text, cut: data.cut === true }
 }
 
 // ── Sandbox (parent-only, direct-answer, nothing persisted) ──────────────────
@@ -962,7 +961,9 @@ export interface HouseholdConsent {
   notice_hash: string
   notice_version: string
   notice_text: string
-  students: { student_name: string; consented: boolean; stale: boolean }[]
+  /** paused/withdrawn: a parent stopped collection for this child, so the
+   *  server refuses any save that includes them. */
+  students: { student_name: string; consented: boolean; stale: boolean; paused?: boolean; withdrawn?: boolean }[]
 }
 
 export interface ConsentGrantResult {
@@ -1102,7 +1103,7 @@ export async function fetchStudentConfig(token: string, studentName: string): Pr
   const res = await fetch(`${BASE}/pod/configs/${encodeURIComponent(studentName)}`, {
     headers: { Authorization: `Bearer ${token}` },
   })
-  if (!res.ok) throw new Error(`No configuration found for ${studentName} — ask a parent to set up today's pod.`)
+  if (!res.ok) throw new ApiRequestError(res.status, `No configuration found for ${studentName} — ask a parent to set up today's pod.`)
   return res.json()
 }
 

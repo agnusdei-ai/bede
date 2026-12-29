@@ -12,14 +12,14 @@ SHA = "a" * 40
 pytestmark = pytest.mark.skipif(not shutil.which("bash"), reason="needs bash")
 
 
-def _run(tmp_path, *args, place="At home", engine=True, adult=True, lang="en_US.UTF-8", start_fails=False):
+def _run(tmp_path, *args, place="At home", engine=True, adult=True, lang="en_US.UTF-8", start_fails=False, start_exit=1, volumes=""):
     package = tmp_path / "package"
     package.mkdir(exist_ok=True)
     (package / "RELEASE").write_text(SHA + "\n")
     (package / "ARCH").write_text("amd64\n")
     (package / "IMAGE_DIGESTS").write_text("x sha256:0\n")
     (package / "start.sh").write_text(
-        'echo "BEDE_PROGRESS|Starting Bede|working|x"\n' + ("exit 1\n" if start_fails else "echo ok > .env\n"))
+        'echo "BEDE_PROGRESS|Starting Bede|working|x"\n' + (f"exit {start_exit}\n" if start_fails or start_exit != 1 else "echo ok > .env\n"))
     script = tmp_path / "bede-installer"
     script.write_text((ROOT / "packaging/linux/bede-installer").read_text()
                       .replace('source_dir="/opt/bede/standard"', f'source_dir="{package}"'))
@@ -29,7 +29,8 @@ def _run(tmp_path, *args, place="At home", engine=True, adult=True, lang="en_US.
     stubs = {
         "uname": 'echo x86_64',
         "docker": (f'[ "$1" = info ] && exit {0 if engine else 1}\n'
-                   'case "$*" in *adult_enrol_link*) echo "https://localhost/adult-enroll#ticket=abc";; esac'),
+                   'case "$*" in *adult_enrol_link*) echo "https://localhost/adult-enroll#ticket=abc";;'
+                   f' "volume ls"*) echo "{volumes}";; esac'),
         "zenity": (f'echo "$@" >> "{shown}"\ncase "$1" in\n --list) echo "{place}";;\n --entry) echo north-1;;\n'
                    f' --question) exit {0 if adult else 1};;\n --progress) cat >> "{shown}";;\nesac'),
         "xdg-open": f'echo "$1" >> "{opened}"',
@@ -100,6 +101,48 @@ def test_nothing_is_changed_on_the_computer_without_permission(tmp_path):
 def test_a_failure_is_said_in_a_window(tmp_path):
     result, shown, opened, _ = _run(tmp_path, start_fails=True)
     assert result.returncode == 1 and "did not finish" in shown and opened == ""
+
+
+@pytest.mark.parametrize("lang, words", [("en_US.UTF-8", "records were not changed"),
+                                         ("es_MX.UTF-8", "No se cambiaron sus registros")])
+def test_records_without_their_settings_are_explained_in_the_familys_language(tmp_path, lang, words):
+    result, shown, opened, _ = _run(tmp_path, lang=lang, place="En casa" if lang.startswith("es") else "At home",
+                                    start_exit=3)
+    assert result.returncode == 1 and words in shown and "bede@agnusdei.ai" in shown and opened == ""
+
+
+@pytest.mark.parametrize("lang, words", [("en_US.UTF-8", "cannot update the Bede on this computer"),
+                                         ("es_MX.UTF-8", "no puede actualizar el Bede de esta computadora")])
+def test_another_version_is_refused_in_plain_words_and_changes_nothing(tmp_path, lang, words):
+    _run(tmp_path)
+    release = tmp_path / "home/.local/share/Bede/Homeschool/local/bede-operator/RELEASE"
+    release.write_text("b" * 40)
+    result, shown, _, _ = _run(tmp_path, lang=lang)
+    assert result.returncode == 1 and words in shown and "https://localhost" in shown
+    assert release.read_text() == "b" * 40
+
+
+@pytest.mark.parametrize("left", [None, ""])
+def test_another_versions_unfinished_setup_is_replaced_and_continues(tmp_path, left):
+    _run(tmp_path)
+    target = tmp_path / "home/.local/share/Bede/Homeschool/local/bede-operator"
+    (target / "RELEASE").write_text("b" * 40)
+    (target / ".env").unlink()
+    if left is not None:
+        (target / ".env").write_text(left)
+    result, shown, _, _ = _run(tmp_path)
+    assert result.returncode == 0 and "different version" not in shown
+    assert (target / "RELEASE").read_text().strip() == SHA and (target / ".env").read_text()
+
+
+def test_another_versions_records_without_settings_are_left_as_they_are(tmp_path):
+    _run(tmp_path)
+    target = tmp_path / "home/.local/share/Bede/Homeschool/local/bede-operator"
+    (target / "RELEASE").write_text("b" * 40)
+    (target / ".env").unlink()
+    result, shown, _, _ = _run(tmp_path, volumes="bede_homeschool_local_pgdata")
+    assert result.returncode == 1 and "settings file is missing" in shown
+    assert (target / "RELEASE").read_text() == "b" * 40
 
 
 def test_the_menu_entries_open_no_terminal():

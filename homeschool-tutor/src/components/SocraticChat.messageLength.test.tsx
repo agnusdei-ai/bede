@@ -85,8 +85,10 @@ describe('a message longer than the server accepts', () => {
 describe('the limit is the server’s own', () => {
   it('matches TutorRequest.child_message max_length in models/schemas.py', () => {
     const schemas = readFileSync(resolve(__dirname, '../../../homeschool-api/models/schemas.py'), 'utf8')
-    const m = schemas.match(/child_message:\s*str\s*=\s*Field\([^)]*max_length=(\d+)/)
-    expect(m, 'TutorRequest.child_message no longer declares a max_length').not.toBeNull()
+    expect(schemas, 'TutorRequest.child_message no longer uses the shared limit')
+      .toMatch(/child_message:\s*str\s*=\s*Field\([^)]*max_length=MAX_CHILD_MESSAGE_CHARS\)/)
+    const m = schemas.match(/^MAX_CHILD_MESSAGE_CHARS = (\d+)$/m)
+    expect(m, 'models/schemas.py no longer sets MAX_CHILD_MESSAGE_CHARS').not.toBeNull()
     expect(Number(m![1])).toBe(MAX_CHILD_MESSAGE_CHARS)
   })
 })

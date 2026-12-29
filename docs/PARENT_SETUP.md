@@ -106,9 +106,8 @@ whatever the model's tag currently resolves to, not a pinned snapshot):
 
 These come from OpenAI, Mistral AI (France) and IBM (US) under the Apache-2.0
 licence; OpenAI also asks users of `gpt-oss` to follow its usage policy. If
-Bede already runs a local model on your computer, updating Bede or running the
-installer again keeps that model: nothing is re-downloaded, switched or
-deleted.
+Bede already runs a local model on your computer, running the installer again
+keeps that model: nothing is re-downloaded, switched or deleted.
 
 On a Mac with Apple silicon, the installer now picks the model by how much
 memory the Mac has, because the Mac's memory is also its graphics memory:
@@ -265,21 +264,30 @@ questions as typed prompts instead: see `docs/PRODUCTION_SETUP.md`.)*
 > here, `make setup` / `bash setup.sh` is the terminal equivalent as a
 > fallback.
 
+### Newer versions of Bede
+
+There is no update button today. The Bede Installer app for Mac, the Windows
+release installer and the Linux package cannot update a Bede that is already
+set up: a different version stops and changes nothing. Keep using the Bede you
+have, and do not delete its folder. If you used the one-command installer or
+`git clone`, whoever set Bede up can update it; see `docs/PRODUCTION_SETUP.md`.
+
 ## 4. Understanding the security model. Read this before you hand anything to your child
 
 Bede uses **three separate layers**, and it matters which one you tell your child about:
 
 | Credential | Who knows it | What it does |
 |---|---|---|
-| **Parent sign-in** | You only — never the child | Full administrative access: configure students, view progress reports and transcripts, approve a session if voice check fails. There is no password to invent: after setup a page opens where you choose a PIN and set up your fingerprint, face or authenticator app. If you cannot sign in, go to the computer that runs Bede, on Windows open the Start menu and choose **Help me sign in to Bede**; on a Mac or Linux computer, open the Bede folder and double-click **bede-sign-in-help**. (An older install may still use a parent password.) |
+| **Parent sign-in** | You only — never the child | Full administrative access: configure students, view progress reports and transcripts, approve a session if voice check fails. There is no password to invent: after setup a page opens where you choose a PIN and set up your fingerprint, face or authenticator app. If you cannot sign in, go to the computer that runs Bede, on Windows open the Start menu and choose **Help me sign in to Bede**; on a Mac open **Bede Installer** and choose **Help me sign in**; on Linux open the app menu and choose **Help me sign in to Bede**. If Bede was set up from a folder, open that folder and double-click **bede-sign-in-help**. (An older install may still use a parent password.) |
 | **Child PIN** | Every child in the household (it's shared, not per-child) | Gets to the "child" login screen — a low-stakes shared secret, like a house key. Must be 6+ digits and not an easily-guessable pattern — no sequential run (`123456`), repeated block (`111111`, `123123`), or palindrome (`669966`); repeated digits are otherwise fine. Both installers offer you a freshly generated PIN if you'd rather not think one up, and neither prints a fixed example, because a PIN printed in Bede's own instructions would be public. The app refuses to start in production mode with a weak one, or with any PIN published in this repository. |
 | **A child's own PIN** *(optional)* | That one child | Signs that child in as themselves. Once a child has their own PIN, the shared child PIN no longer opens their lessons or records, from any tablet. Same strength rules as the shared PIN. Set it in **Setup** (see §5, "Give a child their own PIN"). |
 | **Voice passphrase** | Each child, for their own profile | The actual identity check — after entering the PIN, the child says *"I am ready to learn today!"* and Bede matches their voice against their enrolled profile. This is what personalizes their session, not the PIN. |
 
 The PIN alone does **not** grant access to a specific child's lesson plan or history:
-voice verification does. If voice check fails, the only way through is the parent
-password (never a hidden bypass), so a child can't skip their own verification
-without you present.
+voice verification does. If the voice check fails, there is no hidden bypass:
+sign in as parent, then in **Setup** enroll the child's voice, or turn voice
+verification off for that child and save. On an older install that still has a
+parent password, you can also type it on the voice screen to approve one session.
 
 **Emailing session notes is paused.** At the end of a session Bede writes notes
 on what your child worked on, and you can read them on the summary screen.
@@ -1160,9 +1168,9 @@ break every hour for every child, but it will not tell you that your
    `docs/CONSTITUTION.md`).
 4. Toggle **voice required** off only for a student who can't do voice verification
    (e.g. a very young or non-verbal child). This makes their login PIN-only.
-5. If your deployment offers a language other than English at login (`LOCALE`
-   set in `.env`: see `docs/LOCALIZATION.md`), a **Sex** field appears for
-   each student: Male or Female. This isn't optional once the toggle is
+5. If you chose **English and Spanish (Español)** when you set up Bede (the
+   question "Which languages will your family use with Bede?"), a **Sex** field
+   appears for each student: Male or Female. This isn't optional once the toggle is
    enabled: Spanish, Italian, and Polish all require it to address your
    child correctly (the difference between "bienvenido" and "bienvenida,"
    for instance), and any student could be logged into in that language on
@@ -1249,8 +1257,8 @@ when the lesson actually moves on: otherwise Bede will keep resuming from the
 same place.
 
 **The language choice lives on the login screen, not on a student's profile.**
-Once you've set `LOCALE` (step 5 above), everyone who logs in. You or any of
-your children: sees an English/Español toggle right on the login screen
+Once you've chosen English and Spanish during family setup (step 5 above), everyone
+who logs in, you or any of your children, sees an English/Español toggle right on the login screen
 itself, chosen fresh every time. It isn't tied to which child is logging in:
 the same child can be in English one day and Spanish the next, and a
 bilingual household doesn't need separate profiles for each language.
@@ -2104,8 +2112,8 @@ the parent or legal guardian (or are acting with their authority) and the
 operator and custodian of the children's records. That one confirmation covers
 every child you add afterwards.
 
-If you did not install through the new installer (for example, you updated an
-existing setup), Parent Setup shows a banner asking you to read the notice and
+If you did not install through the new installer (for example, your setup is
+older), Parent Setup shows a banner asking you to read the notice and
 tick one box. One tick covers all your children, and you can also tick it as
 you save the setup, so a child you add later is covered too. If Bede later
 updates its notice, the banner asks you to review it again. New collection,
@@ -2197,8 +2205,8 @@ why.
 ## 7. Bede's voice
 
 Bede reads lessons aloud in its own voice, and that voice runs on your
-computer. It comes with Bede and is on by default: there is nothing to set up,
-and if you update an older Bede it keeps reading aloud. Nothing Bede says
+computer. It comes with Bede and is on by default: there is nothing to set up.
+Nothing Bede says
 aloud, and no recording of your child, is ever sent to an online voice or
 transcription service from an installed Bede, even if you use an online
 service such as OpenAI for tutoring and even if an OpenAI key is in your
@@ -2210,9 +2218,9 @@ the same voice. Words written in Greek letters are shown on screen but never
 read aloud. The voice is called provisional: it may be refined later, and any
 change would be one its makers have listened to first.
 
-**If Bede used to read aloud for you in another voice.** Before this change,
-an installation with an OpenAI key spoke in OpenAI's voice. After updating it
-speaks in this voice instead; there is nothing you need to do. Your OpenAI key
+**If Bede used to read aloud for you in another voice.** An older version of
+Bede with an OpenAI key spoke in OpenAI's voice. This version speaks in this
+voice instead; there is nothing you need to do. Your OpenAI key
 stays where it is, because Bede may still use it for tutoring.
 
 **Turning the voice off.** Whoever set up Bede adds `TTS_PROVIDER=none` to its
@@ -2527,7 +2535,7 @@ Bede tutors. Setup instructions and the full reasoning are in
 
 ## 13. Checking in afterward
 
-- **Progress page** (from the Pod Dashboard): narration scores, concept coverage, and
+- **Progress page** (**View Progress** at the top of Setup or the Pod Dashboard): narration scores, concept coverage, and
   Bede's sense of how that child learns best: available from the very first session
   (an initial, tentative read that sharpens as more sessions accumulate), not just
   after 3+. If Bede profiles your child as a kinesthetic ("learns by doing"),
@@ -2592,7 +2600,7 @@ Bede tutors. Setup instructions and the full reasoning are in
 - If a child's voice changes enough that verification starts failing (common after
   a cold, or over months of growth), re-run enrollment from the Pod Dashboard.
 - **Deleting a child's data:** Pod Dashboard → that student's card → **Delete all
-  data…**, then type their name to confirm. This permanently removes everything
+  data…** (the same button on a saved child's card in Setup takes you there), then type their name to confirm. This permanently removes everything
   Bede has stored for them: narration history, learner profile, mastery tracking,
   session transcripts, voice enrollment, all of it, not just today's plan. It
   cannot be undone. See `docs/DATA_RETENTION.md` for the full, table-by-table list

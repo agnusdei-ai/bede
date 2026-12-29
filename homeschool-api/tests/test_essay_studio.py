@@ -5,7 +5,7 @@ Sample learners only. Every guard here was verified by breaking the code it
 guards (see the PR's test plan)."""
 import json
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import pytest_asyncio
@@ -507,6 +507,108 @@ async def test_session_only_drafts_never_reach_the_database_and_belong_to_one_si
     other = {"role": "parent", "iat": 2}
     assert (await _code(routes.get_draft("Ada", draft["id"], auth=other, db=db)))[0] == 404
     assert (await routes.status("Ada", subject=LA, auth=sign_in, db=db))["persistence"] == "session"
+
+
+# ── Finishing an essay that holds a disclosure ───────────────────────────────
+
+TOLD = "My swim coach hurt me and I hate it."
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("saved", [True, False])
+@pytest.mark.parametrize("locale", ["en", "es"])
+async def test_finishing_a_disclosure_answers_the_child_as_coaching_does(db, monkeypatch, saved, locale):
+    from core.audit import AuditEvent
+    from services import safety_gate
+
+    monkeypatch.setattr(settings, "essay_studio_save_drafts", saved)
+    log = AsyncMock()
+    monkeypatch.setattr(routes, "log_event", log)
+    monkeypatch.setattr(routes, "run_in_background", lambda coro: coro.close())
+    if not saved:  # kept in memory, finishing calls no model, the classifier included
+        monkeypatch.setattr(safety_gate, "check", AsyncMock(side_effect=AssertionError("no model call")))
+    child = {"role": "child", "student_name": "Ada", "locale": locale}
+    monkeypatch.setattr(routes, "require_learner_access", AsyncMock())
+    create = AsyncMock(side_effect=AssertionError("the model must not be reached"))
+    monkeypatch.setattr(ai_service._client.messages, "create", create)
+    draft = await _start(db, auth=child)
+    await _save(db, draft, auth=child, text=TOLD)
+
+    out = await routes.complete("Ada", draft["id"], request=None, auth=child, db=db)
+    assert out["status"] == "finished" and out["text"] == TOLD
+    assert out["safeguarding"] is True and out["message"] == ai_service.safeguarding_response(locale)
+    (event,), kw = log.await_args
+    assert log.await_count == 1 and event == AuditEvent.SAFEGUARDING
+    assert kw["detail"] == "trigger:essay_studio_proposal" and TOLD not in str(kw)
+
+    # Nothing the parent reads afterward repeats it.
+    if saved:
+        full = await routes.get_draft("Ada", draft["id"], auth=PARENT, db=db)
+        listed = [await routes.list_drafts("Ada", auth=PARENT, db=db),
+                  await routes.list_proposals("Ada", auth=PARENT, db=db)]
+        assert "safeguarding" not in full and "message" not in full
+        assert out["message"] not in json.dumps([full, listed])
+        status, detail = await _code(routes.request_proposal("Ada", draft["id"], request=None, auth=PARENT, db=db))
+        assert (status, detail) == (503, "Bede could not read this piece just now. Try again later.")
+
+
+@pytest.mark.asyncio
+async def test_finishing_with_drafts_not_saved_answers_the_touch_patterns_too(db, monkeypatch):
+    """The patterns arrive with services/touch_concern.py, which coaching reaches
+    through the gate. Until it is installed a stand-in shows the wiring."""
+    import inspect
+    import sys
+    from dataclasses import fields, make_dataclass
+    from types import SimpleNamespace
+
+    from services import safeguarding_alerts, safety_gate
+
+    told = "My swim coach rubs my back and I hate it."
+    assert not ai_service.check_safeguarding(told)
+    try:
+        from services import touch_concern  # noqa: F401
+    except ImportError:
+        stand_in = SimpleNamespace(concern=lambda said: "unwanted_touch" if "rubs my back" in said else None)
+        monkeypatch.setitem(sys.modules, "services.touch_concern", stand_in)
+    if "held" not in {f.name for f in fields(safety_gate.Gate)}:
+        monkeypatch.setattr(safety_gate, "Gate", make_dataclass(
+            "Gate", [("held", str, "")], bases=(safety_gate.Gate,), frozen=True))
+
+    monkeypatch.setattr(settings, "essay_studio_save_drafts", False)
+    monkeypatch.setattr(safety_gate, "check", AsyncMock(side_effect=AssertionError("no model call")))
+    monkeypatch.setattr(routes, "log_event", AsyncMock())
+    monkeypatch.setattr(routes, "run_in_background", lambda coro: coro.close())
+    takes_hold = "hold" in inspect.signature(safeguarding_alerts.deliver).parameters
+    deliver = MagicMock()
+    monkeypatch.setattr(safeguarding_alerts, "deliver", deliver)
+
+    async def finish(text):
+        draft = await _start(db)
+        await _save(db, draft, text=text)
+        return await routes.complete("Ada", draft["id"], request=None, auth=PARENT, db=db)
+
+    assert "message" not in await finish("The river rose.")
+    deliver.assert_not_called()
+    out = await finish(told)
+    assert out["status"] == "finished" and out["message"] == ai_service.safeguarding_response("en")
+    deliver.assert_called_once()
+    if takes_hold:  # a touch pattern is recorded, not emailed
+        assert deliver.call_args.kwargs["hold"] is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("about_the_child", [True, False])
+async def test_a_piece_the_classifier_stops_answers_only_when_it_may_be_about_the_child(
+        db, monkeypatch, about_the_child):
+    from services import safety_gate
+
+    gate = safety_gate.Gate(safety_gate.BLOCKED, categories=("sexual_content",), about_the_child=about_the_child)
+    monkeypatch.setattr(safety_gate, "check", AsyncMock(return_value=gate))
+    draft = await _start(db)
+    await _save(db, draft, text="The river rose.")
+    out = await routes.complete("Ada", draft["id"], request=None, auth=PARENT, db=db)
+    assert out["status"] == "finished"
+    assert out.get("message") == (ai_service.safeguarding_response("en") if about_the_child else None)
 
 
 # ── Bede's invitation, through the real loop ────────────────────────────────

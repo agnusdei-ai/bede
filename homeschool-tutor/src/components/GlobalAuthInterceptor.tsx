@@ -11,7 +11,7 @@
  * didn't work.
  */
 import { useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 
 import { useSessionStore } from '../store/sessionStore'
 import { setLogoutNotice } from '../utils/logoutNotice'
@@ -37,6 +37,10 @@ import { setLogoutNotice } from '../utils/logoutNotice'
  * rather than silently discarding the token its retry depends on.
  */
 const CREDENTIAL_CHECK_PATHS = [
+  // A wrong PIN or password is answered on the sign-in page itself. Navigating
+  // to '/' here dropped ?returnTo=, and with it the child's name from a
+  // tablet link, so the next, correct PIN was refused too.
+  '/auth/login',
   '/auth/elevate',
   '/mfa/totp/authenticate/verify',
   '/mfa/webauthn/authenticate/verify',
@@ -44,12 +48,13 @@ const CREDENTIAL_CHECK_PATHS = [
 
 export default function GlobalAuthInterceptor() {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const logout = useSessionStore((s) => s.logout)
   // navigate changes identity on every route change. Wrapping again each time
   // would restore the fetch captured here and drop ElevationPrompt's wrapper,
   // so the wrap happens once and reads the latest through refs.
-  const latest = useRef({ navigate, logout })
-  latest.current = { navigate, logout }
+  const latest = useRef({ navigate, logout, pathname })
+  latest.current = { navigate, logout, pathname }
 
   useEffect(() => {
     const originalFetch = window.fetch.bind(window)
@@ -68,7 +73,12 @@ export default function GlobalAuthInterceptor() {
           // getState() rather than a subscribed value: this closure is built
           // once, when the effect runs, and a subscribed token would be the
           // value from that moment rather than from the moment of the 401.
-          if (useSessionStore.getState().token) setLogoutNotice('session-expired')
+          const signedIn = !!useSessionStore.getState().token
+          // Nobody is signed in and this is the sign-in page: the page (or its
+          // voice check) says what happened. Navigating would drop ?returnTo=,
+          // and with it the child's name from a tablet link.
+          if (!signedIn && latest.current.pathname === '/') return response
+          if (signedIn) setLogoutNotice('session-expired')
           latest.current.logout()
           latest.current.navigate('/', { replace: true })
         }

@@ -96,6 +96,19 @@ export default function PracticeCoach({ token, studentName }: { token: string; s
     setConsent(false); setMessage(''); setDecision(null)
   }, [studentName])
 
+  // The corrections and the draft live only on this page, so a refresh or a
+  // closed tab loses them. The browser asks first until the parent decides.
+  const undecided = stage === 'review' || stage === 'planning' || (stage === 'plan' && !!plan?.set_id)
+  useEffect(() => {
+    if (!undecided) return
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''  // older browsers ask only when this is set
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [undecided])
+
   const usesCloud = !!route && !route.local_available && !!route.cloud_provider
   const noReader = !!route && !route.local_available && !route.cloud_provider
   const remaining = draft ? flaggedCount(draft) : 0

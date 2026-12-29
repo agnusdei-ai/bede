@@ -86,6 +86,29 @@ case "$actual_arch" in x86_64|amd64) actual_arch=amd64 ;; aarch64|arm64) actual_
 [[ "$required_arch" = "$actual_arch" ]] || fail "This package targets $required_arch; Docker requires $actual_arch. Choose the $actual_arch installer."
 [[ -f WIZARD_IMAGE ]] || fail "Wizard reference missing."
 [[ -f compose.yaml && -f Caddyfile ]] || fail "Installation manifest is incomplete."
+stop_check() { progress "Checking this Mac" failed "$1"; fail "$1"; }
+# A backup or restore has this Bede's database in its hands (snapshot.sh). A
+# lock left by a power cut can name a number another program has now, so the
+# process must really be snapshot.sh.
+if [[ -s snapshot-lock/pid ]] && ps -ww -o command= -p "$(cat snapshot-lock/pid)" 2>/dev/null | grep -F snapshot.sh >/dev/null; then
+  stop_check "A backup or restore is running. Wait for it to finish, then try again."
+fi
+# .env holds the secret that opens the children's records. The database volume
+# is first made by the `up` below, which only runs once .env is saved, so a new
+# install and one abandoned in the wizard have neither. A volume without .env
+# means the file was lost: the wizard would make new secrets that cannot open
+# those records. Exit 3 lets a launcher say this in the family's language.
+if [[ ! -s .env ]]; then
+  phase="settings-check"
+  volumes="$(docker volume ls -q 2>/dev/null)" ||
+    stop_check "Docker could not say whether this computer already has Bede records, so setup stopped. Nothing was changed. Restart Docker, then try again."
+  if grep -qxF "${COMPOSE_PROJECT_NAME}_pgdata" <<< "$volumes"; then
+    lost="Bede's settings file is missing, but this computer still has Bede records. Your records were not changed. Setup stopped because new settings could not open them. Do not delete anything. Keep your backups and your Recovery Kit, and write to bede@agnusdei.ai for help."
+    progress "Checking this Mac" failed "$lost"
+    printf '%s\n' "$lost" >&2
+    exit 3
+  fi
+fi
 progress "Checking this Mac" done "Mac checks complete"
 phase="image-import"
 if [[ -f images.tar || -f images.tar.zst ]]; then

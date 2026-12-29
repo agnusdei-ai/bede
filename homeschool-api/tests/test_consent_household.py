@@ -315,8 +315,8 @@ def test_household_get_shape_without_ack(ctx, clock):
     assert j["notice_hash"] == consent.notice_hash()
     assert j["notice_version"] == consent.NOTICE_VERSION and j["notice_text"] == consent.NOTICE_TEXT
     assert j["students"] == [
-        {"student_name": "Emma", "consented": False, "stale": False},
-        {"student_name": "Noah", "consented": True, "stale": False},
+        {"student_name": "Emma", "consented": False, "stale": False, "withdrawn": False, "paused": False},
+        {"student_name": "Noah", "consented": True, "stale": False, "withdrawn": False, "paused": False},
     ]
 
 
@@ -332,6 +332,22 @@ def test_household_get_counts_ack_covered_students_but_not_revoked_ones(ctx, clo
     j = ctx.get("/household/consent", headers=_h()).json()
     assert {s["student_name"]: s["consented"] for s in j["students"]} == {"Emma": True, "Noah": False}
     assert j["needs_consent"] is True
+
+
+def test_household_names_the_children_a_save_must_leave_alone(ctx, clock):
+    """Parent Setup reads these to save one child while another is paused or
+    withdrawn; the save itself still refuses both (nothing here relaxes it)."""
+    _save(ctx, ["Emma", "Noah", "Ruth"], consent_notice_hash=consent.notice_hash())
+    ctx.post("/consent/Emma/pause", headers=_h())
+    ctx.post("/consent/Noah/revoke", json={}, headers=_h())
+    j = ctx.get("/household/consent", headers=_h()).json()
+    assert {s["student_name"]: (s["paused"], s["withdrawn"]) for s in j["students"]} == {
+        "Emma": (True, False), "Noah": (False, True), "Ruth": (False, False)}
+    assert _save(ctx, ["Emma", "Ruth"]).status_code == 423
+    assert _save(ctx, ["Noah", "Ruth"]).status_code == 403
+    assert _save(ctx, ["Ruth"]).status_code in (200, 204)
+    after = ctx.get("/household/consent", headers=_h()).json()
+    assert after["students"] == j["students"]
 
 
 def test_household_post_grants_all_is_idempotent_and_checks_hash(ctx, clock):
@@ -354,7 +370,7 @@ def test_stale_consent_blocks_collection_until_refreshed(ctx, clock, monkeypatch
     monkeypatch.setattr(consent, "_NOTICE_BYTES", consent._NOTICE_BYTES + b"\nEdited.\n")
     assert consent.notice_hash() != old
     j = ctx.get("/household/consent", headers=_h()).json()
-    assert j["students"][0] == {"student_name": "Emma", "consented": False, "stale": True}
+    assert j["students"][0] == {"student_name": "Emma", "consented": False, "stale": True, "withdrawn": False, "paused": False}
     assert j["needs_consent"] is True
     denied = _transcript(ctx, "Emma")
     assert denied.status_code == 403

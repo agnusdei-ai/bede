@@ -98,7 +98,7 @@ def dump(children, narrations, note):
     text = "-- " + note + "\n"
     for table, count in (("student_configs", children), ("narration_assessments", narrations), ("audit_log", 9)):
         text += f"COPY public.{table} (id) FROM stdin;\n" + "".join(f"{i}\n" for i in range(count)) + "\\.\n"
-    return text
+    return text + "--\n-- PostgreSQL database dump complete\n--\n\n"
 
 
 ORIGINAL = dump(2, 5, "original")
@@ -230,13 +230,123 @@ def test_a_failed_backup_is_shown_and_leaves_no_half_file(install):
     assert "last try did not work" in _run(install, "status", []).stdout
 
 
+CP = """#!/bin/bash
+# The real cp, except for the one file this case is about.
+for last; do :; done
+from="${@: -2:1}"
+if [[ "$from" == %s ]]; then %s; fi
+exec /bin/cp "$@"
+"""
+
+
+def _backup_must_fail(install, **extra):
+    """A failed backup is said, and the last good one and its status stay."""
+    folder, _, drive, _ = install
+    good = {p.name: p.read_bytes() for p in drive.iterdir()}
+    noted = [l for l in (folder / "snapshot-status").read_text().splitlines() if l.startswith("last_")]
+    result = _run(install, "backup", [], **extra)
+    assert result.returncode == 1 and "did not work" in result.stdout, result.stdout
+    assert {p.name: p.read_bytes() for p in drive.iterdir()} == good
+    after = (folder / "snapshot-status").read_text().splitlines()
+    assert set(noted) <= set(after) and any(l.startswith("last_failed=") for l in after)
+
+
+@pytest.mark.parametrize("copy", ["exit 1", 'head -c 9 .env > "$last"; exit 0', ': > "$last"; exit 0', "exit 0"])
+def test_a_backup_without_the_whole_settings_file_fails(install, copy):
+    _first_backup(install)
+    cp = install[3] / "cp"
+    cp.write_text(CP % (".env", copy))
+    cp.chmod(0o755)
+    _backup_must_fail(install)
+
+
+@pytest.mark.parametrize("cut", ["", "-- original\nCOPY public.student_configs (id) FROM stdin;\n0\n"])
+def test_a_backup_with_an_empty_or_cut_short_database_copy_fails(install, cut):
+    _, state, _, _ = install
+    _first_backup(install)
+    held = state / "databases" / "bede"
+    kit = held.read_text().splitlines(True)[0]
+    held.write_text(kit + cut)
+    if not cut:  # the Kit is read from the database, the dump comes out empty
+        docker = install[3] / "docker"
+        docker.write_text(docker.read_text().replace(
+            'shutil.copy(databases / "bede", state / "dumped")', '(state / "dumped").write_text("")'))
+    _backup_must_fail(install)
+
+
+@pytest.mark.parametrize("copy", ["exit 1", 'head -c 40 "$from" > "$last"; exit 0', 'head -c 40 "$from" > "$last"; exit 1'])
+def test_a_drive_that_does_not_keep_the_whole_file_fails(install, copy):
+    _first_backup(install)
+    cp = install[3] / "cp"
+    cp.write_text(CP % ("*/out.bedesnapshot", copy))
+    cp.chmod(0o755)
+    _backup_must_fail(install)
+
+
+def test_a_backup_that_cannot_be_sealed_fails(install):
+    _first_backup(install)
+    _backup_must_fail(install, FAKE_FAIL=" seal ")
+
+
+def test_a_backup_without_the_certificate_is_kept_and_says_so(install):
+    folder, state, drive, _ = install
+    _first_backup(install)
+    result = _run(install, "backup", [], FAKE_FAIL="cp caddy:/data/")
+    assert result.returncode == 0 and "certificate" in result.stdout
+    assert "certificate" not in _run(install, "backup", []).stdout
+
+
+@pytest.mark.parametrize("left", [None, ""])
+def test_restore_needs_the_settings_file_and_changes_nothing_without_it(install, left):
+    """Why start.sh sends a family whose .env is gone to support, not to Restore."""
+    folder, state, _, _ = install
+    kit, made = _first_backup(install)
+    (folder / ".env").unlink()
+    if left is not None:
+        (folder / ".env").write_text(left)
+    before = _database(state)
+    result = _run(install, "restore", [str(made), kit, "y"])
+    assert result.returncode == 1 and "not set up" in result.stdout
+    assert _database(state) == before
+
+
 def test_two_runs_at_once_are_refused(install):
     folder = install[0]
     (folder / "snapshot-lock").mkdir()
-    (folder / "snapshot-lock" / "pid").write_text(str(os.getpid()))
-    result = _run(install, "backup", [])
+    script = install[1] / "snapshot.sh"
+    script.write_text("read -r _\n")
+    other = subprocess.Popen(["bash", str(script)], stdin=subprocess.PIPE)
+    (folder / "snapshot-lock" / "pid").write_text(str(other.pid))
+    try:
+        result = _run(install, "backup", [])
+    finally:
+        other.communicate(b"\n")
     assert result.returncode == 1 and "is running" in result.stdout
     assert (folder / "snapshot-lock").exists()
+
+
+def test_a_leftover_lock_whose_number_another_program_has_now_does_not_block(install):
+    _first_backup(install)
+    (install[0] / "snapshot-lock").mkdir()
+    (install[0] / "snapshot-lock" / "pid").write_text(str(os.getpid()))
+    assert _run(install, "backup", []).returncode == 0
+
+
+@pytest.mark.parametrize("left", [None, ""])
+def test_status_never_opens_a_dialog_when_the_settings_file_is_gone(install, left):
+    """The Mac app asks for it by itself each time its window comes forward."""
+    folder, state, _, bin_dir = install
+    (folder / ".env").unlink()
+    if left is not None:
+        (folder / ".env").write_text(left)
+    for name in ("osascript", "zenity"):
+        (bin_dir / name).write_text(f'#!/bin/bash\necho {name} >> "$FAKE_STATE/dialogs"\n')
+        (bin_dir / name).chmod(0o755)
+    result = _run(install, "status", [], BEDE_NO_DIALOGS="", DISPLAY=":0")
+    assert result.returncode == 1 and result.stdout == ""
+    assert not (state / "dialogs").exists()
+    _run(install, "backup", [], BEDE_NO_DIALOGS="", DISPLAY=":0")  # a person who asks is told
+    assert (state / "dialogs").exists()
 
 
 def test_restore_shows_a_summary_and_brings_everything_back(install):

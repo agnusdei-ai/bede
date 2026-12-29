@@ -22,7 +22,10 @@ export default function SubjectDrawer({
   if (!open) return null
 
   const currentIndex = subjects.indexOf(currentSubject)
+  // After a jump ahead, subjects BEFORE this one can still be open; the store's
+  // nextSubjectIndex goes back to them, so the button has to be here for that.
   const hasNext = currentIndex < subjects.length - 1
+    || subjects.some((subj) => subj !== currentSubject && !completed.includes(subj))
   const allDone = completed.length >= subjects.length
 
   return (

@@ -446,7 +446,8 @@ def test_the_operator_bundle_carries_the_voice_like_the_api(tmp_path):
     import yaml
 
     for rel in ("docker-compose.yml", "Caddyfile", "packaging/build_operator_bundle.py",
-                "scripts/db_runtime_role_env.sh", "scripts/snapshot/snapshot.sh",
+                "scripts/db_runtime_role_env.sh", "scripts/sign_in_help.sh",
+                "bede-sign-in-help.command", "scripts/snapshot/snapshot.sh",
                 "scripts/snapshot/bede_snapshot.py", "docs/PROTECTING_YOUR_BEDE.md",
                 "docs/LEASED_MAC_ERASURE.md"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)

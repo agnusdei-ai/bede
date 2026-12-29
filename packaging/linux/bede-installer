@@ -26,6 +26,8 @@ case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
     t_check="Revisando esta computadora..."; t_prepare="Preparando Bede. La primera vez puede tardar..."
     t_questions="Conteste las preguntas en su navegador..."; t_start="Iniciando Bede..."; t_secure="Revisando la conexión segura..."; t_model="Revisando que Bede alcance su modelo de IA..."
     t_ready="Bede está listo."; t_failed="Bede no terminó. Quien le ayude puede ver los detalles aquí:"
+    t_other_version="Este instalador es de otra versión de Bede y no puede actualizar el Bede de esta computadora. No se cambió nada y sus registros están a salvo. Si su Bede está funcionando, se abre en https://localhost. Si no se abre, vuelva a instalar el paquete con el que lo configuró y abra Bede. No borre la carpeta de Bede. Si necesita ayuda, escriba a bede@agnusdei.ai."
+    t_lost="Falta el archivo de ajustes de Bede, pero esta computadora todavía tiene registros de Bede. No se cambiaron sus registros. La configuración se detuvo porque unos ajustes nuevos no podrían abrirlos. No borre nada. Guarde sus copias de seguridad y su Kit de recuperación, y escriba a bede@agnusdei.ai para recibir ayuda."
     t_adult="Esto permite a la persona adulta a cargo de Bede elegir un PIN y un acceso nuevos.\n\n¿Es usted?"
     t_link="Abriendo la página de acceso en su navegador. Funciona una sola vez, durante 30 minutos."
     t_set="El acceso ya está configurado."
@@ -42,6 +44,8 @@ case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
     t_check="Checking this computer..."; t_prepare="Getting Bede ready. The first time can take a while..."
     t_questions="Answer the questions in your web browser..."; t_start="Starting Bede..."; t_secure="Checking the secure connection..."; t_model="Checking that Bede can reach its AI model..."
     t_ready="Bede is ready."; t_failed="Bede did not finish. A helper can read the details here:"
+    t_other_version="This installer is a different version of Bede and cannot update the Bede on this computer. Nothing was changed and your records are safe. If your Bede is running, it opens at https://localhost. If it does not open, reinstall the package you set it up with, then open Bede. Do not delete the Bede folder. If you need help, write to bede@agnusdei.ai."
+    t_lost="Bede's settings file is missing, but this computer still has Bede records. Your records were not changed. Setup stopped because new settings could not open them. Do not delete anything. Keep your backups and your Recovery Kit, and write to bede@agnusdei.ai for help."
     t_adult="This lets the grown-up in charge of Bede choose a new PIN and sign-in.\n\nIs that you?"
     t_link="Opening the sign-in page in your browser. It works once, for 30 minutes."
     t_set="Sign-in is already set up."
@@ -145,9 +149,12 @@ case "$context" in
   *) fail "Unsupported installation context" ;;
 esac
 [[ ! -L "$target" ]] || fail "Runtime path cannot be a symlink"
+other_version=false
 if [[ -e "$target/RELEASE" ]]; then
-  [[ "$(tr -d '\r\n' < "$target/RELEASE")" == "$sha" ]] ||
-    fail "Existing Bede data belongs to another SHA. Use a separately authorized non-destructive update."
+  if [[ "$(tr -d '\r\n' < "$target/RELEASE")" != "$sha" ]]; then
+    [[ ! -s "$target/.env" ]] || fail "$t_other_version"
+    other_version=true
+  fi
 elif [[ -e "$target/.env" ]]; then
   fail "Existing Bede configuration has no release identity. Refusing to overwrite."
 fi
@@ -202,6 +209,13 @@ if $help_sign_in; then
   exit 0
 fi
 
+# A setup of another version that was never finished has nothing to keep, so
+# this package's files replace it below. Records without their settings file are
+# a different case: leave that folder as it is.
+if $other_version; then
+  volumes="$(docker volume ls -q 2>/dev/null)" || fail "$t_engine"
+  ! grep -qxF "${COMPOSE_PROJECT_NAME}_pgdata" <<< "$volumes" || fail "$t_lost"
+fi
 mkdir -p "$target"
 chmod 700 "$target"
 # Copies source-free payload including hidden .env.example, not prior learner
@@ -286,6 +300,7 @@ if $window; then
 else
   bash ./start.sh || status=$?
 fi
+[[ "$status" -ne 3 ]] || fail "$t_lost"  # start.sh: records here, settings gone
 [[ "$status" -eq 0 ]] || fail "$t_failed\n$log"
 
 if $first_run; then

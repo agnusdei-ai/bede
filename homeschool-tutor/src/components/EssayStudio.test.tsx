@@ -178,6 +178,65 @@ describe('coaching', () => {
   })
 })
 
+describe('finishing an essay that may hold a disclosure', () => {
+  const finish = async () => {
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(en.essayStudio.toCheck) }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: en.essayStudio.markComplete })) })
+  }
+
+  it('shows the supportive message in the finished view, and it stays there', async () => {
+    onComplete = () => json({ ...sampleDraft({ status: 'finished', version: 5 }),
+      safeguarding: true, message: 'Please talk to a grown-up you trust.' })
+    await open()
+    await finish()
+    const shown = await screen.findByTestId('essay-finished-safeguarding')
+    expect(shown.textContent).toBe('Please talk to a grown-up you trust.')
+    expect(shown.closest('.hidden')).toBeNull()
+    expect(screen.getAllByText(en.essayStudio.completed).length).toBeGreaterThan(0)
+    await tick(10_000)
+    expect(screen.getByTestId('essay-finished-safeguarding')).toBeTruthy()
+  })
+
+  it('keeps the message coaching already gave', async () => {
+    onCoach = () => json({ safeguarding: true, message: 'Please talk to a grown-up you trust.' })
+    await open()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: en.essayStudio.ask })) })
+    await screen.findByTestId('essay-safeguarding')
+    await finish()
+    expect((await screen.findByTestId('essay-finished-safeguarding')).textContent).toBe('Please talk to a grown-up you trust.')
+  })
+
+  it('drops an ordinary redirect, and keeps an earlier supportive reply behind one', async () => {
+    const ask = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: en.essayStudio.ask })) })
+    const redirect = () => json({ safeguarding: true, redirect: true, message: 'Let us stay on our lesson.' })
+    onCoach = redirect
+    await open()
+    await ask()
+    expect((await screen.findByTestId('essay-safeguarding')).textContent).toBe('Let us stay on our lesson.')
+    await finish()
+    await screen.findAllByText(en.essayStudio.completed)
+    expect(screen.queryByText('Let us stay on our lesson.')).toBeNull()
+    cleanup()
+
+    onCoach = () => json({ safeguarding: true, message: 'Please talk to a grown-up you trust.' })
+    await open()
+    await ask()
+    await screen.findByText('Please talk to a grown-up you trust.')
+    onCoach = redirect
+    await ask()
+    await screen.findByText('Let us stay on our lesson.')
+    await finish()
+    expect((await screen.findByTestId('essay-finished-safeguarding')).textContent).toBe('Please talk to a grown-up you trust.')
+  })
+
+  it('shows nothing extra for an ordinary essay', async () => {
+    await open()
+    await finish()
+    await screen.findAllByText(en.essayStudio.completed)
+    expect(screen.queryByTestId('essay-finished-safeguarding')).toBeNull()
+  })
+})
+
 describe('the small-screen switch', () => {
   it('has correct pressed state, keeps both panels mounted, and keeps the cursor', async () => {
     await open()

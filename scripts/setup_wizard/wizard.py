@@ -392,6 +392,8 @@ def existing_choices(env_path: str | None = None) -> dict:
         choices["practice_coach"] = "yes" if found["PRACTICE_COACH_ENABLED"] in _PYDANTIC_TRUE else "no"
     if "CURRICULUM_ENGINE_ENABLED" in found:
         choices["curriculum"] = "yes" if found["CURRICULUM_ENGINE_ENABLED"] in _CURRICULUM_TRUE else "no"
+    if "LOCALE" in found:
+        choices["languages"] = "es" if found["LOCALE"] == "es" else "en"
     if found.get("RETAIN_MASTERY_PROFILES") in _PYDANTIC_FALSE:
         choices["keep_mastery"] = "no"
     if "BEDE_OFFLINE_INSTALLATION" in found:
@@ -566,6 +568,21 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
       }}
     </script>
     """)
+
+    if DEPLOYMENT_CONTEXT != "campus":
+        languages = v.get("languages", "en")
+        body.append('<label>Which languages will your family use with Bede?</label>')
+        body.append(f"""
+        <label class="choice {'selected' if languages != 'es' else ''}">
+          <input type="radio" name="languages" value="en" {'checked' if languages != 'es' else ''}>
+          <span class="choice-title">English only</span>
+        </label>
+        <label class="choice {'selected' if languages == 'es' else ''}">
+          <input type="radio" name="languages" value="es" {'checked' if languages == 'es' else ''}>
+          <span class="choice-title">English and Spanish (Español)</span>
+          <div class="choice-desc">You choose the language each time you sign in. Bede will also ask whether each child is a boy or a girl, because Spanish words change to match.</div>
+        </label>
+        """)
 
     keep_mastery = v.get("keep_mastery", "yes")
     if DEPLOYMENT_CONTEXT == "campus":
@@ -944,6 +961,8 @@ def build_env_file(fields: dict) -> str:
     kept = "".join(
         f"{k}={v}\n" for k, v in prior.items()
         if k not in _DECIDED_BY_THE_WIZARD and "\n" not in v
+        # Decided only where the form asked (a campus form does not).
+        and not (k == "LOCALE" and "languages" in fields)
     )
     kept_block = f"\n# Kept from your previous .env\n{kept}" if kept else ""
 
@@ -980,6 +999,10 @@ def build_env_file(fields: dict) -> str:
         # Curriculum Intelligence off are what silence means.
         + ("PRACTICE_COACH_ENABLED=false\n" if fields.get("practice_coach") == "no" else "")
         + ("CURRICULUM_ENGINE_ENABLED=true\n" if fields.get("curriculum") == "yes" else "")
+        # Offers Español beside English at sign-in; English stays the default.
+        # It also makes Parent Setup ask each child's sex (routers/pod.py), so
+        # an English-only family's .env never carries it.
+        + ("LOCALE=es\n" if fields.get("languages") == "es" else "")
         # Written only on yes. UVICORN_LOOP=asyncio travels with it, since the
         # API refuses this setting on uvloop (core/offline_boundary.py).
         + ("BEDE_OFFLINE_INSTALLATION=true\nUVICORN_LOOP=asyncio\n" if fields.get("private") == "yes" else "")
@@ -1050,6 +1073,8 @@ def validate(fields: dict) -> str:
         return "Please choose whether Practice Coach is on or off."
     if fields.get("curriculum", "no") not in ("yes", "no"):
         return "Please choose whether Curriculum Intelligence is on or off."
+    if fields.get("languages", "en") not in ("en", "es"):
+        return "Please choose English only, or English and Spanish."
     if fields.get("private", "no") not in ("yes", "no"):
         return "Please choose whether to keep everything on this computer."
     if fields.get("private") == "yes" and fields.get("provider", "anthropic") not in ("local", "local_auto"):

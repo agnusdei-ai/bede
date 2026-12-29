@@ -45,6 +45,11 @@ for source in ("scripts/snapshot/snapshot.sh", "scripts/snapshot/bede_snapshot.p
                "packaging/bundle/Erase This Mac for Lease Return.command",
                "docs/LEASED_MAC_ERASURE.md"):
     shutil.copy2(root / source, out / Path(source).name)
+# "Help me sign in", in the same layout as a source checkout. The Mac app runs
+# scripts/sign_in_help.sh; the .command is for a person without the app.
+(out / "scripts").mkdir(exist_ok=True)
+shutil.copy2(root / "scripts" / "sign_in_help.sh", out / "scripts" / "sign_in_help.sh")
+shutil.copy2(root / "bede-sign-in-help.command", out / "bede-sign-in-help.command")
 shutil.copy2(root / "packaging" / "bundle" / "TWO_MAC_TEACHER_PILOT.md", out / "TWO_MAC_TEACHER_PILOT.md")
 shutil.copy2(root / "packaging" / "bundle" / "start.sh", out / "start.sh")
 # start.sh, Verify-Bede.command and the Linux installer all source it, so

@@ -28,7 +28,7 @@ class NativeLinuxReleaseTests(unittest.TestCase):
         source = (ROOT / "packaging/linux/bede-installer").read_text()
         for item in ("/opt/bede/standard", "BEDE_INSTALL_CONTEXT",
                      "BEDE_CAMPUS_ID", "XDG_DATA_HOME", "COMPOSE_PROJECT_NAME",
-                     "docker compose version", "data belongs to another SHA",
+                     "docker compose version", 'fail "$t_other_version"',
                      "chmod 700", "bash ./start.sh", '"$(id -u)" -ne 0'):
             self.assertIn(item, source)
         self.assertNotIn("git clone", source)

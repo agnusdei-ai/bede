@@ -25,6 +25,10 @@ operator="$installation/bede-operator"
 [[ -f "$operator/RELEASE" && -f "$operator/compose.yaml" && -f "$operator/.env" ]] || {
   echo "Installation metadata is incomplete. Nothing was deleted." >&2; exit 2;
 }
+# The same check as start.sh: a restore has the database in its hands.
+if [[ -s "$operator/snapshot-lock/pid" ]] && ps -ww -o command= -p "$(cat "$operator/snapshot-lock/pid")" 2>/dev/null | grep -F snapshot.sh >/dev/null; then
+  echo "A backup or restore is running. Wait for it to finish, then try again. Nothing was deleted." >&2; exit 2
+fi
 command -v docker >/dev/null && docker info >/dev/null 2>&1 || {
   echo "Start Docker Desktop before removing Bede. Nothing was deleted." >&2; exit 2;
 }

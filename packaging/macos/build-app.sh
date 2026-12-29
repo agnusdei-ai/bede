@@ -8,7 +8,7 @@ fi
 payload="$(cd "$1" && pwd)"
 output="$2"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-[[ -f "$payload/RELEASE" && -f "$payload/ARCH" && -f "$payload/start.sh" ]] || {
+[[ -f "$payload/RELEASE" && -f "$payload/ARCH" && -f "$payload/start.sh" && -f "$payload/scripts/sign_in_help.sh" ]] || {
   echo "Bede installation payload is incomplete." >&2
   exit 2
 }

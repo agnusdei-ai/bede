@@ -12,7 +12,7 @@ import base64
 import pytest
 from fastapi import HTTPException
 
-from models.schemas import NarrationUploadRequest
+from models.schemas import MAX_CHILD_MESSAGE_CHARS, NarrationUploadRequest
 from routers.tutor import extract_narration
 
 
@@ -24,7 +24,24 @@ def _b64(raw: bytes) -> str:
 async def test_extract_narration_returns_the_extracted_text():
     req = NarrationUploadRequest(filename="narration.txt", content_base64=_b64(b"The Nile floods every summer."))
     result = await extract_narration(req, auth={"role": "child"})
-    assert result == {"text": "The Nile floods every summer."}
+    assert result == {"text": "The Nile floods every summer.", "cut": False}
+
+
+@pytest.mark.asyncio
+async def test_a_file_holds_as_much_as_one_message_and_says_when_it_was_cut():
+    async def read(text: str) -> dict:
+        req = NarrationUploadRequest(filename="narration.txt", content_base64=_b64(text.encode()))
+        return await extract_narration(req, auth={"role": "child"})
+
+    fits = "b" * MAX_CHILD_MESSAGE_CHARS
+    assert await read(fits) == {"text": fits, "cut": False}
+    assert await read(fits + "c") == {"text": fits, "cut": True}
+    # Cleaning a phrase out can lengthen the text past the limit: "system:"
+    # becomes the longer "[removed]".
+    phrase = "system: "
+    grown = await read(phrase * (MAX_CHILD_MESSAGE_CHARS // len(phrase)))
+    assert grown["text"].startswith("[removed] [removed]")
+    assert len(grown["text"]) == MAX_CHILD_MESSAGE_CHARS and grown["cut"] is True
 
 
 @pytest.mark.asyncio

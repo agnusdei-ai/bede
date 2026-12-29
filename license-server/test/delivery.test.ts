@@ -28,6 +28,7 @@ vi.mock("../src/email/resend", async (importOriginal) => {
 
 function makeEnv(extra: Partial<Env> = {}): Env {
   return {
+    FAMILY_TRIALS: "enabled",
     HOUSEHOLDS: householdFixture,
     DB: createTestD1(),
     ED25519_PRIVATE_KEY: VECTOR.private_key_pem,
@@ -294,6 +295,7 @@ describe("GET /v1/health", () => {
         portal_configuration: "unset",
         product_tax_code: "unset",
         tax_obligations: { required: 0, none: 0, unresolved: 51 },
+        trials: "open",
         deposit_checkout: "off",
       },
     });

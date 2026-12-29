@@ -30,6 +30,7 @@ vi.mock("../../src/email/resend", async (importOriginal) => {
 
 function makeEnv(): Env {
   return {
+    FAMILY_TRIALS: "enabled",
     HOUSEHOLDS: householdFixture,
     DB: createTestD1(),
     ED25519_PRIVATE_KEY: VECTOR.private_key_pem,
@@ -55,6 +56,33 @@ async function trialCount(env: Env, email: string): Promise<number> {
 
 beforeEach(() => {
   sendSpy.mockClear();
+});
+
+describe("while new trials are closed", () => {
+  const ask = (env: Env, cookie = true) => {
+    const req = trialRequest({ email: "family@example.com" });
+    if (!cookie) req.headers.delete("cookie");
+    return handleTrial(req, env, createSlidingWindowLimiter());
+  };
+  const rows = async (env: Env) => (await env.DB.prepare("select (select count(*) from licenses) + (select count(*) from membership_trials) + (select count(*) from customers) as n").first<{ n: number }>())!.n;
+
+  it.each([undefined, "", "true"])("FAMILY_TRIALS=%s refuses a new trial, writes nothing and emails nobody", async (value) => {
+    const env = { ...makeEnv(), FAMILY_TRIALS: value } as Env;
+    for (const cookie of [true, false]) {
+      const res = await ask(env, cookie);
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ error: "trials_not_open" });
+    }
+    expect(await rows(env)).toBe(0);
+    expect(sendSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps answering for a trial issued before they closed", async () => {
+    const env = makeEnv();
+    expect(await (await ask(env)).json()).toMatchObject({ status: "trial_issued" });
+    expect(await (await ask({ ...env, FAMILY_TRIALS: "" } as Env)).json()).toMatchObject({ status: "already_active" });
+    expect(await trialCount(env, "family@example.com")).toBe(1);
+  });
 });
 
 describe("POST /v1/trial", () => {

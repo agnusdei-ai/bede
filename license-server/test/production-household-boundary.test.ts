@@ -26,6 +26,8 @@ afterEach(() => assumeOfferRestrictionsEnforcedForTests(false));
 function env(identity?: HouseholdIdentity): Env {
   return {
     DB: createTestD1(), BEDE_ENVIRONMENT: "production", PUBLIC_BASE_URL: origin,
+    // Open, so the refusals below come from the household check itself.
+    FAMILY_TRIALS: "enabled",
     HOUSEHOLDS: identity, STRIPE_SECRET_KEY: "rk_live_fixture",
     STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_annual",
     STRIPE_PRODUCT_TAX_CODE: SAMPLE_TAX_CODE,

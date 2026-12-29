@@ -28,6 +28,7 @@
  * and the operator needs it without a token right after a deploy.
  */
 
+import { trialsOpen } from "../license/issue";
 import type { Env } from "../types";
 import { importPrivateKeyPem, isProductionSigningKey } from "../license/sign";
 import type Stripe from "stripe";
@@ -96,6 +97,7 @@ export interface HealthReport {
      * collecting there. */
     tax_obligations: { required: number; none: number; unresolved: number };
     /** Whether the deposit checkout is asked for. It stays closed regardless. */
+    trials: "open" | "closed";
     deposit_checkout: "requested" | "off";
   };
 }
@@ -374,6 +376,7 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
       portal_configuration: portal,
       product_tax_code: productTaxCodeSetting(env),
       tax_obligations: obligationCounts(env),
+      trials: trialsOpen(env) ? "open" : "closed",
       deposit_checkout: (env.FAMILY_DEPOSIT_CHECKOUT ?? "").trim() === "enabled" ? "requested" : "off",
     },
   };

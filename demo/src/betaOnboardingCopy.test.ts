@@ -28,7 +28,7 @@ describe('December demo beta and available onboarding', () => {
     const context = document.querySelector(
       path.startsWith('demo/') ? '.hero' : path.includes('/inquire/') ? '.inquiry-intro' : '#family-trial',
     )!
-    expect(context.textContent).toContain('Onboarding requests are open now.')
+    expect(context.textContent).toMatch(/Onboarding requests are open now\.|You can contact us now\./)
     expect(context.querySelector('a[href="/inquire/"]') || document.querySelector('form#inquiry-form')).not.toBeNull()
     expect(context.querySelector('a[href="mailto:info@agnusdei.ai"]')).not.toBeNull()
   })

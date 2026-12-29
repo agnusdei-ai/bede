@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation, Trans } from 'react-i18next'
-import { Plus, Trash2, Mic, CheckCircle, ChevronDown, ChevronUp, Database, Shield, Users, Loader2, DollarSign, KeyRound, AlertTriangle, BookMarked, X } from 'lucide-react'
+import { BarChart2, Plus, Trash2, Mic, CheckCircle, ChevronDown, ChevronUp, Database, Shield, Users, Loader2, DollarSign, KeyRound, AlertTriangle, BookMarked, X } from 'lucide-react'
 import { useSessionStore } from '../store/sessionStore'
 import type { Subject, GradeStage, SessionConfig, TermSchedule, CoreArea, CompanionMode, LessonResume, PracticeOffers, HandwritingScript, OratorPassage } from '../types'
 import { DEFAULT_HANDWRITING_SCRIPT, DEFAULT_PRACTICE_OFFERS, HANDWRITING_SCRIPTS, PRACTICE_OFFERS } from '../types'
@@ -229,6 +229,10 @@ interface StudentForm {
   // Bede's narration (PATCH /pod/configs/{name}/voice-narration). Carried
   // through the form only so re-saving the pod doesn't silently reset it.
   voice_narration_enabled: boolean
+  // The name the server holds this card under, or null for a card that was
+  // never saved. It stays put while the name field is edited, because taking
+  // a saved card off this page would not remove the child's records.
+  saved_as: string | null
   expandedContext: boolean
   showEnrollment: boolean
 }
@@ -282,6 +286,7 @@ const blankStudent = (): StudentForm => ({
   },
   lesson_resume: [],
   voice_narration_enabled: true,
+  saved_as: null,
   expandedContext: false,
   showEnrollment: false,
 })
@@ -301,6 +306,7 @@ const formFromConfig = (c: SessionConfig): StudentForm => {
     grade: c.grade,
     grade_stage: c.grade_stage,
     sex: c.sex ?? '',
+    companion_mode: c.companion_mode ?? 'full_plan',
     selected_subjects: withMandatory(c.subjects),
     recitation_passage: c.recitation_passage ?? '',
     orator_passages: c.orator_passages ?? [],
@@ -349,10 +355,16 @@ const formFromConfig = (c: SessionConfig): StudentForm => {
       recorded_on: r.recorded_on ?? '',
     })),
     voice_narration_enabled: c.voice_narration_enabled ?? true,
+    saved_as: c.student_name,
     // Already-filled context shouldn't hide behind a collapsed toggle.
     expandedContext: !!(c.lesson_focus || c.faith_emphasis || c.current_unit || c.faith_tradition || c.bible_translation || c.curriculum_resources?.length || c.character_virtues?.length || c.learning_support?.length),
   }
 }
+
+const withoutVersions = (configs: (SessionConfig & { config_version?: string })[]): SessionConfig[] =>
+  configs.map(({ config_version: _version, ...config }) => config)
+
+const HEADER_LINK = 'flex items-center gap-1.5 px-3 py-2 touch:min-h-[44px] text-sm text-navy-700 border border-navy-200 hover:bg-navy-50 rounded-lg transition-colors'
 
 export default function ParentSetup() {
   const { t } = useTranslation()
@@ -407,6 +419,11 @@ export default function ParentSetup() {
       .then((configs) => {
         setSavedNames(configs.map((c) => c.student_name))
         setConfigVersions(configVersionsOf(configs))
+        // Fills the Pod and Progress pages without a save. Skipped if the
+        // parent signed out (or in again) while the request was in flight.
+        if (useSessionStore.getState().token === token) {
+          setPodStudents(withoutVersions(configs))
+        }
         if (!configs.length) return
         setStudents((prev) =>
           prev.length === 1 && !prev[0].student_name.trim() && !prev[0].grade.trim()
@@ -415,7 +432,7 @@ export default function ParentSetup() {
         )
       })
       .catch(() => {})
-  }, [token])
+  }, [token, setPodStudents])
 
   // While the model is not answering (or the first check is still running),
   // ask again every 30 s so the strip turns green on its own once Ollama is
@@ -557,8 +574,12 @@ export default function ParentSetup() {
       )
       setConfigVersions((prev) => ({ ...prev, ...(saved ?? {}) }))
       setChangedElsewhere(null)
-      setPodStudents(configs)
-      setSavedNames(configs.map((c) => c.student_name))
+      // A save never deletes a child, so one the server holds that is not on
+      // this page stays on the Pod page, where its records can be deleted.
+      const inThisSave = new Set(configs.map((c) => c.student_name))
+      setPodStudents([...configs, ...podStudents.filter((s) => !inThisSave.has(s.student_name))])
+      setSavedNames((prev) => [...new Set([...prev, ...inThisSave])])
+      setStudents((prev) => prev.map((s, i) => ({ ...s, saved_as: configs[i]?.student_name ?? s.saved_as })))
       if (isFirstEverPod && feedbackEnabled) {
         // Hold off on navigating — BetaIntakeModal's onDone finishes this
         // exact navigation once the one-time prompt is skipped or sent.
@@ -596,6 +617,7 @@ export default function ParentSetup() {
       setStudents(configs.length ? configs.map(formFromConfig) : [blankStudent()])
       setSavedNames(configs.map((c) => c.student_name))
       setConfigVersions(configVersionsOf(configs))
+      if (useSessionStore.getState().token === token) setPodStudents(withoutVersions(configs))
       setChangedElsewhere(null)
     } catch {
       setSaveError(t('parentSetup.reloadFailed'))
@@ -630,6 +652,16 @@ export default function ParentSetup() {
             {parentName && <p className="text-sm font-medium text-gray-700 mt-1">{t('parentGreeting.welcomeBack', { name: parentName })}</p>}
             <p className="text-sm text-gray-500 mt-1">{t('parentSetup.subtitle')}</p>
           </div>
+          {savedNames.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
+              <button type="button" onClick={() => navigate('/pod')} className={HEADER_LINK}>
+                <Users size={14} /> {t('parentSetup.podDashboard')}
+              </button>
+              <button type="button" onClick={() => navigate('/progress')} className={HEADER_LINK}>
+                <BarChart2 size={14} /> {t('podDashboard.viewProgress')}
+              </button>
+            </div>
+          )}
           <button onClick={logout} className="text-xs text-gray-500 hover:text-gray-700 underline touch:min-h-[44px] touch:px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 rounded">
             {t('parentSetup.logOut')}
           </button>
@@ -744,6 +776,7 @@ export default function ParentSetup() {
               onToggleSubject={(id) => toggleSubject(i, id)}
               onEnrolled={() => listVoiceProfiles(token!).then(setEnrolledProfiles).catch(() => {})}
               onRemove={() => removeStudent(i)}
+              onDeleteData={() => navigate('/pod', { state: { deleteStudent: student.saved_as } })}
               token={token}
               saved={savedNames.includes(student.student_name.trim())}
             />
@@ -850,6 +883,7 @@ interface StudentCardProps {
   onToggleSubject: (id: Subject) => void
   onEnrolled: () => void
   onRemove: () => void
+  onDeleteData: () => void
   token: string | null
   saved: boolean
 }
@@ -885,7 +919,7 @@ function SetupConsentTick({
 
 function StudentCard({
   index, student, total, isEnrolled, requireSex,
-  onUpdate, onToggleSubject, onEnrolled, onRemove, token, saved,
+  onUpdate, onToggleSubject, onEnrolled, onRemove, onDeleteData, token, saved,
 }: StudentCardProps) {
   const { t } = useTranslation()
   // Both the grid and the minutes total read from this, so a student moved
@@ -925,7 +959,18 @@ function StudentCard({
           {index + 1}
         </div>
         <span className="font-semibold text-gray-800 flex-1 truncate">{label}</span>
-        {total > 1 && (
+        {student.saved_as && (
+          // Opens the Pod page's own confirmation, where the records are
+          // actually deleted. Nothing happens to the child from this page.
+          <button
+            type="button"
+            onClick={onDeleteData}
+            className="flex-shrink-0 touch:min-h-[44px] text-xs text-gray-500 hover:text-red-600 underline transition-colors"
+          >
+            {t('podDashboard.deleteAllData')}
+          </button>
+        )}
+        {!student.saved_as && total > 1 && (
           <button
             onClick={onRemove}
             className="p-1.5 touch:min-w-[44px] touch:min-h-[44px] flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"

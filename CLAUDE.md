@@ -607,19 +607,27 @@ dropped only once `/health` answers. Any failure swaps back; `snapshot-interrupt
 marks a swap that never finished.
 
 **Settings file (`.env`) lost, damaged, or not the one these records were made
-with (Mac homeschool; `snapshot.sh` only, not `BedeControl.ps1`).** Restore tries
-the backup's `.env` with the live database first: `scripts.settings_fit` must
-sign in with its password and open the database's own key and learner records
-with its `MASTER_SECRET`. `fits` keeps the live records and saves only `.env`,
-last. `other` or `empty` offers the full restore after a sealed copy of what is
-here (no copy, no restore). No answer means unknown: stop, never replace. Never
-generate a secret here. `snapshot-undo` lets the next run put a cut-off
-replacement back; `.env` matching its checksum is what says it finished.
+with (Mac homeschool only; `snapshot.sh`, not `BedeControl.ps1`).** Restore tries
+the backup's `.env` with the live records first: `scripts.settings_fit` tests its
+`MASTER_SECRET` on the database's own key and learner records, read as the local
+database owner. `fits` keeps the live records and saves only `.env`, last;
+`password` does the same after resetting the database's password. `other` or
+`empty` offers the full restore after a sealed copy of what is here that has been
+opened again (no copy, no restore). No answer means unknown: stop, never replace.
+Never generate a secret here.
+
+`snapshot-undo` is written before the first change and names the stage: `started`
+is put back by the next run, `answered` (Bede answered on the new data) is
+finished by it. A database named `bede_before_*` is always the family's own,
+whatever that file says, so nothing may report success while one exists; what was
+swapped in goes to `bede_kept_*`, never dropped by a later run.
+`tests/test_restore_cut_off_matrix.py` cuts every stage.
 
 A finished backup is noted in the database (`kit_state backed_up`,
 `core/backup_state.py`), which is all `GET /backup-status` and Parent Setup's
 `BackupNotice` know. `BACKUP_REMINDER_DAYS` is what counts as recent. Unknown is
-said as unknown.
+said as unknown. `BACKUPS_RECORDED` (written by `start.sh`) says that finished
+backups are noted at all; Windows does not, so there the notice stays hidden.
 
 `snapshot-status` feeds the status shown in
 the Mac app, the Windows window and the Linux reminder; it says "copy checked,

@@ -29,7 +29,7 @@ exit 0
 
 
 def _start(tmp_path, volumes="", env_file=None, no_answer=False, context="homeschool", campus="", lock=None,
-           compose="services: {}", system="Darwin"):
+           compose="services: {}", system="Darwin", undo=None):
     folder, state, bin_dir = tmp_path / "bede-operator", tmp_path / "state", tmp_path / "bin"
     for made in (folder, state, bin_dir):
         made.mkdir()
@@ -39,6 +39,8 @@ def _start(tmp_path, volumes="", env_file=None, no_answer=False, context="homesc
         (folder / name).write_text(text)
     if env_file is not None:
         (folder / ".env").write_text(env_file)
+    if undo is not None:
+        (folder / "snapshot-undo").write_text(undo)
     if lock:
         (folder / "snapshot-lock").mkdir()
         (folder / "snapshot-lock" / "pid").write_text(f"{lock}\n")
@@ -89,6 +91,27 @@ def test_a_settings_file_cut_short_stops_the_same_way(tmp_path, env_file, stops)
     result, wizard, calls = _start(tmp_path, "bede_homeschool_local_pgdata\n", env_file, compose=REQUIRED)
     assert not wizard and (result.returncode == 3) is stops and ("up -d" in calls) is not stops
     assert ("settings file is damaged" in result.stdout) is stops
+
+
+@pytest.mark.parametrize("context, campus, system", [("campus", "north-1", "Darwin"), ("homeschool", "", "Linux")])
+def test_only_a_familys_mac_checks_for_a_cut_short_file_or_an_unfinished_restore(tmp_path, context, campus, system):
+    result, _, calls = _start(tmp_path, env_file="MASTER_SECRET=a\n", compose=REQUIRED, undo="", context=context,
+                              campus=campus, system=system)
+    assert result.returncode != 3 and "up -d" in calls
+
+
+@pytest.mark.parametrize("undo", ["", "id=1\nstage=started\nend\n"])
+def test_an_unfinished_restore_is_settled_before_bede_starts(tmp_path, undo):
+    result, wizard, calls = _start(tmp_path, "bede_homeschool_local_pgdata\n", "A=1\n", undo=undo)
+    assert not wizard and result.returncode and "A restore did not finish" in result.stdout
+    assert "Choose Restore from a backup" in result.stdout and "up -d" not in calls
+
+
+@pytest.mark.parametrize("env_file", ["A=1", "A=1\nBACKUPS_RECORDED=true\n"])
+def test_bede_is_told_once_that_backups_are_recorded_here(tmp_path, env_file):
+    _start(tmp_path, env_file=env_file)
+    lines = (tmp_path / "bede-operator" / ".env").read_text().split("\n")
+    assert lines.count("BACKUPS_RECORDED=true") == 1 and "A=1" in lines
 
 
 @pytest.mark.parametrize("volumes", ["", "bede_homeschool_local_caddy_data_old\nbede_campus_x_pgdata\nmy_bede_homeschool_local_pgdata\n"])

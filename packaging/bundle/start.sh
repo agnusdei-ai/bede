@@ -97,12 +97,19 @@ fi
 # is first made by the `up` below, which only runs once .env is saved, so a new
 # install and one abandoned in the wizard have neither. A volume without .env
 # means the file was lost: the wizard would make new secrets that cannot open
-# those records. Exit 3 lets a launcher say this in the family's language. A
-# file without a name Compose requires (cut short by a power failure, say)
-# cannot start Bede either.
+# those records. Exit 3 lets a launcher say this in the family's language.
+# On a Mac a family's Restore puts this right, so a file without a name Compose
+# requires (cut short by a power failure, say) stops here too, and so does a
+# restore that was cut off: the records in place may not be the family's own.
 settings=""
+family_mac=false
+[[ "$install_context" != homeschool || "$(uname -s)" != Darwin ]] || family_mac=true
+if $family_mac && [[ -e snapshot-undo ]]; then
+  phase="settings-check"
+  stop_check "A restore did not finish. Do not delete anything. Choose Restore from a backup, and Bede finishes it or puts your records back first."
+fi
 if [[ ! -s .env ]]; then settings=missing
-else
+elif $family_mac; then
   for name in $(grep -o '\${[A-Z0-9_]*:?' compose.yaml | tr -cd 'A-Z0-9_\n' | sort -u); do
     [[ -n "$(sed -n "s/^$name=//p" .env | tail -n 1)" ]] || settings=damaged
   done
@@ -113,8 +120,7 @@ if [[ -n "$settings" ]]; then
     stop_check "Docker could not say whether this computer already has Bede records, so setup stopped. Nothing was changed. Restart Docker, then try again."
   if grep -qxF "${COMPOSE_PROJECT_NAME}_pgdata" <<< "$volumes"; then
     lost="Bede's settings file is $settings, but this computer still has Bede records. Your records were not changed. Setup stopped because new settings could not open them. Do not delete anything."
-    # Only the family Bede on a Mac has the button that puts this right.
-    if [[ "$install_context" = homeschool && "$(uname -s)" = Darwin ]]; then
+    if $family_mac; then
       lost="$lost Choose Restore from a backup to bring Bede back. If you have no backup, write to bede@agnusdei.ai."
     else
       lost="$lost Keep your backups and your Recovery Kit, and write to bede@agnusdei.ai for help."
@@ -200,6 +206,9 @@ chmod 600 .env
 if [[ -f db_runtime_role_env.sh ]]; then
   bash ./db_runtime_role_env.sh .env >/dev/null || fail "Could not update the database settings"
 fi
+# snapshot.sh tells Bede about each finished backup; Parent Setup speaks about
+# backups only where that is so.
+grep -q '^BACKUPS_RECORDED=' .env || printf '\nBACKUPS_RECORDED=true\n' >> .env || fail "Could not update the settings"
 compose_files=(-f compose.yaml)
 if grep -qx 'BEDE_LAN_ENABLED=true' .env; then
   [[ -f compose.lan.yaml ]] || fail "Private LAN configuration is missing"

@@ -11,18 +11,20 @@
     backed_up AT [KIT_ID]
              note a backup that is complete and checked (core/backup_state.py):
              when it was started, and the ID of the Kit the adult typed back
+
+An error names its type only. Bede's own modules are loaded inside run() and
+_main() so that this covers a settings file refused as they load too.
 """
 import asyncio
 import json
 import sys
 
-from core import backup_state, recovery_kit
-from core.database import AsyncSessionLocal
-from routers import adult_signin
-from routers.adult_signin import _KIT, _read, _write
-
 
 async def run(db, command: str, given: str = "") -> str:
+    from core import backup_state, recovery_kit
+    from routers import adult_signin
+    from routers.adult_signin import _KIT, _read, _write
+
     if command == "backed_up":
         at, _, confirmed_kit = given.partition(" ")
         await backup_state.record(db, int(at), confirmed_kit)
@@ -56,6 +58,8 @@ async def _main() -> None:
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command not in ("public", "export", "import", "set_up", "mark_set_up", "backed_up"):
         sys.exit("usage: python -m scripts.kit_state public|export|import|set_up|mark_set_up|backed_up")
+    from core.database import AsyncSessionLocal
+
     given = sys.stdin.read() if command == "import" else " ".join(sys.argv[2:])
     async with AsyncSessionLocal() as db:
         said = await run(db, command, given)
@@ -64,4 +68,9 @@ async def _main() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(_main())
+    try:
+        asyncio.run(_main())
+    except Exception as exc:
+        # The type only: this goes to snapshot.log, and the text of an error
+        # here can carry the settings or the Kit's record.
+        sys.exit(f"kit_state: did not work ({type(exc).__name__})")

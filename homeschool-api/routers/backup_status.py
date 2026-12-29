@@ -20,7 +20,7 @@ _LOCAL_DATABASE = "db"
 
 @router.get("/backup-status")
 async def backup_status(db: AsyncSession = Depends(get_db), _: dict = Depends(require_parent)):
-    if make_url(settings.database_url).host != _LOCAL_DATABASE:
+    if not settings.backups_recorded or make_url(settings.database_url).host != _LOCAL_DATABASE:
         return {"applies": False}
     backup = await db.get(EncryptionConfig, backup_state.KEY)
     kit = await db.get(EncryptionConfig, _KIT)

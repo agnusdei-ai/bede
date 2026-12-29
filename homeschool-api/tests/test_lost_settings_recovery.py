@@ -5,36 +5,49 @@ not prove that Postgres or Docker Desktop accept the commands. The check that
 decides whether settings and records belong together (scripts/settings_fit.py)
 is the real one below, on a real encrypted database (SQLite, not Postgres).
 """
+import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 
 import pytest
 import pytest_asyncio
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from core import backup_state, encryption
+from core import backup_state, encryption, student_keys
 from core.config import Settings
-from core.database import Base, EncryptionConfig, StudentConfig
+from core.database import Base, EncryptionConfig, StudentConfig, StudentKey
 from routers import adult_signin
 from scripts import settings_fit
 from test_snapshot import (  # noqa: F401 (install is a fixture)
-    CP, ORIGINAL, ROLE, ROOT, _database, _first_backup, _run, _set_kit, bede_snapshot, dump, install,
+    CP, ORIGINAL, ROLE, ROOT, _database, _first_backup, _run, _set_kit, bede_snapshot, dump, install, scram,
 )
 
 NEWER = dump(3, 8, "work done after the backup")
+OTHERS = dump(3, 8, "work done after the backup", "another")
 SETTINGS = "COMPOSE_PROFILES=local-db\nPOSTGRES_PASSWORD=abc123\nMASTER_SECRET=original\n"
 
 
-def _lose(install, *, fits=True, left=None, records=NEWER):
+def _on_a_mac(install):
+    """Only a Mac's family Bede is recovered this way; the tests run anywhere."""
+    bin_dir = install[3]
+    (bin_dir / "uname").write_text('#!/bin/bash\n[[ "$*" != -s ]] || { echo Darwin; exit 0; }\nexec /usr/bin/uname "$@"\n')
+    (bin_dir / "uname").chmod(0o755)
+
+
+def _lose(install, *, fits=True, left=None, records=None, password="abc123"):
     """Back up, do more work, then lose the settings file. Returns what a parent
     has (the Kit and the backup) and the records as they are now."""
+    _on_a_mac(install)
     folder, state, _, _ = install
+    records = records or (NEWER if fits else OTHERS)
     kit, backup = _first_backup(install)
     held = state / "databases" / "bede"
     held.write_text(held.read_text().splitlines(True)[0] + "-- SETUP\n" + records)
-    (state / "belongs").write_text("abc123 original" if fits else "abc123 another")
+    (state / "role").write_text(scram(password))
     (folder / ".env").unlink()
     if left is not None:
         (folder / ".env").write_text(left)
@@ -45,7 +58,8 @@ def _lose(install, *, fits=True, left=None, records=NEWER):
 def _as_found(install, records):
     folder, state, _, _ = install
     assert _database(state) == records
-    assert [d.name for d in (state / "databases").iterdir()] == ["bede"]
+    # What a cut-off restore had swapped in is kept aside, never left in use.
+    assert [d.name for d in (state / "databases").iterdir() if not d.name.startswith("bede_kept_")] == ["bede"]
     assert (state / "role").read_text() == ROLE
     assert not (folder / "snapshot-undo").exists()
 
@@ -81,6 +95,7 @@ def test_a_settings_file_cut_short_is_replaced_and_kept_beside_it(install):
     (folder / "compose.yaml").write_text("x: ${MASTER_SECRET:?needed}\n")
     kit, backup, records = _lose(install, left="COMPOSE_PROFILES=local-db\nPOSTGRES_PASS")
     assert "missing or damaged" in _run(install, "status", []).stdout
+    assert "records are" not in _run(install, "status", []).stdout, "nobody has looked yet"
     refused = _run(install, "backup", [])
     assert refused.returncode == 1 and "Choose Restore" in refused.stdout
     result = _run(install, "restore", [str(backup), kit])
@@ -105,7 +120,9 @@ def test_an_earlier_unfinished_restore_is_said_and_nothing_is_promised(install):
     result = _run(install, "restore", [str(backup), kit])
     assert result.returncode == 0 and "Bede is working again" in result.stdout
     assert "No records were lost" not in result.stdout and "before-restore" in result.stdout
-    assert (folder / "snapshot-interrupted").exists()
+    assert "Choose Restore" not in result.stdout, "that restore could lose newer work"
+    assert not (folder / "snapshot-interrupted").exists()
+    assert _run(install, "backup", []).returncode == 0
 
 
 STEPS_WHEN_IT_FITS = [r"^volume ls", r" open /work", r"summary /work/restore", r"--no-recreate db",
@@ -128,15 +145,16 @@ def test_cut_off_at_any_step_it_can_be_tried_again(install, step, how):
 
 @pytest.mark.parametrize("step, said", [
     ("exec -T api python", "Your records were not changed"), (r"--pull never$", "Your records were not changed"),
-    ("settings_fit", "could not check your records"), ("pg_isready", None),
+    ("settings_fit", "could not check the records"), ("pg_isready", None),
 ])
 def test_a_failure_changes_nothing_and_leaves_bede_stopped(install, step, said):
     folder, state, _, _ = install
     kit, backup, records = _lose(install)
+    (state / "running").write_text("")
     result = _run(install, "restore", [str(backup), kit], FAKE_FAIL=step)
     if said:
         assert result.returncode == 1 and said in result.stdout, result.stdout
-        assert not (folder / ".env").exists() and " stop" in (state / "calls").read_text()
+        assert not (folder / ".env").exists() and (state / "running").read_text() == ""
     _as_found(install, records)
     _nothing_replaced(state)
 
@@ -145,7 +163,7 @@ def test_a_check_that_cannot_tell_is_never_read_as_does_not_fit(install):
     _, state, _, _ = install
     kit, backup, records = _lose(install, fits=False)
     result = _run(install, "restore", [str(backup), kit, "y"], FAKE_FAIL="settings_fit")
-    assert result.returncode == 1 and "could not check your records" in result.stdout
+    assert result.returncode == 1 and "could not check the records" in result.stdout
     assert "REPLACES" not in result.stdout
     _as_found(install, records)
 
@@ -171,9 +189,9 @@ def test_replacing_keeps_a_complete_copy_first_and_brings_the_backup_back(instal
     kit, backup, records = _lose(install, fits=False)
     result = _run(install, "restore", [str(backup), kit, "y"])
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "Bede has been restored" in result.stdout and "do not delete it" in result.stdout
+    assert "Bede has been restored" in result.stdout and "cannot be restored by itself" in result.stdout
     assert ORIGINAL in _database(state) and "-- SETUP" in _database(state), "sign-in stays set up"
-    assert (folder / ".env").read_text() == SETTINGS and (state / "role").read_text() == "abc123"
+    assert (folder / ".env").read_text() == SETTINGS and (state / "role").read_text() == ROLE
     assert [d.name for d in (state / "databases").iterdir()] == ["bede"]
     assert not (folder / "snapshot-undo").exists() and not (folder / "snapshot-interrupted").exists()
     calls = (state / "calls").read_text()
@@ -185,9 +203,39 @@ def test_replacing_keeps_a_complete_copy_first_and_brings_the_backup_back(instal
     assert said.returncode == 1 and "cannot be restored by itself" in said.stdout
 
 
+@pytest.mark.parametrize("ends", ["canceled", "no copy", "loading fails"])
+def test_the_app_is_stopped_before_the_copy_and_started_again(install, ends):
+    folder, state, _, _ = install
+    kit, backup, records = _lose(install, fits=False)
+    fail = {"canceled": "", "no copy": " seal ", "loading fails": "single-transaction"}[ends]
+    result = _run(install, "restore", [str(backup), kit, "n" if ends == "canceled" else "y"], FAKE_FAIL=fail)
+    calls = (state / "calls").read_text()
+    assert re.search(r" stop api caddy ui ?$", calls, re.M).start() < calls.index("pg_dump"), result.stdout
+    assert (state / "running").read_text().split() == ["api", "caddy", "db", "ui"]
+    _as_found(install, records)
+
+
+def test_an_app_that_was_stopped_is_not_started(install):
+    _, state, _, _ = install
+    kit, backup, _ = _lose(install, fits=False)
+    (state / "running").write_text("")
+    _run(install, "restore", [str(backup), kit, "n"])
+    assert (state / "running").read_text() == ""
+
+
+def test_a_copy_that_does_not_open_again_stops_the_replacement(install):
+    folder, state, _, bin_dir = install
+    kit, backup, records = _lose(install, fits=False)
+    (bin_dir / "cp").write_text(CP % ("*before-restore-*", 'head -c 400 "$from" > "$last"; exit 0'))
+    (bin_dir / "cp").chmod(0o755)
+    result = _run(install, "restore", [str(backup), kit, "y"])
+    assert result.returncode == 1 and "could not be made and checked" in result.stdout, result.stdout
+    assert not list(folder.glob("before-restore-*"))
+    _as_found(install, records)
+
+
 def test_the_kept_copy_holds_what_the_containers_still_knew(install, tmp_path):
     folder, state, _, _ = install
-    (state / "running").touch()
     kit, backup, _ = _lose(install, fits=False)
     assert _run(install, "restore", [str(backup), kit, "y"]).returncode == 0
     bede_snapshot.open_snapshot(next(folder.glob("before-restore-*")), tmp_path / "opened", kit)
@@ -256,15 +304,18 @@ def test_cut_off_around_the_last_step_is_either_done_or_not_done(install, fits, 
     (bin_dir / "mv").write_text(MV % cut)
     (bin_dir / "mv").chmod(0o755)
     _run(install, "restore", [str(backup), kit, "y"])
-    done = (folder / ".env").exists()
-    assert done == cut.startswith("/bin/mv")
-    if not done:
+    assert (folder / ".env").exists() == cut.startswith("/bin/mv")
+    if fits and not (folder / ".env").exists():
         _run(install, "restore", [])
         _as_found(install, records)
+    elif not (folder / ".env").exists():
+        # Bede had answered on the new records: the next try only finishes.
+        said = _run(install, "restore", []).stdout
+        assert "put your records back" not in said and (folder / ".env").read_text() == SETTINGS
+        assert ORIGINAL in _database(state) and [d.name for d in (state / "databases").iterdir()] == ["bede"]
     else:
         assert (folder / ".env").read_text() == SETTINGS
         assert "did not finish" not in _run(install, "status", []).stdout
-        (state / "belongs").write_text("abc123 original")
         kept = _database(state)
         assert _run(install, "backup", []).returncode == 0
         _run(install, "restore", [])
@@ -355,6 +406,47 @@ def test_a_campus_install_is_left_to_its_own_support(install, tmp_path):
     assert result.returncode == 1 and "not set up" in result.stdout
 
 
+EMPTY = "--\n-- PostgreSQL database dump complete\n--\n\n"
+
+
+def test_a_database_bede_never_used_is_said_and_can_be_restored_into(install):
+    folder, state, _, _ = install
+    kit, backup, _ = _lose(install, password="made by a setup that stopped")
+    (state / "databases" / "bede").write_text(EMPTY)
+    said = _run(install, "restore", [])
+    assert "nothing to lose" in said.stdout and "If you have none, write to" in said.stdout
+    result = _run(install, "restore", [str(backup), kit, "y"])
+    assert result.returncode == 0 and "found no children's records" in result.stdout, result.stdout + result.stderr
+    assert ORIGINAL in _database(state) and (folder / ".env").read_text() == SETTINGS
+    assert "run --rm -T migrate" in (state / "calls").read_text().split("CREATE DATABASE")[0], "makes the database's users"
+
+
+def test_a_question_the_database_did_not_answer_is_not_an_empty_database(install):
+    _, state, _, _ = install
+    kit, backup, _ = _lose(install)
+    (state / "databases" / "bede").write_text(EMPTY)
+    result = _run(install, "restore", [str(backup), kit, "y"], FAKE_FAIL="pg_tables", FAKE_ALWAYS="1")
+    assert result.returncode == 1 and "nothing to lose" not in result.stdout and "REPLACE" not in result.stdout
+
+
+def test_the_right_settings_with_another_database_password_keep_the_records(install):
+    folder, state, _, _ = install
+    kit, backup, records = _lose(install, password="changed since")
+    result = _run(install, "restore", [str(backup), kit])
+    assert result.returncode == 0 and "No records were lost" in result.stdout, result.stdout + result.stderr
+    assert _database(state) == records and (state / "role").read_text() == ROLE
+    assert (folder / ".env").read_text() == SETTINGS and not (folder / "snapshot-undo").exists()
+
+
+def test_the_database_password_goes_back_when_bede_does_not_start(install):
+    folder, state, _, _ = install
+    kit, backup, records = _lose(install, password="changed since")
+    result = _run(install, "restore", [str(backup), kit], FAKE_FAIL="exec -T api python")
+    assert result.returncode == 1 and "records were not changed" in result.stdout, result.stdout
+    assert _database(state) == records and (state / "role").read_text() == scram("changed since")
+    assert not (folder / ".env").exists() and not (folder / "snapshot-undo").exists()
+
+
 def test_a_damaged_kit_record_stops_the_replacement(install):
     _, state, _, _ = install
     kit, backup, _ = _lose(install, fits=False)
@@ -379,6 +471,19 @@ def test_it_is_said_in_spanish(install, fits, said):
     result = _run(install, "restore", [str(backup), kit, "n"], LANG="es_MX.UTF-8")
     assert said in result.stdout, result.stdout + result.stderr
     assert "falta o está dañado" in _run(install, "status", [], LANG="es_MX.UTF-8").stdout or fits
+
+
+def test_a_button_is_named_as_the_parent_sees_it():
+    """The Mac app is in English only; the Linux menu is in both languages."""
+    text = (ROOT / "scripts/snapshot/snapshot.sh").read_text()
+    mac, linux = text.split('if [[ "$(uname -s)" == Darwin ]]; then', 1)[1].split("\nfi", 1)[0].split("\nelse\n")
+    app = (ROOT / "packaging/macos/BedeInstallerApp.swift").read_text()
+    menu = (ROOT / "packaging/linux/build-native-packages.sh").read_text()
+    for part, source in ((mac, app), (linux, menu)):
+        for name, label in re.findall(r'(b_\w+)="([^"]+)"', part):
+            assert label.split(" (")[0] in source, (name, label)
+    messages = text.split("esac", 1)[0].split('case "$lang" in', 1)[1]
+    assert not re.search(r"(?i)(choose|elija) (restore|restaurar|back up bede|help me|ay[uú]d)", messages)
 
 
 def test_both_languages_have_the_same_messages():
@@ -440,6 +545,63 @@ def test_the_status_says_what_an_old_backup_puts_at_risk(install, days, setting,
     assert "Recovery Kit not confirmed yet" in said
 
 
+@pytest.mark.parametrize("day, unknown", [("2099-01-01", True), ("today", False)])
+def test_a_backup_date_in_the_future_is_not_called_current(install, day, unknown):
+    import datetime
+    day = datetime.date.today().isoformat() if day == "today" else day
+    (install[0] / "snapshot-status").write_text(f"last_ok={day} 09:00\n")
+    said = _run(install, "status", []).stdout
+    assert ("does not know how old" in said) is unknown and ("Last successful backup" in said) is not unknown
+
+
+@pytest.mark.parametrize("given, days", [("14", 14), ("1", 1), ("365", 365), ("0", 14), ("366", 14), ("-3", 14),
+                                         ("soon", 14), ("", 14), ("7.5", 14), ("99999999999", 14)])
+def test_reminder_days_that_make_no_sense_are_read_as_14_in_both_places(install, given, days):
+    import datetime
+    assert Settings(backup_reminder_days=given).backup_reminder_days == days
+    folder = install[0]
+    with (folder / ".env").open("a") as env:
+        env.write(f"BACKUP_REMINDER_DAYS={given}\n")
+    for ago, old in ((days, False), (days + 1, True)):
+        day = (datetime.date.today() - datetime.timedelta(days=ago)).isoformat()
+        (folder / "snapshot-status").write_text(f"last_ok={day} 09:00\n")
+        assert ("work done since then would be lost" in _run(install, "status", []).stdout) is old
+
+
+def test_the_restore_file_in_a_bede_folder_acts_on_that_bede(install, tmp_path):
+    """Its settings are lost and a campus Bede with good ones is here too."""
+    folder, state, _, bin_dir = install
+    _lose(install)
+    base = tmp_path / "home" / "Library" / "Application Support" / "Bede"
+    own, campus = base / "Homeschool/local/bede-operator", base / "Campus/north-1/bede-operator"
+    for copy in (own, campus):
+        shutil.copytree(folder, copy)
+        (copy / "snapshot.log").unlink(missing_ok=True)
+    (campus / ".env").write_text(SETTINGS)
+    for name in ("snapshot.sh", "bede_snapshot.py"):
+        shutil.copy(ROOT / "scripts/snapshot" / name, own)
+    shutil.copy(ROOT / "packaging/bundle/Restore Bede.command", own)
+    subprocess.run(["bash", str(own / "Restore Bede.command")], input="", capture_output=True, text=True, timeout=60,
+                   env={"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path / "home"), "LANG": "en_US",
+                        "BEDE_NO_DIALOGS": "1", "FAKE_STATE": str(state)})
+    assert (own / "snapshot.log").exists() and not (campus / "snapshot.log").exists()
+
+
+@pytest.mark.parametrize("where", ["campus", "linux"])
+def test_campus_and_linux_restore_as_they_did(install, tmp_path, where):
+    folder, state, drive, bin_dir = install
+    kit, backup, _ = _lose(install, fits=False, left=SETTINGS)
+    if where == "campus":
+        shutil.copytree(folder, tmp_path / "Bede/Campus/north-1/bede-operator")
+        folder = tmp_path / "Bede/Campus/north-1/bede-operator"
+    else:
+        (bin_dir / "uname").write_text((bin_dir / "uname").read_text().replace("Darwin", "Linux"))
+    result = _run((folder, state, drive, bin_dir), "restore", [str(backup), kit, "n"])
+    assert "Restoring REPLACES" in result.stdout, result.stdout + result.stderr
+    calls = (state / "calls").read_text()
+    assert "settings_fit" not in calls and "pg_database" not in calls and " stop " not in calls
+
+
 # ── The proof itself ────────────────────────────────────────────────────────
 
 @pytest_asyncio.fixture
@@ -451,51 +613,85 @@ async def db():
     async with async_sessionmaker(engine, expire_on_commit=False)() as session:
         yield session
     encryption._DATA_KEY = kept
-    settings_fit.student_keys.clear_cache()
+    student_keys.clear_cache()
     await engine.dispose()
 
 
 async def _family(db, secret="the right secret", names=("Ada", "Ben")):
-    settings_fit.student_keys.clear_cache()
+    student_keys.clear_cache()
     await encryption.initialize_encryption(secret, db)
     for name in names:
-        key = await settings_fit.student_keys.get_or_create(db, name)
+        key = await student_keys.get_or_create(db, name)
         aad = encryption.student_aad("student_configs", "config_enc", name)
         db.add(StudentConfig(student_name=name, config_enc=encryption.encrypt(b"{}", aad, key)))
     await db.commit()
-    settings_fit.student_keys.clear_cache()
+
+
+async def _as_read(db):
+    """What RECORDS_SQL in snapshot.sh answers with, from the same tables."""
+    config = {r.key: r.value.hex() for r in await db.scalars(select(EncryptionConfig))
+              if r.key in ("device_salt", "data_key")}
+    return {"config": config or None,
+            "students": [[r.student_name, r.config_enc.hex()] for r in await db.scalars(select(StudentConfig))] or None,
+            "keys": [[r.student_name, r.wrapped_key.hex()] for r in await db.scalars(select(StudentKey))] or None}
 
 
 @pytest.mark.asyncio
 async def test_only_the_secret_the_records_were_made_with_fits(db):
-    assert await settings_fit.verdict(db, "anything") == "empty"
+    assert settings_fit.verdict(await _as_read(db), "anything") == "empty"
     await _family(db)
-    assert await settings_fit.verdict(db, "the right secret") == "fits"
-    settings_fit.student_keys.clear_cache()
-    assert await settings_fit.verdict(db, "another secret") == "other"
-    assert not db.dirty and not db.new
+    held = await _as_read(db)
+    assert settings_fit.verdict(held, "the right secret") == "fits"
+    assert settings_fit.verdict(held, "another secret") == "other"
 
 
 @pytest.mark.asyncio
 async def test_one_damaged_record_does_not_cost_the_others_but_none_opening_is_not_a_fit(db):
     await _family(db)
-    (await db.get(StudentConfig, "Ada")).config_enc = b"SAGE\x02" + b"\0" * 60
-    await db.commit()
-    assert await settings_fit.verdict(db, "the right secret") == "fits"
-    settings_fit.student_keys.clear_cache()
-    (await db.get(StudentConfig, "Ben")).config_enc = b"SAGE\x02" + b"\0" * 60
-    await db.commit()
+    held = await _as_read(db)
+    held["students"][0][1] = (b"SAGE\x02" + b"\0" * 60).hex()
+    assert settings_fit.verdict(held, "the right secret") == "fits"
+    held["students"][1][1] = (b"SAGE\x02" + b"\0" * 60).hex()
     with pytest.raises(RuntimeError):
-        await settings_fit.verdict(db, "the right secret")
+        settings_fit.verdict(held, "the right secret")
 
 
 @pytest.mark.asyncio
-async def test_records_whose_key_is_gone_are_never_called_empty(db):
+@pytest.mark.parametrize("name, harm", [
+    ("data_key", None), ("device_salt", None), ("data_key", lambda v: v[:20]), ("data_key", lambda v: v[:-1]),
+    ("data_key", lambda v: v + b"x"), ("data_key", lambda v: b""), ("data_key", lambda v: b"XXXX" + v[4:]),
+    ("data_key", lambda v: v[:4] + b"\x09" + v[5:]), ("device_salt", lambda v: v[:-1])])
+async def test_a_missing_or_cut_short_key_is_not_known_with_any_secret(db, name, harm):
     await _family(db)
-    await db.delete(await db.get(EncryptionConfig, "data_key"))
-    await db.commit()
-    with pytest.raises(RuntimeError):
-        await settings_fit.verdict(db, "the right secret")
+    held = await _as_read(db)
+    if harm:
+        held["config"][name] = harm(bytes.fromhex(held["config"][name])).hex()
+    else:
+        del held["config"][name]
+    for secret in ("the right secret", "another secret"):
+        with pytest.raises(RuntimeError):
+            settings_fit.verdict(held, secret)
+
+
+def test_the_records_are_read_from_the_tables_and_columns_the_server_uses():
+    sql = (ROOT / "scripts/snapshot/snapshot.sh").read_text().split('RECORDS_SQL="', 1)[1].split('"', 1)[0]
+    for table, columns in ((EncryptionConfig, "key value"), (StudentConfig, "student_name config_enc"),
+                           (StudentKey, "student_name wrapped_key")):
+        part = re.search(rf"\(SELECT json[^;]*? FROM {table.__tablename__}\b", sql)
+        assert part, table
+        for column in columns.split():
+            assert column in table.__table__.columns and re.search(rf"\b{column}\b", sql)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("accepted, said", [(True, "fits"), (False, "password")])
+async def test_a_refused_password_is_told_apart_from_a_wrong_secret(db, tmp_path, monkeypatch, accepted, said):
+    await _family(db)
+    (tmp_path / "records").write_text(json.dumps(await _as_read(db)))
+    monkeypatch.setattr(settings_fit.asyncio, "run", lambda coro: (coro.close(), accepted)[1])
+    for secret, expected in (("the right secret", said), ("another secret", "other")):
+        (tmp_path / "env").write_text(f"POSTGRES_PASSWORD=x\nMASTER_SECRET={secret}\n")
+        assert settings_fit.run(str(tmp_path / "env"), str(tmp_path / "records")) == expected
 
 
 def test_only_a_refused_password_counts_as_other():
@@ -509,15 +705,36 @@ def test_only_a_refused_password_counts_as_other():
     assert settings_fit.value("A=1\nB=2\nA=3=4\n", "A") == "3=4" and settings_fit.value("", "A") == ""
 
 
-def test_what_could_not_be_checked_is_an_error_and_shows_no_settings(tmp_path):
-    env = tmp_path / "env"
-    env.write_text("POSTGRES_PASSWORD=hunter2hunter2\nMASTER_SECRET=topsecret\n")
-    import sys
-    ran = subprocess.run([sys.executable, "-m", "scripts.settings_fit", str(env)], cwd=ROOT / "homeschool-api",
-                         env={**os.environ, "DATABASE_URL": "postgresql+asyncpg://a:b@localhost/none"},
+SECRETS = {"SECRET_KEY": "qqzz-made-up-secret-key", "MASTER_SECRET": "wwxx-made-up-master-secret",
+           "PARENT_PASSWORD": "eerr-made-up-password", "CHILD_PIN": "ttyy-made-up-pin",
+           "POSTGRES_PASSWORD": "uuii-made-up-database", "LICENSE_KEY": "oopp-made-up-license",
+           "ANTHROPIC_API_KEY": "aass-made-up-provider-key"}
+
+
+@pytest.mark.parametrize("script", ["settings_fit", "kit_state"])
+@pytest.mark.parametrize("harm", ["refused as Bede loads", "no database", "not even a database address"])
+def test_an_error_never_shows_a_piece_of_a_secret(tmp_path, script, harm):
+    (tmp_path / "env").write_text("".join(f"{k}={v}\n" for k, v in SECRETS.items()))
+    (tmp_path / "records").write_text('{"config": {"data_key": "00"}, "students": null, "keys": null}')
+    env = {**os.environ, **SECRETS, "DATABASE_URL": "postgresql+asyncpg://bede_app:ddff-made-up@127.0.0.1:9/bede"}
+    if harm.startswith("refused"):
+        env |= {"PRODUCTION": "true", "ELEVATION_TTL_MINUTES": "gghh-made-up"}
+    if harm.startswith("not even"):
+        env["DATABASE_URL"] = "jjkk-made-up-address"
+    given = [str(tmp_path / "env"), str(tmp_path / "records")] if script == "settings_fit" else ["public"]
+    ran = subprocess.run([sys.executable, "-m", f"scripts.{script}", *given], cwd=ROOT / "homeschool-api",
+                         env=env, capture_output=True, text=True, timeout=120)
+    assert ran.returncode not in (0, 2) and ran.stdout == "", ran.stderr
+    assert "made-up" not in ran.stderr and not re.search("|".join(v[:4] for v in SECRETS.values()) + "|ddff|gghh|jjkk", ran.stderr), ran.stderr
+    assert f"{script}: " in ran.stderr
+
+
+def test_a_setting_refused_as_bede_starts_is_named_without_its_value():
+    ran = subprocess.run([sys.executable, "-c", "import core.config"], cwd=ROOT / "homeschool-api",
+                         env={**os.environ, **SECRETS, "PRODUCTION": "true", "ELEVATION_TTL_MINUTES": "gghh-made-up",
+                              "DATABASE_URL": "postgresql+asyncpg://a:ddff-made-up@h/b"},
                          capture_output=True, text=True, timeout=120)
-    assert ran.returncode != 0 and ran.stdout == "" and "could not tell" in ran.stderr
-    assert "hunter2" not in ran.stderr and "topsecret" not in ran.stderr
+    assert ran.returncode and "elevation_ttl_minutes" in ran.stderr and "made-up" not in ran.stderr, ran.stderr
 
 
 # ── What Parent Setup is told ───────────────────────────────────────────────
@@ -597,6 +814,8 @@ def test_the_route_is_for_adults_and_only_for_a_database_on_this_computer(monkey
     assert client.get("/backup-status").status_code in (401, 403)
     app.dependency_overrides[require_parent] = lambda: {"role": "parent"}
     monkeypatch.setattr(backup_status.settings, "database_url", "postgresql+asyncpg://a:b@db:5432/bede")
+    assert client.get("/backup-status").json() == {"applies": False}, "Windows: no backup is ever noted"
+    monkeypatch.setattr(backup_status.settings, "backups_recorded", True)
     assert client.get("/backup-status").json() == {
         "applies": True, "backup": "unknown", "last_backup": None, "kit": "none"}
     monkeypatch.setattr(backup_status.settings, "database_url", "postgresql+asyncpg://a:b@example.test/bede")

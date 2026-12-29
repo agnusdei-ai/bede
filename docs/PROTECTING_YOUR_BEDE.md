@@ -50,10 +50,10 @@ bede@agnusdei.ai.
 
 ## Get it back
 
-Choose **Restore from a backup…** (in a menu: **Restore Bede**), pick the backup and type your Recovery Kit (or the
-restore code, for an older backup). Bede shows when the backup was made and how
-many children and records it holds, next to what is on the computer now, and
-waits for your yes.
+Choose **Restore from a backup…** (in a menu: **Restore Bede**), pick the backup
+and type your Recovery Kit (or the restore code, for an older backup). Bede
+shows when the backup was made and how many children and records it holds, next
+to what is on the computer now, and waits for your yes.
 
 - A wrong Kit or damaged file changes nothing.
 - What is on the computer is saved first. It opens with what you just typed. To
@@ -86,12 +86,16 @@ Bede first tests that backup's settings with the records on the Mac.
 
 - **They belong together:** Bede starts again with the records on the Mac,
   including work done after the backup. If you changed a setting after the
-  backup, change it again.
+  backup, change it again. This also works if only the database's password is a
+  different one.
 - **They do not:** Bede changes nothing and asks you. Choose **Cancel** if you
   have a newer backup to try. If you choose **OK**, the records are replaced by
-  the backup's, and work done after its date is lost. Bede keeps a complete copy
-  of what was there first; if it cannot, it stops. That copy cannot be opened
-  without its own settings file, so do not delete it.
+  the backup's, and work done after its date is lost. Bede first keeps a copy of
+  what was there and checks that it opens; if it cannot, it stops. That copy
+  cannot be restored by itself, because its settings file is lost. Do not delete
+  it; if you need it, write to bede@agnusdei.ai.
+- **There are no children's records on the Mac:** Bede says so, and there is
+  nothing to lose.
 - **Bede cannot tell:** it stops and changes nothing.
 
 If Bede is cut off part way, choose **Restore from a backup…** again. It puts
@@ -109,8 +113,8 @@ Parent Setup shows a short notice to adults when the last complete backup is
 more than 14 days old (two weekly backups), when Bede has no record of one, or
 when you have not yet typed your Recovery Kit to show that you have it. Only a
 backup that finished counts. Bede cannot see whether the USB drive still has the
-file. After you restore, make a new backup. A backup made from the Bede window on
-Windows is not counted there yet.
+file. After you restore, make a new backup. On Windows, Parent Setup does not show
+this notice, because Bede cannot tell there; the Bede window shows it instead.
 
 ## What Bede does and does not protect
 
@@ -134,16 +138,19 @@ sus ajustes y claves, y el certificado en el que confían sus tabletas.
 (con su PIN) y para abrir sus copias (solo). Imprímalo o anótelo y guárdelo
 lejos de la computadora y del disco de respaldo. Si obtiene un Kit nuevo,
 **guarde el anterior**: las copias hechas antes todavía lo necesitan. **Bede
-necesita un Kit para hacer copias.** Si entra con contraseña, elija **Ayúdame a
-entrar en Bede** y configure la entrada; eso le da el Kit y reemplaza la
-contraseña. Bede ya no crea códigos de restauración. Si tiene uno, guárdelo: las
-copias hechas con él todavía lo necesitan.
+necesita un Kit para hacer copias.** Si entra con contraseña, elija **Help me
+sign in** (ayuda para entrar; en Linux, **Ayúdeme a entrar a Bede**) y configure
+la entrada; eso le da el Kit y reemplaza la contraseña. Bede ya no crea códigos
+de restauración. Si tiene uno, guárdelo: las copias hechas con él todavía lo
+necesitan.
 
-Guarde en una memoria USB y desconéctela. Hágalo cada semana. "Archivo comprobado" significa que la copia coincide; **no** que se
-haya probado restaurarla. Para recuperar, elija **Restaurar Bede**, escoja la
-copia y escriba su Kit (o el código, para una copia anterior). Bede muestra qué
-contiene y espera su confirmación. En una computadora nueva, instale Bede
-primero. Restaurar una copia antigua no cambia su Kit de recuperación.
+Guarde en una memoria USB y desconéctela. Hágalo cada semana. "Archivo
+comprobado" significa que la copia coincide; **no** que se haya probado
+restaurarla. Para recuperar, elija **Restore from a backup…** (en un menú:
+**Restaurar Bede**), escoja la copia y escriba su Kit (o el código, para una
+copia anterior). Bede muestra qué contiene y espera su confirmación. En una
+computadora nueva, instale Bede primero. Restaurar una copia antigua no cambia
+su Kit de recuperación.
 
 En Mac y Linux, Bede le avisa si no pudo copiar el certificado en el que confían
 sus tabletas. La copia sirve; después de restaurarla, quizá tenga que volver a confiar
@@ -167,8 +174,10 @@ la Mac.
 - **Si no corresponden**, Bede no cambia nada y le pregunta. Elija **Cancel**
   (cancelar) si tiene una copia más reciente. Si elige **OK**, los registros se
   reemplazan por los de la copia y se pierde el trabajo posterior a su fecha.
-  Antes Bede guarda una copia completa de lo que había; si no puede, se detiene.
-  Esa copia no se puede abrir sin su propio archivo de ajustes: no la borre.
+  Antes Bede guarda una copia de lo que había y comprueba que se abre; si no
+  puede, se detiene. Esa copia no se puede restaurar por sí sola, porque falta su
+  archivo de ajustes. No la borre; si la necesita, escriba a bede@agnusdei.ai.
+- **Si no hay registros de niños en la Mac**, Bede lo dice: no hay nada que perder.
 - **Si Bede no puede saberlo**, se detiene y no cambia nada.
 
 Si se interrumpe, elija **Restore from a backup…** otra vez. Sin una copia y su
@@ -180,8 +189,8 @@ no se ha probado en una Mac real.
 copia completa tiene más de 14 días, si no tiene registro de ninguna, o si usted
 aún no ha escrito su Kit para mostrar que lo tiene. Solo cuenta una copia que
 terminó. Bede no puede ver si la memoria USB todavía tiene el archivo. Después de
-restaurar, haga una copia nueva. Las copias hechas desde la ventana de Bede en
-Windows todavía no se cuentan ahí.
+restaurar, haga una copia nueva. En Windows no aparece este aviso, porque ahí Bede
+no puede saberlo; lo muestra la ventana de Bede.
 
 Bede **no es un antivirus**. Mantenga activada la protección de su computadora e
 instale las actualizaciones del sistema.

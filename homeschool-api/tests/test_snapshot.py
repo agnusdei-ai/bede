@@ -40,7 +40,7 @@ if os.environ.get("FAKE_CUT") and re.search(os.environ["FAKE_CUT"], line):
         time.sleep(1)
 if os.environ.get("FAKE_FAIL") and re.search(os.environ["FAKE_FAIL"], line):
     once = state / "failed-once"
-    if not once.exists():
+    if not once.exists() or os.environ.get("FAKE_ALWAYS"):
         once.write_text("")
         sys.exit(1)
 if args == ["volume", "ls", "-q"]:
@@ -49,19 +49,68 @@ if args == ["volume", "ls", "-q"]:
 if args[0] == "inspect":
     print("MASTER_SECRET=what the containers still knew")
     sys.exit(0)
+
+def names(which):
+    held = state / which
+    return held.read_text().split() if held.exists() else []
+
+def scram(password):
+    return "SCRAM-SHA-256$4096:" + password.encode().hex() + "$c3RvcmVk:c2VydmVy"
+
+def env_file():
+    return Path(args[args.index("--env-file") + 1]).read_text() if "--env-file" in args else ""
+
+def setting(text, name):
+    return "".join(re.findall(rf"^{name}=(.*)$", text, re.M)[-1:])
+
+def secret_of(database):
+    """The MASTER_SECRET these records were made with, or None when there are none."""
+    return (re.findall(r"^-- SECRET (.*)$", (databases / database).read_text(), re.M) or [None])[-1]
+
+def accepts(text):
+    return scram(setting(text, "POSTGRES_PASSWORD")) == (state / "role").read_text()
+
 if "ps" in args:
-    print("c1" if (state / "running").exists() else "")
+    print("\n".join(names("containers" if "-aq" in args else "running")))
     sys.exit(0)
-if "scripts.settings_fit" in args:
-    # state/belongs: the password and secret the database was made with.
-    work = next(a for a in args if a.endswith(":/work")).rsplit(":", 1)[0]
-    given = Path(args[-1].replace("/work", work, 1)).read_text()
-    if (state / "belongs").exists():
-        password, secret = (state / "belongs").read_text().split()
-        whole = f"POSTGRES_PASSWORD={password}\n" in given and f"MASTER_SECRET={secret}\n" in given
-        print("fits" if whole else "other")
+verb = next((v for v in ("up", "down", "stop", "start") if v in args), "")
+if verb:
+    given = [a for a in args[args.index(verb) + 1:] if not a.startswith("-") and a != "never"]
+    every = ["api", "caddy", "db", "ui"]
+    now, made = set(names("running")), set(names("containers"))
+    if verb == "up":
+        now |= set(given or every)
+        made |= now
+        if not given:
+            (state / "api_env").write_text(env_file())
+    elif verb == "down":
+        now, made = set(), set()
+    elif verb == "stop":
+        now -= set(given or every)
     else:
-        print("fits")
+        if not set(given) <= made:
+            sys.exit(1)
+        now |= set(given)
+    (state / "running").write_text(" ".join(sorted(now)))
+    (state / "containers").write_text(" ".join(sorted(made)))
+    sys.exit(0)
+if line.endswith("run --rm -T migrate") and not accepts(env_file()):
+    sys.exit(1)
+if "exec -T api python" in line:
+    # /health answers only with its database, its password and its key.
+    used = (state / "api_env").read_text()
+    good = "api" in names("running") and (databases / "bede").exists() and accepts(used)
+    sys.exit(0 if good and secret_of("bede") in (None, setting(used, "MASTER_SECRET")) else 1)
+if "scripts.settings_fit" in args:
+    work = next(a for a in args if a.endswith(":/work")).rsplit(":", 1)[0]
+    given, records = (Path(a.replace("/work", work, 1)).read_text() for a in args[-2:])
+    made_with = records.strip()
+    if made_with == "none":
+        print("empty")
+    elif made_with != setting(given, "MASTER_SECRET"):
+        print("other")
+    else:
+        print("fits" if accepts(given) else "password")
     sys.exit(0)
 if "scripts.kit_state" in args and "backed_up" in args:
     (state / "backed_up").write_text(" ".join(args[args.index("backed_up") + 1:]))
@@ -108,9 +157,17 @@ elif "cp" in args:
     elif target == "caddy:/data":
         shutil.rmtree(state / "caddy")
         shutil.copytree(source, state / "caddy")
+elif "psql" in args and not (args[args.index("-d") + 1] == "postgres" or (databases / args[args.index("-d") + 1]).exists()):
+    sys.exit(2)
 elif "psql" in args and "-c" in args or "-tAc" in args:
     sql = args[-1]
-    if m := re.match(r"CREATE DATABASE (\w+)", sql):
+    if "json_build_object" in sql and "COPY public." not in (databases / "bede").read_text():
+        sys.exit(1)  # no such table
+    elif "json_build_object" in sql:
+        print(secret_of("bede") or "none")
+    elif "pg_tables" in sql:
+        print((databases / "bede").read_text().count("COPY public."))
+    elif m := re.match(r"CREATE DATABASE (\w+)", sql):
         (databases / m[1]).write_text("")
     elif m := re.match(r"ALTER DATABASE (\w+) RENAME TO (\w+)", sql):
         if (databases / m[2]).exists() or not (databases / m[1]).exists():
@@ -132,26 +189,45 @@ elif "psql" in args and "-c" in args or "-tAc" in args:
         if (databases / m[1]).exists():
             print(1)
 elif "/tmp/role.sql" in args and "psql" in args:
-    (state / "role").write_text((state / "role.sql").read_text().split("'")[1])
+    given = (state / "role.sql").read_text().split("'")[1]
+    (state / "role").write_text(given if given.startswith("SCRAM") else scram(given))
 elif "/tmp/bede-snapshot.sql" in args and "psql" in args:
     shutil.copy(state / "incoming", databases / args[args.index("-d") + 1])
 sys.exit(0)
 '''
 
 
-def dump(children, narrations, note):
-    text = "-- " + note + "\n"
+def dump(children, narrations, note, secret="original"):
+    text = f"-- {note}\n-- SECRET {secret}\n"
     for table, count in (("student_configs", children), ("narration_assessments", narrations), ("audit_log", 9)):
         text += f"COPY public.{table} (id) FROM stdin;\n" + "".join(f"{i}\n" for i in range(count)) + "\\.\n"
     return text + "--\n-- PostgreSQL database dump complete\n--\n\n"
 
 
 ORIGINAL = dump(2, 5, "original")
-ROLE = "SCRAM-SHA-256$4096:c2FsdA==$c3RvcmVk:c2VydmVy"  # how Postgres keeps a password
+
+
+def scram(password):
+    """How Postgres keeps a password, as far as the stand-in needs it."""
+    return "SCRAM-SHA-256$4096:" + password.encode().hex() + "$c3RvcmVk:c2VydmVy"
+
+
+ROLE = scram("abc123")
+
+
+SYNC = """#!/bin/bash
+# The nth time the script makes something durable, the power can go.
+echo x >> "$FAKE_STATE/syncs"
+[[ "$(wc -l < "$FAKE_STATE/syncs" | tr -d ' ')" != "${FAKE_CUT_SYNC:-}" ]] || kill -9 0
+"""
 
 
 @pytest.fixture
 def install(tmp_path):
+    return make_install(tmp_path)
+
+
+def make_install(tmp_path):
     folder = tmp_path / "Bede" / "Homeschool" / "local" / "bede-operator"
     folder.mkdir(parents=True)
     (folder / "compose.yaml").write_text("services: {}\n")
@@ -163,12 +239,16 @@ def install(tmp_path):
     (state / "databases").mkdir()
     (state / "databases" / "bede").write_text(ORIGINAL)
     (state / "role").write_text(ROLE)
+    for name in ("running", "containers"):
+        (state / name).write_text("api caddy db ui")
     drive = tmp_path / "USB drive"
     drive.mkdir()
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     (bin_dir / "docker").write_text(FAKE_DOCKER.replace("__PYTHON__", sys.executable))
     (bin_dir / "docker").chmod(0o755)
+    (bin_dir / "sync").write_text(SYNC)
+    (bin_dir / "sync").chmod(0o755)
     return folder, state, drive, bin_dir
 
 
@@ -176,7 +256,8 @@ def _run(install, action, answers, **extra):
     folder, state, _, bin_dir = install
     env = {"PATH": f"{bin_dir}{os.pathsep}/usr/bin:/bin", "HOME": str(state), "LANG": "en_US.UTF-8",
            "BEDE_NO_DIALOGS": "1", "FAKE_STATE": str(state), "BEDE_SNAPSHOT_API_TRIES": "1", **extra}
-    (state / "failed-once").unlink(missing_ok=True)
+    for leftover in ("failed-once", "syncs"):
+        (state / leftover).unlink(missing_ok=True)
     return subprocess.run(["bash", str(ROOT / "scripts/snapshot/snapshot.sh"), action, str(folder)],
                           env=env, input="".join(a + "\n" for a in answers), capture_output=True,
                           text=True, timeout=120, start_new_session=True)
@@ -234,7 +315,8 @@ def _legacy_backup(install, tmp_path):
 
 def _damage(install):
     folder, state, _, _ = install
-    (state / "databases" / "bede").write_text(dump(1, 0, "ransomed"))
+    (state / "databases" / "bede").write_text(dump(1, 0, "ransomed", "lost"))
+    (state / "role").write_text(scram("zzz"))
     (state / "caddy" / "pki" / "root.crt").write_text("changed")
     (folder / ".env").write_text("COMPOSE_PROFILES=local-db\nPOSTGRES_PASSWORD=zzz\nMASTER_SECRET=lost\n")
 

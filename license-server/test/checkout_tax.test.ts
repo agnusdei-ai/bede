@@ -377,7 +377,12 @@ describe("existing subscriptions are never re-priced", () => {
       readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? files(join(dir, n)) : n.endsWith(".ts") ? [join(dir, n)] : []));
     for (const path of files(SRC)) {
       const code = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-      expect(code, path).not.toMatch(/subscriptions\.(update|migrate|resume)|subscriptionItems\.|proration_behavior/);
+      // Turning renewal off or on is the only change made to one.
+      const other = code.replace(/subscriptions\s*\.update\(\s*\w+,\s*(?:sub\.cancel_at_period_end \? )?\{ cancel_at[^;]*/g, (change) => {
+        expect(change, path).not.toMatch(/items|price|metadata|billing_/);
+        return "";
+      });
+      expect(other, path).not.toMatch(/subscriptions\s*\.(update|migrate|resume)|subscriptionItems\.|proration_behavior/);
     }
     // The sync reads; it never compares prices.
     const sync = readFileSync(join(SRC, "sync.ts"), "utf8");

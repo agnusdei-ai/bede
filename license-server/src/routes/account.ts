@@ -10,6 +10,7 @@
  *   POST /account/sign-out
  *   POST /account/billing    Stripe's own page for cards and bills
  *   POST /account/end        end an overdue membership now
+ *   POST /account/renew      turn renewal back on
  *   POST /account/refund     refund a payment that gave no membership or year
  *
  * Canceling inside 30 days and turning off renewal stay on the /cancel pages;
@@ -18,7 +19,7 @@
  */
 import type Stripe from "stripe";
 import { currentSubscription, checkoutState, recoveryEnd, ref } from "../billing/membership";
-import { endUnpaidMembership } from "../billing/self_service";
+import { endUnpaidMembership, resumeRenewal } from "../billing/self_service";
 import { dropUnchargedOrder, finishNow, refundRenewal, refundUnmatched, retryRefund, settleOrder, ungrantedRenewal, unmatchedPayment,
   UNMATCHED_WAIT_SECONDS, type Payment } from "../billing/payment_refund";
 import { sendOperatorAlert } from "../alerts";
@@ -28,12 +29,12 @@ import { buyerSignInCode, createResendClient, formatInstantCentral, formatMoney 
 import { buyerFor, CODE_MINUTES, normalizeBuyerEmail, redeemBuyerCode, sendBuyerCode, signOutBuyer, type Buyer } from "../identity/buyer";
 import { DOWNLOAD_URL, SUPPORT_EMAIL } from "../onboarding";
 import { dollars, type Plan } from "../pricing";
-import { clientIp, RATE_LIMITS, rateLimitedResponse, type SlidingWindowLimiter } from "../ratelimit";
+import { clientIp, networkOf, RATE_LIMITS, type SlidingWindowLimiter } from "../ratelimit";
 import { stripeClient } from "../stripe_client";
 import { syncSubscription } from "../sync";
 import type { Env } from "../types";
 import { createPortalSession } from "./billing";
-import { checkoutAvailable, licensingLayout, pageHeaders } from "./storefront";
+import { busyPage, checkoutAvailable, licensingLayout, pageHeaders } from "./storefront";
 
 /** Where a buyer goes after signing in. A closed list, never a typed address. */
 const NEXT = { buy: "/checkout/family-annual", membership: "/account" } as const;
@@ -43,6 +44,7 @@ const nextOf = (value: string | null): Next => (value === "buy" ? "buy" : "membe
 export const ACCOUNT_PATHS: Readonly<Record<string, "GET" | "POST">> = {
   "/account": "GET", "/account/sign-in": "GET", "/account/code": "POST", "/account/verify": "POST",
   "/account/sign-out": "POST", "/account/billing": "POST", "/account/end": "POST", "/account/refund": "POST",
+  "/account/renew": "POST",
 };
 
 const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -105,6 +107,8 @@ function codePage(next: Next, email: string | null, options: { status?: number; 
 interface Member {
   id: string; status: string; revoked_by: string | null; valid_until: string; license_key: string;
   subscription: string; customer: string; due: number | null; stopped: number | null; ended: string | null; signed: number; refunding: number;
+  /** The family's end of it is saved, and not all done yet. */
+  ending: number;
 }
 
 /** Every paid license this buyer may see: bought by this household, or on the
@@ -113,7 +117,8 @@ async function memberships(env: Env, buyer: Buyer): Promise<Member[]> {
   return (await env.DB.prepare(`select l.id,l.status,l.revoked_by,l.valid_until,l.license_key,
       l.external_subscription_id as subscription,l.external_customer_id as customer,r.due,n.stopped,e.status as ended,
       exists(select 1 from contract_cancellations x where x.license_id=l.id) as signed,
-      exists(select 1 from unmatched_refunds u where u.subscription=l.external_subscription_id) as refunding
+      exists(select 1 from unmatched_refunds u where u.subscription=l.external_subscription_id) as refunding,
+      exists(select 1 from membership_endings m where m.subscription=l.external_subscription_id and m.reason<>'ended') as ending
     from licenses l join customers c on c.id=l.customer_id
     left join membership_recovery r on r.subscription=l.external_subscription_id
     left join membership_renewal n on n.subscription=l.external_subscription_id
@@ -150,7 +155,7 @@ async function paidRenewal(env: Env, row: Member): Promise<Renewing | null> {
     .first<Pick<Member, "status" | "valid_until" | "license_key" | "revoked_by">>();
   const state = await ungrantedRenewal(env, { ...row, ...now });
   if (!state) {
-    Object.assign(row, now, { due: null });
+    Object.assign(row, now, { due: null, ending: 0 });
     return null;
   }
   if (state.kind === "disputed") return { kind: "disputed", payment: state.payment };
@@ -192,11 +197,15 @@ async function membershipCard(env: Env, row: Member): Promise<string> {
     if (renewing.kind === "refund") actions.push(button("/account/refund", { license: row.id }, "Refund my renewal", false));
     if (renewing.kind === "disputed") actions.push(button("/account/refund", { license: row.id }, "End my membership"));
     if (renewing.kind !== "refund") actions.push(button("/account/billing", { license: row.id }, "See bills"));
+  } else if (row.ending && !row.ended && (row.status === "active" || overdue)) {
+    // Nothing to pay or change: the 15-minute job finishes it.
+    lines.push("We are ending this membership. It can take a few minutes. You do not need to do anything else.", RECORDS);
   } else if (row.status !== "active" && !overdue) {
     lines.push(row.revoked_by === "refund" ? "We refunded this membership, and it has ended."
       : row.revoked_by === "provider_cancelled" ? "This membership has ended."
       : `This membership is turned off. Write to <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> to ask why.`, RECORDS);
-    actions.push(buyAgain(env));
+    // One that was turned off may still be live at Stripe, so it cannot be bought again here.
+    if (row.revoked_by === "refund" || row.revoked_by === "provider_cancelled") actions.push(buyAgain(env));
   } else if (row.ended) {
     lines.push("Your renewal was not paid.", working ? `Lessons keep working until ${date(recovery!)}.` : RECORDS);
     actions.push(buyAgain(env));
@@ -211,15 +220,21 @@ async function membershipCard(env: Env, row: Member): Promise<string> {
   } else {
     const stopped = sub ? renewalStopped(sub) : row.stopped === 1;
     const price = sub?.items.data[0]?.price?.unit_amount;
-    lines.push(Date.parse(row.valid_until) <= now ? "We are renewing your membership now."
-      : `You have paid for Bede until ${date(row.valid_until)}.`,
-      row.signed ? "You canceled this membership." : stopped ? "It will not renew."
-        : `It renews on that date${price ? ` at ${dollars(price)} plus tax` : ""}.`);
+    const over = Date.parse(row.valid_until) <= now;
+    const cost = price ? ` at ${dollars(price)} plus tax` : "";
+    if (row.signed) lines.push("You canceled this membership. Lessons keep working until your refund is complete.");
+    else if (over && stopped) lines.push("Your paid year has ended. It will not renew.", RECORDS);
+    else if (over) lines.push(`We are renewing your membership now${cost}.`);
+    else lines.push(`You have paid for Bede until ${date(row.valid_until)}.`, stopped ? "It will not renew." : `It renews on that date${cost}.`);
     if (sub === null) lines.push("We could not check your renewal with Stripe just now. Refresh this page to try again.");
+    if (sub?.status === "active" && stopped && !over && !row.signed) {
+      actions.push(`<p>Changed your mind? If you turn renewal back on, it renews on ${date(row.valid_until)}${cost}.</p>`,
+        button("/account/renew", { license: row.id }, "Turn renewal back on"));
+    }
     actions.push(button("/account/billing", { license: row.id }, "Change card or see bills"),
       button("/cancel/view", { license_key: row.license_key }, row.signed ? "See my cancellation" : stopped ? "See cancellation choices" : "Cancel or turn off renewal"));
   }
-  const key = working ? `
+  const key = working && !row.ending ? `
     <h3>Your license key</h3>
     <p class="ref" data-key>${esc(row.license_key)}</p>
     <button type="button" data-copy>Copy key</button>
@@ -231,6 +246,7 @@ async function membershipCard(env: Env, row: Member): Promise<string> {
 }
 
 const SCRIPT = `
+sessionStorage.removeItem("bede-wait");
 document.querySelectorAll("[data-copy]").forEach(function (button) {
   button.addEventListener("click", function () {
     var key = button.parentNode.querySelector("[data-key]");
@@ -239,10 +255,15 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
     });
   });
 });`;
-/** Looks again every five seconds, for about two minutes. */
+/** Looks again every five seconds, for about two minutes, then says so. A
+ * refresh by hand starts it again. */
 const WAIT_SCRIPT = `
 var tries = Number(sessionStorage.getItem("bede-wait") || 0);
-if (tries < 24) { sessionStorage.setItem("bede-wait", tries + 1); setTimeout(function () { location.reload(); }, 5000); }`;
+if (tries < 24) { sessionStorage.setItem("bede-wait", tries + 1); setTimeout(function () { location.reload(); }, 5000); }
+else {
+  sessionStorage.removeItem("bede-wait");
+  document.getElementById("wait-note").textContent = "This is taking longer than usual. Refresh this page in a few minutes. We will also email your key.";
+}`;
 
 type Settling = { kind: "none" } | { kind: "waiting" } | { kind: "unpaid" } | { kind: "unmatched"; payment: Payment }
   /** Lasting, and not something the family can put right. */
@@ -335,7 +356,8 @@ async function accountPage(env: Env, buyer: Buyer): Promise<Response> {
   const refunds = (await refundsFor(env, buyer, rows)).filter((r) => !(member && r.state === "complete"));
   const top = settling.kind === "waiting"
     ? `<section class="lic-card lead" id="waiting"><h2>We are checking your payment</h2>
-    <p>Your key will show here in a moment. Please do not pay again.</p></section>`
+    <p id="wait-note">Your key will show here in a moment. If it does not, refresh this page in a few minutes. We will also email your key.</p>
+    <p>Please do not pay again.</p></section>`
     : settling.kind === "unpaid"
       ? `<section class="lic-card lead"><h2>You have not paid yet</h2><a class="cta" href="${NEXT.buy}">Finish your payment</a></section>`
       : settling.kind === "unmatched"
@@ -368,11 +390,10 @@ export async function handleAccount(req: Request, env: Env, limiter: SlidingWind
   if (req.method !== allowed) return Response.json({ error: "method_not_allowed" }, { status: 405, headers: { Allow: allowed } });
   const signingIn = ["/account/code", "/account/verify"].includes(url.pathname);
   const limit = signingIn ? RATE_LIMITS.sign_in : RATE_LIMITS.account;
-  if (!limiter.check(clientIp(req), limit)) {
-    const refused = rateLimitedResponse(limiter, clientIp(req), limit);
-    const busy = page("Please wait a minute", "<p>Too many tries from this network. Wait a minute, then try again.</p>", { status: 429 });
-    busy.headers.set("retry-after", refused.headers.get("retry-after") ?? "60");
-    return busy;
+  // A code can be asked for by anyone, so those count for the whole network.
+  const from = signingIn ? networkOf(req) : clientIp(req);
+  if (!limiter.check(from, limit)) {
+    return busyPage(signingIn ? "/account/sign-in" : "/account", String(Math.ceil(limiter.retryAfterMs(from, limit) / 1000) || 60));
   }
   if (!(await accountsOpen(env))) {
     return page("Memberships are not open yet", "<p>You cannot buy or manage a membership online yet.</p>", { status: 503 });
@@ -394,7 +415,7 @@ export async function handleAccount(req: Request, env: Env, limiter: SlidingWind
       // Only the browser that asked can use a code.
       return made.hasCode
         ? codePage(next, email, { status: 429, error: `Use the code we already emailed you. You can ask for a new one in ${wait}.` })
-        : signInPage(next, { status: 429, error: `We cannot send another code to that address yet. Try again in ${wait}.` });
+        : signInPage(next, { status: 429, error: `We cannot send another code yet. Try again in ${wait}.` });
     }
     return signInPage(next, { status: 502, error: "We could not send the email. Please try again in a few minutes." });
   }
@@ -427,8 +448,13 @@ export async function handleAccount(req: Request, env: Env, limiter: SlidingWind
     const row = (await memberships(env, buyer)).find((member) => member.id === get("license"));
     if (!row) return tryAgain(404);
     if (url.pathname === "/account/end") {
-      return await endUnpaidMembership(env, row.id, row.subscription, "customer_signed_in") ? seeOther("/account")
+      return await endUnpaidMembership(env, row.id, row.subscription, "customer_signed_in", "asked") !== "paid" ? seeOther("/account")
         : tryAgain(409, "This membership is not overdue. You can turn off its renewal instead.");
+    }
+    if (url.pathname === "/account/renew") {
+      const running = row.status === "active" && !row.signed && !row.refunding && !row.ended && !row.ending && Date.parse(row.valid_until) > Date.now();
+      return running && await resumeRenewal(env, row.id, row.subscription) ? seeOther("/account")
+        : tryAgain(409, "This membership cannot be renewed. Nothing was changed.");
     }
     const portal = await createPortalSession(env, row.customer, `${storefrontUrl(env)}/account`);
     if (!portal.url || new URL(portal.url).origin !== "https://billing.stripe.com") throw Error("Portal mismatch");

@@ -516,7 +516,9 @@ describe("a dead subscription is not shown a button that will do nothing", () =>
       });
       // An overdue one has a bill to pay or end, and says so.
       const overdue = status === "past_due" || status === "unpaid";
-      expect(res.status).toBe(overdue ? 409 : 503);
+      const ended = status === "canceled" || status === "incomplete_expired";
+      expect(res.status).toBe(overdue || ended ? 409 : 503);
+      if (ended) expect(await res.json()).toMatchObject({ error: "membership_ended" });
       if (overdue) expect(await res.json()).toMatchObject({ error: "renewal_overdue" });
     }
   });

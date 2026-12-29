@@ -12,11 +12,11 @@ import {
   type ContractRow, type Eligibility,
 } from "../billing/contract_cancellation";
 import { formatInstantCentral, formatMoney } from "../email/resend";
-import { RATE_LIMITS, clientIp, rateLimitedResponse, type SlidingWindowLimiter } from "../ratelimit";
+import { RATE_LIMITS, clientIp, type SlidingWindowLimiter } from "../ratelimit";
 import { stripeKeyAllowed } from "../stripe_client";
 import type { Env } from "../types";
 import { identifyForContract, recordRequest, type IdentifiedSubscription } from "./cancel";
-import { licensingLayout, pageHeaders } from "./storefront";
+import { busyPage, licensingLayout, pageHeaders } from "./storefront";
 
 const MAX_NAME = 200;
 const MAX_FEEDBACK = 2000;
@@ -66,7 +66,7 @@ export async function contractSection(env: Env, who: IdentifiedSubscription, cre
 <p>Cancel by ${esc(formatInstantCentral(can.deadlineIso))} and we will refund the full <strong>${esc(formatMoney(can.amount, can.currency))}</strong> you paid, including tax.</p>
 <ul>
   <li>We will not charge you again.</li>
-  <li>You can use Bede until your refund is complete.</li>
+  <li>Lessons keep working until your refund is complete.</li>
   <li>Your family's lesson records stay on your computer.</li>
 </ul>
 <form method="post" action="/cancel/contract">
@@ -92,7 +92,7 @@ function result(row: ContractRow): string {
   }[row.state];
   return `<section class="lic-card">${refund}
 <p>${row.renewal_stopped_at ? "We will not charge you again." : "We have not been able to turn off your renewal yet. We are still trying."} ${
-    row.state === "refunded" ? "You can no longer use Bede." : "You can use Bede until your refund is complete."}</p>
+    row.state === "refunded" ? "Lessons have stopped. You can still view and export your family's records in Bede." : "Lessons keep working until your refund is complete."}</p>
 <p>${row.email_sent_at ? "We emailed you a confirmation." : "Keep this page as your record."}</p>
 <p class="fine">Signed by ${esc(row.signed_name)}, ${esc(formatInstantCentral(row.signed_at))}<br>
 Reference <span class="ref">${esc(row.id)}</span></p></section>`;
@@ -105,7 +105,7 @@ const finished = (row: ContractRow) =>
 /** POST /cancel/contract: the signed form. */
 export async function handleContractCancelPage(req: Request, env: Env, limiter: SlidingWindowLimiter): Promise<Response> {
   const ip = clientIp(req);
-  if (!limiter.check(ip, RATE_LIMITS.cancel)) return rateLimitedResponse(limiter, ip, RATE_LIMITS.cancel);
+  if (!limiter.check(ip, RATE_LIMITS.cancel)) return busyPage("/cancel");
   const fields = new URLSearchParams(await req.text());
   const get = (name: string) => (fields.get(name) ?? "").trim();
   const back = `<p><a href="/cancel">Back</a></p>`;

@@ -64,7 +64,7 @@ involved. The founding price and the deposit stay closed whatever is set.
 | Page | What a family does there |
 |---|---|
 | `/checkout/family-annual` | Enters an emailed code, checks the adult box, gives a billing address, sees the total with tax, goes to Stripe |
-| `/account` | Sees the key and the paid-through date, changes a card, pays an overdue renewal, stops an overdue membership, takes back a payment or renewal that could not be matched, retries a refund that failed |
+| `/account` | Sees the key and the paid-through date, changes a card, turns renewal back on, pays an overdue renewal, stops an overdue membership, takes back a payment or renewal that could not be matched, retries a refund that failed |
 | `/cancel` | Cancels for a refund in the first 30 days, or stops renewal after that |
 
 **Do these in order, first on staging with test keys, then live.** Each row is

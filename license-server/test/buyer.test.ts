@@ -5,7 +5,8 @@
  */
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { buyerFor, networkOf, normalizeBuyerEmail, redeemBuyerCode } from "../src/identity/buyer";
+import { buyerFor, normalizeBuyerEmail, redeemBuyerCode } from "../src/identity/buyer";
+import { networkOf } from "../src/ratelimit";
 import type { Env } from "../src/types";
 import { createTestD1 } from "./helpers/d1sqlite";
 import { buyerCookie } from "./helpers/buyer";

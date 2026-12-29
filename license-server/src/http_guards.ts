@@ -13,7 +13,7 @@
  * 2. JSON only on the JSON routes. A JSON Content-Type makes a cross-origin
  *    browser request non-simple, so it needs a preflight, and this service
  *    answers none: a second, independent block on the same attack.
- * 3. A global per-address limit on the routes that send email, when the
+ * 3. A global per-network limit on the routes that send email, when the
  *    EMAIL_SEND_LIMITER binding is configured (wrangler.jsonc). The sliding
  *    window in src/ratelimit.ts is per isolate; this one is shared by every
  *    isolate in a Cloudflare location. Cloudflare counts it per location and
@@ -21,7 +21,8 @@
  *    location, not exactly worldwide.
  */
 import type { Env } from "./types";
-import { clientIp } from "./ratelimit";
+import { networkOf } from "./ratelimit";
+import { busyPage } from "./routes/storefront";
 
 /** POST routes a browser reaches: the storefront's trial card, the billing
  * routes, checkout, the membership pages, the cancel pages. */
@@ -45,6 +46,7 @@ const BROWSER_POST_PATHS: ReadonlySet<string> = new Set([
   "/account/billing",
   "/account/end",
   "/account/refund",
+  "/account/renew",
 ]);
 
 /** Of those, the ones whose body is JSON (the /cancel/* pages post forms). */
@@ -58,7 +60,8 @@ const JSON_PATHS: ReadonlySet<string> = new Set([
   "/v1/cancel/request",
 ]);
 
-/** Routes that send an email to an address the caller supplies. */
+/** Routes that send an email to an address the caller supplies. A family sees
+ * the ones that are not JSON_PATHS as a page. */
 const EMAIL_SENDING_PATHS: ReadonlySet<string> = new Set([
   "/v1/trial",
   "/v1/key/resend",
@@ -108,8 +111,9 @@ export async function guardRequest(req: Request, env: Env): Promise<Response | n
     return Response.json({ error: "unsupported_media_type" }, { status: 415 });
   }
   if (EMAIL_SENDING_PATHS.has(path) && env.EMAIL_SEND_LIMITER !== undefined) {
-    const { success } = await env.EMAIL_SEND_LIMITER.limit({ key: `${path}:${clientIp(req)}` });
+    const { success } = await env.EMAIL_SEND_LIMITER.limit({ key: `${path}:${networkOf(req)}` });
     if (!success) {
+      if (!JSON_PATHS.has(path)) return busyPage(path === "/account/code" ? "/account/sign-in" : "/cancel");
       return Response.json(
         { error: "rate_limited", detail: "Too many requests — please wait before trying again" },
         { status: 429, headers: { "Retry-After": "60" } },

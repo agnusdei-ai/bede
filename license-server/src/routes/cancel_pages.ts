@@ -35,7 +35,7 @@
 
 import type { Env } from "../types";
 import type { SlidingWindowLimiter } from "../ratelimit";
-import { licensingLayout, pageHeaders } from "./storefront";
+import { busyPage, licensingLayout, pageHeaders } from "./storefront";
 import { formatInstantCentral, formatInstantUtc } from "../email/resend";
 import {
   handleCancelConfirm,
@@ -149,6 +149,7 @@ interface ScreenPayload {
 }
 
 interface OutcomePayload {
+  readonly error?: string;
   readonly outcome?: string;
   readonly confirmed_at?: string;
   readonly paid_access_ends_at?: string | null;
@@ -203,11 +204,27 @@ function credentialHeaders(request: Request): Record<string, string> {
  * before it shipped. */
 const REQUEST_PAGE = "/cancel/request";
 
-/** What we could not confirm, and the route that needs nothing from us. Shown
- * for a refusal, a provider outage, and an unidentified credential alike:
- * each is "we cannot show you a screen we can stand behind", and the customer
- * needs the same next step in all three. */
-function cannotConfirmPage(status: number): Response {
+const membershipLink = `<p><a href="/account">Go to my membership</a></p>`;
+const busy = (res: Response) => busyPage("/cancel", res.headers.get("retry-after") ?? undefined);
+
+/** When there is no screen to show: what happened, and what the family can do.
+ * `error` is the code the handler answered with. */
+function problemPage(error: string | undefined, status: number): Response {
+  if (error === "not_identified") {
+    return page("We could not find that key or link", `<h1>We could not find that key or link</h1>
+<p>Nothing was changed. Check the key, or <a href="/cancel">ask for a new link</a>.</p>`, 404);
+  }
+  if (error === "membership_ended") {
+    return page("This membership has already ended", `<h1>This membership has already ended</h1>
+<p>You will not be charged again. You can still view and export your family’s records in Bede.</p>
+${membershipLink}`);
+  }
+  if (error === "provider_unavailable") {
+    return page("We could not reach Stripe", `<h1>We could not reach Stripe</h1>
+<p>Stripe is our payment company. Nothing was changed. Please try again in a few minutes.</p>
+<p>Still not working? <a href="/cancel#request">Send a request</a>.</p>
+<p><a href="/cancel">Back</a></p>`, status);
+  }
   return page(
     "We couldn’t confirm your subscription",
     `<h1>We couldn’t confirm your subscription</h1>
@@ -258,26 +275,19 @@ export async function handleCancelViewPage(
 ): Promise<Response> {
   const { req, fields } = await asJsonRequest(request);
   const res = await handleCancelState(req, env, limiter, deps);
-  if (res.status === 429) {
-    return page(
-      "Please try again shortly",
-      `<h1>Please try again shortly</h1>
-<p>Too many tries. Wait a minute, then try again.</p>`,
-      429,
-    );
-  }
+  if (res.status === 429) return busy(res);
   const body = (await res.json()) as ScreenPayload;
   const credentialField = fields.has("token") ? "token" : "license_key";
   const who = await peekSubscription(env.DB, { [credentialField]: fields.get(credentialField) ?? "" });
   const { html: contract, signed } = who === null ? { html: "", signed: false } : await contractSection(env, who, {
     field: credentialField, value: fields.get(credentialField) ?? "" });
-  if (signed) return page("Your cancellation", `<h1>Your cancellation</h1>\n${contract}\n<p><a href="/cancel">Back</a></p>`);
+  if (signed) return page("Your cancellation", `<h1>Your cancellation</h1>\n${contract}\n${membershipLink}`);
   if (!body.ok || body.screen === undefined) {
     if (body.error === "renewal_overdue") return overduePage(credentialField, fields.get(credentialField) ?? "");
     // The note alone is no way forward; the signed form is.
     if (contract.includes("<form")) return page("Cancel Bede", `<h1>Cancel Bede</h1>\n${contract}
 <p><a href="/cancel">Back</a></p>`);
-    return cannotConfirmPage(res.status === 404 ? 404 : 409);
+    return problemPage(body.error, res.status);
   }
 
   const screen = body.screen;
@@ -309,7 +319,8 @@ complete.</p>`;
       ? screen.trialAccess !== null
         ? `<p>Your Bede trial will not convert to a paid subscription.</p>
 ${trialAccessSentence}`
-        : `<p>Your subscription will not renew.</p>`
+        : `<p>Your subscription will not renew. Changed your mind? You can turn renewal back on from your membership page.</p>
+${membershipLink}`
       : trial
         ? `<p>Cancelling will stop your trial from converting to a paid
 subscription, so the scheduled subscription charge will not be made. It does
@@ -338,7 +349,7 @@ another year. You will not get a refund.</p>`;
   <input type="hidden" name="renewal_due" value="yes" />` : ""}
   <button type="submit">${screen.action === "cancel_subscription" ? "Confirm cancellation" : "Turn off renewal"}</button>
 </form>
-<p><a href="/cancel">Keep Bede</a></p>`;
+<p>Want to keep Bede? Nothing was changed. <a href="/account">Go to my membership</a></p>`;
 
   return page(
     heading,
@@ -364,13 +375,16 @@ export async function handleCancelConfirmPage(
 ): Promise<Response> {
   const { req, fields } = await asJsonRequest(request);
   const res = await handleCancelConfirm(req, env, limiter, deps);
-  if (res.status === 429) {
-    return page("Please try again shortly", `<h1>Please try again shortly</h1>
-<p>Too many tries. Nothing has been changed. Wait a minute, then try again.</p>`, 429);
-  }
+  if (res.status === 429) return busy(res);
   const body = (await res.json()) as OutcomePayload;
+  if (body.outcome === "ending") {
+    return page("We are ending your membership", `<h1>We are ending your membership</h1>
+<p>We have your request. It can take a few minutes. You do not need to do anything else.</p>
+<p>You can still view and export your family’s records in Bede.</p>
+${membershipLink}`, 202);
+  }
   const claims = body.claims;
-  if (claims === undefined) return cannotConfirmPage(res.status);
+  if (claims === undefined) return problemPage(body.error, res.status);
 
   if (claims.mayShowSuccess && body.trial_access_until) {
     return page(
@@ -384,7 +398,7 @@ ${body.confirmed_at ? `<p class="fine">Confirmed ${when(body.confirmed_at)}</p>`
     ? "We emailed you a confirmation."
     : "We could not email you a confirmation, but your cancellation is confirmed. Keep this page as your record."
 }</p>
-<p><a href="/cancel">Back</a></p>`,
+${membershipLink}`,
     );
   }
 
@@ -399,7 +413,7 @@ ${body.confirmed_at ? `<p class="fine">Confirmed ${when(body.confirmed_at)}</p>`
 <p>You can still view and export your family’s records in Bede.</p>
 ${body.confirmed_at ? `<p class="fine">Confirmed ${when(body.confirmed_at)}</p>` : ""}
 <p>${claims.mayClaimEmailSent ? "We emailed you a confirmation." : "We could not email you a confirmation. Keep this page as your record."}</p>
-<p><a href="/cancel">Back</a></p>`);
+${membershipLink}`);
   }
 
   if (claims.mayShowSuccess) {
@@ -409,14 +423,14 @@ ${body.confirmed_at ? `<p class="fine">Confirmed ${when(body.confirmed_at)}</p>`
       `<h1>Renewal is canceled</h1>
 ${fields.get("renewal_due") === "yes" ? `<p>This year’s renewal payment went through before you turned it off.</p>` : ""}
 ${claims.mayClaimChargesStopped ? `<p>Your subscription will not renew.</p>` : ""}
-${endsAt ? `<p>You can use Bede until ${when(endsAt)}.</p>` : ""}
+${endsAt ? `<p>You can use Bede until ${when(endsAt)}. Before then, you can turn renewal back on from your membership page.</p>` : ""}
 ${body.confirmed_at ? `<p class="fine">Confirmed ${when(body.confirmed_at)}</p>` : ""}
 <p>${
   claims.mayClaimEmailSent
     ? "We emailed you a confirmation."
     : "We could not email you a confirmation, but your cancellation is confirmed. Keep this page as your record."
 }</p>
-<p><a href="/cancel">Back</a></p>`,
+${membershipLink}`,
     );
   }
 
@@ -451,6 +465,7 @@ export async function handleCancelRequestPage(
 ): Promise<Response> {
   const { req } = await asJsonRequest(request);
   const res = await handleCancelRequest(req, env, limiter);
+  if (res.status === 429) return busy(res);
   if (res.status !== 202) {
     const detail = (await res.json()) as { error?: string };
     return page(
@@ -486,6 +501,7 @@ export async function handleCancelEmailLinkPage(
 ): Promise<Response> {
   const { req } = await asJsonRequest(request);
   const res = await handleCancelEmailLink(req, env, limiter, deps);
+  if (res.status === 429) return busy(res);
   if (res.status !== 202) {
     return page(
       "We couldn’t accept that",

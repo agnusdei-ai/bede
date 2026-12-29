@@ -14,6 +14,8 @@ create table if not exists buyer_codes (
   -- A digest of the network that asked, so one stranger cannot use up a
   -- member's codes. Kept a day, like the row.
   network text not null,
+  -- The same without the address, so one stranger cannot write to many.
+  source text not null,
   code text not null,
   created_at integer not null,
   expires integer not null,
@@ -21,6 +23,7 @@ create table if not exists buyer_codes (
   used integer not null default 0
 );
 create index if not exists buyer_codes_email on buyer_codes(email, created_at);
+create index if not exists buyer_codes_source on buyer_codes(source, created_at);
 create table if not exists buyer_sessions (
   digest text primary key not null,
   household text not null,
@@ -71,6 +74,10 @@ create table if not exists membership_notices (
 create table if not exists membership_endings (
   subscription text primary key not null,
   license_id text not null references licenses(id),
+  -- asked: the family pressed End my membership. renewal_off: renewal was off
+  -- when its bill was made; dropped if it is turned back on. ended: Stripe
+  -- already ended it, and only its bills are left.
+  reason text not null check (reason in ('asked','renewal_off','ended')),
   requested_at text not null,
   finished_at text
 );

@@ -77,6 +77,18 @@ export function clientIp(request: Request): string {
   return request.headers.get("cf-connecting-ip") ?? "unknown";
 }
 
+/** The network a request came from. One home or attacker holds a whole IPv6
+ * block, so only its first 48 bits count. */
+export function networkOf(req: Request): string {
+  const ip = clientIp(req).toLowerCase();
+  if (!ip.includes(":")) return ip;
+  const [head = "", tail] = ip.split("::");
+  const start = head ? head.split(":") : [];
+  const end = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? start : [...start, ...Array(Math.max(0, 8 - start.length - end.length)).fill("0"), ...end];
+  return groups.slice(0, 3).map((g) => g.replace(/^0+(?=.)/, "")).join(":");
+}
+
 export interface SlidingWindowLimiter {
   /** True when allowed (and recorded); false when at/over the limit (and
    * deliberately NOT recorded). */

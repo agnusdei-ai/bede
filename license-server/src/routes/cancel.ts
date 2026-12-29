@@ -277,6 +277,14 @@ function providerUnavailable(): Response {
   );
 }
 
+/** Stripe has ended it for good, so there is nothing to turn off or charge. */
+async function hasEnded(db: D1Database, subscriptionId: string): Promise<boolean> {
+  return (await db.prepare("select 1 from ended_subscriptions where payment_provider='stripe' and external_subscription_id=?")
+    .bind(subscriptionId).first()) !== null;
+}
+
+const alreadyEnded = () => Response.json({ ok: false, error: "membership_ended" }, { status: 409 });
+
 /**
  * Read the subscription back and hand the state to the decision layer.
  *
@@ -310,9 +318,11 @@ export async function handleCancelState(
 
   const ref = await identify(env.DB, body, new Date().toISOString());
   if (ref === null) return unidentified();
+  if (await hasEnded(env.DB, ref.subscriptionId)) return alreadyEnded();
 
   const read = await provider.read(ref.subscriptionId);
   if (read === null) return providerUnavailable();
+  if (read.subscription.status === "canceled" || read.subscription.status === "incomplete_expired") return alreadyEnded();
   // Its renewal was declined. There is nothing to turn off, but the family can
   // pay it or end it.
   if (read.subscription.status === "past_due" || read.subscription.status === "unpaid") {
@@ -378,6 +388,8 @@ export async function handleCancelConfirm(
 
   const ref = await identify(env.DB, body, nowIso);
   if (ref === null) return unidentified();
+  // A second press, or an old page: nothing for a person to look into.
+  if (await hasEnded(env.DB, ref.subscriptionId)) return alreadyEnded();
 
   // Spend the one-time link BEFORE acting. A link that survives its own use
   // could cancel a subscription the customer re-started in between, and the
@@ -399,7 +411,10 @@ export async function handleCancelConfirm(
   let paidUntil: string | null = null;
   if (updated?.renewal || updated?.status === "past_due" || updated?.status === "unpaid") {
     try {
-      ended = await endUnpaidMembership(env, ref.licenseId, ref.subscriptionId, ref.actorKind);
+      const ending = await endUnpaidMembership(env, ref.licenseId, ref.subscriptionId, ref.actorKind, "renewal_off");
+      // Saved, and finished by the cron. Nobody at Bede has to do anything.
+      if (ending === "ending") return Response.json({ ok: true, outcome: "ending", request_recorded_at: nowIso }, { status: 202 });
+      ended = ending === "ended";
       if (!ended) await syncSubscription(env, ref.subscriptionId, { actor: ref.actorKind });
       paidUntil = (await env.DB.prepare("select valid_until from licenses where id=?").bind(ref.licenseId)
         .first<{ valid_until: string | null }>())?.valid_until ?? null;

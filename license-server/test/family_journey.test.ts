@@ -346,6 +346,7 @@ describe("the membership year", () => {
     await cron(env, 15); await cron(env, 30);
     expect(to(PARENT, /is renewed/)).toHaveLength(1);
     expect(to(PARENT, /is renewed/)[0]!.html).toContain(row.license_key);
+    expect(to(PARENT, /is renewed/)[0]!.html).toContain("press Apply");
     // Either key names the membership, so a connected home does nothing.
     for (const key of [old, row.license_key]) {
       expect((await api(env, "/v1/validate", { license_key: key, install_id: "a" })).body).toMatchObject({ status: "active" });
@@ -400,14 +401,22 @@ describe("the membership year", () => {
     expect((await parent.go(CHECKOUT, ADDRESS)).status, "they can come back").toBe(200);
   });
 
-  it("keeps the 7 days when Stripe itself gives up on the payment", async () => {
+  it.each([false, true])("keeps the 7 days when Stripe itself gives up on the payment (seen overdue first: %s)", async (seen) => {
     const env = open(); const { sub } = await buy(env); const key = (await license(env))!.license_key;
     const check = async () => (await api(env, "/v1/validate", { license_key: key, install_id: "a" })).body.status;
     later(365 * DAY + 3_600_000); stripe.renew(sub, false);
+    if (seen) { await cron(env); later(DAY); }
     Object.assign(stripe.subs.get(sub)!, { status: "canceled", cancellation_details: { reason: "payment_failed" } });
-    await cron(env);
-    expect(await check()).toBe("active");
-    later(8 * DAY); await cron(env);
+    if (seen) await notify(env, "customer.subscription.deleted", stripe.subs.get(sub)!);
+    // The bill is void after the first of these, and the days still count.
+    for (let day = seen ? 1 : 0; day < 6; day++) {
+      for (const minute of [0, 15, 0]) { await cron(env, minute); later(3_600_000); }
+      expect(stripe.latestBill(sub).status).toBe("void");
+      expect(await check(), `day ${day}`).toBe("active");
+      later(DAY - 3 * 3_600_000);
+    }
+    expect(to(PARENT, /did not go through/)).toHaveLength(1);
+    later(2 * DAY); await cron(env);
     expect(await check()).toBe("revoked");
     expect((await license(env))!.status).toBe("revoked");
   });
@@ -446,6 +455,7 @@ describe("leaving", () => {
     const after = await parent.go("/account");
     expect(after.html).toContain("We refunded this membership, and it has ended.");
     expect(after.html).not.toContain(key);
+    expect((await parent.go("/cancel/view", { license_key: key })).html).toContain("Lessons have stopped. You can still view and export");
     expect(to(OWNER)).toEqual([]);
     expect((await parent.go(CHECKOUT, ADDRESS)).status).toBe(200);
   });
@@ -456,6 +466,7 @@ describe("leaving", () => {
     later(60 * DAY);
     const view = await parent.go("/cancel/view", { license_key: key });
     expect(view.html).toContain("Your 30-day refund period ended");
+    expect(view.html).toContain('Nothing was changed. <a href="/account">Go to my membership</a>');
     expect((await parent.go("/cancel/confirm", { license_key: key })).html).toContain("Your subscription will not renew.");
     expect(stripe.subs.get(sub)!.cancel_at_period_end).toBe(true);
     expect(stripe.refunds.size).toBe(0);
@@ -644,7 +655,7 @@ describe("when something goes wrong", () => {
     expect(done.html).toContain("Your membership has ended");
     expect(done.html).not.toContain("2029");
     expect([stripe.subs.get(sub)!.status, stripe.latestBill(sub).status]).toEqual(["canceled", "void"]);
-    expect(to(PARENT, /renewal is cancelled/)[0]!.html).not.toContain("2029");
+    expect(to(PARENT, /renewal is canceled/)[0]!.html).not.toContain("2029");
     expect((await license(env))!.valid_until).toBe("2028-02-01T15:00:00.000Z");
     expect((await parent.go("/account")).html).toContain("This membership has ended.");
   });
@@ -685,6 +696,12 @@ describe("when something goes wrong", () => {
     // Ending it needs only the key, so a family without its email is not stuck.
     expect((await parent.go("/cancel/confirm", { license_key: key })).html).toContain("Your membership has ended");
     expect(stripe.latestBill(sub).status).toBe("void");
+    // An old page pressed again asks nobody for anything.
+    for (const path of ["/cancel/confirm", "/cancel/view"]) {
+      const again = await parent.go(path, { license_key: key });
+      expect(again.html).toContain("This membership has already ended");
+      expect(again.html).not.toContain("Send cancellation request");
+    }
     expect(to(OWNER)).toEqual([]);
   });
 
@@ -758,7 +775,175 @@ describe("when something goes wrong", () => {
   });
 });
 
+describe("changing your mind, and ending while Stripe is down", () => {
+  /** Stripe answers everything except a cancellation. */
+  const cancelFails = () => {
+    const push = stripe.calls.push.bind(stripe.calls);
+    stripe.calls.push = (name: string) => { if (name === "subscriptions.cancel") throw Error("down"); return push(name); };
+    return () => { stripe.calls.push = push; };
+  };
+  async function overdue(env: Env) {
+    const { parent, sub } = await buy(env); const row = (await license(env))!;
+    later(365 * DAY + 3_600_000); stripe.renew(sub, false); await cron(env); await parent.signIn("membership");
+    return { parent, sub, id: row.id as string, key: row.license_key as string };
+  }
+
+  it.each(["notice", "cron"])("does not end a membership whose renewal was turned back on (first seen by the %s)", async (how) => {
+    const env = open(); const { parent, sub } = await buy(env);
+    later(365 * DAY + 1_200_000); stripe.startRenewal(sub);
+    stripe.subs.get(sub)!.cancel_at_period_end = true;
+    const mend = cancelFails();
+    await notify(env, "customer.subscription.updated", stripe.subs.get(sub)!);
+    expect(await env.DB.prepare("select reason,finished_at from membership_endings").first()).toEqual({ reason: "renewal_off", finished_at: null });
+    mend();
+    stripe.subs.get(sub)!.cancel_at_period_end = false;
+    if (how === "notice") {
+      await notify(env, "customer.subscription.updated", stripe.subs.get(sub)!);
+      expect(await count(env, "membership_endings")).toBe(0);
+    }
+    await cron(env, 15);
+    expect([stripe.subs.get(sub)!.status, stripe.latestBill(sub).status, (await license(env))!.status]).toEqual(["active", "draft", "active"]);
+    expect(await count(env, "membership_endings")).toBe(0);
+    await parent.signIn("membership");
+    expect((await parent.go("/account")).html).toContain("We are renewing your membership now at $2,599 plus tax.");
+  });
+
+  it("keeps a request to end the membership that Stripe could not take, says so, and finishes it", async () => {
+    const env = open(); const { parent, sub, id } = await overdue(env);
+    const mend = cancelFails();
+    expect((await parent.go("/account/end", { license: id })).location).toBe("/account");
+    const page = await parent.go("/account");
+    expect(page.html).toContain("We are ending this membership.");
+    expect(page.html).not.toMatch(/Pay now|Change my card|End my membership|Nothing was changed/);
+    plain(page.html);
+    // Renewal was never off, and a notice saying so does not undo the request.
+    await notify(env, "customer.subscription.updated", stripe.subs.get(sub)!);
+    mend(); await cron(env, 15);
+    expect([stripe.subs.get(sub)!.status, stripe.latestBill(sub).status]).toEqual(["canceled", "void"]);
+    expect((await parent.go("/account")).html).toContain("This membership has ended.");
+    expect(to(OWNER)).toEqual([]);
+  });
+
+  it("the same from /cancel, without asking anyone at Bede", async () => {
+    const env = open(); const { parent, sub, key } = await overdue(env);
+    const mend = cancelFails();
+    const page = await parent.go("/cancel/confirm", { license_key: key });
+    expect([page.status, page.html.includes("We are ending your membership")]).toEqual([202, true]);
+    plain(page.html);
+    mend(); await cron(env, 15);
+    expect(stripe.subs.get(sub)!.status).toBe("canceled");
+    expect(to(OWNER)).toEqual([]);
+  });
+
+  it("says nothing was changed when nothing was", async () => {
+    const env = open(); const { parent, id } = await overdue(env); stripe.down = true;
+    expect((await parent.go("/account/end", { license: id })).html).toContain("Nothing was changed.");
+    stripe.down = false;
+    expect(await count(env, "membership_endings")).toBe(0);
+  });
+
+  it.each(["cancel_at_period_end", "cancel_at"])("turns renewal back on while the paid year runs (off by %s)", async (field) => {
+    const env = open(); const { parent, sub } = await buy(env); const { id, license_key: key } = (await license(env))!;
+    later(60 * DAY);
+    const item = stripe.subs.get(sub)!.items.data[0];
+    if (field === "cancel_at") stripe.subs.get(sub)!.cancel_at = item.current_period_end;
+    else expect((await parent.go("/cancel/confirm", { license_key: key })).html).toContain("turn renewal back on");
+    expect((await parent.go("/cancel/view", { license_key: key })).html).toContain('href="/account">Go to my membership');
+    await parent.signIn("membership");
+    const off = await parent.go("/account");
+    expect(off.html).toContain("It will not renew.");
+    expect(off.html).toContain("it renews on <strong>February 1, 2028 at 9:00 AM Central time</strong> at $2,599 plus tax.");
+    const stranger = new Browser(env); await stranger.signIn("membership", "other@family-sample.net");
+    expect((await stranger.go("/account/renew", { license: id })).status).toBe(404);
+    expect((await parent.go("/account/renew", { license: id })).location).toBe("/account");
+    const on = await parent.go("/account");
+    expect(on.html).toContain("It renews on that date at $2,599 plus tax.");
+    expect(on.html).not.toContain("Turn renewal back on");
+    expect(await env.DB.prepare("select stopped from membership_renewal").first()).toEqual({ stopped: 0 });
+    expect(await env.DB.prepare("select count(*) as n from billing_events where action='renewal_resumed'").first()).toEqual({ n: 1 });
+  });
+
+  it("does not turn renewal back on after the 30-day form, or once the paid year is over", async () => {
+    const env = open(); const { parent, sub } = await buy(env); const { id, license_key: key } = (await license(env))!;
+    await parent.go("/cancel/contract", { license_key: key, agree: "yes", signed_name: "Sample Parent" });
+    const page = await parent.go("/account");
+    expect(page.html).toContain("You canceled this membership. Lessons keep working until your refund is complete.");
+    expect(page.html).not.toMatch(/You have paid for Bede until|Turn renewal back on/);
+    expect((await parent.go("/account/renew", { license: id })).status).toBe(409);
+    expect(stripe.subs.get(sub)!.cancel_at_period_end).toBe(true);
+
+    const other = open(); const second = await buy(other); stripe.subs.get(second.sub)!.cancel_at_period_end = true;
+    later(365 * DAY + 60_000); await second.parent.signIn("membership");
+    const over = await second.parent.go("/account");
+    expect(over.html).toContain("Your paid year has ended. It will not renew.");
+    expect(over.html).not.toMatch(/We are renewing|Turn renewal back on/);
+    expect((await second.parent.go("/account/renew", { license: (await license(other))!.id })).status).toBe(409);
+  });
+});
+
+describe("pages that say what is true", () => {
+  it("offers no way to buy over a membership that was turned off", async () => {
+    const env = open(); const { parent } = await buy(env);
+    await env.DB.prepare("update licenses set status='revoked',revoked_by='operator'").run();
+    const page = await parent.go("/account");
+    expect(page.html).toContain("This membership is turned off.");
+    expect(page.html).not.toContain("Buy Bede");
+  });
+
+  it("tells a mistyped key and a Stripe outage apart", async () => {
+    const env = open(); await buy(env); const parent = new Browser(env); const key = (await license(env))!.license_key as string;
+    const wrong = await parent.go("/cancel/view", { license_key: "nope" });
+    expect(wrong.status).toBe(404);
+    expect(wrong.html).toContain("We could not find that key or link");
+    stripe.down = true;
+    const down = await parent.go("/cancel/view", { license_key: key });
+    expect(down.status).toBe(503);
+    expect(down.html).toContain("Please try again in a few minutes.");
+    for (const page of [wrong, down]) { expect(page.html).not.toContain("couldn’t confirm your subscription"); plain(page.html); }
+  });
+
+  it.each(["/cancel/view", "/cancel/confirm", "/cancel/request", "/cancel/email-link", "/cancel/contract"])("%s says to wait at its limit", async (path) => {
+    const env = open(); const parent = new Browser(env); const net = { "cf-connecting-ip": `192.0.2.${100 + path.length}` };
+    let page = await parent.go(path, { account_email: PARENT }, net);
+    for (let i = 0; i < 95 && page.status !== 429; i++) page = await parent.go(path, { account_email: PARENT }, net);
+    expect(page.status).toBe(429);
+    expect(page.html).toContain("Wait a minute, then try again.");
+    expect(page.html).not.toMatch(/check the account email|rate_limited/);
+    expect(Number(page.headers.get("retry-after"))).toBeGreaterThan(0);
+  });
+
+  it("stops looking for a payment after two minutes, says so, and starts again on a refresh", async () => {
+    const env = open(); const parent = new Browser(env); await parent.signIn(); await parent.go(CHECKOUT, ADDRESS); stripe.pay(session().id, 100);
+    const html = (await parent.go("/account?paid=1")).html;
+    expect(html).toContain("refresh this page in a few minutes. We will also email your key.");
+    const store = new Map<string, unknown>(); const note = { textContent: "" }; let reloads = 0;
+    const load = () => new Function("sessionStorage", "document", "location", "setTimeout", html.match(/<script>([\s\S]*?)<\/script>/)![1]!)(
+      { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: unknown) => store.set(k, v), removeItem: (k: string) => store.delete(k) },
+      { getElementById: () => note }, {}, () => { reloads++; });
+    for (let i = 0; i < 24; i++) load();
+    expect([reloads, note.textContent]).toEqual([24, ""]);
+    load();
+    expect(reloads).toBe(24);
+    expect(note.textContent).toContain("This is taking longer than usual.");
+    load();
+    expect(reloads).toBe(25);
+  });
+});
+
 describe("misuse", () => {
+  it("one network cannot make Bede write to a list of strangers, whatever addresses it uses", async () => {
+    const env = open(); const thief = new Browser(env);
+    const ask = (i: number) => thief.go("/account/code", { email: `stranger${i}@family-sample.net` }, { "cf-connecting-ip": `2001:db8:77:${i.toString(16)}::${i}` });
+    for (let i = 0; i < 40; i++) { await ask(i); later(10_000); }
+    expect(mail).toHaveLength(30);
+    const refused = await ask(41);
+    expect(refused.status).toBe(429);
+    expect(refused.html).toMatch(/We cannot send another code yet\. Try again in \d+ minutes/);
+    for (let hour = 0; hour < 5; hour++) { later(3_600_000); for (let i = 0; i < 40; i++) { await ask(100 * hour + i); later(10_000); } }
+    expect(mail, "a hundred a day").toHaveLength(100);
+    expect((await new Browser(env).signIn()).status, "everyone else").toBe(303);
+  });
+
   it("a code works once, in the browser that asked, for ten minutes and five tries", async () => {
     const env = open(); const parent = new Browser(env);
     await parent.go("/account/code", { next: "buy", email: PARENT });
@@ -823,7 +1008,7 @@ describe("misuse", () => {
 
   it("refuses posts from another site, and a next that is not one of ours", async () => {
     const env = open(); const parent = new Browser(env); await parent.signIn(); const before = stripe.calls.length;
-    for (const path of [CHECKOUT, "/account/code", "/account/verify", "/account/billing", "/account/end", "/account/refund", "/account/sign-out"]) {
+    for (const path of [CHECKOUT, "/account/code", "/account/verify", "/account/billing", "/account/end", "/account/refund", "/account/renew", "/account/sign-out"]) {
       expect((await parent.go(path, ADDRESS, { "sec-fetch-site": "cross-site", origin: "https://elsewhere.example" })).status, path).toBe(403);
     }
     expect(stripe.calls).toHaveLength(before);

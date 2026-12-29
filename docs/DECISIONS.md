@@ -4757,10 +4757,13 @@ it on `/account`. Older keys still name the same membership. Complimentary keys 
 **Chosen here, for the owner to change.** Codes are 8 digits, last 10 minutes and allow 5 tries, with 1 a minute,
 5 an hour and 10 a day for one address from one network, and 20 an hour and 60 a day from all networks, so a
 stranger on one network cannot lock a family out. A stranger with many networks still could for a while; the
-license key and `/cancel` keep working. A sign-in lasts an hour. One email address is one family. Cards only. The
+license key and `/cancel` keep working. One network can have codes sent 30 times an hour and 100 times a day to
+all addresses together, so a school sharing one network could reach that. A sign-in lasts an hour. One email address is one family. Cards only. The
 renewal notice goes out 30 days ahead. A payment that matches no order can be refunded by the family after 10
 minutes. Ending an overdue membership ends access at once and voids the unpaid bill. Stripe starts the new year about an
-hour before it charges; turning off renewal in that hour ends the membership then, with no charge. A renewal paid
+hour before it charges; turning off renewal in that hour ends the membership then, with no charge. A family can turn renewal back on from `/account` until the paid year
+ends. If Stripe cannot be reached after a family asks to end a membership, the request is kept and finished
+within minutes of Stripe answering. The 7 days after a failed renewal are kept even if Stripe gives up sooner. A renewal paid
 partly or fully from account credit counts as paid. A renewal payment that does not match gives no year: the
 family can refund it, which ends the membership. If the membership has already ended, it is refunded without
 asking. A disputed payment is left to the bank. Member emails are retried until they are no longer true. An offline installation keeps

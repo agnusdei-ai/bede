@@ -150,7 +150,7 @@ export function membershipNotice(input: {
   }
   return { subject: "Your Bede membership is renewed", html: branded([
     `<p>Thank you. You have paid for Bede until <strong>${date}</strong>.</p>`,
-    "<p>Here is your new license key. In Bede, open Parent Setup, find License, paste the key, and save it. Your old key will stop working soon.</p>",
+    "<p>Here is your new license key. In Bede, open Parent Setup, find License, paste the key, and press Apply. Your old key will stop working soon.</p>",
     emailKeyBlock("Your new license key:", escapeHtml(input.licenseKey)),
     "<p>Your lessons and records stay as they are.</p>",
     button("Go to my membership"), "<p>The Bede team</p>",
@@ -342,6 +342,8 @@ export function cancellationConfirmedEmail(input: {
   readonly reference: string;
   readonly storefrontUrl: string;
 }): { subject: string; html: string } {
+  const accountUrl = `${input.storefrontUrl}/account`;
+  const confirmed = `<p><strong>Cancellation confirmed:</strong> ${escapeHtml(formatInstantCentral(input.confirmedAtIso))}</p>`;
   if (input.trialAccessUntilIso) {
     const until = input.trialAccessUntilIso;
     return {
@@ -349,31 +351,32 @@ export function cancellationConfirmedEmail(input: {
       html: branded([
         "<p>Your Bede trial will not convert to a paid subscription.</p>",
         `<p>You can continue using your trial until <strong>${escapeHtml(formatInstantUtc(until))}</strong> (${escapeHtml(until)}).</p>`,
-        "<p>Cancelling does not restart or extend the trial.</p>",
-        `<p><strong>Cancellation confirmed:</strong> ${escapeHtml(input.confirmedAtIso)}</p>`,
+        "<p>Canceling does not restart or extend the trial.</p>",
+        confirmed,
         `<p><strong>Reference:</strong> ${escapeHtml(input.reference)}</p>`,
-        `<p>Your account: <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a></p>`,
+        emailButton(escapeHtml(accountUrl), "Go to my membership"),
         "<p>The Bede team</p>",
       ], "Your trial will not convert to a paid subscription."),
     };
   }
+  const ends = input.paidAccessEndsAtIso;
+  const over = ends !== null && Date.parse(ends) <= Date.parse(input.confirmedAtIso);
   return {
-    subject: "Your Bede renewal is cancelled",
+    subject: "Your Bede renewal is canceled",
     html: branded([
       "<p>Your subscription will not renew.</p>",
-      `<p><strong>Cancellation confirmed:</strong> ${escapeHtml(input.confirmedAtIso)}</p>`,
-      input.paidAccessEndsAtIso === null
-        ? ""
-        : `<p><strong>Paid access ends:</strong> ${escapeHtml(input.paidAccessEndsAtIso)}</p>`,
+      confirmed,
+      ends === null ? "" : `<p><strong>${over ? "Paid access ended" : "Paid access ends"}:</strong> ${escapeHtml(formatInstantCentral(ends))}</p>`,
       `<p><strong>Reference:</strong> ${escapeHtml(input.reference)}</p>`,
-      input.paidAccessEndsAtIso === null
+      ends === null
         ? "<p>You can keep using the plan you have already paid for.</p>"
-        : Date.parse(input.paidAccessEndsAtIso) <= Date.parse(input.confirmedAtIso)
+        : over
           ? "<p>Your paid year has ended, so lessons have stopped. We did not charge you for another year. You can still view and export your family's records.</p>"
-          : "<p>You can keep using your paid plan until the access-end date above.</p>",
+          : "<p>You can keep using Bede until then. Changed your mind? Before then, you can turn renewal back on from your membership page.</p>",
       // The disclaimer, not a promise. Present so nobody assumes the inverse.
-      "<p>Cancelling renewal does not automatically refund your current payment.</p>",
-      `<p>Your account: <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a></p>`,
+      // Nothing was paid for a year that has not begun.
+      over ? "" : "<p>Canceling renewal does not automatically refund your current payment.</p>",
+      emailButton(escapeHtml(accountUrl), "Go to my membership"),
       "<p>The Bede team</p>",
     ], "Your subscription will not renew."),
   };
@@ -411,7 +414,7 @@ export function contractCancelledEmail(input: {
       input.refunded
         ? `<p>Your <strong>${money}</strong> refund is complete. It may take your bank a few days to show it.</p>`
         : `<p>Your <strong>${money}</strong> refund has started. It is not complete yet. Stripe, our payment company, is processing it.</p>`,
-      `<p>We will not charge you again. ${input.refunded ? "You can no longer use Bede." : "You can use Bede until your refund is complete."} Your family's lesson records stay on your computer.</p>`,
+      `<p>We will not charge you again. ${input.refunded ? "Lessons have stopped. You can still view and export your family's records in Bede." : "Lessons keep working until your refund is complete."} Your family's lesson records stay on your computer.</p>`,
       `<p><strong>You signed:</strong> ${escapeHtml(input.statement)}</p>`,
       `<p>${escapeHtml(input.signedName)}, ${escapeHtml(formatInstantCentral(input.signedAtIso))}</p>`,
       `<p><strong>Reference:</strong> ${escapeHtml(input.reference)}</p>`,

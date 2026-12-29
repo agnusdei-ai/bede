@@ -107,6 +107,14 @@ export function pageHeaders(): Record<string, string> {
   };
 }
 
+/** Too many tries, on a page a family sees. The /v1 routes answer in JSON. */
+export function busyPage(back: string, retryAfter = "60"): Response {
+  return new Response(licensingLayout({ title: "Please wait a minute | Bede", path: "none", body: `
+  <h1>Please wait a minute</h1>
+  <p>Too many tries from this network. Nothing was changed. Wait a minute, then try again.</p>
+  <p><a href="${back}">Back</a></p>` }), { status: 429, headers: { ...pageHeaders(), "cache-control": "no-store", "retry-after": retryAfter } });
+}
+
 /** The checkout this deployment opens for a plan, or null. A plan opens when
  * pricing.json allows checkout, STRIPE_CHECKOUT_LOOKUP_KEYS names its lookup
  * key, and the Stripe key is in this deployment's mode. Otherwise the page

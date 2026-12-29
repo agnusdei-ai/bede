@@ -44,6 +44,8 @@ export type BillingAction =
   | "trial_issued"
   | "cancellation_requested"
   | "renewal_cancelled"
+  /** The family turned renewal back on. */
+  | "renewal_resumed"
   | "cancellation_link_issued"
   /** An adult signed the first-30-days cancellation. */
   | "contract_cancelled"

@@ -1,4 +1,4 @@
-import { failedRenewal, recover, renewalCredit, verifyOrder, type Renewal } from "./billing/membership";
+import { failedRenewal, recover, recoveryEnd, renewalCredit, verifyOrder, type Renewal } from "./billing/membership";
 /**
  * One step decides what a paid licence is: read the subscription from Stripe
  * as it is now, and make the licence match it.
@@ -44,7 +44,6 @@ import { ensureTermKey } from "./license/renew";
 import { askToClose, closeSubscription } from "./billing/closing";
 import { refundRenewal } from "./billing/payment_refund";
 import { queueNotice } from "./notices";
-import { RECOVERY_DAYS } from "./config";
 import { renewalBill, renewalStopped } from "./billing/subscription";
 import { holdIfCustomerFlagged } from "./billing/holds";
 import { maskEmail, newOperationId, record as recordBillingEvent, type ActorKind } from "./audit/billing_events";
@@ -229,23 +228,29 @@ export async function syncSubscription(env: Env, subscriptionId: string, options
       .bind(state.id, Number(state.renewalStopped || TERMINAL_STATUSES.has(state.status)), new Date().toISOString()).run();
   }
 
+  // Nothing is left to end once the year is paid for, or once renewal is back
+  // on when its being off was the only reason.
+  if (licence && !TERMINAL_STATUSES.has(state.status)) {
+    await env.DB.prepare("delete from membership_endings where subscription=? and finished_at is null and (? or (reason='renewal_off' and ?))")
+      .bind(state.id, Number(state.renewalBill === "paid"), Number(state.renewalStopped === false)).run();
+  }
+
   // Renewal turned off after its period had begun, in Stripe's own portal for
   // one: that would charge a year nobody wants. End at the time paid for.
   if (licence && state.renewalStopped && state.renewalBill === "unpaid" && !TERMINAL_STATUSES.has(state.status)) {
-    await askToClose(env, licence.id, state.id, options.actor);
+    await askToClose(env, licence.id, state.id, options.actor, "renewal_off");
     if (await closeSubscription(env, state.id)) return syncSubscription(env, state.id, { actor: options.actor, logger });
   }
+  // Before the bill is voided below: this records when the recovery days began.
+  const recovering = licence !== null && await inRecovery(env, licence, state);
   if (licence && TERMINAL_STATUSES.has(state.status)) await settleEnded(env, licence, state);
 
   // Overdue, or ended by Stripe for non-payment inside the recovery days:
   // lessons run to the end of those days either way (entry 70).
-  if (licence?.status === "active" && state.renewal &&
-      (state.status === "past_due" || state.status === "unpaid" ||
-        (state.status === "canceled" && state.endedForNonpayment &&
-          Date.now() < (state.renewal.due + RECOVERY_DAYS * 86_400) * 1000)) &&
-      await recover(env, state.id, state.renewal)) {
+  if (licence && recovering) {
     if (state.status === "canceled") await rememberEnded(env.DB, state);
-    await queueNotice(env.DB, licence.id, "payment_failed", new Date(state.renewal.due * 1000).toISOString());
+    // The unpaid year began when the paid one ended (recoveryEnd).
+    await queueNotice(env.DB, licence.id, "payment_failed", licence.valid_until!);
     return { outcome: "unchanged", operationId, licenseId: licence.id };
   }
 
@@ -403,6 +408,20 @@ export async function syncSubscription(env: Env, subscriptionId: string, options
   return { outcome: "kept_revoked", operationId, licenseId: licence.id };
 }
 
+/** Whether the family is in the days of lessons after a failed renewal. Once
+ * Stripe has given up, the recorded due date decides and not the bill, which
+ * is void by then. */
+async function inRecovery(env: Env, licence: LicenceRow, state: SubscriptionState): Promise<boolean> {
+  if (licence.status !== "active") return false;
+  const overdue = state.status === "past_due" || state.status === "unpaid";
+  const givenUp = state.status === "canceled" && state.endedForNonpayment === true && state.renewalBill !== "paid";
+  if (!overdue && !givenUp) return false;
+  const recorded = state.renewal !== undefined && await recover(env, state.id, state.renewal);
+  if (overdue) return recorded;
+  const row = await env.DB.prepare("select due from membership_recovery where subscription=?").bind(state.id).first<{ due: number }>();
+  return (recoveryEnd({ ...licence, due: row?.due ?? null }) ?? 0) > Date.now();
+}
+
 /** Terminal in Stripe: remembered, so a later stale read cannot issue. */
 async function rememberEnded(db: D1Database, state: SubscriptionState): Promise<void> {
   await db
@@ -424,7 +443,7 @@ function givesNewYear(licence: LicenceRow, state: SubscriptionState): boolean {
  * here is tried again, by the cron or the next hourly sync. */
 async function settleEnded(env: Env, licence: LicenceRow, state: SubscriptionState): Promise<void> {
   try {
-    await askToClose(env, licence.id, state.id, null);
+    await askToClose(env, licence.id, state.id, null, "ended");
     if (await env.DB.prepare("select 1 from membership_endings where subscription=? and finished_at is null").bind(state.id).first()) {
       await closeSubscription(env, state.id);
     }

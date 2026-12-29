@@ -4,21 +4,49 @@
  * Refunds of payments that bought nothing are in payment_refund.ts. Both are
  * recorded first and finished here every 15 minutes.
  */
-import type { ActorKind } from "../audit/billing_events";
+import { record, type ActorKind } from "../audit/billing_events";
 import { expectedStripeLivemode, stripeClient } from "../stripe_client";
 import { syncSubscription } from "../sync";
 import type { Env } from "../types";
-import { askToClose, closeSubscription, isUnpaid } from "./closing";
+import { askToClose, closeSubscription, isUnpaid, type EndingReason } from "./closing";
 import { finishRefund } from "./payment_refund";
 import { reconcileReversal } from "./reversals";
+import { renewalStopped } from "./subscription";
 
-/** End a membership whose current year is not paid for. False: it is paid, so
- * it is stopped the ordinary way at the end of the paid year. */
-export async function endUnpaidMembership(env: Env, licenseId: string, subscription: string, actor: ActorKind): Promise<boolean> {
+/** End a membership whose current year is not paid for.
+ * "ending": the request is saved and the cron finishes it.
+ * "paid": it is paid, so it is stopped the ordinary way at the end of the paid
+ * year. It throws only while nothing has been saved. */
+export async function endUnpaidMembership(
+  env: Env, licenseId: string, subscription: string, actor: ActorKind, reason: Exclude<EndingReason, "ended">,
+): Promise<"ended" | "ending" | "paid"> {
   const sub = await stripeClient(env).subscriptions.retrieve(subscription, { expand: ["latest_invoice"] });
-  if (sub.id !== subscription || sub.livemode !== expectedStripeLivemode(env) || !isUnpaid(sub)) return false;
-  await askToClose(env, licenseId, subscription, actor);
-  return finishEnding(env, subscription, actor);
+  if (sub.id !== subscription || sub.livemode !== expectedStripeLivemode(env) || !isUnpaid(sub)) return "paid";
+  await askToClose(env, licenseId, subscription, actor, reason);
+  try {
+    return await finishEnding(env, subscription, actor) ? "ended" : "paid";
+  } catch (err) {
+    console.error(`[license-server] membership not ended yet: ${err instanceof Error ? err.name : "error"}`);
+    return "ending";
+  }
+}
+
+/** Turn a paid membership's renewal back on. False: there is no paid,
+ * running subscription to renew. */
+export async function resumeRenewal(env: Env, licenseId: string, subscription: string): Promise<boolean> {
+  const subscriptions = stripeClient(env).subscriptions;
+  const sub = await subscriptions.retrieve(subscription, { expand: ["latest_invoice"] });
+  if (sub.id !== subscription || sub.livemode !== expectedStripeLivemode(env) || sub.status !== "active" || isUnpaid(sub)) return false;
+  if (renewalStopped(sub)) {
+    // Stripe takes one of these at a time, and its own page may have set
+    // only the date.
+    const on = await subscriptions.update(subscription, sub.cancel_at_period_end ? { cancel_at_period_end: false } : { cancel_at: "" });
+    if (on.id !== subscription || renewalStopped(on)) throw Error("Renewal not confirmed");
+    await record(env.DB, { action: "renewal_resumed", actorKind: "customer_signed_in", licenseId, subscriptionId: subscription, outcome: "confirmed" });
+  }
+  // Done at Stripe. Its notice or the hourly check repeats this if it fails.
+  await syncSubscription(env, subscription, { actor: "customer_signed_in" }).catch(() => null);
+  return true;
 }
 
 async function finishEnding(env: Env, subscription: string, actor: ActorKind): Promise<boolean> {

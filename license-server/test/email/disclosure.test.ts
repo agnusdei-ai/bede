@@ -160,10 +160,12 @@ describe("the cancellation confirmation is generated from the verified outcome",
   });
 
   it("states the confirmation instant, the access end and the reference", () => {
-    expect(confirmed.html).toContain("2026-10-12T09:00:00.000Z");
-    expect(confirmed.html).toContain("2027-10-12T00:00:00.000Z");
+    expect(confirmed.html).toContain("October 12, 2026 at 4:00 AM Central time");
+    expect(confirmed.html).toContain("October 11, 2027 at 7:00 PM Central time");
+    expect(confirmed.html, "no machine dates").not.toMatch(/\d{4}-\d{2}-\d{2}T/);
+    expect(confirmed.html).toContain(`href="${STOREFRONT}/account"`);
     expect(confirmed.html).toContain("req_abc");
-    expect(confirmed.subject).toMatch(/renewal is cancelled/i);
+    expect(confirmed.subject).toMatch(/renewal is canceled/i);
   });
 
   it("reconstructs no subscription terms", () => {
@@ -192,6 +194,10 @@ describe("the cancellation confirmation is generated from the verified outcome",
 
   it("promises no refund and no Community access, but keeps the disclaimer", () => {
     expect(confirmed.html).toMatch(/does not automatically refund/i);
+    // No payment was taken for a year that has not begun.
+    const over = cancellationConfirmedEmail({ confirmedAtIso: "2026-10-12T09:00:00.000Z", paidAccessEndsAtIso: "2026-10-12T08:00:00.000Z",
+      reference: "req_abc", storefrontUrl: STOREFRONT });
+    expect(over.html).not.toMatch(/refund|turn renewal back on/i);
     expect(confirmed.html).not.toMatch(/community/i);
     expect(confirmed.html).not.toMatch(/we will refund|you will be refunded|money back/i);
   });

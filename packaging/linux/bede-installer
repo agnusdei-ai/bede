@@ -26,6 +26,8 @@ case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
     t_check="Revisando esta computadora..."; t_prepare="Preparando Bede. La primera vez puede tardar..."
     t_questions="Conteste las preguntas en su navegador..."; t_start="Iniciando Bede..."; t_secure="Revisando la conexión segura..."; t_model="Revisando que Bede alcance su modelo de IA..."
     t_ready="Bede está listo."; t_failed="Bede no terminó. Quien le ayude puede ver los detalles aquí:"
+    t_other_version="Este instalador es de otra versión de Bede y no puede actualizar el Bede de esta computadora. No se cambió nada y sus registros están a salvo. Siga usando su Bede en https://localhost. No borre la carpeta de Bede. Si necesita ayuda, escriba a bede@agnusdei.ai."
+    t_lost="Falta el archivo de ajustes de Bede, pero esta computadora todavía tiene registros de Bede. No se cambiaron sus registros. La configuración se detuvo porque unos ajustes nuevos no podrían abrirlos. No borre nada. Guarde sus copias de seguridad y su Kit de recuperación, y escriba a bede@agnusdei.ai para recibir ayuda."
     t_adult="Esto permite a la persona adulta a cargo de Bede elegir un PIN y un acceso nuevos.\n\n¿Es usted?"
     t_link="Abriendo la página de acceso en su navegador. Funciona una sola vez, durante 30 minutos."
     t_set="El acceso ya está configurado."
@@ -42,6 +44,8 @@ case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
     t_check="Checking this computer..."; t_prepare="Getting Bede ready. The first time can take a while..."
     t_questions="Answer the questions in your web browser..."; t_start="Starting Bede..."; t_secure="Checking the secure connection..."; t_model="Checking that Bede can reach its AI model..."
     t_ready="Bede is ready."; t_failed="Bede did not finish. A helper can read the details here:"
+    t_other_version="This installer is a different version of Bede and cannot update the Bede on this computer. Nothing was changed and your records are safe. Keep using your Bede at https://localhost. Do not delete the Bede folder. If you need help, write to bede@agnusdei.ai."
+    t_lost="Bede's settings file is missing, but this computer still has Bede records. Your records were not changed. Setup stopped because new settings could not open them. Do not delete anything. Keep your backups and your Recovery Kit, and write to bede@agnusdei.ai for help."
     t_adult="This lets the grown-up in charge of Bede choose a new PIN and sign-in.\n\nIs that you?"
     t_link="Opening the sign-in page in your browser. It works once, for 30 minutes."
     t_set="Sign-in is already set up."
@@ -147,7 +151,7 @@ esac
 [[ ! -L "$target" ]] || fail "Runtime path cannot be a symlink"
 if [[ -e "$target/RELEASE" ]]; then
   [[ "$(tr -d '\r\n' < "$target/RELEASE")" == "$sha" ]] ||
-    fail "Existing Bede data belongs to another SHA. Use a separately authorized non-destructive update."
+    fail "$t_other_version"
 elif [[ -e "$target/.env" ]]; then
   fail "Existing Bede configuration has no release identity. Refusing to overwrite."
 fi
@@ -286,6 +290,7 @@ if $window; then
 else
   bash ./start.sh || status=$?
 fi
+[[ "$status" -ne 3 ]] || fail "$t_lost"  # start.sh: records here, settings gone
 [[ "$status" -eq 0 ]] || fail "$t_failed\n$log"
 
 if $first_run; then

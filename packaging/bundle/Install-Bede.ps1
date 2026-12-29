@@ -116,6 +116,13 @@ foreach ($line in $entries) {
     Invoke-BedeDocker @('tag',$reference,$image)
 }
 if (-not (Test-Path -LiteralPath '.env' -PathType Leaf)) {
+    # Records without their settings file: the wizard would make new secrets
+    # that cannot open them (the same check as start.sh).
+    $volumes = @(& docker.exe volume ls -q)
+    if ($LASTEXITCODE -ne 0) { Stop-Install 'Docker could not say whether this computer already has Bede records. Nothing was changed. Restart Docker, then try again.' }
+    if ($volumes -ccontains ($env:COMPOSE_PROJECT_NAME + '_pgdata')) {
+        Stop-Install 'The settings file is missing, but this computer still has Bede records. Your records were not changed. Do not delete anything. Keep your backups and your Recovery Kit, and write to bede@agnusdei.ai for help.'
+    }
     Write-Host 'Opening the Bede browser wizard. Refresh if it opens before the server.'
     Start-Process 'http://127.0.0.1:8765/'
     $mount = 'type=bind,src=' + (Get-Location).Path + ',dst=/repo'

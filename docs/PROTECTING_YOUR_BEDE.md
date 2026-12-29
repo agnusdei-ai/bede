@@ -30,11 +30,23 @@ backup contains everything, so anyone with the file **and** the Kit can read it.
   with it still need it.
 
 Save to a USB drive, then unplug it. Ransomware can destroy a backup that stays
-connected to the computer. Do this every week, and before any update.
+connected to the computer. Do this every week.
 
 **What Bede tells you.** The date of the last backup, whether its drive is
 connected, and whether the last try failed. "Copy checked" means the file on the
 drive matches what was made. It does **not** mean a restore was tried.
+
+On a Mac or Linux computer, Bede says so if it could not copy the certificate
+your tablets trust. The backup is still good; after restoring it you may need to
+trust Bede again on each tablet.
+
+## Newer versions
+
+Today, the Bede Installer app for Mac, the Windows release installer and the
+Linux package cannot update a Bede that is already set up. If you open a
+different version, it stops and changes nothing. Keep using the Bede you have.
+Do not remove it or delete its folder to make room for a newer one. Questions:
+bede@agnusdei.ai.
 
 ## Get it back
 
@@ -53,6 +65,9 @@ waits for your yes.
   anything. If the records are damaged, only a backup made with the last Kit
   restores in place; for any other, install Bede fresh, then restore.
 - If a restore fails part way, Bede puts things back and says so.
+- If Bede says its settings file is missing, Restore cannot run on that
+  computer yet. Do not delete anything. Keep your backups and your Kit, and
+  write to bede@agnusdei.ai.
 - On a new or wiped computer, install Bede first, then restore. The backup file
   and the Kit are enough.
 - After restoring, your Bede PIN is the one from the day of the backup. A
@@ -86,12 +101,25 @@ entrar en Bede** y configure la entrada; eso le da el Kit y reemplaza la
 contraseña. Bede ya no crea códigos de restauración. Si tiene uno, guárdelo: las
 copias hechas con él todavía lo necesitan.
 
-Guarde en una memoria USB y desconéctela. Hágalo cada semana y antes de
-actualizar. "Archivo comprobado" significa que la copia coincide; **no** que se
+Guarde en una memoria USB y desconéctela. Hágalo cada semana. "Archivo comprobado" significa que la copia coincide; **no** que se
 haya probado restaurarla. Para recuperar, elija **Restaurar Bede**, escoja la
 copia y escriba su Kit (o el código, para una copia anterior). Bede muestra qué
 contiene y espera su confirmación. En una computadora nueva, instale Bede
 primero. Restaurar una copia antigua no cambia su Kit de recuperación.
+
+En Mac y Linux, Bede le avisa si no pudo copiar el certificado en el que confían
+sus tabletas. La copia sirve; después de restaurarla, quizá tenga que volver a confiar
+en Bede en cada tableta.
+
+**Versiones nuevas.** Por ahora, la aplicación Bede Installer para Mac, el
+instalador de Windows y el paquete de Linux no pueden actualizar un Bede que ya
+está configurado. Si abre una versión distinta, se detiene y no cambia nada.
+Siga usando el Bede que tiene. No lo quite ni borre su carpeta para poner uno
+más nuevo. Si tiene preguntas, escriba a bede@agnusdei.ai.
+
+**Si Bede dice que falta su archivo de ajustes**, todavía no se puede restaurar
+en esa computadora. No borre nada. Guarde sus copias y su Kit, y escriba a
+bede@agnusdei.ai.
 
 Bede **no es un antivirus**. Mantenga activada la protección de su computadora e
 instale las actualizaciones del sistema.

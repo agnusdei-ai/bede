@@ -106,9 +106,8 @@ whatever the model's tag currently resolves to, not a pinned snapshot):
 
 These come from OpenAI, Mistral AI (France) and IBM (US) under the Apache-2.0
 licence; OpenAI also asks users of `gpt-oss` to follow its usage policy. If
-Bede already runs a local model on your computer, updating Bede or running the
-installer again keeps that model: nothing is re-downloaded, switched or
-deleted.
+Bede already runs a local model on your computer, running the installer again
+keeps that model: nothing is re-downloaded, switched or deleted.
 
 On a Mac with Apple silicon, the installer now picks the model by how much
 memory the Mac has, because the Mac's memory is also its graphics memory:
@@ -264,6 +263,14 @@ questions as typed prompts instead: see `docs/PRODUCTION_SETUP.md`.)*
 > macOS/Windows machine. If that ever behaves differently than described
 > here, `make setup` / `bash setup.sh` is the terminal equivalent as a
 > fallback.
+
+### Newer versions of Bede
+
+There is no update button today. The Bede Installer app for Mac, the Windows
+release installer and the Linux package cannot update a Bede that is already
+set up: a different version stops and changes nothing. Keep using the Bede you
+have, and do not delete its folder. If you used the one-command installer or
+`git clone`, whoever set Bede up can update it; see `docs/PRODUCTION_SETUP.md`.
 
 ## 4. Understanding the security model. Read this before you hand anything to your child
 
@@ -2105,8 +2112,8 @@ the parent or legal guardian (or are acting with their authority) and the
 operator and custodian of the children's records. That one confirmation covers
 every child you add afterwards.
 
-If you did not install through the new installer (for example, you updated an
-existing setup), Parent Setup shows a banner asking you to read the notice and
+If you did not install through the new installer (for example, your setup is
+older), Parent Setup shows a banner asking you to read the notice and
 tick one box. One tick covers all your children, and you can also tick it as
 you save the setup, so a child you add later is covered too. If Bede later
 updates its notice, the banner asks you to review it again. New collection,
@@ -2198,8 +2205,8 @@ why.
 ## 7. Bede's voice
 
 Bede reads lessons aloud in its own voice, and that voice runs on your
-computer. It comes with Bede and is on by default: there is nothing to set up,
-and if you update an older Bede it keeps reading aloud. Nothing Bede says
+computer. It comes with Bede and is on by default: there is nothing to set up.
+Nothing Bede says
 aloud, and no recording of your child, is ever sent to an online voice or
 transcription service from an installed Bede, even if you use an online
 service such as OpenAI for tutoring and even if an OpenAI key is in your
@@ -2211,9 +2218,9 @@ the same voice. Words written in Greek letters are shown on screen but never
 read aloud. The voice is called provisional: it may be refined later, and any
 change would be one its makers have listened to first.
 
-**If Bede used to read aloud for you in another voice.** Before this change,
-an installation with an OpenAI key spoke in OpenAI's voice. After updating it
-speaks in this voice instead; there is nothing you need to do. Your OpenAI key
+**If Bede used to read aloud for you in another voice.** An older version of
+Bede with an OpenAI key spoke in OpenAI's voice. This version speaks in this
+voice instead; there is nothing you need to do. Your OpenAI key
 stays where it is, because Bede may still use it for tutoring.
 
 **Turning the voice off.** Whoever set up Bede adds `TTS_PROVIDER=none` to its

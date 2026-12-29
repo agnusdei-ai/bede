@@ -24,6 +24,7 @@ case "$lang" in
     t_saved="Copia de seguridad guardada en"
     t_saved_note="La copia coincide con lo creado. Esto no es una prueba de restauración. Desconecte el disco y guárdelo aparte."
     t_st_where="Guardada en"
+    t_no_certificate="No se pudo copiar el certificado en el que confían sus tabletas. Lo demás está en la copia. Si la restaura, quizá tenga que volver a confiar en Bede en cada tableta."
     t_connect="Conecte %s y vuelva a intentarlo."
     t_elsewhere="¿Prefiere elegir otro lugar?"
     t_failed="La copia no se pudo hacer. No se cambió nada en esta computadora y las copias anteriores siguen igual. Detalles:"
@@ -80,6 +81,7 @@ case "$lang" in
     t_saved="Backup saved to"
     t_saved_note="The copy matches what was made. This is not a restore test. Unplug the drive and keep it somewhere else."
     t_st_where="Saved to"
+    t_no_certificate="The certificate your tablets trust could not be copied. Everything else is in the backup. If you restore it, you may need to trust Bede again on each tablet."
     t_connect="Connect %s, then try again."
     t_elsewhere="Choose a different place instead?"
     t_failed="The backup did not work. Nothing on this computer was changed, and earlier backups are as they were. Details:"
@@ -195,7 +197,7 @@ if [[ -z "$folder" ]]; then
     [[ -f "$candidate/.env" ]] && { folder="$(cd "$candidate" && pwd)"; break; }
   done
 fi
-[[ -n "$folder" && -f "$folder/.env" ]] || { info "$t_none"; exit 1; }
+[[ -n "$folder" && -s "$folder/.env" ]] || { info "$t_none"; exit 1; }
 cd "$folder"
 
 env_value() { sed -n "s/^$1=//p" .env | tail -n 1; }
@@ -203,7 +205,10 @@ state() { [[ ! -f snapshot-status ]] || sed -n "s/^$1=//p" snapshot-status | tai
 remember() {  # <key> <value>; an empty value forgets the key
   local rest=""
   [[ -f snapshot-status ]] && rest="$(grep -v "^$1=" snapshot-status || true)"
-  { [[ -n "$rest" ]] && printf '%s\n' "$rest"; [[ -n "$2" ]] && printf '%s=%s\n' "$1" "$2"; true; } > snapshot-status
+  # Written beside it first: a full disk must not wipe what was noted before.
+  if { { [[ -z "$rest" ]] || printf '%s\n' "$rest"; } && { [[ -z "$2" ]] || printf '%s=%s\n' "$1" "$2"; }; } > snapshot-status.new
+  then mv -f snapshot-status.new snapshot-status
+  else rm -f snapshot-status.new; fi
 }
 place_name() { basename "$1"; }
 now() { date '+%Y-%m-%d %H:%M'; }
@@ -296,21 +301,32 @@ wait_api() {
 docker info >/dev/null 2>&1 || { info "$t_engine"; exit 1; }
 
 # A readable copy of what is here now into <folder>. Reads only.
+# Callers use "gather ... ||", which turns off stop-on-error in here, so every
+# step that a restore needs says "|| return 1" itself.
 gather() {
-  rm -rf "$1" && mkdir -p "$1/caddy"
+  rm -rf "$1" && mkdir -p "$1/caddy" || return 1
   dc "${up[@]}" db && wait_db &&
     dc exec -T db pg_dump -U sage -d bede -f /tmp/bede-snapshot.sql &&
     dc cp db:/tmp/bede-snapshot.sql "$1/db.sql" || { dc exec -T db rm -f /tmp/bede-snapshot.sql; return 1; }
   dc exec -T db rm -f /tmp/bede-snapshot.sql
-  cp .env "$1/env"
-  [[ -f RELEASE ]] && cp RELEASE "$1/release"
-  now > "$1/made"
-  # The local certificate authority, so tablets keep trusting this Bede.
-  dc cp caddy:/data/. "$1/caddy" || true
+  # pg_dump ends a whole copy with this line; without it the copy was cut short.
+  tail -n 20 "$1/db.sql" | grep "PostgreSQL database dump complete" >/dev/null ||
+    { echo "The database copy is empty or cut short." >>"$log"; return 1; }
+  # .env holds the secret that opens the records: no backup is good without it.
+  { [[ -s .env ]] && cp .env "$1/env" && cmp -s .env "$1/env"; } 2>>"$log" ||
+    { echo "The settings file (.env) could not be copied." >>"$log"; return 1; }
+  if [[ -f RELEASE ]]; then cp RELEASE "$1/release" || return 1; fi
+  now > "$1/made" || return 1
+  # The local certificate authority, so tablets keep trusting this Bede. The
+  # records open without it, so a backup is still made, and says it is missing.
+  no_certificate=false
+  dc cp caddy:/data/. "$1/caddy" || { no_certificate=true; rm -rf "$1/caddy"; mkdir -p "$1/caddy"; }
 }
 seal_to() {  # <folder under $work> <destination file> <public key>
   tool_run seal "/work/$(basename "$1")" /work/out.bedesnapshot "$3" >>"$log" || return 1
-  cp "$work/out.bedesnapshot" "$2" && cmp -s "$work/out.bedesnapshot" "$2" || { rm -f "$2"; return 1; }
+  # Under its real name only once it is whole, so a half copy never looks good.
+  cp "$work/out.bedesnapshot" "$2.part" && cmp -s "$work/out.bedesnapshot" "$2.part" && mv -f "$2.part" "$2" ||
+    { rm -f "$2.part"; return 1; }
   rm -f "$work/out.bedesnapshot"
 }
 
@@ -370,7 +386,9 @@ if [[ "$action" == backup ]]; then
   busy "$t_saving"
   { gather "$work/in" && seal_to "$work/in" "$file" "$(cat snapshot-key.pub)"; } || backup_failed
   remember last_ok "$(now)"; remember last_file "$file"; remember last_failed ""
-  info "$t_saved $(place_name "$destination").\n\n$t_saved_note\n\n$file"
+  message="$t_saved $(place_name "$destination").\n\n$t_saved_note"
+  ! $no_certificate || message="$message\n\n$t_no_certificate"
+  info "$message\n\n$file"
   exit 0
 fi
 

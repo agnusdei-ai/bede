@@ -1,0 +1,126 @@
+"""start.sh never opens the setup wizard over records it cannot open.
+
+The settings file (.env) holds the secret that opens the children's records.
+With it gone and the database volume still here, a new setup would make new
+secrets. The real script runs with a stand-in docker; no engine is touched.
+"""
+from pathlib import Path
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+BUNDLE = ROOT / "packaging" / "bundle"
+
+DOCKER = """#!/bin/bash
+echo "$*" >> "$S/calls"
+case "$*" in
+  "info --format"*) echo arm64;;
+  "volume ls"*) [[ ! -f "$S/no-answer" ]] || exit 1; cat "$S/volumes";;
+  run*) touch "$S/wizard"; exit 130;;
+  compose*" up -d"*) exit 1;;  # far enough: nothing after it is tested here
+esac
+exit 0
+"""
+
+
+def _start(tmp_path, volumes="", env_file=None, no_answer=False, context="homeschool", campus="", lock=None):
+    folder, state, bin_dir = tmp_path / "bede-operator", tmp_path / "state", tmp_path / "bin"
+    for made in (folder, state, bin_dir):
+        made.mkdir()
+    shutil.copy(BUNDLE / "start.sh", folder)
+    for name, text in {"ARCH": "arm64", "WIZARD_IMAGE": "wizard", "IMAGE_DIGESTS": "", "images.tar": "x",
+                       "compose.yaml": "services: {}", "Caddyfile": ""}.items():
+        (folder / name).write_text(text)
+    if env_file is not None:
+        (folder / ".env").write_text(env_file)
+    if lock:
+        (folder / "snapshot-lock").mkdir()
+        (folder / "snapshot-lock" / "pid").write_text(f"{lock}\n")
+    (state / "volumes").write_text(volumes)
+    if no_answer:
+        (state / "no-answer").touch()
+    for name, body in {"docker": DOCKER, "curl": "#!/bin/bash\nexit 0\n", "open": "#!/bin/bash\nexit 0\n",
+                       "xdg-open": "#!/bin/bash\nexit 0\n"}.items():
+        (bin_dir / name).write_text(body)
+        (bin_dir / name).chmod(0o755)
+    result = subprocess.run(["/bin/bash", "./start.sh"], cwd=folder, capture_output=True, text=True, timeout=60,
+                            env={"PATH": f"{bin_dir}{os.pathsep}/usr/bin:/bin", "HOME": str(tmp_path), "S": str(state),
+                                 "BEDE_INSTALL_CONTEXT": context, "BEDE_CAMPUS_ID": campus})
+    return result, (state / "wizard").exists(), (state / "calls").read_text()
+
+
+@pytest.mark.parametrize("env_file", [None, ""])
+@pytest.mark.parametrize("context, campus, volume", [
+    ("homeschool", "", "bede_homeschool_local_pgdata"),
+    ("campus", "north-1", "bede_campus_north_1_pgdata"),
+])
+def test_records_without_their_settings_never_open_the_wizard(tmp_path, env_file, context, campus, volume):
+    result, wizard, calls = _start(tmp_path, f"other\n{volume}\n", env_file, context=context, campus=campus)
+    assert not wizard and result.returncode == 3
+    said = next(l for l in result.stdout.splitlines() if "|failed|" in l)
+    assert "settings file is missing" in said and "records were not changed" in said
+    assert "bede@agnusdei.ai" in said and "Do not delete" in said
+    assert not re.search(r"^(load|pull|run|compose .*up)", calls, re.M)
+
+
+@pytest.mark.parametrize("volumes", ["", "bede_homeschool_local_caddy_data_old\nbede_campus_x_pgdata\nmy_bede_homeschool_local_pgdata\n"])
+@pytest.mark.parametrize("env_file", [None, ""])
+def test_a_first_install_or_one_abandoned_in_the_wizard_opens_the_wizard(tmp_path, volumes, env_file):
+    # The volume is made by the first `compose up`, which only follows a saved
+    # .env, so a setup abandoned in the wizard leaves none.
+    result, wizard, _ = _start(tmp_path, volumes, env_file)
+    assert wizard and result.returncode == 130
+
+
+def test_a_docker_that_cannot_answer_is_not_guessed_about(tmp_path):
+    result, wizard, _ = _start(tmp_path, no_answer=True)
+    assert not wizard and result.returncode == 1
+    assert "|failed|Docker could not say" in result.stdout
+
+
+def test_an_install_with_its_settings_is_not_asked(tmp_path):
+    _, wizard, calls = _start(tmp_path, "bede_homeschool_local_pgdata\n", "A=1\n")
+    assert not wizard and "volume ls" not in calls and "up -d" in calls
+
+
+def test_setup_waits_for_a_running_backup_or_restore(tmp_path):
+    result, wizard, calls = _start(tmp_path, env_file="A=1\n", lock=os.getpid())
+    assert result.returncode == 1 and "backup or restore is running" in result.stdout
+    assert "up -d" not in calls and not wizard
+
+
+def test_a_lock_left_by_a_run_that_ended_does_not_block(tmp_path):
+    ended = subprocess.Popen([sys.executable, "-c", ""])
+    ended.wait()
+    _, _, calls = _start(tmp_path, env_file="A=1\n", lock=ended.pid)
+    assert "up -d" in calls
+
+
+def test_the_guard_names_the_volume_compose_makes():
+    compose = (ROOT / "docker-compose.yml").read_text()
+    assert re.search(r"^  pgdata: +#", compose, re.M) and not re.search(r"^name:", compose, re.M)
+
+
+# The apps, read as text: neither Swift nor PowerShell runs here.
+def test_the_windows_starter_has_the_same_guard_before_the_wizard():
+    ps1 = (BUNDLE / "Install-Bede.ps1").read_text()
+    assert ps1.index("volume ls -q") < ps1.index("Opening the Bede browser wizard")
+    assert "$env:COMPOSE_PROJECT_NAME + '_pgdata'" in ps1
+
+
+def test_the_mac_app_refuses_another_version_in_plain_words():
+    swift = (ROOT / "packaging/macos/BedeInstallerApp.swift").read_text()
+    begin = swift.split("func begin() {", 1)[1].split("let task = Process()", 1)[0]
+    refusal = begin.split("guard currentRelease == sealedRelease else {", 1)[1].split("return", 1)[0]
+    for words in ("different version", "cannot update", "Nothing was changed", "records are safe",
+                  "\\(Self.address)", "Do not delete the Bede folder"):
+        assert words in refusal
+    assert "pilot build" not in swift
+    assert "guard !snapshotting else" in begin.split("stopped = false", 1)[0]
+    button = swift.split('Button("Install Bede")', 1)[1].split("}\n    }", 1)[0]
+    assert "installer.snapshotting" in button

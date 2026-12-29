@@ -222,6 +222,9 @@ final class InstallerController: ObservableObject {
     @Published var check = MacCheck(architecture: "Checking", memoryGiB: 0, diskGiB: 0, dockerReady: false, dockerInstalled: false)
     @Published var checkingMac = false
 
+    /// Where this Mac's Bede opens.
+    nonisolated static let address = "https://localhost"
+
     private var process: Process?
     private var pending = ""
     // A stage the script reported as failed carries its own next step (for
@@ -525,6 +528,10 @@ final class InstallerController: ObservableObject {
             return
         }
         guard !running && !checkingMac else { return }
+        guard !snapshotting else {
+            message = "A backup or restore is running. Wait for it to finish, then choose Install Bede."
+            return
+        }
         stopped = false
         completed = false
         browserTrustReady = false
@@ -560,7 +567,7 @@ final class InstallerController: ObservableObject {
                 let currentRelease = (try? String(contentsOf: payload.appendingPathComponent("RELEASE"), encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
                 let sealedRelease = (try? String(contentsOf: sealed.appendingPathComponent("RELEASE"), encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard currentRelease == sealedRelease else {
-                    message = "This Mac has another Bede pilot build. Review the installation before upgrading."
+                    message = "This installer is a different version of Bede and cannot update the Bede on this Mac. Nothing was changed and your records are safe. Bede still opens at \(Self.address) while Docker is running. Do not delete the Bede folder. If you need help, write to bede@agnusdei.ai."
                     return
                 }
             }
@@ -665,7 +672,7 @@ final class InstallerController: ObservableObject {
     func verifyBrowserTrust() {
         guard installed && !running && !removing else { return }
         let session = URLSession(configuration: .ephemeral)
-        var request = URLRequest(url: URL(string: "https://localhost/api/health")!)
+        var request = URLRequest(url: URL(string: Self.address + "/api/health")!)
         request.timeoutInterval = 7
         session.dataTask(with: request) { [weak self] data, response, error in
             let trusted = error == nil && (response as? HTTPURLResponse)?.statusCode == 200
@@ -930,7 +937,7 @@ struct InstallerView: View {
         } else if installer.completed {
             if installer.browserTrustReady && installer.modelReady == true {
                 Button("Open Bede") {
-                    NSWorkspace.shared.open(URL(string: "https://localhost")!)
+                    NSWorkspace.shared.open(URL(string: InstallerController.address)!)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(green)
@@ -938,7 +945,7 @@ struct InstallerView: View {
                 // Bede still opens (a parent may need it to choose another
                 // model), but checking again is the main action.
                 Button("Open Bede") {
-                    NSWorkspace.shared.open(URL(string: "https://localhost")!)
+                    NSWorkspace.shared.open(URL(string: InstallerController.address)!)
                 }
                 Button("Check again") { installer.verifyBrowserTrust() }
                     .buttonStyle(.borderedProminent)
@@ -953,7 +960,7 @@ struct InstallerView: View {
             Button("Install Bede") { installer.begin() }
                 .buttonStyle(.borderedProminent)
                 .tint(green)
-                .disabled(!installer.prepared || installer.removing || installer.checkingMac)
+                .disabled(!installer.prepared || installer.removing || installer.checkingMac || installer.snapshotting)
         }
     }
 

@@ -219,6 +219,8 @@ if "scripts.kit_state" in args:
         rest = [l for l in lines if not l.startswith("-- KIT ")]
         held.write_text("-- KIT " + given + chr(10) + "".join(rest))
     sys.exit(0)
+if "scripts.signin_gate" in args:
+    sys.exit(0)
 if "--entrypoint" in args:
     work = next(a for a in args if a.endswith(":/work")).rsplit(":", 1)[0]
     tail = [a.replace("/work", work, 1) if a.startswith("/work") else a for a in args[args.index("api") + 1:]]
@@ -637,6 +639,7 @@ def test_nothing_changes_unless_the_backup_opens_and_is_confirmed(install, probl
     (r"RENAME TO bede$", "put back"),
     ("run --rm -T migrate.*", "Bede has been restored"),  # the first, best-effort one
     (r"exec -T api python", "put back"),
+    ("scripts.signin_gate after-restore", "put back"),
     ("restart caddy", "put back"),
 ])
 @pytest.mark.parametrize("system", ["Darwin", "Linux"])
@@ -655,6 +658,21 @@ def test_a_restore_that_fails_leaves_the_current_data_in_place(install, step, me
         assert "ransomed" in _database(state) and (folder / ".env").read_text() == before
         assert (state / "caddy" / "pki" / "root.crt").read_text() == "changed"
         assert not (folder / "snapshot-interrupted").exists()
+
+
+def test_a_restore_forgets_the_backups_sign_ins_before_bede_starts(install):
+    state = install[1]
+    code, snapshot = _first_backup(install)
+    _damage(install)
+    (state / "calls").write_text("")
+    assert _run(install, "restore", [str(snapshot), code, "y"]).returncode == 0
+    calls = (state / "calls").read_text().splitlines()
+    [cleared] = [i for i, c in enumerate(calls) if c.endswith("-m scripts.signin_gate after-restore")]
+    restored = max(i for i, c in enumerate(calls) if c.endswith("RENAME TO bede"))
+    migrated = [i for i, c in enumerate(calls) if c.endswith("run --rm -T migrate")]
+    started = [i for i, c in enumerate(calls) if re.search(r" up( |$)", c)]
+    assert restored < cleared and any(restored < i < cleared for i in migrated)
+    assert started and max(started) > cleared and not any(restored < i < cleared for i in started)
 
 
 def test_an_unfinished_restore_blocks_backup_and_is_shown(install):

@@ -168,6 +168,12 @@ def start_session(language: str = "en", owner: str = "", authz: Optional[object]
     return session_id
 
 
+def open_count() -> int:
+    """Recordings being taken or read. An abandoned one is dropped by the
+    sweep below within _SESSION_TTL_SECONDS + _SWEEP_INTERVAL_SECONDS."""
+    return len(_sessions)
+
+
 def session_authz(session_id: str) -> Optional[object]:
     """The authorization context a live session was started under, or None
     for an unknown session or one started by a non-educator role."""

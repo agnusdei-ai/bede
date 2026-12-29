@@ -449,7 +449,15 @@ def test_campus_backup_dumps_through_the_dump_script_and_restores_the_grants(
         ("run", campus_backup.MIGRATE_COMMAND),
         ("popen", campus_backup.RESTORE_COMMAND),
         ("run", campus_backup.MIGRATE_COMMAND),
+        ("run", campus_backup.AFTER_RESTORE_COMMAND),
     ]
+
+    def fails(args, check):
+        if args == campus_backup.AFTER_RESTORE_COMMAND:
+            raise subprocess.CalledProcessError(1, args)
+    monkeypatch.setattr(campus_backup.subprocess, "run", fails)
+    with pytest.raises(subprocess.CalledProcessError):  # never reported as restored
+        campus_backup.restore(archive, secret, acknowledge=True)
 
 
 # ── The dump and restore scripts, run for real with docker replaced ───────────
@@ -466,6 +474,9 @@ case " $* " in
   *" run --rm -T migrate "*|*" run --rm migrate "*)
     echo "migrator log line"   # a container log line can reach stdout
     [[ "$FAKE_FAIL" == migrate ]] && exit 2
+    exit 0 ;;
+  *" run --rm --no-deps -T --entrypoint python api -m scripts.signin_gate after-restore "*)
+    [[ "$FAKE_FAIL" == signin_gate ]] && exit 1
     exit 0 ;;
   *" run --rm -T backup "*)
     [[ "$FAKE_FAIL" == backup ]] && { echo "-- partial"; exit 1; }
@@ -620,6 +631,31 @@ def test_make_db_backup_on_an_install_the_conversion_leaves_alone(fake_docker):
                             text=True, env={**os.environ, "FAKE_FAIL": "backup"})
     assert failed.returncode != 0 and "nothing was saved" in failed.stdout
     assert list((work / "backups").glob("bede-*.sql")) == []
+
+
+@pytest.mark.skipif(shutil.which("make") is None, reason="make not installed")
+def test_make_db_restore_forgets_the_backups_sign_ins_or_says_it_did_not_finish(fake_docker, tmp_path):
+    """The real recipe. A failure there is not reported as restored, and
+    running the same command again finishes the job."""
+    work = fake_docker["work"]
+    _copy_make_tree(work)
+    for name in ("hash_env_secrets.sh", "check_disk_encryption.sh"):
+        (work / "scripts" / name).write_text("exit 0\n")
+    (tmp_path / "bin" / "sleep").write_text("#!/bin/sh\n")
+    (tmp_path / "bin" / "sleep").chmod(0o755)
+    (work / ".env").write_text(_STANDARD_952 + "BEDE_BACKUP_DB_PASSWORD=backpw\n")
+    (work / "b.sql").write_text("SELECT 1;\n")
+
+    def restore(**env):
+        return subprocess.run(["make", "-s", "db-restore", "FILE=b.sql"], cwd=work, capture_output=True,
+                              text=True, env={**os.environ, "FAKE_ROLES": "sage", **env})
+    failed = restore(FAKE_FAIL="signin_gate")
+    assert failed.returncode != 0 and "Restored from" not in failed.stdout
+    again = restore()
+    assert again.returncode == 0 and "Restored from" in again.stdout, again.stderr
+    calls = [c.split(" [")[0] for c in fake_docker["calls"]()]
+    assert calls[-2:] == ["docker compose run --rm migrate",
+                          "docker compose run --rm --no-deps -T --entrypoint python api -m scripts.signin_gate after-restore"]
 
 
 _GRANTY_DUMP = '''\
@@ -968,6 +1004,68 @@ def test_a_table_the_migrator_adds_later_is_covered_by_default_privileges(pg):
     rows = asyncio.run(_run(pg["app"], "INSERT INTO added_next_release (v) VALUES ('x')",
                             "SELECT v FROM added_next_release", fetch=True))
     assert rows == [("x",)]
+
+
+def test_a_sign_in_and_a_closing_that_start_together_are_settled_by_the_database(pg):
+    """core/signin_gate.py, on PostgreSQL as the runtime role, with only the
+    grants the migrator gives it. Whichever takes the gate row first decides:
+    a sign-in that is first is counted, one that is second is refused."""
+    from datetime import timedelta
+    from unittest.mock import patch
+
+    from fastapi import HTTPException
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    import core.database as database
+    from core import open_sessions, signin_gate
+
+    asyncio.run(db_migrate.migrate(pg["owner"], pg["role"], pg["password"]))
+
+    async def nothing(_update_id):
+        return 0
+
+    async def sign_in(factory):
+        async with factory() as db:
+            return await open_sessions.issue(
+                db, {"role": "parent", "sub": "parent"}, fingerprint=None, expires_delta=timedelta(hours=1))
+
+    async def race():
+        eng = create_async_engine(pg["app"], poolclass=NullPool)
+        factory = async_sessionmaker(eng, expire_on_commit=False)
+        with patch.object(database, "AsyncSessionLocal", factory):
+            # The sign-in holds the row and has not committed: close waits.
+            async with factory() as db:
+                assert await signin_gate.admit(db)
+                closing = asyncio.create_task(signin_gate.close(nothing))
+                await asyncio.sleep(0.5)
+                assert not closing.done()
+                await db.execute(text(
+                    "INSERT INTO open_sessions (sid, role, device, opened_at, expires_at) "
+                    "VALUES ('first', 'child', 'ipad', now(), 4102444800)"))
+                await db.commit()
+            assert (await closing).result == "in_use"
+            async with factory() as db:
+                await open_sessions.forget(db)
+                await db.commit()
+
+            # Together, many times over: never closed with somebody signed in.
+            for _ in range(20):
+                done, *signed = await asyncio.gather(
+                    signin_gate.close(nothing), *(sign_in(factory) for _ in range(4)), return_exceptions=True)
+                assert not isinstance(done, BaseException), done
+                for one in signed:
+                    assert isinstance(one, str) or (isinstance(one, HTTPException) and one.status_code == 423), one
+                async with factory() as db:
+                    count = len(await open_sessions.list_open(db))
+                    assert count == sum(isinstance(one, str) for one in signed)
+                    assert done.result == ("closed" if count == 0 else "in_use")
+                    await open_sessions.forget(db)
+                    await db.commit()
+                if done.update_id:
+                    assert await signin_gate.reopen(done.update_id)
+        await eng.dispose()
+
+    asyncio.run(race())
 
 
 def test_an_install_with_sage_owned_tables_upgrades_in_place(pg):
@@ -1352,9 +1450,9 @@ def test_a_dump_fails_rather_than_skipping_a_table_the_backup_role_cannot_read(p
 
 
 _PG_DOCKER = r"""#!/usr/bin/env bash
-# docker, for the two calls campus_backup.py's restore makes, against a real
-# local PostgreSQL: the migrator (with the users .env would give it) and psql
-# in the db container (as the owner).
+# docker, for the calls campus_backup.py's restore makes, against a real local
+# PostgreSQL: the migrator (with the users .env would give it), psql in the db
+# container (as the owner), and the step after a restore (as the API's user).
 echo "docker $*" >> "$SHIM_LOG"
 case " $* " in
   *" run --rm migrate "*)
@@ -1362,6 +1460,9 @@ case " $* " in
     DATABASE_URL="$SHIM_OWNER_URL" BEDE_APP_DB_USER="$SHIM_APP_USER" \
       BEDE_APP_DB_PASSWORD="$SHIM_APP_PASSWORD" BEDE_BACKUP_DB_USER="$SHIM_BACKUP_USER" \
       BEDE_BACKUP_DB_PASSWORD="${BEDE_BACKUP_DB_PASSWORD:-}" exec "$SHIM_PY" -m core.db_migrate ;;
+  *" -m scripts.signin_gate after-restore "*)
+    cd "$SHIM_API_DIR"
+    DATABASE_URL="$SHIM_APP_URL" exec "$SHIM_PY" -m scripts.signin_gate after-restore ;;
   *" exec -T db psql "*)
     shift 5
     out=()
@@ -1384,12 +1485,18 @@ def test_a_new_format_dump_restores_onto_an_install_without_the_backup_user(
     _migrate_all(pg)
     marker = "SELECT key FROM encryption_config WHERE key = 'sample_marker'"
     asyncio.run(_run(pg["app"], "INSERT INTO encryption_config (key, value, created_at) "
-                                "VALUES ('sample_marker', '\\x01', now())"))
+                                "VALUES ('sample_marker', '\\x01', now())",
+                     # The backup was made with somebody signed in and sign-in paused.
+                     "INSERT INTO open_sessions (sid, role, device, opened_at, expires_at) "
+                     "VALUES ('that-day', 'parent', 'ipad', now(), 4102444800)",
+                     "DELETE FROM signin_gate",
+                     "INSERT INTO signin_gate (id, state, update_id) VALUES (1, 'closed', 'that-update')"))
     dump = tmp_path / "backup.sql"
     with dump.open("w") as out:
         subprocess.run([pg_dump, "--no-password", "--clean", "--if-exists"],
                        env=_libpq(pg["backup_url"]), stdout=out, check=True)
     assert f"TO {pg['backup']};" in dump.read_text()
+    assert "that-day" in dump.read_text() and "that-update" in dump.read_text()
 
     # The other install: the data is gone and there is no backup user.
     asyncio.run(_run(pg["owner"], "DELETE FROM encryption_config",
@@ -1424,6 +1531,7 @@ def test_a_new_format_dump_restores_onto_an_install_without_the_backup_user(
     for key, value in {**_libpq(pg["owner"]), "PATH": f"{bindir}:{os.environ['PATH']}",
                        "SHIM_LOG": str(log), "SHIM_API_DIR": str(API_DIR),
                        "SHIM_PY": sys.executable, "SHIM_OWNER_URL": pg["owner"],
+                       "SHIM_APP_URL": pg["app"],
                        "SHIM_APP_USER": pg["role"], "SHIM_APP_PASSWORD": pg["password"],
                        "SHIM_BACKUP_USER": pg["backup"]}.items():
         monkeypatch.setenv(key, value)
@@ -1435,7 +1543,11 @@ def test_a_new_format_dump_restores_onto_an_install_without_the_backup_user(
     exists = f"SELECT count(*) FROM pg_roles WHERE rolname = '{pg['backup']}'"
     assert asyncio.run(_run(pg["owner"], exists, fetch=True)) == [(0,)]
     calls = log.read_text().splitlines()
-    assert len(calls) == 4 and calls[0] == calls[3] == "docker compose run --rm migrate"
+    assert len(calls) == 5 and calls[0] == calls[3] == "docker compose run --rm migrate"
+    assert calls[4].endswith("-m scripts.signin_gate after-restore")
+    # Neither is true today, and either would keep the family out or hold an update.
+    assert asyncio.run(_run(pg["app"], "SELECT count(*) FROM open_sessions", fetch=True)) == [(0,)]
+    assert asyncio.run(_run(pg["app"], "SELECT state, update_id FROM signin_gate", fetch=True)) == [("open", None)]
     assert "SELECT rolname FROM pg_roles" in calls[1]
     assert calls[2].endswith("-X --set ON_ERROR_STOP=1 --single-transaction")
 

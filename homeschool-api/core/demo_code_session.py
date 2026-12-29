@@ -482,9 +482,14 @@ async def redeem_code(code: str) -> bool:
     still correct, but this function's `rowcount == 1` check would need to
     also catch and treat that as "lost the race" rather than surfacing it
     as a 500)."""
+    from core import signin_gate
     from core.database import AsyncSessionLocal, DemoCodeSession
 
     async with AsyncSessionLocal() as db:
+        # Same transaction as the redemption, so a code is not used up by a
+        # sign-in the gate refuses.
+        if not await signin_gate.admit(db):
+            return False
         result = await db.execute(
             update(DemoCodeSession)
             .where(

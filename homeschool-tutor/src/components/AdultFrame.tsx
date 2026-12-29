@@ -20,6 +20,7 @@ export function Field({ id, label, secret, ...props }: React.InputHTMLAttributes
 export function adultErrorKey(err: unknown, refused = 'adult.refused'): string {
   if (err instanceof Error && err.name === 'NotAllowedError') return 'adult.canceled'
   if (err instanceof AdultAuthError) {
+    if (err.status === 423) return 'login.pausedAdult'
     if (err.status === 429) return 'adult.locked'
     if (err.status === 401) return refused
     if (err.status === 422) return 'adult.weakPin'

@@ -1732,6 +1732,54 @@ class StudentCollectionState(Base):
     )
 
 
+class OpenSession(Base):
+    """One full sign-in that has not ended (core/open_sessions.py).
+
+    A signed token of a parent, child or educator carries this row's ``sid``
+    and is refused once the row is gone, so signing out ends it on the server
+    and the maintenance gate (core/signin_gate.py) can tell whether anyone is
+    still signed in. ``expires_at`` is the token's own ``exp``, in the same
+    whole seconds, so the two can never disagree. A row is deleted at
+    sign-out, when an existing rule ends the sign-in (password, PIN, device or
+    learner removed), or by the cleanup job once expired.
+
+    ``student_name`` is the learner a child's sign-in is bound to, in plain
+    text like the other per-child lookup columns, and is what deletes the row
+    with that child's data. ``device`` is one of a few fixed words ("ipad"),
+    never the browser's own description of itself.
+    """
+    __tablename__ = "open_sessions"
+
+    sid: Mapped[str] = mapped_column(String(43), primary_key=True)
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    student_name: Mapped[Optional[str]] = mapped_column(String(100), index=True, nullable=True)
+    device_id: Mapped[Optional[str]] = mapped_column(String(64), index=True, nullable=True)
+    device: Mapped[str] = mapped_column(String(16), nullable=False)
+    # Educators only: the account, and the version of it the token carries.
+    educator_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    credential_version: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    opened_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False,
+    )
+    expires_at: Mapped[int] = mapped_column(BigInteger, index=True, nullable=False)
+
+
+class SignInGate(Base):
+    """The one row that says whether a new sign-in is accepted.
+
+    ``open``, ``checking`` (an update is looking for open sessions; lapses by
+    itself at ``check_until``) or ``closed`` (stays so, across restarts, until
+    it is opened by name or a backup is restored). ``update_id`` names the
+    closing, so only that closing can be opened. See core/signin_gate.py.
+    """
+    __tablename__ = "signin_gate"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    state: Mapped[str] = mapped_column(String(10), nullable=False, default="open")
+    update_id: Mapped[Optional[str]] = mapped_column(String(43), nullable=True)
+    check_until: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+
+
 async def create_tables() -> bool:
     """Idempotent table creation — safe to call on every startup.
 

@@ -18,9 +18,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.audit import AuditEvent, audit_from_request, log_event_nowait
 from core.config import settings
 from core.database import ClassicalEducator, EducatorPasskeyInvitation, get_db
-from core.deps import require_elevated_parent, require_educator
+from core.deps import require_elevated_parent, require_educator, require_sign_in_open
 from core.middleware import compute_fingerprint
-from core.security import create_access_token
+from core import open_sessions
 from models.schemas import TokenResponse
 from services.educator_access import normalize_username, provision_educator
 from services.educator_invites import (
@@ -220,7 +220,7 @@ async def register_options(
         raise HTTPException(status_code=401, detail="Invitation is invalid or expired") from exc
 
 
-@router.post("/register/verify")
+@router.post("/register/verify", dependencies=[Depends(require_sign_in_open)])
 async def register_verify(
     body: EnrollVerifyRequest, response: Response,
     db: AsyncSession = Depends(get_db),
@@ -257,7 +257,7 @@ async def login_options(
         raise HTTPException(status_code=401, detail="No available passkey authentication") from exc
 
 
-@router.post("/login/verify", response_model=TokenResponse)
+@router.post("/login/verify", response_model=TokenResponse, dependencies=[Depends(require_sign_in_open)])
 async def login_verify(
     body: CeremonyVerifyRequest, request: Request,
     response: Response, db: AsyncSession = Depends(get_db),
@@ -277,9 +277,9 @@ async def login_verify(
                          **audit_from_request(request))
         raise HTTPException(status_code=401, detail="Passkey authentication failed") from exc
     ctx = audit_from_request(request)
-    token = create_access_token(
-        payload, fingerprint=compute_fingerprint(ctx["ip"], ctx["user_agent"]),
-        expires_delta=timedelta(minutes=60),
+    token = await open_sessions.issue(
+        db, payload, fingerprint=compute_fingerprint(ctx["ip"], ctx["user_agent"]),
+        expires_delta=timedelta(minutes=60), user_agent=ctx["user_agent"],
     )
     log_event_nowait(AuditEvent.AUTH_SUCCESS, role="educator", success=True, **ctx)
     return TokenResponse(access_token=token, role="educator")

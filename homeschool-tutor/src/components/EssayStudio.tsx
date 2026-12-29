@@ -8,6 +8,7 @@ import {
   ESSAY_MAX_CHARS, ESSAY_MAX_PLAN_POINTS, EssayStudioError, completeEssayDraft, getEssayDraft,
   requestEssayCoaching, saveEssayDraft, stepEssaySupport,
 } from '../services/essayStudioApi'
+import { trackSaves } from '../services/openSessions'
 import type { EssayCoaching, EssayDraft, EssayFields, EssayStage } from '../services/essayStudioApi'
 import { EssayArt } from './StudioArt'
 
@@ -380,7 +381,7 @@ export default function EssayStudio({
       clearTimer()
       // Whatever was typed in the last moment before closing still saves;
       // the safety copy stays until the server acknowledges it.
-      if (dirtyRef.current) void saveRef.current()
+      if (dirtyRef.current) trackSaves(saveRef.current())
     }
   }, [load])
 

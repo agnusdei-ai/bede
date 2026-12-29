@@ -18,6 +18,7 @@ import RecitationPassagePicker from '../components/RecitationPassagePicker'
 import OratorPassagesEditor from '../components/OratorPassagesEditor'
 import ParentSecuritySettings from '../components/ParentSecuritySettings'
 import DeviceSettings from '../components/DeviceSettings'
+import OpenSessions from '../components/OpenSessions'
 import LicenseSettings from '../components/LicenseSettings'
 import ParentGreetingSettings from '../components/ParentGreetingSettings'
 import { useParentName } from '../hooks/useParentName'
@@ -714,7 +715,7 @@ export default function ParentSetup() {
               </button>
             </div>
           )}
-          <button onClick={logout} className="text-xs text-gray-500 hover:text-gray-700 underline touch:min-h-[44px] touch:px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 rounded">
+          <button onClick={() => logout()} className="text-xs text-gray-500 hover:text-gray-700 underline touch:min-h-[44px] touch:px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 rounded">
             {t('parentSetup.logOut')}
           </button>
         </div>
@@ -809,6 +810,7 @@ export default function ParentSetup() {
         <ParentGreetingSettings token={token!} name={parentName} onChange={setParentName} />
         <ParentSecuritySettings token={token!} />
         <DeviceSettings token={token!} />
+        <OpenSessions token={token!} />
         <LicenseSettings token={token!} />
         <AIProviderSettings token={token!} />
         <VoiceStatusNotice token={token!} />

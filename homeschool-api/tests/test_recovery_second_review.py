@@ -192,3 +192,17 @@ def test_linux_never_drops_records_while_it_puts_things_right(install):
     before = sorted(d.read_text() for d in (state / "databases").iterdir())
     _run(install, "restore", [])
     assert sorted(d.read_text() for d in (state / "databases").iterdir()) == before
+
+
+@pytest.mark.parametrize("system", ["Darwin", "Linux"])
+def test_a_restore_clears_old_sign_ins_before_bede_is_opened(install, system):
+    _, state, _, bin_dir = install
+    pretend_to_be(bin_dir, system)
+    kit, backup = _first_backup(install)
+    (state / "calls").write_text("")
+    result = _run(install, "restore", [str(backup), kit, "y"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    calls = (state / "calls").read_text()
+    swapped = calls.index("RENAME TO bede\n")
+    cleared = calls.index("scripts.signin_gate after-restore")
+    assert swapped < cleared < calls.index("exec -T api python", swapped)

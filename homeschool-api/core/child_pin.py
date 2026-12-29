@@ -46,6 +46,7 @@ from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core import open_sessions
 from core.config import settings
 from core.env_secret import matches_env_secret
 from core.credential_hash import hash_secret, verify_secret_off_loop
@@ -135,6 +136,7 @@ async def _rotate_bindings(db: AsyncSession, student_name: str) -> None:
     )).scalars().all()
     for binding in rows:
         binding.nonce = secrets.token_hex(24)
+    await open_sessions.forget(db, role="child", student_name=student_name)
 
 
 async def validate_new_pin(db: AsyncSession, student_name: str, pin: str) -> None:

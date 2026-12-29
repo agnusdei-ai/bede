@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.audit import AuditEvent, audit_from_request, log_event
 from core.config import MIN_PASSWORD_LENGTH, settings
 from core.database import get_db
-from core import device_registry
+from core import device_registry, open_sessions
 from fastapi.security import HTTPAuthorizationCredentials
 from core.deps import (
     _authorize,
@@ -31,10 +31,10 @@ from core.deps import (
     require_elevated_parent,
     require_mfa_pending,
     require_parent,
+    require_sign_in_open,
 )
 from core.middleware import compute_fingerprint
 from core.parent_credential import set_parent_password_override, verify_parent_password
-from core.security import create_access_token
 from models.schemas import (
     ChangePasswordRequest,
     RecoveryPinEnrollRequest,
@@ -83,7 +83,7 @@ async def require_enrollment_or_elevated_parent(
     (policy: parent_pending is `mfa.complete` only), and this function does
     not accept it for any other route.
     """
-    payload = await _validate_token(request, credentials)
+    payload = await _validate_token(request, credentials, db)
     if payload.get("role") == "parent_pending" and payload.get("enroll") is True:
         if await mfa_service.enrolled_methods(db):
             raise HTTPException(
@@ -279,10 +279,11 @@ async def _issue_parent_token(
     if device_id:
         payload["device_id"] = device_id
         await device_registry.touch(db, device_id, "parent", ctx["user_agent"])
-    return create_access_token(
-        payload,
+    return await open_sessions.issue(
+        db, payload,
         fingerprint=fp,
         expires_delta=timedelta(minutes=settings.access_token_expire_minutes),
+        user_agent=ctx["user_agent"],
     )
 
 
@@ -294,7 +295,8 @@ async def webauthn_authenticate_options(db: AsyncSession = Depends(get_db), _: d
     return json.loads(options)
 
 
-@router.post("/webauthn/authenticate/verify", response_model=TokenResponse)
+@router.post("/webauthn/authenticate/verify", response_model=TokenResponse,
+             dependencies=[Depends(require_sign_in_open)])
 async def webauthn_authenticate_verify(
     req: WebAuthnAuthVerifyRequest,
     request: Request,
@@ -310,7 +312,8 @@ async def webauthn_authenticate_verify(
     return TokenResponse(access_token=token, role="parent")
 
 
-@router.post("/totp/authenticate/verify", response_model=TokenResponse)
+@router.post("/totp/authenticate/verify", response_model=TokenResponse,
+             dependencies=[Depends(require_sign_in_open)])
 async def totp_authenticate_verify(
     req: TotpVerifyRequest,
     request: Request,

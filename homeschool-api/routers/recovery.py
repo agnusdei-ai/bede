@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.audit import AuditEvent, audit_from_request, log_event
 from core.config import MIN_PASSWORD_LENGTH
 from core.database import get_db
-from core.deps import require_parent_recovery
+from core.deps import require_parent_recovery, require_sign_in_open
 from core.middleware import compute_fingerprint
 from core.parent_credential import set_parent_password_override
 from core.security import create_access_token
@@ -76,7 +76,7 @@ async def recovery_webauthn_options(db: AsyncSession = Depends(get_db)):
     return json.loads(options)
 
 
-@router.post("/verify")
+@router.post("/verify", dependencies=[Depends(require_sign_in_open)])
 async def verify(req: RecoveryVerifyRequest, request: Request, db: AsyncSession = Depends(get_db)):
     ctx = audit_from_request(request)
 
@@ -128,7 +128,7 @@ async def verify(req: RecoveryVerifyRequest, request: Request, db: AsyncSession 
     return {"recovery_token": token}
 
 
-@router.post("/reset-password")
+@router.post("/reset-password", dependencies=[Depends(require_sign_in_open)])
 async def reset_password(
     req: ChangePasswordRecoveryRequest,
     request: Request,

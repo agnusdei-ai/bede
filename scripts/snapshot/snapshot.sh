@@ -1192,6 +1192,10 @@ keep_kit() {
   # An older backup carries no sign-in set-up: keep this computer's, so its password stays closed.
   [[ -z "$set_up" ]] || kit_state mark_set_up </dev/null >>"$log"
 }
+# A backup brings back who was signed in, and any pause on sign-in, of the day it was made.
+fresh_sign_ins() {
+  dc run --rm --no-deps -T --entrypoint python api -m scripts.signin_gate after-restore
+}
 counts() { printf '%s %s, %s %s' "$(value "$1" children)" "$t_sum_children" "$(value "$1" records)" "$t_sum_records"; }
 # This backup's settings may open records that an earlier restore set aside.
 if $recoverable && [[ -z "$from" ]]; then
@@ -1299,14 +1303,14 @@ swap_in() {
     use_settings "$new/env" && start_db &&
       { [[ -z "$lost" ]] && ! exists bede || sql "ALTER DATABASE bede RENAME TO $previous"; } &&
       sql "ALTER DATABASE $incoming RENAME TO bede" && set_password "$new/env" &&
-      dc run --rm -T migrate && keep_kit && start_trial &&
+      dc run --rm -T migrate && keep_kit && fresh_sign_ins && start_trial &&
       ready_settings "$new/env" && keep_undo answered
     return
   fi
   put_settings "$new/env" && start_db || return 1
   if exists bede; then sql "ALTER DATABASE bede RENAME TO $previous" || return 1; fi
   sql "ALTER DATABASE $incoming RENAME TO bede" && set_password "$new/env" &&
-    dc run --rm -T migrate && keep_kit && put_certificates "$new/caddy" && dc "${up[@]}" && wait_api
+    dc run --rm -T migrate && keep_kit && fresh_sign_ins && put_certificates "$new/caddy" && dc "${up[@]}" && wait_api
 }
 put_back() {
   if $recoverable; then

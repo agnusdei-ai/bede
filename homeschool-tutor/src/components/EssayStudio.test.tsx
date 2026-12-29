@@ -13,6 +13,8 @@ import i18n from '../i18n'
 import en from '../i18n/locales/en.json'
 import es from '../i18n/locales/es.json'
 import type { EssayDraft } from '../services/essayStudioApi'
+import { trackRequest } from '../services/openSessions'
+import { useSessionStore } from '../store/sessionStore'
 import EssayStudio, { AUTOSAVE_DELAY_MS, SAVE_RETRY_MS, safetyCopyKey } from './EssayStudio'
 
 const sampleDraft = (over: Partial<EssayDraft> = {}): EssayDraft => ({
@@ -349,5 +351,37 @@ describe('the workspace', () => {
     expect(keys(es.essayStudio).sort()).toEqual(keys(en.essayStudio).sort())
     expect(en.essayStudio.promise).toBe('Your ideas. Your words. Bede helps you make them stronger.')
     expect(JSON.stringify(en.essayStudio)).not.toMatch(/classical(?! writing practice)/i)
+  })
+})
+
+describe('signing out with a save still being sent', () => {
+  it('sends the last words before the server is told', async () => {
+    const order: string[] = []
+    const slowly = (body: unknown) => {
+      const res = json(body)
+      return { ok: true, status: 200, json: () => new Promise((r) => setTimeout(() => r(res.json()), 300)) } as unknown as Response
+    }
+    onPut = async (_u, i) => {
+      const { version, text } = JSON.parse(String(i!.body))
+      order.push(text)
+      await new Promise((r) => setTimeout(r, 500))
+      return slowly({ version: version + 1, updated_at: 'now', persistence: 'saved' })
+    }
+    // The app's own wrapper (GlobalAuthInterceptor) tracks every request.
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      if (url.endsWith('/auth/logout')) { order.push('signed out'); return Promise.resolve(json({ success: true })) }
+      const request = fetchMock(url, init)
+      trackRequest(request)
+      return request
+    })
+    useSessionStore.setState({ token: 'tok', role: 'child' })
+    await open()
+    fireEvent.change(screen.getByLabelText('Your essay'), { target: { value: 'First' } })
+    await tick(AUTOSAVE_DELAY_MS + 10)
+    fireEvent.change(screen.getByLabelText('Your essay'), { target: { value: 'First and last words' } })
+    useSessionStore.getState().logout()
+    cleanup()
+    await tick(5000)
+    expect(order).toEqual(['First', 'First and last words', 'signed out'])
   })
 })

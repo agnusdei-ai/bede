@@ -843,12 +843,12 @@ function Restore-Snapshot($Install, [string]$Work) {
         if (Test-Database $Install 'bede') { Invoke-Sql $Install "ALTER DATABASE bede RENAME TO $previous" }
         Invoke-Sql $Install "ALTER DATABASE $incoming RENAME TO bede"
         Set-DatabasePassword $Install $Work
-        if ($ownKit -or $setUp) {
-            Invoke-Step $Install @('run', '--rm', '-T', 'migrate')
-            if ($ownKit) { Invoke-KitState $Install 'import' $ownKit | Out-Null }
-            # An older backup carries no sign-in set-up: keep this computer's, so its password stays closed.
-            if ($setUp) { Invoke-KitState $Install 'mark_set_up' | Out-Null }
-        }
+        Invoke-Step $Install @('run', '--rm', '-T', 'migrate')
+        if ($ownKit) { Invoke-KitState $Install 'import' $ownKit | Out-Null }
+        # An older backup carries no sign-in set-up: keep this computer's, so its password stays closed.
+        if ($setUp) { Invoke-KitState $Install 'mark_set_up' | Out-Null }
+        # A backup brings back who was signed in, and any pause on sign-in, of the day it was made.
+        Invoke-Step $Install @('run', '--rm', '--no-deps', '-T', '--entrypoint', 'python', 'api', '-m', 'scripts.signin_gate', 'after-restore')
         Start-Restored $Install (Join-Path $new 'caddy')
     } catch {
         Write-BedeLog ($_ | Out-String)

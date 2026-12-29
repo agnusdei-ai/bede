@@ -471,9 +471,9 @@ async def _admin_or_educator(
 ) -> dict:
     """The verified administrator OR a live educator; the guard that
     matches the token's own role does the full validation."""
-    payload = await _validate_token(request, credentials)
+    payload = await _validate_token(request, credentials, db)
     if payload.get("role") == "educator":
-        return await require_educator(request, credentials)
+        return await require_educator(request, credentials, db)
     return await require_elevated_parent(request, credentials, db)
 
 

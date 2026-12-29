@@ -50,6 +50,7 @@ jobs:
           for field in APPLE_P12_B64 APPLE_P12_PASSWORD APPLE_TEAM_ID APPLE_KEY_ID APPLE_ISSUER_ID APPLE_NOTARY_KEY; do
             [[ -n "${!field}" ]] || { echo "::error::Missing required Apple Developer ID or notarization secret: $field"; exit 1; }
           done
+          [[ "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]] || { echo "::error::Invalid Apple Developer Team ID"; exit 1; }
       - name: Require a successful main branch source workflow, not a PR build
         shell: bash
         run: |
@@ -101,15 +102,25 @@ jobs:
           PY
 
           printf '%s' "$APPLE_P12_B64" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
-          security create-keychain -p "$RUNNER_TEMP" bede-release.keychain
-          security unlock-keychain -p "$RUNNER_TEMP" bede-release.keychain
-          security import "$RUNNER_TEMP/developer-id.p12" -k bede-release.keychain -P "$APPLE_P12_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$RUNNER_TEMP" bede-release.keychain
-          security list-keychains -d user -s bede-release.keychain
-          identity="$(security find-identity -v -p codesigning bede-release.keychain | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)"
-          [[ -n "$identity" ]] || { echo "::error::No Developer ID Application identity"; exit 1; }
-          codesign --force --deep --options runtime --timestamp --sign "$identity" "$RUNNER_TEMP/signed/Bede Installer.app"
-          codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/signed/Bede Installer.app"
+          keychain="$RUNNER_TEMP/bede-release.keychain-db"
+          security create-keychain -p "$RUNNER_TEMP" "$keychain"
+          security unlock-keychain -p "$RUNNER_TEMP" "$keychain"
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$keychain" -P "$APPLE_P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$RUNNER_TEMP" "$keychain"
+          security list-keychains -d user -s "$keychain"
+          # Select exactly one valid Developer ID Application certificate for the expected team.
+          # Pass its fingerprint to codesign, not an ambiguous certificate name.
+          identity="$(security find-identity -v -p codesigning "$keychain" | awk -v team="$APPLE_TEAM_ID" '
+            $0 ~ /^[[:space:]]*[0-9]+\)[[:space:]]+[[:xdigit:]]+[[:space:]]+"Developer ID Application: / &&
+            length($2) == 40 && substr($0, length($0) - length(team) - 2) == "(" team ")\"" {
+              print $2
+            }
+          ')"
+          [[ "$identity" =~ ^[0-9A-Fa-f]{40}$ ]] || { echo "::error::Expected exactly one valid Developer ID Application identity for the configured team"; exit 1; }
+          codesign --force --deep --options runtime --timestamp --keychain "$keychain" --sign "$identity" "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          signed_team="$(codesign --display --verbose=4 "$app" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
+          [[ "$signed_team" == "$APPLE_TEAM_ID" ]] || { echo "::error::Signed application does not match the configured Apple Developer Team ID"; exit 1; }
           hdiutil create -volname "Bede Installer" -srcfolder "$RUNNER_TEMP/signed/Bede Installer.app" -ov -format UDZO "$RUNNER_TEMP/Bede-Trusted-Mac-${SOURCE_ARCH}.dmg"
           printf '%s' "$APPLE_NOTARY_KEY" > "$RUNNER_TEMP/AuthKey.p8"
           chmod 600 "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/developer-id.p12"

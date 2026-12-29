@@ -47,11 +47,12 @@ from services.ai_service import (
     ai_unavailable_response,
     demo_quota_response,
     generate_session_summary,
+    blocked_response,
     moderation_redirect_response,
     safeguarding_response,
     stream_tutor_response,
 )
-from services import (content_screen, file_safety, moderation_fallback, pilot_authz,
+from services import (content_screen, file_safety, local_model_residency, moderation_fallback, pilot_authz,
                       safeguarding_alerts, turn_replay)
 from services.adversarial_detection import build_signals
 from services.document_extraction import extract_narration_text, UnsupportedNarrationFileError
@@ -391,11 +392,9 @@ async def chat(
             ),
             **audit_from_request(request),
         )
-        # Fire-and-forget: the child's safety response must not wait on a
-        # network round-trip to Resend. The audit entry above is the durable
-        # record whatever happens to the email. safeguarding_alerts routes it
-        # (the parent, or the school's own route in school mode), sends it
-        # once even if the client retries the turn, and audits the outcome.
+        # A family is never emailed about this. In school mode only, the
+        # school's own safeguarding contact is, without holding up the reply
+        # (services/safeguarding_alerts.py).
         run_in_background(safeguarding_alerts.deliver(
             role=auth.get("role"),
             student_name=req.session_config.student_name,
@@ -427,7 +426,8 @@ async def chat(
         # Deterministic safeguarding check — bypasses LLM entirely for crisis
         # signals, free and zero-latency, so it runs before paying for a
         # moderation classification call at all.
-        if check_safeguarding(req.child_message):
+        asked = next((m.content for m in reversed(req.conversation_history) if m.role == "assistant"), None)
+        if check_safeguarding(req.child_message, asked):
             await _trigger_safeguarding(req.child_message[:80])
             yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
             yield json.dumps({'type': 'done'})
@@ -502,7 +502,7 @@ async def chat(
                 await _trigger_safeguarding(req.child_message[:80], source="moderation")
                 yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
             else:
-                yield json.dumps({'type': 'text', 'content': moderation_redirect_response(auth.get("locale", "en"))})
+                yield json.dumps({'type': 'text', 'content': blocked_response(req.child_message, auth.get("locale", "en"))})
             yield json.dumps({'type': 'done'})
             return
 
@@ -546,6 +546,9 @@ async def chat(
             yield json.dumps({'type': 'done'})
             return
 
+        if seat is not None:
+            run_in_background(local_model_residency.stay_for_lesson())
+
         # A clear request to pause ("wait", "give me a minute", "espérame
         # tantito"), checked only now, after safeguarding, moderation and the
         # policy engine have all passed the message, so a pause request can
@@ -567,7 +570,7 @@ async def chat(
         # It fails closed: a check that cannot run refuses the picture.
         # A picture showing self-harm or sexual content (in any style, a
         # cartoon included) takes the same crisis path as a child writing
-        # about self-harm: the parent is emailed straight away.
+        # about self-harm.
         # Before that, the file itself is checked, virus-scanned when the
         # household runs a scanner, and rebuilt from its pixels
         # (services/file_safety.py); only the rebuilt picture goes further.
@@ -903,12 +906,20 @@ async def session_summary(
     return {"summary": summary}
 
 
+# Paused 2026-12-28 (docs/DECISIONS.md). The notes are written from the whole
+# conversation, so they can carry what a child said about being hurt to the
+# person they said it about, and nothing here can reliably take that out. This
+# is code, not a setting, so an install that turned the email on is paused too.
+SESSION_NOTES_EMAIL_PAUSED = True
+
+
 @router.get("/email-summary/enabled")
 async def email_summary_enabled(auth: dict = Depends(require_auth)) -> dict:
     """Whether the end-of-session notes may be emailed on this installation
     (SESSION_NOTES_EMAIL_ENABLED and Resend configured), so the summary
     screen offers the form only where sending can work."""
-    return {"enabled": bool(settings.session_notes_email_enabled and email_configured())}
+    return {"enabled": bool(not SESSION_NOTES_EMAIL_PAUSED and settings.session_notes_email_enabled
+                            and email_configured())}
 
 
 @router.post("/email-summary")
@@ -937,7 +948,7 @@ async def email_summary(
     let one visitor spam an address or run up the operator's Resend usage.
     That cap is a quota, not an authorization decision, so it stays here.
     """
-    if not settings.session_notes_email_enabled:
+    if SESSION_NOTES_EMAIL_PAUSED or not settings.session_notes_email_enabled:
         # Off unless chosen (docs/DECISIONS.md entry 53): refused before any
         # summary is written, so nothing about the lesson is generated for
         # an email that will not be sent.

@@ -1,31 +1,26 @@
-"""Who is told about a possible safety concern, once, and what happened.
+"""Tells a school's own safeguarding contact about a possible concern.
 
-`routers/tutor.py` raises a safeguarding concern when a child's message
-matches a crisis pattern, or when a lesson picture is flagged as possibly
-showing self-harm or sexual content (services/content_screen.py). The
-SAFEGUARDING audit entry is written there, first and always. This module
-decides who gets the real-time email, and records what became of it.
+A family is never emailed about one. When a child says something worrying, or
+sends a picture that may show harm, the reply (services/ai_service.py) is the
+whole of what happens: no parent email, no lockout, no license change, nothing
+sent to Agnus Dei. The alert that used to go to `PARENT_EMAIL` was removed by
+the owner on 2026-12-28 (docs/DECISIONS.md), because the person reading it may
+be the person the child is afraid of. The SAFEGUARDING audit entry is still
+written, by the caller, without the child's words.
 
-**Routing.** A family's session goes to the household's `PARENT_EMAIL`. A
-session in school mode does not: a teacher-led session (the `educator`
-role), or any session on a campus-licensed deployment (`BEDE_LOCATION_ID`
-set), goes to `SCHOOL_SAFEGUARDING_EMAIL`, the address the school designates
-for safeguarding concerns. If the school has set none, no email is sent at
-all. It never falls back to `PARENT_EMAIL`, which on a school deployment is
-the operator's address and not the school's safeguarding route. The teacher
-in the session still sees the reply, and the audit log still holds the
-concern.
+**School mode only.** A teacher-led session (the `educator` role), or any
+session on a campus-licensed deployment (`BEDE_LOCATION_ID` set), emails
+`SCHOOL_SAFEGUARDING_EMAIL`, the address the school designates. With none set,
+no email is sent. It never falls back to `PARENT_EMAIL`.
 
 **Duplicates.** The tutor client retries a turn whose connection dropped
-(services/api.ts), and a retry re-sends the same message or picture. The
-same concern for the same learner within `DUPLICATE_WINDOW_SECONDS` is
-emailed once. Only a SHA-256 digest is kept in memory to recognise it,
-never the picture or the message.
+(services/api.ts), so the same concern for the same learner within
+`DUPLICATE_WINDOW_SECONDS` is emailed once. Only a SHA-256 digest is kept in
+memory to recognize it, never the picture or the message.
 
-**Delivery.** Every concern ends in one `SAFEGUARDING_ALERT` audit entry
-saying where it was routed and what happened (`sent`, `duplicate`,
-`no_route`, `not_configured` or `failed`), never the address. A failed send
-is visible there, and it never changes what the child was shown.
+**Delivery.** Each school-mode concern ends in one `SAFEGUARDING_ALERT` audit
+entry saying what happened (`sent`, `duplicate`, `no_route`, `not_configured`
+or `failed`), never the address. It never changes what the child was shown.
 """
 from __future__ import annotations
 
@@ -45,13 +40,6 @@ _recent: dict[str, float] = {}
 
 def school_mode(role: str | None) -> bool:
     return role == "educator" or bool(settings.bede_location_id)
-
-
-def route_for(role: str | None) -> tuple[str, str]:
-    """(route name, recipient address or "")."""
-    if school_mode(role):
-        return "school", settings.school_safeguarding_email
-    return "parent", settings.parent_email
 
 
 def _key(student_name: str, source: str) -> str:
@@ -76,7 +64,9 @@ def _forget(key: str) -> None:
 async def deliver(*, role: str | None, student_name: str, trigger_excerpt: str,
                   dedupe_source: str, picture: str | None = None, audit: dict | None = None,
                   display_name: str | None = None) -> str:
-    """Email the concern to its route once, then audit the outcome.
+    """Email the concern to the school's route once, then audit the outcome.
+
+    Outside school mode it does nothing at all and returns "family".
 
     `dedupe_source` is what identifies the same concern on a retry (the
     picture's base64, or the message). Only its digest is remembered.
@@ -84,10 +74,13 @@ async def deliver(*, role: str | None, student_name: str, trigger_excerpt: str,
     name, when an adult set one); the dedupe key and the audit entry stay on
     `student_name`, the stable handle. Returns the outcome. Never raises.
     """
-    from core.audit import AuditEvent, log_event
-    from services.email_service import email_configured, send_distress_alert
+    if not school_mode(role):
+        return "family"
 
-    route, recipient = route_for(role)
+    from core.audit import AuditEvent, log_event
+    from services.email_service import email_configured, send_school_concern
+
+    recipient = settings.school_safeguarding_email
     key = _key(student_name, dedupe_source)
     if _seen_recently(key, time.monotonic()):
         outcome = "duplicate"
@@ -97,9 +90,9 @@ async def deliver(*, role: str | None, student_name: str, trigger_excerpt: str,
         outcome = "not_configured"
     else:
         try:
-            sent = await send_distress_alert(
-                display_name or student_name, datetime.now(timezone.utc).isoformat(), trigger_excerpt,
-                picture=picture, to_address=recipient,
+            sent = await send_school_concern(
+                recipient, display_name or student_name, datetime.now(timezone.utc).isoformat(),
+                trigger_excerpt, picture=picture,
             )
         except Exception:  # an alert must never break the child's turn
             log.warning("Safeguarding alert send raised; recipient omitted from this log")
@@ -111,7 +104,7 @@ async def deliver(*, role: str | None, student_name: str, trigger_excerpt: str,
         await log_event(
             AuditEvent.SAFEGUARDING_ALERT,
             role=role, student_name=student_name, success=outcome in ("sent", "duplicate"),
-            detail=f"route={route} outcome={outcome}" + (" kind=picture" if picture else " kind=message"),
+            detail=f"route=school outcome={outcome}" + (" kind=picture" if picture else " kind=message"),
             **(audit or {}),
         )
     except Exception:

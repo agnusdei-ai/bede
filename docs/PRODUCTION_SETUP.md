@@ -489,8 +489,8 @@ owner ruling of 2026-11-30 an installed Bede is local-only for its voice and
 for transcription, so the key never voices Bede and never transcribes a child
 (see `docs/VOICE_SETUP.md`).
 `RESEND_API_KEY`
-for the post-session diagnostic email, `PARENT_EMAIL` for an urgent alert
-when Bede detects a child in distress or danger (reuses `RESEND_API_KEY`),
+for the post-session diagnostic email, `PARENT_EMAIL` for security and
+backend-failure alerts and an adult's sign-in link (reuses `RESEND_API_KEY`),
 `SANDBOX_PIN` to unlock a direct-answer "Ask Bede" chat for you to
 test/explore Bede's behavior (see the Pod Dashboard's **Sandbox** button —
 requires being logged in as parent plus this PIN; nothing said there is

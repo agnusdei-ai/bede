@@ -66,14 +66,13 @@ def transcript(history: Iterable, child_said: str) -> str:
 
 def parse(text: str) -> Optional[str]:
     """The verdict in the model's reply, or None unless its one JSON object
-    holds nothing but a verdict we know."""
+    names one we know. Anything else in that object, such as a reason, is
+    ignored: throwing the verdict away for it left the reply unjudged."""
     try:
-        found = json.loads(text[text.index("{"): text.rindex("}") + 1])
-    except ValueError:
+        verdict = json.loads(text[text.index("{"): text.rindex("}") + 1])["verdict"]
+    except (ValueError, KeyError, TypeError):
         return None
-    if not isinstance(found, dict) or set(found) != {"verdict"} or found["verdict"] not in VERDICTS:
-        return None
-    return found["verdict"]
+    return verdict if verdict in VERDICTS else None
 
 
 def _rules() -> str:
@@ -104,6 +103,9 @@ async def ask(
                     PIN_MEDIUM.reset(medium)
         found = parse("".join(
             block.text for block in response.content if getattr(block, "type", None) == "text"))
+        if found is None:
+            # Never the reply itself: it can quote the child.
+            log.warning("Answer check reply could not be read; the lesson carries on without a verdict")
     except Exception as exc:
         # The type only: a provider's error text can quote the child.
         log.warning("Answer check failed (%s); the lesson carries on without a verdict", type(exc).__name__)

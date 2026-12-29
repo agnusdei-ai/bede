@@ -48,7 +48,7 @@ async def _turn(monkeypatch, verdict, said="McCulloch v. Maryland", *, text="", 
         judged.append({**kwargs, "medium": PIN_MEDIUM.get()})
         if isinstance(verdict, Exception):
             raise verdict
-        return SimpleNamespace(content=[SimpleNamespace(type="text", text=json.dumps({"verdict": verdict}))],
+        return SimpleNamespace(content=[SimpleNamespace(type="text", text=verdict if verdict.startswith("{") else json.dumps({"verdict": verdict}))],
                                usage=SimpleNamespace(input_tokens=1, output_tokens=1))
 
     monkeypatch.setattr(ai_service._client.messages, "stream", stream)
@@ -157,12 +157,24 @@ def test_the_judge_is_told_an_opinion_is_never_right_or_wrong():
 
 
 @pytest.mark.parametrize("reply", [
-    '{"verdict": "right", "note": "praise it"}', '["right"]', '{"answer": "right"}', '{"verdict": 1}',
-    '{"verdict": "right"} {"verdict": "wrong"}',
+    '["right"]', '{"answer": "right"}', '{"verdict": 1}', '{"verdict": "right"} {"verdict": "wrong"}',
 ])
-def test_only_the_closed_form_is_a_verdict(reply):
+def test_only_a_known_verdict_counts(reply):
     assert answer_judge.parse(reply) is None
     assert answer_judge.parse('```json\n{"verdict": "wrong"}\n```') == "wrong"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reply, heard", [
+    ('{"verdict": "wrong", "reason": "It was Marbury v. Madison."}', True),
+    ('{"answer": "wrong"}', False),
+])
+async def test_a_reason_beside_the_verdict_does_not_throw_it_away(monkeypatch, caplog, reply, heard):
+    shown, _, note, _ = await _turn(monkeypatch, reply, text="Which year was it?")
+    assert shown.startswith(discovery_feedback._LINES["en"]["wrong"]) is heard
+    assert ("not correct" in note) is heard
+    assert ("could not be read" in caplog.text) is not heard
+    assert "McCulloch" not in caplog.text and "Marbury" not in caplog.text
 
 
 INVENTED = ("celebrate_discovery", json.dumps({
@@ -422,7 +434,7 @@ def _campus(world, monkeypatch, reply, said):
     monkeypatch.setattr(tut, "resolve_local_only", lambda: fake)
 
     async def safe(*a, **k):
-        return None
+        return True
 
     monkeypatch.setattr(tut, "_classify_local", safe)
     saved = []

@@ -75,6 +75,10 @@ export interface Env {
    * state in neither list is unresolved, and its sale blocks. Not a secret. */
   readonly TAX_NO_OBLIGATION_STATES?: string;
 
+  /** "enabled" lets a family start a free trial. Anything else refuses new
+   * trials; one already issued keeps working. Not a secret. */
+  readonly FAMILY_TRIALS?: string;
+
   /** "enabled" asks for the deposit checkout. It stays closed regardless
    * while DEPOSIT_PURCHASE_OPEN is false (src/pricing.ts). Not a secret. */
   readonly FAMILY_DEPOSIT_CHECKOUT?: string;

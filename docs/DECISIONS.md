@@ -3609,8 +3609,8 @@ default.
   that turned it on keeps it on a re-run. An installation that used the form
   before this setting existed made no explicit choice and now has it off until
   it adds the line.
-- **Safety alerts are unchanged.** The safeguarding alert, the security and
-  backend-failure alerts read `PARENT_EMAIL` and Resend as before and never
+- **Other alerts are unchanged.** The security and backend-failure alerts (and,
+  until it was removed on 2026-12-28, the safeguarding alert) read `PARENT_EMAIL` and Resend as before and never
   this setting.
 - **Keep everything on this computer** forces it off.
 - The public demo keeps its one notes email (`render.yaml` sets it true).
@@ -4664,6 +4664,15 @@ tutoring rules, the constitution's "never fabricate certainty, evidence, mastery
 sealed constitution file is unchanged. An instruction lowers the risk and cannot remove it: in
 short sample lessons on one test Mac Bede accepted fewer wrong answers with it, but still accepted
 some. Nothing in the repository counts factual errors yet.
+
+**Owner direction (2026-12-28): what a child discloses is contained.** It never locks a family out,
+changes its license or asks Agnus Dei to review the household, and it is not emailed to a parent. The
+alert to the parent's address was removed, not switched off. Flagged messages, trick attempts and refused
+pictures no longer count toward the general alarm that emails it. Emailed session notes are paused in
+code until sensitive content can be kept out of them reliably. Saved records, audit entries and what a
+parent can open are unchanged. A school's own safeguarding contact, if it names one, is still emailed.
+Bede does not provide human monitoring, emergency help or a promise that an adult will be told. School
+notification, retention, legal and professional review questions stay open.
 
 ## 71. `[PRODUCT]` A two-step judge: a verdict on the answer before the reply
 

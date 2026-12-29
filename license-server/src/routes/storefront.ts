@@ -3,8 +3,9 @@ import { householdFor } from "../household";
  * The licensing pages, reached from agnusdei.ai's two paths:
  *
  *   GET /         families and homeschool co-ops (from agnusdei.ai/homeschool/):
- *                 the 30-day free trial, the paid membership card only when
- *                 this deployment can take a payment, and the co-op inquiry.
+ *                 the prices, and only what this deployment offers: the free
+ *                 trial (FAMILY_TRIALS), the paid membership (checkout), or
+ *                 neither, when it sends families to the inquiry form.
  *   GET /schools  private and charter schools (from agnusdei.ai/schools/):
  *                 no self-service license; the school inquiry and the pilot's
  *                 current limits, as agnusdei.ai/schools/ states them.
@@ -38,7 +39,7 @@ import type { Env } from "../types";
 import type { SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
 import { SUPPORT_EMAIL } from "../onboarding";
-import { TRIAL_DAYS } from "../license/issue";
+import { TRIAL_DAYS, trialsOpen } from "../license/issue";
 import {
   DEPOSIT_PURCHASE_OPEN,
   dollars,
@@ -105,7 +106,7 @@ export function pageHeaders(): Record<string, string> {
 /** The checkout this deployment opens for a plan, or null. A plan opens when
  * pricing.json allows checkout, STRIPE_CHECKOUT_LOOKUP_KEYS names its lookup
  * key, and the Stripe key is in this deployment's mode. Otherwise the page
- * offers only what works (the trial). */
+ * offers only what works. */
 export function openCheckout(
   env: Pick<Env, "STRIPE_SECRET_KEY" | "STRIPE_CHECKOUT_LOOKUP_KEYS" | "BEDE_ENVIRONMENT">,
   planId: string,
@@ -297,16 +298,20 @@ export const TRIAL_MESSAGES = {
   networkError: "We could not reach the server. Check your connection and try again.",
 } as const;
 
-function trialScript(canPay: boolean): string {
-  const m = JSON.stringify(TRIAL_MESSAGES);
+function pageScript(canPay: boolean, trials: boolean): string {
   return `
 (function () {
-  var M = ${m};
   ${canPay ? `var params = new URLSearchParams(location.search);
   if (params.get("welcome") === "1") {
     document.getElementById("welcome").className = "banner on";
     history.replaceState(null, "", "/");
   }` : ""}
+  ${trials ? TRIAL_FORM_SCRIPT : ""}
+})();`;
+}
+
+const TRIAL_FORM_SCRIPT = `
+  var M = ${JSON.stringify(TRIAL_MESSAGES)};
   var form = document.getElementById("trial-form");
   var result = document.getElementById("trial-result");
   var button = document.getElementById("trial-submit");
@@ -344,12 +349,15 @@ function trialScript(canPay: boolean): string {
     }).finally(function () {
       button.disabled = false;
     });
-  });
-})();`;
-}
+  });`;
+
+/** Where a family writes to us: the inquiry form, set to "A homeschool family". */
+const CONTACT = `${SITE}/inquire/?audience=homeschool`;
+const contactButton = `<a class="cta" id="family-inquiry" href="${CONTACT}">Contact us about Bede</a>`;
 
 /** licensing.agnusdei.ai/: families and homeschool co-ops. */
-export function storefrontPage(options: { checkoutAvailable?: boolean; depositAvailable?: boolean } = {}): string {
+export function storefrontPage(options: { checkoutAvailable?: boolean; depositAvailable?: boolean; trialsOpen?: boolean } = {}): string {
+  const trials = options.trialsOpen ?? false;
   const canPay = options.checkoutAvailable ?? true;
   // Shown only where a deposit can really be paid: never while
   // DEPOSIT_PURCHASE_OPEN is false.
@@ -375,15 +383,14 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
     ${canPay
       ? `<a class="cta" id="subscribe" href="/checkout/family-annual">Subscribe</a>
     <p class="fine">Secure checkout by Stripe.</p>`
-      : `<p class="fine" id="membership-not-open">Paid membership is not open yet. Start with the free trial above.</p>`}
+      : `<p class="fine" id="membership-not-open">Paid membership is not open yet. These are the prices we plan to charge when sign-up opens.</p>`}
   </section>`;
   const afterTrial = canPay
     ? "When the trial ends, lessons stop until you subscribe or apply a license."
     : "When the trial ends, lessons stop until a license is applied.";
-  const body = `
-  ${canPay ? `<div id="welcome" class="banner" role="status">Thank you. We are checking your payment. We will email you when your membership is active. Please do not pay again.</div>` : ""}
-  <p class="eyebrow">Bede for homeschool families and co-ops</p>
-  <h1>Start your ${TRIAL_DAYS}-day free trial</h1>
+  // Each branch says only what this deployment offers today.
+  const opening = trials
+    ? `  <h1>Start your ${TRIAL_DAYS}-day free trial</h1>
   <p class="lede">For one household with up to ${TRIAL_CHILDREN} children. Free for ${TRIAL_DAYS} days, no card required. Your license key arrives by email.</p>
 
   <section class="lic-card lead" aria-labelledby="trial-heading">
@@ -395,9 +402,15 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
     </form>
     <div id="trial-result" class="result" role="status"></div>
     <p class="fine">${afterTrial}</p>
-  </section>
-${membership}
-  <section class="lic-card" aria-labelledby="how-heading">
+  </section>`
+    : canPay
+      ? `  <h1>Bede Family Membership</h1>
+  <p class="lede">One yearly membership for your household. Free trials are not open yet.</p>`
+      : `  <h1>Bede is not open for sign-up yet</h1>
+  <p class="lede">You cannot start a free trial or buy a membership online yet. Tell us about your family and we will reply by email.</p>
+  ${contactButton}`;
+  const howItWorks = trials
+    ? `  <section class="lic-card" aria-labelledby="how-heading">
     <h2 id="how-heading">How it works</h2>
     <ol>
       <li>Enter your email above. Your license key arrives within a few minutes.</li>
@@ -405,20 +418,26 @@ ${membership}
       <li>When Bede asks for a license key, paste the one from the email.</li>
     </ol>
     <p class="fine">Bede runs on your own computer at home.</p>
-  </section>
-
+  </section>`
+    : "";
+  const body = `
+  ${canPay ? `<div id="welcome" class="banner" role="status">Thank you. We are checking your payment. We will email you when your membership is active. Please do not pay again.</div>` : ""}
+  <p class="eyebrow">Bede for homeschool families and co-ops</p>
+${opening}
+${membership}
+${howItWorks}
   <section class="lic-card" aria-labelledby="coop-heading">
     <h2 id="coop-heading">Running a co-op?</h2>
-    <p>A household trial covers one family. Co-ops arrange a separate offer with us.</p>
+    <p>We arrange co-op memberships with you directly.</p>
     <a class="text-link" href="${SITE}/inquire/?audience=coop">Send a co-op inquiry <span aria-hidden="true">&rarr;</span></a>
   </section>
 
   <p class="fine">Questions? Email <a class="text-link" href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>`;
   return licensingLayout({
-    title: "Start your free trial | Bede for homeschool families and co-ops",
+    title: `${trials ? "Start your free trial" : canPay ? "Family Membership" : "Sign-up is not open yet"} | Bede for homeschool families and co-ops`,
     path: "families",
     body,
-    script: trialScript(canPay),
+    ...(canPay || trials ? { script: pageScript(canPay, trials) } : {}),
   });
 }
 
@@ -429,7 +448,7 @@ export function schoolsPage(): string {
   const body = `
   <p class="eyebrow">Bede for private and charter schools</p>
   <h1>School licenses are arranged with us directly</h1>
-  <p class="lede">Schools do not use the household trial. Each campus needs its own license. Pricing is sent in reply to your inquiry.</p>
+  <p class="lede">Each campus needs its own license. Pricing is sent in reply to your inquiry.</p>
 
   <section class="lic-card lead" aria-labelledby="ask-heading">
     <h2 id="ask-heading">Request school pricing</h2>
@@ -461,7 +480,7 @@ export type CheckoutRefusal = "unconfigured" | "busy" | "failed";
 const REFUSAL_COPY: Record<CheckoutRefusal, { title: string; body: string }> = {
   unconfigured: {
     title: "Online checkout is not open yet",
-    body: "The Annual Family Membership cannot be bought online yet.",
+    body: "You cannot buy a membership online yet.",
   },
   busy: {
     title: "Too many attempts in a short time",
@@ -474,7 +493,7 @@ const REFUSAL_COPY: Record<CheckoutRefusal, { title: string; body: string }> = {
 };
 
 /** The page itself. Nothing is charged or collected here; it points at the
- * trial, which needs no checkout at all. */
+ * inquiry form, which works whether or not trials or checkout are open. */
 export function checkoutUnavailablePage(reason: CheckoutRefusal = "unconfigured"): string {
   const copy = REFUSAL_COPY[reason];
   return licensingLayout({
@@ -483,8 +502,8 @@ export function checkoutUnavailablePage(reason: CheckoutRefusal = "unconfigured"
     body: `
   <h1>${copy.title}</h1>
   <p class="lede">Nothing was charged. ${copy.body}</p>
-  <p>You can start the ${TRIAL_DAYS}-day free trial now. It needs no card.</p>
-  <a class="cta" href="/#trial-form">Start the ${TRIAL_DAYS}-day free trial</a>`,
+  <p>Contact us and we will reply by email.</p>
+  ${contactButton}`,
   });
 }
 
@@ -496,9 +515,9 @@ function refusalPage(reason: CheckoutRefusal, status: number, extra: Record<stri
 
 export function handleStorefront(
   req: Request,
-  env: Pick<Env, "STRIPE_SECRET_KEY" | "STRIPE_CHECKOUT_LOOKUP_KEYS" | "BEDE_ENVIRONMENT">,
+  env: Pick<Env, "STRIPE_SECRET_KEY" | "STRIPE_CHECKOUT_LOOKUP_KEYS" | "BEDE_ENVIRONMENT" | "FAMILY_TRIALS">,
 ): Response {
-  return new Response(storefrontPage({ checkoutAvailable: checkoutAvailable(env) }), { status: 200, headers: pageHeaders() });
+  return new Response(storefrontPage({ checkoutAvailable: checkoutAvailable(env), trialsOpen: trialsOpen(env) }), { status: 200, headers: pageHeaders() });
 }
 
 export function handleSchools(): Response {
@@ -603,7 +622,7 @@ function taxRefusal(req: Request, code: keyof typeof TAX_REFUSAL): Response {
   <h1>${r.title}</h1>
   <p class="lede">Nothing was charged. ${r.body}</p>
   <p>Questions? Email <a class="text-link" href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>
-  <a class="cta" href="/#trial-form">Start the ${TRIAL_DAYS}-day free trial</a>`,
+  ${contactButton}`,
     }),
     { status: r.status, headers: pageHeaders() },
   );
@@ -902,8 +921,8 @@ export function handleFamilyDepositCheckout(req: Request, env: Pick<Env, "FAMILY
       path: "none",
       body: `
   <h1>The deposit is not open yet</h1>
-  <p class="lede">Nothing was charged. A deposit cannot be paid online yet.</p>
-  <a class="cta" href="/#trial-form">Start the ${TRIAL_DAYS}-day free trial</a>`,
+  <p class="lede">Nothing was charged. A deposit cannot be paid online yet. Contact us and we will reply by email.</p>
+  ${contactButton}`,
     }),
     { status: 503, headers: pageHeaders() },
   );

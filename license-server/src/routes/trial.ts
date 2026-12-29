@@ -10,6 +10,8 @@
  *        per verified household; nothing re-sent (the operator API's resend re-delivers,
  *        so a third party can't be email-bombed by re-posting their address)
  *   400 {"error":"invalid_request"} — bad JSON / not a plausible email
+ *   503 {"error":"trials_not_open"} — FAMILY_TRIALS is not "enabled". Only a
+ *        NEW trial is refused; a household that has one is answered as above
  *   429 — per-IP window tripped (RATE_LIMITS.trial, the strictest bucket)
  *
  * A verified, activated household gets one lifetime trial. Migration 0011
@@ -20,7 +22,7 @@ import type { Env } from "../types";
 import type { SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
 import { decodeLicensePayload } from "../license/encode";
-import { TRIAL_DAYS, TRIAL_MS, isUtcInstant, trialEndLabel, mintTrialLicenseKey, upsertCustomer, utcDate } from "../license/issue";
+import { TRIAL_DAYS, TRIAL_MS, isUtcInstant, trialEndLabel, trialsOpen, mintTrialLicenseKey, upsertCustomer, utcDate } from "../license/issue";
 import { trialDeliveryEmail } from "../email/resend";
 import { storefrontUrl } from "../config";
 import { checkoutAvailable } from "./storefront";
@@ -80,6 +82,8 @@ async function trialCore(req: Request, env: Env): Promise<Response> {
   } catch {
     return Response.json({ error: "identity_unavailable" }, { status: 503 });
   }
+  const open = trialsOpen(env);
+  if (!open && owner?.activated !== true) return trialsNotOpen();
   if (owner?.activated !== true) return Response.json({ status: "verification_required" }, { status: 403 });
   const db = env.DB;
   const activation = owner.activatedAt;
@@ -131,6 +135,7 @@ async function trialCore(req: Request, env: Env): Promise<Response> {
   // household cap as paid.
   //
   if (priorRows.length || Date.now() >= Date.parse(activation) + TRIAL_MS) return Response.json({ status: "trial_used" }, { status: 409 });
+  if (!open) return trialsNotOpen();
   // Reserve a stable license ID. A retry after interruption may finish the
   // same reservation. Two emails cannot insert two licenses with this ID.
   await db.prepare(`insert into membership_trials(household,license_id,residence_token)
@@ -219,6 +224,10 @@ async function deliverTrialKey(
     html: template.html,
   });
   return outcome.status;
+}
+
+function trialsNotOpen(): Response {
+  return Response.json({ error: "trials_not_open" }, { status: 503 });
 }
 
 function invalidRequest(): Response {

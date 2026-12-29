@@ -166,12 +166,11 @@ services:
       - RESEND_API_KEY=${RESEND_API_KEY:-}
       - RESEND_FROM_ADDRESS=${RESEND_FROM_ADDRESS:-Bede <bede@agnusdei.ai>}
       # Emailing the session notes is off unless chosen (docs/DECISIONS.md
-      # entry 53); safety alerts do not read this.
+      # entry 53); security alerts do not read this.
       - SESSION_NOTES_EMAIL_ENABLED=${SESSION_NOTES_EMAIL_ENABLED:-false}
-      # Optional — urgent parent notification when Bede detects a child in
-      # distress/danger and pauses the session. Reuses RESEND_API_KEY above.
-      # Leave unset to disable this specific alert (the safeguarding event is
-      # always recorded in the encrypted audit log regardless).
+      # Optional — the parent's address for security, backend-failure and
+      # harmful-file alerts and an adult's sign-in link. Reuses RESEND_API_KEY
+      # above. Never used for a child who may be telling Bede about harm.
       - PARENT_EMAIL=${PARENT_EMAIL:-}
       - SCHOOL_SAFEGUARDING_EMAIL=${SCHOOL_SAFEGUARDING_EMAIL:-}
       # Optional — where in-app feedback is routed. Unset means POST
@@ -276,6 +275,8 @@ services:
       - ESSAY_STUDIO_SAVE_DRAFTS=${ESSAY_STUDIO_SAVE_DRAFTS:-true}
       - NEW_EVIDENCE_ENGINES_ENABLED=${NEW_EVIDENCE_ENGINES_ENABLED:-true}
       - ANSWER_JUDGE_ENABLED=${ANSWER_JUDGE_ENABLED:-true}
+      - LOCAL_MODEL_STEP_ASIDE_SECONDS=${LOCAL_MODEL_STEP_ASIDE_SECONDS:-120}
+      - LOCAL_MODEL_STAYS_FOR_LESSONS=${LOCAL_MODEL_STAYS_FOR_LESSONS:-true}
       - CURRICULUM_ENGINE_ENABLED=${CURRICULUM_ENGINE_ENABLED:-false}
       - MCP_EXTERNAL_ENABLED=${MCP_EXTERNAL_ENABLED:-false}
       - MCP_EXTERNAL_SERVERS=${MCP_EXTERNAL_SERVERS:-}
@@ -626,7 +627,7 @@ services:
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sage -d bede"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U sage -d bede"]
       interval: 10s
       timeout: 5s
       retries: 5

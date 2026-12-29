@@ -233,6 +233,16 @@ progress "Completing setup" done "Settings are saved"
 phase="configuration-validation"
 docker compose --env-file .env "${compose_files[@]}" config --quiet || fail "Invalid setup configuration"
 progress "Starting Bede" working "Starting local services"
+# The database itself is asked whether a restore is unfinished: then the records
+# in place may not be the family's own, and Bede must not open on them.
+phase="records-check"
+if $family_mac && [[ -f snapshot.sh ]]; then
+  records="$(LC_ALL=en_US.UTF-8 bash ./snapshot.sh check "$(pwd)" 2>/dev/null)" || {
+    records="$(tr '\n' ' ' <<< "${records:-Bede could not check its records, so it did not start. Restart this computer, then try again.}")"
+    progress "Starting Bede" failed "$records"
+    fail "$records"
+  }
+fi
 phase="container-start"
 docker compose --env-file .env "${compose_files[@]}" up -d --no-build --pull never || fail "Bede containers did not start"
 # `up -d` leaves a running container alone, so an API whose watchdog has used

@@ -46,9 +46,49 @@ if os.environ.get("FAKE_FAIL") and re.search(os.environ["FAKE_FAIL"], line):
 if args == ["volume", "ls", "-q"]:
     print((state / "volumes").read_text() if (state / "volumes").exists() else "bede_homeschool_local_pgdata")
     sys.exit(0)
-if args[0] == "inspect":
-    print("MASTER_SECRET=what the containers still knew")
+if "info" in args:
+    print("arm64")  # start.sh asks for the engine's kind of processor
     sys.exit(0)
+if args[0] == "inspect" and "--format" in args:
+    print("MASTER_SECRET=what the containers still knew" if "Config.Env" in line else "")
+    sys.exit(0)
+
+def services(settings):
+    """compose.yaml's services as Compose would read them with these settings."""
+    import yaml
+    found = {}
+    def fill(match):
+        name, default = match[1], (match[2] or "")
+        return settings.get(name) or (default[2:] if default.startswith(":-") else "")
+    for name, spec in ((yaml.safe_load(Path("compose.yaml").read_text()) or {}).get("services") or {}).items():
+        lines = [re.sub(r"\$\{(\w+)(:?[-?][^}]*)?\}", fill, e) for e in spec.get("environment") or []]
+        found[name] = {"environment": dict(l.split("=", 1) for l in lines)}
+    return found
+
+def as_compose_reads(text):
+    held = {}
+    for l in text.splitlines():
+        if "=" in l and not l.startswith("#"):
+            name, value = l.split("=", 1)
+            held[name] = value[1:-1] if value[:1] == "'" == value[-1:] else value
+    return held
+
+if args[0] == "inspect":
+    import json
+    made = as_compose_reads((state / "api_env").read_text()) if (state / "api_env").exists() else {}
+    print(json.dumps([{"Config": {"Labels": {"com.docker.compose.service": n},
+                                  "Env": ["PATH=/bin"] + [f"{k}={v}" for k, v in s["environment"].items()]}}
+                      for n, s in services(made).items() if n in args and made]))
+    sys.exit(0)
+if "config" in args:
+    import json
+    print(json.dumps({"services": services(as_compose_reads(Path(args[args.index("--env-file") + 1]).read_text()))}))
+    sys.exit(0)
+if "scripts.found_settings" in args:
+    work = next(a for a in args if a.endswith(":/work")).rsplit(":", 1)[0]
+    at = args.index("scripts.found_settings")
+    sys.exit(subprocess.call([sys.executable, "-m"] + [a.replace("/work", work, 1) if a.startswith("/work/") else a for a in args[at:]],
+                             cwd=os.environ["FAKE_API"]))
 
 def names(which):
     held = state / which
@@ -70,6 +110,11 @@ def secret_of(database):
 def accepts(text):
     return scram(setting(text, "POSTGRES_PASSWORD")) == (state / "role").read_text()
 
+if args[0] == "ps":
+    print("the-db" if "db" in names("running") else "")
+    sys.exit(0)
+if args[0] == "exec" and "db" not in names("running"):
+    sys.exit(1)
 if "ps" in args:
     print("\n".join(names("containers" if "-aq" in args else "running")))
     sys.exit(0)
@@ -81,7 +126,10 @@ if verb:
     if verb == "up":
         now |= set(given or every)
         made |= now
-        if not given:
+        if given == ["api"]:
+            now.add("db")  # what it depends on
+            made |= now
+        if not given or "api" in given:
             (state / "api_env").write_text(env_file())
     elif verb == "down":
         now, made = set(), set()
@@ -141,9 +189,10 @@ if "--entrypoint" in args:
     tail = [a.replace("/work", work, 1) if a.startswith("/work") else a for a in args[args.index("api") + 1:]]
     sys.exit(subprocess.call([sys.executable] + tail))
 if "pg_dump" in args:
-    if not (databases / "bede").exists():
+    source = databases / args[args.index("-d") + 1]
+    if not source.exists():
         sys.exit(1)
-    shutil.copy(databases / "bede", state / "dumped")
+    shutil.copy(source, state / "dumped")
 elif "cp" in args:
     source, target = args[-2], args[-1]
     if source == "db:/tmp/bede-snapshot.sql":
@@ -160,13 +209,15 @@ elif "cp" in args:
 elif "psql" in args and not (args[args.index("-d") + 1] == "postgres" or (databases / args[args.index("-d") + 1]).exists()):
     sys.exit(2)
 elif "psql" in args and "-c" in args or "-tAc" in args:
-    sql = args[-1]
-    if "json_build_object" in sql and "COPY public." not in (databases / "bede").read_text():
+    sql, target = args[-1], args[args.index("-d") + 1]
+    if "json_build_object" in sql and "COPY public." not in (databases / target).read_text():
         sys.exit(1)  # no such table
     elif "json_build_object" in sql:
-        print(secret_of("bede") or "none")
+        print(secret_of(target) or "none")
     elif "pg_tables" in sql:
-        print((databases / "bede").read_text().count("COPY public."))
+        print((databases / target).read_text().count("COPY public."))
+    elif "pg_database_size" in sql:
+        print("9 MB")
     elif m := re.match(r"CREATE DATABASE (\w+)", sql):
         (databases / m[1]).write_text("")
     elif m := re.match(r"ALTER DATABASE (\w+) RENAME TO (\w+)", sql):
@@ -252,10 +303,16 @@ def make_install(tmp_path):
     return folder, state, drive, bin_dir
 
 
+def pretend_to_be(bin_dir, system):
+    """A family's Mac puts an unfinished restore right by itself; the tests run anywhere."""
+    (bin_dir / "uname").write_text(f'#!/bin/bash\n[[ "$*" != -s ]] || {{ echo {system}; exit 0; }}\nexec /usr/bin/uname "$@"\n')
+    (bin_dir / "uname").chmod(0o755)
+
+
 def _run(install, action, answers, **extra):
     folder, state, _, bin_dir = install
     env = {"PATH": f"{bin_dir}{os.pathsep}/usr/bin:/bin", "HOME": str(state), "LANG": "en_US.UTF-8",
-           "BEDE_NO_DIALOGS": "1", "FAKE_STATE": str(state), "BEDE_SNAPSHOT_API_TRIES": "1", **extra}
+           "BEDE_NO_DIALOGS": "1", "FAKE_STATE": str(state), "FAKE_API": str(ROOT / "homeschool-api"), "BEDE_SNAPSHOT_API_TRIES": "1", **extra}
     for leftover in ("failed-once", "syncs"):
         (state / leftover).unlink(missing_ok=True)
     return subprocess.run(["bash", str(ROOT / "scripts/snapshot/snapshot.sh"), action, str(folder)],
@@ -542,8 +599,12 @@ def test_nothing_changes_unless_the_backup_opens_and_is_confirmed(install, probl
     (r"exec -T api python", "put back"),
     ("restart caddy", "put back"),
 ])
-def test_a_restore_that_fails_leaves_the_current_data_in_place(install, step, message):
-    folder, state, _, _ = install
+@pytest.mark.parametrize("system", ["Darwin", "Linux"])
+def test_a_restore_that_fails_leaves_the_current_data_in_place(install, step, message, system):
+    folder, state, _, bin_dir = install
+    pretend_to_be(bin_dir, system)
+    if system == "Darwin" and step == "restart caddy":
+        message = "Bede has been restored"  # there it comes last, when the records are already proven
     code, snapshot = _first_backup(install)
     _damage(install)
     before = (folder / ".env").read_text()

@@ -381,13 +381,16 @@ final class InstallerController: ObservableObject {
 
     @Published var snapshotting = false
     @Published var backupStatus = ""
+    private var backupStatusRequest = 0
 
-    /// What the backup script last recorded. Reads files only; a status that
-    /// cannot be read is left blank rather than shown as good.
+    /// What the backup script last recorded, and whether a restore is
+    /// unfinished. It asks the running database, which can take some seconds, so
+    /// it runs in the background. A status that cannot be read is left blank
+    /// rather than shown as good.
     func refreshBackupStatus() {
         guard setUp && validContext || settingsLost,
               let script = bundleDirectory?.appendingPathComponent("snapshot.sh"),
-              FileManager.default.fileExists(atPath: script.path) else { backupStatus = ""; return }
+              FileManager.default.fileExists(atPath: script.path) else { backupStatusRequest += 1; backupStatus = ""; return }
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/bin/bash")
         task.arguments = [script.path, "status", installationDirectory.appendingPathComponent("bede-operator").path]
@@ -395,11 +398,24 @@ final class InstallerController: ObservableObject {
         let output = Pipe()
         task.standardOutput = output
         task.standardError = FileHandle.nullDevice
-        do { try task.run() } catch { backupStatus = ""; return }
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        task.waitUntilExit()
-        backupStatus = task.terminationStatus == 0
-            ? String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        backupStatusRequest += 1
+        let request = backupStatusRequest
+        Task.detached {
+            var said = ""
+            if (try? task.run()) != nil {
+                let data = output.fileHandleForReading.readDataToEndOfFile()
+                task.waitUntilExit()
+                if task.terminationStatus == 0 {
+                    said = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            }
+            let answer = said
+            // Only the newest question counts: the family may have moved on.
+            await MainActor.run { [weak self] in
+                guard let self, self.backupStatusRequest == request else { return }
+                self.backupStatus = answer
+            }
+        }
     }
 
     /// One-click full snapshot or restore. The sealed script asks its own

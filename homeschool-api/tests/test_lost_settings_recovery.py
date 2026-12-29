@@ -23,7 +23,7 @@ from core.database import Base, EncryptionConfig, StudentConfig, StudentKey
 from routers import adult_signin
 from scripts import settings_fit
 from test_snapshot import (  # noqa: F401 (install is a fixture)
-    CP, ORIGINAL, ROLE, ROOT, _database, _first_backup, _run, _set_kit, bede_snapshot, dump, install, scram,
+    CP, ORIGINAL, ROLE, ROOT, _database, _first_backup, _run, _set_kit, bede_snapshot, dump, install, pretend_to_be, scram,
 )
 
 NEWER = dump(3, 8, "work done after the backup")
@@ -31,18 +31,11 @@ OTHERS = dump(3, 8, "work done after the backup", "another")
 SETTINGS = "COMPOSE_PROFILES=local-db\nPOSTGRES_PASSWORD=abc123\nMASTER_SECRET=original\n"
 
 
-def _on_a_mac(install):
-    """Only a Mac's family Bede is recovered this way; the tests run anywhere."""
-    bin_dir = install[3]
-    (bin_dir / "uname").write_text('#!/bin/bash\n[[ "$*" != -s ]] || { echo Darwin; exit 0; }\nexec /usr/bin/uname "$@"\n')
-    (bin_dir / "uname").chmod(0o755)
-
-
 def _lose(install, *, fits=True, left=None, records=None, password="abc123"):
     """Back up, do more work, then lose the settings file. Returns what a parent
     has (the Kit and the backup) and the records as they are now."""
-    _on_a_mac(install)
-    folder, state, _, _ = install
+    folder, state, _, bin_dir = install
+    pretend_to_be(bin_dir, "Darwin")
     records = records or (NEWER if fits else OTHERS)
     kit, backup = _first_backup(install)
     held = state / "databases" / "bede"

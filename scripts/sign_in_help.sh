@@ -112,6 +112,15 @@ if ! docker info >/dev/null 2>&1; then
   done
 fi
 
+# Never on records that a cut-off restore left in place (snapshot.sh says so in
+# the family's language). This is asked before anything is started.
+if [ "$(uname -s)" = "Darwin" ] && [ -f compose.yaml ] && [ -f snapshot.sh ] && grep -q '== check' snapshot.sh; then
+  if ! records="$(LC_ALL="$language" bash ./snapshot.sh check "$folder" 2>/dev/null)"; then
+    say "${records:-$not_running}"
+    exit 1
+  fi
+fi
+
 link_command() {
   if [ "$first_time" = true ]; then
     "${compose[@]}" exec -T api python -m scripts.adult_enrol_link --if-needed 2>/dev/null

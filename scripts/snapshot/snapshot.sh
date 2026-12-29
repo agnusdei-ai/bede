@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # One-click full snapshot and restore of a Bede installation (macOS, Linux).
-#   snapshot.sh backup|restore|status [installation folder]
+#   snapshot.sh backup|restore|status|check [installation folder]
+# "check" is for whatever is about to start Bede: it succeeds, saying nothing,
+# unless the records in place may not be the family's own.
 # Every question is a dialog, in English or Spanish; a terminal is used only
 # where there is no desktop. Windows: packaging/windows/BedeControl.ps1.
 set -euo pipefail
 umask 077
+[[ "${1:-}" != check ]] || export BEDE_NO_DIALOGS=1  # the caller shows what it says
 export PATH="$PATH:/usr/local/bin:/opt/homebrew/bin:/Applications/Docker.app/Contents/Resources/bin"
 
 action="${1:-}"
-[[ "$action" == backup || "$action" == restore || "$action" == status ]] || { echo "Usage: snapshot.sh backup|restore|status [folder]" >&2; exit 2; }
+[[ "$action" == backup || "$action" == restore || "$action" == status || "$action" == check ]] || { echo "Usage: snapshot.sh backup|restore|status|check [folder]" >&2; exit 2; }
 
 lang="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
 if [[ "$(uname -s)" == Darwin && -z "${BEDE_NO_DIALOGS:-}" ]]; then
@@ -58,6 +61,7 @@ case "$lang" in
     t_unchanged="La restauración no funcionó. No se cambió nada. Detalles:"
     t_rolled="La restauración no funcionó. Bede volvió a quedar como antes. Detalles:"
     t_broken="La restauración no terminó y puede que Bede no arranque. Lo que había antes está guardado aquí. Elija ${b_restore_es} y selecciónelo:"
+    t_kept_own="Lo que había antes está guardado aquí (se abre con el Kit de recuperación de esta computadora)"
     t_kept="Lo que había antes está guardado aquí (se abre con lo que acaba de escribir)"
     t_interrupted="Una restauración anterior no terminó. Elija ${b_restore_es} primero. Lo que había antes está guardado aquí:"
     t_cancel="No se cambió nada."
@@ -89,18 +93,28 @@ case "$lang" in
     t_lost_back="Bede funciona otra vez, con los registros que hay en esta computadora."
     t_lost_nothing="No se perdió ningún registro."
     t_lost_settings="Los ajustes son los de la copia hecha el %s. Si cambió algún ajuste después, cámbielo otra vez."
-    t_lost_start="Los ajustes de esta copia son los correctos, pero Bede no arrancó. Sus registros no se cambiaron. Reinicie la computadora, abra Docker y elija ${b_restore_es} otra vez. Detalles:"
+    t_lost_start="Los ajustes de esta copia son los correctos, pero Bede no arrancó. Sus registros no se cambiaron. Reinicie la computadora, abra Docker y elija ${b_restore_es} otra vez. Si vuelve a pasar, escriba a bede@agnusdei.ai. Detalles:"
     t_lost_unsure="Bede no pudo comprobar los registros de esta computadora, así que se detuvo. No se cambió ningún registro. Reinicie la computadora, abra Docker y elija ${b_restore_es} otra vez. Si vuelve a pasar, no borre nada y escriba a bede@agnusdei.ai. Detalles:"
-    t_lost_replace="Los ajustes de esta copia no abren los registros que hay en esta computadora.\n\nSi tiene una copia más reciente, elija Cancel (cancelar) y pruebe primero con esa.\n\nTambién puede restaurar todo desde esta copia. Eso REEMPLAZA los registros de esta computadora: se perdería el trabajo hecho después del %s. Antes se guarda una copia de lo actual, pero esa copia no se puede restaurar por sí sola, porque falta su archivo de ajustes.\n\n¿Reemplazarlos?"
+    t_lost_replace="Los ajustes de esta copia no abren los registros que hay en esta computadora.\n\nSi tiene una copia más reciente, elija Cancel (cancelar) y pruebe primero con esa.\n\nTambién puede restaurar todo desde esta copia. Eso REEMPLAZA los registros de esta computadora: se perdería el trabajo hecho después del %s. Lo actual se conserva en esta computadora, pero solo podrá volver a ello con una copia cuyos ajustes lo abran.\n\n¿Reemplazarlos?"
     t_lost_nocopy="No se pudo guardar y comprobar una copia completa de lo que hay ahora, así que la restauración se detuvo. No se cambió ningún registro. Libere espacio en esta computadora y elija ${b_restore_es} otra vez. Detalles:"
-    t_lost_rolled="La restauración no funcionó. Sus registros están como antes. Elija ${b_restore_es} para intentarlo otra vez. Detalles:"
-    t_lost_kept="Lo que había antes está guardado aquí. Esta copia no se puede restaurar por sí sola, porque falta su archivo de ajustes. No la borre; si la necesita, escriba a bede@agnusdei.ai"
+    t_lost_rolled="La restauración no funcionó. Sus registros están como antes y no se borró nada. Bede sigue cerrado hasta recuperar sus ajustes. Elija ${b_restore_es} otra vez. Si esta copia falla dos veces, escoja otra o escriba a bede@agnusdei.ai. Detalles:"
+    t_lost_kept="Aquí hay otra copia de lo que había antes, para quien le ayude. No se puede restaurar por sí sola, porque falta su archivo de ajustes. No la borre"
     t_lost_copy="Esta es una copia que Bede guardó de unos registros sin su archivo de ajustes, así que no se puede restaurar por sí sola. No se cambió nada. Guárdela y escriba a bede@agnusdei.ai."
     t_undo="Una restauración no terminó. No borre nada. Elija ${b_restore_es}: Bede primero deja los registros como estaban."
     t_undo_failed="Una restauración no terminó y Bede no pudo dejar los registros como estaban. No borre nada. Reinicie la computadora, abra Docker y elija ${b_restore_es} otra vez. Si vuelve a pasar, escriba a bede@agnusdei.ai. Detalles:"
     t_undone="Una restauración anterior no había terminado. Bede dejó sus registros como estaban antes de ella."
     t_undone_kept="Si usó Bede después de esa restauración, escriba a bede@agnusdei.ai antes de seguir: ese trabajo está guardado aparte."
     t_unfinished="Bede quedó restaurado y está respondiendo, pero faltó el último paso. Elija ${b_restore_es} otra vez y Bede lo termina primero. Detalles:"
+    t_st_unasked="Bede no pudo preguntar a sus registros si una restauración quedó sin terminar, porque no están funcionando ahora."
+    t_unasked="Bede no pudo preguntar a sus registros si una restauración quedó sin terminar, así que no arrancó. No se cambió nada. Reinicie la computadora, abra Docker e inténtelo de nuevo. Si vuelve a pasar, no borre nada y escriba a bede@agnusdei.ai."
+    t_found="Bede encontró sus ajustes en esta computadora y los volvió a poner."
+    t_found_note="Ahora haga una copia nueva: elija ${b_backup_es}."
+    t_kept_ask="Esta computadora todavía guarda los registros que había antes de la restauración del %s.\n\n¿Quiere volver a ellos? Elija Cancel (cancelar) para escoger una copia."
+    t_kept_fits="Los ajustes de esta copia también abren los registros que había en esta computadora antes de la restauración del %s, y esos pueden ser más recientes que la copia.\n\nGuardados: %s\nEn la copia: %s\n\n¿Usar los registros guardados? Elija Cancel (cancelar) para usar la copia."
+    t_kept_note="Los registros que había antes también siguen guardados en esta computadora y ocupan %s. Bede no los borra. Si más adelante encuentra una copia cuyos ajustes los abran, elija ${b_restore_es}, escoja esa copia y Bede le preguntará si quiere volver a ellos."
+    t_kept_back="Los registros que había antes siguen guardados en esta computadora y ocupan %s. Bede no los borra. Para volver a ellos, elija ${b_restore_es} y Bede se lo preguntará primero."
+    t_rolled_stopped="La restauración no funcionó. Sus registros están como antes, pero Bede no volvió a arrancar. Abra Docker y elija Install Bede (instalar) para arrancarlo. Detalles:"
+    t_start_failed="Los registros quedaron restaurados, pero Bede no terminó de arrancar. Abra Docker y elija Install Bede (instalar) para arrancarlo. Detalles:"
     t_finished="Una restauración anterior estaba por terminar. Bede acaba de completarla. Ya puede usar Bede."
     t_empty="Bede no encontró registros de niños en esta computadora, así que no hay nada que perder. Si tiene una copia, elíjala a continuación. Si no tiene ninguna, escriba a bede@agnusdei.ai para empezar de nuevo."
     t_empty_replace="Bede no encontró registros de niños en esta computadora. ¿Restaurar todo desde esta copia? Antes se guarda lo que hay ahora."
@@ -139,6 +153,7 @@ case "$lang" in
     t_unchanged="The restore did not work. Nothing was changed. Details:"
     t_rolled="The restore did not work. Bede was put back the way it was before. Details:"
     t_broken="The restore did not finish and Bede may not start. What was there before is saved here. Choose ${b_restore} and pick it:"
+    t_kept_own="What was here before is saved here (it opens with this computer's Recovery Kit)"
     t_kept="What was here before is saved here (it opens with what you just typed)"
     t_interrupted="An earlier restore did not finish. Choose ${b_restore} first. What was there before it is saved here:"
     t_cancel="Nothing was changed."
@@ -170,18 +185,28 @@ case "$lang" in
     t_lost_back="Bede is working again, with the records that are on this computer."
     t_lost_nothing="No records were lost."
     t_lost_settings="Its settings come from the backup made %s. If you changed a setting after that, change it again."
-    t_lost_start="The settings in this backup are the right ones, but Bede did not start. Your records were not changed. Restart this computer, open Docker, then choose ${b_restore} again. Details:"
+    t_lost_start="The settings in this backup are the right ones, but Bede did not start. Your records were not changed. Restart this computer, open Docker, then choose ${b_restore} again. If this happens again, write to bede@agnusdei.ai. Details:"
     t_lost_unsure="Bede could not check the records on this computer, so it stopped. No record was changed. Restart this computer, open Docker, then choose ${b_restore} again. If this happens again, do not delete anything, and write to bede@agnusdei.ai. Details:"
-    t_lost_replace="The settings in this backup do not open the records on this computer.\n\nIf you have a newer backup, choose Cancel and try that one first.\n\nYou can also restore everything from this backup. That REPLACES the records on this computer: work done after %s would be lost. A copy of what is here now is kept first, but that copy cannot be restored by itself, because its settings file is lost.\n\nReplace them?"
+    t_lost_replace="The settings in this backup do not open the records on this computer.\n\nIf you have a newer backup, choose Cancel and try that one first.\n\nYou can also restore everything from this backup. That REPLACES the records on this computer: work done after %s would be lost. What is here now is kept on this computer, but you can go back to it only with a backup whose settings open it.\n\nReplace them?"
     t_lost_nocopy="A complete copy of what is here now could not be made and checked, so the restore stopped. No record was changed. Free some space on this computer, then choose ${b_restore} again. Details:"
-    t_lost_rolled="The restore did not work. Your records are the way they were before. Choose ${b_restore} to try again. Details:"
-    t_lost_kept="What was here before is saved here. This copy cannot be restored by itself, because its settings file is lost. Do not delete it; if you need it, write to bede@agnusdei.ai"
+    t_lost_rolled="The restore did not work. Your records are the way they were before, and nothing was deleted. Bede stays closed until its settings are back. Choose ${b_restore} again. If this backup fails twice, pick another one, or write to bede@agnusdei.ai. Details:"
+    t_lost_kept="A second copy of what was here before is saved here, for whoever helps you. It cannot be restored by itself, because its settings file is lost. Do not delete it"
     t_lost_copy="This is a copy Bede kept of records whose settings file was lost, so it cannot be restored by itself. Nothing was changed. Keep it, and write to bede@agnusdei.ai."
     t_undo="A restore did not finish. Do not delete anything. Choose ${b_restore}: Bede first puts your records back the way they were."
     t_undo_failed="A restore did not finish, and Bede could not put the records back the way they were. Do not delete anything. Restart this computer, open Docker, then choose ${b_restore} again. If this happens again, write to bede@agnusdei.ai. Details:"
     t_undone="An earlier restore had not finished. Bede put your records back the way they were before it."
     t_undone_kept="If you used Bede after that restore, write to bede@agnusdei.ai before you go on: that work is kept separately."
     t_unfinished="Bede has been restored and is answering, but the last step did not finish. Choose ${b_restore} again and Bede finishes it first. Details:"
+    t_st_unasked="Bede could not ask its records whether a restore is unfinished, because they are not running now."
+    t_unasked="Bede could not ask its records whether a restore is unfinished, so it did not start. Nothing was changed. Restart this computer, open Docker, then try again. If this happens again, do not delete anything, and write to bede@agnusdei.ai."
+    t_found="Bede found its settings on this computer and put them back."
+    t_found_note="Now make a new backup: choose ${b_backup}."
+    t_kept_ask="This computer still keeps the records that were here before the restore on %s.\n\nDo you want to go back to them? Choose Cancel to pick a backup instead."
+    t_kept_fits="The settings in this backup also open the records that were on this computer before the restore on %s, and those can be newer than the backup.\n\nKept here: %s\nIn the backup: %s\n\nUse the records kept here? Choose Cancel to use the backup."
+    t_kept_note="The records that were here before are also kept on this computer, and take up %s. Bede does not delete them. If you later find a backup whose settings open them, choose ${b_restore}, pick that backup, and Bede asks whether to go back to them."
+    t_kept_back="The records that were here before are kept on this computer, and take up %s. Bede does not delete them. To go back to them, choose ${b_restore} and Bede asks you first."
+    t_rolled_stopped="The restore did not work. Your records are the way they were before, but Bede did not start again. Open Docker and choose Install Bede to start it. Details:"
+    t_start_failed="Your records have been restored, but Bede did not finish starting. Open Docker and choose Install Bede to start it. Details:"
     t_finished="An earlier restore was one step from done. Bede has now finished it, and you can use Bede."
     t_empty="Bede found no children's records on this computer, so there is nothing to lose. If you have a backup, choose it next. If you have none, write to bede@agnusdei.ai to start again."
     t_empty_replace="Bede found no children's records on this computer. Restore everything from this backup? What is here now is saved first."
@@ -290,6 +315,11 @@ if [[ -z "$folder" || ! -d "$folder" ]] ||
 fi
 $recoverable || lost=""
 
+if [[ -f compose.yaml ]]; then
+  if [[ "$folder" =~ /Campus/([^/]+)/bede-operator$ ]]; then project="bede_campus_${BASH_REMATCH[1]//-/_}"
+  else project="bede_homeschool_local"; fi
+  export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-$project}"
+fi
 lock="$folder/snapshot-lock"
 running() {  # is the run that holds the lock still alive?
   local holder; holder="$(cat "$lock/pid" 2>/dev/null || true)"
@@ -301,6 +331,8 @@ running() {  # is the run that holds the lock still alive?
 # last line says it is whole. stage=started: put things back. stage=answered:
 # Bede answered on the new data and the new settings wait in .env.new, so finish.
 # Its being empty or cut short counts as not finished.
+# keep=yes: the records set aside stay on this computer afterwards. from=: the
+# kept records that this restore brings back.
 undo_value() { sed -n "s/^$1=//p" snapshot-undo; }
 stage() { [[ "$(tail -n 1 snapshot-undo 2>/dev/null)" != end ]] || undo_value stage; }
 unfinished() { $recoverable && [[ -e snapshot-undo && "$(stage)" != answered ]]; }
@@ -317,9 +349,32 @@ place_name() { basename "$1"; }
 now() { date '+%Y-%m-%d %H:%M'; }
 stamp() { date +%Y%m%d-%H%M%S; }
 
+# The names of the databases, asked of the running database container itself, so
+# that no settings file is needed; it fails when there is no answer in time.
+running_names() {
+  local id answer waited=0 asking
+  id="$(docker ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" \
+    --filter label=com.docker.compose.service=db 2>/dev/null | head -n 1)"
+  [[ -n "$id" ]] || return 1
+  answer="$(mktemp)" || return 1
+  docker exec "$id" psql -X -U sage -d postgres -tAc "SELECT datname FROM pg_database" > "$answer" 2>/dev/null </dev/null &
+  asking=$!
+  while kill -0 "$asking" 2>/dev/null; do
+    (( waited < 20 )) || { kill "$asking" 2>/dev/null; break; }
+    sleep 0.5; waited=$((waited + 1))
+  done
+  if wait "$asking" 2>/dev/null && grep -qx postgres "$answer"; then cat "$answer"; rm -f "$answer"
+  else rm -f "$answer"; return 1; fi
+}
+local_db() { [[ -n "$lost" || ",$(env_value COMPOSE_PROFILES)," == *,local-db,* ]]; }
+
 if [[ "$action" == status ]]; then
   if ! running; then
     if unfinished; then printf '%s\n' "$t_undo"
+    elif $recoverable && local_db && ! names="$(running_names)"; then
+      [[ -z "$lost" ]] || printf '%s\n' "$t_lost"
+      printf '%s\n' "$t_st_unasked"
+    elif $recoverable && local_db && [[ "$names" == *bede_before_* ]]; then printf '%s\n' "$t_undo"
     elif [[ -n "$lost" ]]; then printf '%s\n' "$t_lost"; fi
   fi
   if [[ -f snapshot-interrupted ]]; then printf '%s\n%s\n' "$t_interrupted" "$(sed -n 1p snapshot-interrupted)"; fi
@@ -352,7 +407,13 @@ if [[ "$action" == backup ]]; then
   ! unfinished || { info "$t_undo"; exit 1; }
   [[ -z "$lost" ]] || { info "$t_lost"; exit 1; }
 fi
-[[ -n "$lost" || ",$(env_value COMPOSE_PROFILES)," == *,local-db,* ]] || { info "$t_remote"; exit 1; }
+if [[ "$action" == check ]]; then
+  $recoverable && local_db || exit 0
+  ! running || { info "$t_busy"; exit 1; }
+  # Not only an unfinished one: "answered" still has its last step to do.
+  [[ ! -e snapshot-undo ]] || { info "$t_undo"; exit 1; }
+fi
+local_db || { info "$t_remote"; exit 1; }
 
 use_settings() {  # <env file> that the container commands below read
   compose=(docker compose)
@@ -361,9 +422,6 @@ use_settings() {  # <env file> that the container commands below read
   ! grep -qx 'BEDE_LAN_ENABLED=true' "$1" || compose+=(-f compose.lan.yaml)
 }
 if [[ -f compose.yaml ]]; then
-  if [[ "$folder" =~ /Campus/([^/]+)/bede-operator$ ]]; then project="bede_campus_${BASH_REMATCH[1]//-/_}"
-  else project="bede_homeschool_local"; fi
-  export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-$project}"
   up=(up -d --no-build --pull never)
 else
   up=(up -d)
@@ -451,7 +509,7 @@ put_settings() {  # <env file>: all of it in place, or the old one untouched
 }
 ready_settings() {  # <env file>: written whole beside the old one
   { cp "$1" .env.new && chmod 600 .env.new && cmp -s "$1" .env.new && sync; } 2>>"$log" &&
-    { [[ -z "$lost" || ! -s .env ]] || { old=".env.replaced-$(stamp)"; cp -p .env "$old" && chmod 600 "$old"; }; } 2>>"$log" ||
+    { [[ -z "$lost" || ! -s .env ]] || cmp -s "$1" .env || { old=".env.replaced-$(stamp)"; cp -p .env "$old" && chmod 600 "$old"; }; } 2>>"$log" ||
     { rm -f .env.new; return 1; }
 }
 
@@ -465,6 +523,8 @@ run_role_file() {
     dc "${psql[@]}" -d postgres -f /tmp/role.sql &&
     dc exec -T db rm -f /tmp/role.sql
 }
+password_in() { sed -n 's/^POSTGRES_PASSWORD=//p' "$1" | tail -n 1; }
+usable_password() { [[ "$1" =~ ^[A-Za-z0-9._~-]+$ ]]; }
 set_password() {  # <env file>: the database owner's password must match it
   local password; password="$(password_in "$1")"
   usable_password "$password" || return 0
@@ -474,58 +534,75 @@ set_password() {  # <env file>: the database owner's password must match it
 database_names() { ask_db postgres "SELECT datname FROM pg_database"; }
 has() { [[ $'\n'"$1"$'\n' == *$'\n'"$2"$'\n'* ]]; }  # <names> <name>
 
-# Do these settings belong to the records here? The records' own key is read from
+# Do these settings belong to these records? The records' own key is read from
 # the database directly, because the file's password may be the wrong one.
 RECORDS_SQL="SELECT json_build_object(
   'config', (SELECT json_object_agg(key, encode(value, 'hex')) FROM encryption_config WHERE key IN ('device_salt', 'data_key')),
   'students', (SELECT json_agg(json_build_array(student_name, encode(config_enc, 'hex'))) FROM student_configs),
   'keys', (SELECT json_agg(json_build_array(student_name, encode(wrapped_key, 'hex'))) FROM student_keys))"
-table_count() { ask_db bede "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"; }
+table_count() { ask_db "${1:-bede}" "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"; }
 no_tables() { [[ "$(table_count || echo unknown)" == 0 ]]; }  # only when the database itself says so
-settings_fit() {  # <env file under $work>: fits, password, other or empty; nothing if not known
-  local tables; tables="$(table_count)" || return 0
+api_python() {  # <module and arguments>, in the API image with only $work, and no database needed
+  "${compose[@]}" run --rm --no-deps -T -v "$work:/work" --entrypoint python api -m "$@" </dev/null 2>>"$log"
+}
+settings_fit() {  # <env file under $work> [database]: fits, password, other or empty; nothing if not known
+  local tables; tables="$(table_count "${2:-bede}")" || return 0
   [[ "$tables" != 0 ]] || { echo empty; return 0; }
-  ask_db bede "$RECORDS_SQL" > "$work/records.json" || return 0
-  "${compose[@]}" run --rm --no-deps -T -v "$work:/work" --entrypoint python api \
-    -m scripts.settings_fit "/work/$1" /work/records.json </dev/null 2>>"$log" || true
+  ask_db "${2:-bede}" "$RECORDS_SQL" > "$work/records.json" || return 0
+  api_python scripts.settings_fit "/work/$1" /work/records.json || true
 }
 
-keep_undo() {  # <stage>, with $id, $role and $settings
-  printf 'id=%s\nrole=%s\nsettings=%s\nstage=%s\nend\n' "$id" "$role" "$settings" "$1" > snapshot-undo.new &&
+keep_undo() {  # <stage>, with $id, $role, $settings, $keep and $from
+  printf 'id=%s\nrole=%s\nsettings=%s\nkeep=%s\nfrom=%s\nstage=%s\nend\n' "$id" "$role" "$settings" "$keep" "$from" "$1" \
+    > snapshot-undo.new &&
     sync && mv -f snapshot-undo.new snapshot-undo && sync || { rm -f snapshot-undo.new; return 1; }
 }
-begin_undo() {  # before the first change that would have to be put back
+keep="" from=""
+begin_undo() {  # <env file to end with>: before the first change that would have to be put back
   id="$(date +%Y%m%d%H%M%S)"
-  settings="$(cksum < "$new/env")"
+  settings="$(cksum < "$1")"
   # Only the one-way form of the password can be read, and it is enough.
   role="$(ask_db postgres "SELECT rolpassword FROM pg_authid WHERE rolname = 'sage'")" || return 1
   [[ "$role" =~ ^(SCRAM-SHA-256|md5)[A-Za-z0-9+/=:\$]+$ ]] && keep_undo started
 }
 finish_swap() {  # Bede answered. 2: the settings are not here after all, so put things back
-  local want id names
-  want="$(undo_value settings)"; id="$(undo_value id)"
-  if [[ "$(cksum 2>/dev/null < .env.new || true)" == "$want" ]]; then mv -f .env.new .env && sync || return 1
+  local want id names source aside
+  want="$(undo_value settings)"; id="$(undo_value id)"; source="$(undo_value from)"
+  aside="bede_old_$id"; [[ "$(undo_value keep)" != yes ]] || aside="bede_kept_$id"
+  if [[ "$(cksum 2>/dev/null < .env.new || true)" == "$want" ]]; then
+    # Records that stay here are of use only with the settings that open them.
+    if [[ "$aside" == bede_kept_* && -z "$(settings_problem .env)" ]]; then
+      { cp .env ".env.kept-$id.part" && chmod 600 ".env.kept-$id.part" && mv -f ".env.kept-$id.part" ".env.kept-$id" && sync; } 2>>"$log" ||
+        { rm -f ".env.kept-$id.part"; return 1; }
+    fi
+    mv -f .env.new .env && sync || return 1
   elif [[ "$(cksum 2>/dev/null < .env || true)" != "$want" ]]; then return 2; fi
   names="$(database_names)" || return 1
-  if has "$names" "bede_before_$id"; then sql "ALTER DATABASE bede_before_$id RENAME TO bede_old_$id" || return 1; fi
+  if has "$names" "bede_before_$id"; then sql "ALTER DATABASE bede_before_$id RENAME TO $aside" || return 1; fi
   rm -f snapshot-undo && sync || return 1
   sql "DROP DATABASE IF EXISTS bede_old_$id" || true
+  # Brought back and answering, so these are no longer kept a second time.
+  if [[ "$source" =~ ^bede_kept_[0-9]+$ ]]; then
+    sql "DROP DATABASE IF EXISTS $source" && rm -f ".env.kept-${source#bede_kept_}" || true
+  fi
 }
 put_back=false kept_aside=false finished=false
 # bede_before_* holds the family's own records whenever it exists: it is renamed
 # the moment a restore is finished. So this needs no snapshot-undo to be right.
-# What was swapped in is dropped only by the run that swapped it in; found by a
-# later run, somebody may have worked in it since, so it is kept aside.
-records_back() {  # [drop]
-  local names before="" first id one
+# While it exists Bede runs without its web entrance (start_trial), so nobody has
+# worked in what was swapped in, and that is dropped. Without a whole
+# snapshot-undo that cannot be known, so then it is kept aside.
+records_back() {
+  local names before="" first id one known=false
+  [[ "$(stage)" != started ]] || known=true
   start_db && names="$(database_names)" || return 1
   before="$(printf '%s\n' "$names" | grep '^bede_before_[0-9]*$' | sort || true)"
   if [[ -n "$before" ]]; then
     first="${before%%$'\n'*}"; id="${first#bede_before_}"
     dc down --remove-orphans && start_db || return 1
     if has "$names" bede; then
-      sql "ALTER DATABASE bede RENAME TO bede_kept_$id" || return 1
-      kept_aside=true
+      if $known; then sql "ALTER DATABASE bede RENAME TO bede_old_$id" || return 1
+      else sql "ALTER DATABASE bede RENAME TO bede_kept_$id" || return 1; kept_aside=true; fi
     fi
     # The oldest is the family's own, and goes last: cut off here, it is still first.
     for one in $before; do
@@ -533,7 +610,7 @@ records_back() {  # [drop]
     done
     sql "ALTER DATABASE $first RENAME TO bede" || return 1
     put_back=true
-    [[ -z "${1:-}" ]] || sql "DROP DATABASE IF EXISTS bede_kept_$id" || true
+    names="$(database_names)" || return 1
   fi
   for one in $(printf '%s\n' "$names" | grep -E '^bede_(incoming|old)_[0-9]*$' || true); do
     sql "DROP DATABASE IF EXISTS $one" || return 1
@@ -544,6 +621,10 @@ records_back() {  # [drop]
   dc exec -T db rm -f /tmp/bede-snapshot.sql
   rm -f snapshot-undo .env.new && sync
 }
+# The database, the migrator and the API, and no way in from a browser. Docker
+# starts by itself, after a power cut, whatever was running before it: until a
+# restore is finished that must never be a Bede somebody can open.
+start_trial() { dc "${up[@]}" api && wait_api; }
 settle() {  # finish or put back whatever an earlier run left
   local done=0
   if [[ "$(stage)" == answered ]]; then
@@ -554,6 +635,16 @@ settle() {  # finish or put back whatever an earlier run left
   fi
   records_back
 }
+
+if [[ "$action" == check ]]; then
+  volumes="$(docker volume ls -q 2>/dev/null)" || { info "$t_engine"; exit 1; }
+  has "$volumes" "${COMPOSE_PROJECT_NAME}_pgdata" || exit 0  # a first installation
+  start_db && names="$(database_names)" || { info "$t_unasked"; exit 1; }
+  [[ "$names" == *bede_before_* ]] || exit 0
+  # Whoever started it, it must not go on running on records that may be wrong.
+  dc stop caddy ui api || true
+  info "$t_undo"; exit 1
+fi
 
 if $recoverable; then
   trap 'exit 1' INT TERM HUP
@@ -592,18 +683,96 @@ if $recoverable; then
   fi
 fi
 
+give_up() {  # <message>: the database's password goes back too
+  [[ ! -e snapshot-undo ]] || records_back || { info "$t_undo_failed\n$log"; exit 1; }
+  info "$1\n$log"; exit 1
+}
+# Settings that open the records here are put in place, with the records left as
+# they are. 1: Bede did not start with them, and everything is as it was.
+use_fitting() {  # <env file> <fits|password>
+  undone() { [[ ! -e snapshot-undo ]] || records_back || { info "$t_undo_failed\n$log"; exit 1; }; rm -f .env.new; return 1; }
+  use_settings "$1"
+  if [[ "$2" == password ]]; then
+    # The right secret, and only the database's password is another one.
+    begin_undo "$1" && set_password "$1" || { undone; return 1; }
+  fi
+  # The settings file is saved last: cut off before that, nothing has changed.
+  { dc "${up[@]}" && wait_api && ready_settings "$1"; } || { undone; return 1; }
+  if [[ "$2" == password ]]; then
+    keep_undo answered || { undone; return 1; }
+    committed=true
+    finish_swap || { info "$t_unfinished\n$log"; exit 1; }
+  else
+    mv -f .env.new .env && sync || { undone; return 1; }
+    committed=true
+  fi
+}
+fitting_done() {  # <what to say>
+  if [[ -f snapshot-interrupted ]]; then
+    # An earlier restore was cut off: say where its copy is, promise nothing,
+    # and stop asking for a restore that could lose newer work.
+    info "$t_lost_back\n\n$1\n\n$t_earlier\n$(sed -n 1p snapshot-interrupted)"
+    rm -f snapshot-interrupted
+  else
+    info "$t_lost_back $t_lost_nothing\n\n$1"
+  fi
+  exit 0
+}
+from_containers() {  # <file>: the settings Bede's own containers were made with
+  local ids files=(/work/compose.yaml)
+  ids="$("${compose[@]}" ps -aq 2>>"$log")" && [[ -n "$ids" ]] || return 1
+  # shellcheck disable=SC2086
+  docker inspect $ids > "$work/containers.json" 2>>"$log" && cp compose.yaml "$work/compose.yaml" || return 1
+  if [[ -f compose.lan.yaml ]]; then cp compose.lan.yaml "$work/compose.lan.yaml" && files+=(/work/compose.lan.yaml) || return 1; fi
+  api_python scripts.found_settings build /work/containers.json "${files[@]}" > "$1" || return 1
+  # Compose itself must read the file back as the very same settings.
+  local reads=(docker compose --env-file "$1" -f compose.yaml)
+  ! grep -qx 'BEDE_LAN_ENABLED=true' "$1" || reads+=(-f compose.lan.yaml)
+  "${reads[@]}" config --format json > "$work/config.json" 2>>"$log" &&
+    [[ "$(api_python scripts.found_settings same /work/containers.json /work/config.json)" == same ]]
+}
+# Nothing to type and nothing to choose: the settings the containers were made
+# with, then any earlier settings file still in this folder. Only one that is
+# proven to open the records here is used.
+settings_from_here() {
+  local file fits
+  for file in containers .env.new .env.kept-* .env.replaced-* .env.backup; do
+    rm -f "$work/found.env"
+    if [[ "$file" == containers ]]; then from_containers "$work/found.env" || continue
+    else [[ -s "$file" ]] && cp "$file" "$work/found.env" || continue; fi
+    [[ -z "$(settings_problem "$work/found.env")" ]] && usable_password "$(password_in "$work/found.env")" || continue
+    fits="$(settings_fit found.env)"
+    [[ "$fits" == fits || "$fits" == password ]] || continue
+    busy "$t_restoring"
+    ! use_fitting "$work/found.env" "$fits" || return 0
+    # It did not start: go on to the next one, and at the end to a backup.
+    use_settings "$work/stand-in.env"
+  done
+  return 1
+}
+kept_date() { local n="${1#bede_kept_}"; printf '%s-%s-%s %s:%s' "${n:0:4}" "${n:4:2}" "${n:6:2}" "${n:8:2}" "${n:10:2}"; }
+kept_names() {  # newest first
+  local names; names="$(database_names)" || return 0
+  printf '%s\n' "$names" | grep -E '^bede_kept_[0-9]{14}$' | sort -r || true
+}
+if $recoverable && [[ -n "$lost" ]] && settings_from_here; then
+  fitting_done "$t_found $t_found_note"
+fi
+
+dump() {  # <database> <file>
+  dc exec -T db pg_dump -U sage -d "$1" -f /tmp/bede-snapshot.sql &&
+    dc cp db:/tmp/bede-snapshot.sql "$2" || { dc exec -T db rm -f /tmp/bede-snapshot.sql; return 1; }
+  dc exec -T db rm -f /tmp/bede-snapshot.sql
+  # pg_dump ends a whole copy with this line; without it the copy was cut short.
+  tail -n 20 "$2" | grep "PostgreSQL database dump complete" >/dev/null ||
+    { echo "The database copy is empty or cut short." >>"$log"; return 1; }
+}
 # A readable copy of what is here now into <folder>. Reads only.
 # Callers use "gather ... ||", which turns off stop-on-error in here, so every
 # step that a restore needs says "|| return 1" itself.
 gather() {
   rm -rf "$1" && mkdir -p "$1/caddy" || return 1
-  start_db &&
-    dc exec -T db pg_dump -U sage -d bede -f /tmp/bede-snapshot.sql &&
-    dc cp db:/tmp/bede-snapshot.sql "$1/db.sql" || { dc exec -T db rm -f /tmp/bede-snapshot.sql; return 1; }
-  dc exec -T db rm -f /tmp/bede-snapshot.sql
-  # pg_dump ends a whole copy with this line; without it the copy was cut short.
-  tail -n 20 "$1/db.sql" | grep "PostgreSQL database dump complete" >/dev/null ||
-    { echo "The database copy is empty or cut short." >>"$log"; return 1; }
+  start_db && dump bede "$1/db.sql" || return 1
   # .env holds the secret that opens the records: no backup is good without it.
   # A copy kept while it is lost says so, and holds what the containers still
   # know of the settings, for whoever helps this family later.
@@ -711,6 +880,23 @@ fi
 own_key="$(cat snapshot-key.pub 2>/dev/null || true)"
 start="$(sed -n 1p snapshot-folder 2>/dev/null || true)"
 [[ -d "$start" ]] || start="$HOME"
+new="$work/restore"
+typed=""
+# Records that an earlier restore set aside, with the settings that open them,
+# need no backup. Asked first; Cancel goes on to the backups.
+if $recoverable; then
+  for one in $(kept_names); do
+    [[ -s ".env.kept-${one#bede_kept_}" ]] && cp ".env.kept-${one#bede_kept_}" "$work/kept.env" || continue
+    [[ -z "$(settings_problem "$work/kept.env")" && "$(settings_fit kept.env "$one")" =~ ^(fits|password)$ ]] || continue
+    printf -v question "$t_kept_ask" "$(kept_date "$one")"
+    confirm "$question" || continue
+    mkdir -p "$new/caddy" && cp "$work/kept.env" "$new/env" && kept_date "$one" > "$new/made" && dump "$one" "$new/db.sql" ||
+      { info "$t_unchanged\n$log"; exit 1; }
+    from="$one" public="$own_key"
+    break
+  done
+fi
+if [[ -z "$from" ]]; then
 source_file="$(choose_file "$t_pick" "$start")"
 [[ -f "$source_file" ]] || { info "$t_cancel"; exit 0; }
 ask="$t_code_ask"
@@ -726,11 +912,9 @@ case "$opened" in 0) ;; 3) info "$t_wrong"; exit 1 ;; *) info "$t_unchanged\n$lo
 public="$(tool_run public)"
 typed="$BEDE_SNAPSHOT_CODE"
 unset BEDE_SNAPSHOT_CODE
-new="$work/restore"
+fi
 [[ ! -f "$new/settings-lost" ]] || { info "$t_lost_copy"; exit 1; }
 [[ -s "$new/db.sql" && -s "$new/env" ]] || { info "$t_wrong"; exit 1; }
-password_in() { sed -n 's/^POSTGRES_PASSWORD=//p' "$1" | tail -n 1; }
-usable_password() { [[ "$1" =~ ^[A-Za-z0-9._~-]+$ ]]; }
 usable_password "$(password_in "$new/env")" || { info "$t_unchanged\n$log"; exit 1; }
 
 value() { printf '%s\n' "$1" | sed -n "s/^$2=//p"; }
@@ -751,38 +935,12 @@ if [[ -n "$lost" ]]; then
   use_settings "$new/env"
   start_db || { info "$t_lost_unsure\n$log"; exit 1; }
   fit="$(settings_fit restore/env)"
-  give_up() {  # <message>: the database's password goes back too
-    [[ ! -e snapshot-undo ]] || records_back drop || { info "$t_undo_failed\n$log"; exit 1; }
-    info "$1\n$log"; exit 1
-  }
   case "$fit" in
     fits|password)
       busy "$t_restoring"
-      if [[ "$fit" == password ]]; then
-        # The right secret, and only the database's password is another one.
-        begin_undo && set_password "$new/env" || give_up "$t_lost_unsure"
-      fi
-      # The settings file is saved last: cut off before that, nothing has changed.
-      { dc "${up[@]}" && wait_api; } || give_up "$t_lost_start"
-      ready_settings "$new/env" || give_up "$t_space"
-      if [[ "$fit" == password ]]; then
-        keep_undo answered || give_up "$t_space"
-        committed=true
-        finish_swap || { info "$t_unfinished\n$log"; exit 1; }
-      else
-        mv -f .env.new .env && sync || give_up "$t_space"
-        committed=true
-      fi
+      use_fitting "$new/env" "$fit" || { info "$t_lost_start\n$log"; exit 1; }
       printf -v message "$t_lost_settings" "$made_on"
-      if [[ -f snapshot-interrupted ]]; then
-        # An earlier restore was cut off: say where its copy is, promise nothing,
-        # and stop asking for a restore that could lose newer work.
-        info "$t_lost_back\n\n$message\n\n$t_earlier\n$(sed -n 1p snapshot-interrupted)"
-        rm -f snapshot-interrupted
-      else
-        info "$t_lost_back $t_lost_nothing\n\n$message"
-      fi
-      exit 0 ;;
+      fitting_done "$message" ;;
     other|empty) ;;
     *) info "$t_lost_unsure\n$log"; exit 1 ;;
   esac
@@ -830,6 +988,20 @@ keep_kit() {
   [[ -z "$set_up" ]] || kit_state mark_set_up </dev/null >>"$log"
 }
 counts() { printf '%s %s, %s %s' "$(value "$1" children)" "$t_sum_children" "$(value "$1" records)" "$t_sum_records"; }
+# This backup's settings may open records that an earlier restore set aside.
+if $recoverable && [[ -z "$from" ]]; then
+  for one in $(kept_names); do
+    [[ "$(settings_fit restore/env "$one")" =~ ^(fits|password)$ ]] || continue
+    mkdir -p "$work/kept" && cp "$new/env" "$work/kept/env" && dump "$one" "$work/kept/db.sql" &&
+      held="$(tool_run summary /work/kept)" || continue
+    printf -v question "$t_kept_fits" "$(kept_date "$one")" "$(counts "$held")" "$(counts "$in_file")"
+    confirm "$question" || continue
+    mv -f "$work/kept/db.sql" "$new/db.sql" && kept_date "$one" > "$new/made" || { info "$t_unchanged\n$log"; exit 1; }
+    rm -f "$new/release"
+    from="$one" in_file="$held" made_on="$(kept_date "$one")"
+    break
+  done
+fi
 now_line="$t_unknown"
 $have_before && now_line="$(counts "$(tool_run summary /work/before)")"
 made="$made_on"
@@ -848,16 +1020,19 @@ copy_opens() {  # the safety copy, with what was just typed, holds all that was 
     diff -r "$before" "$work/check" >/dev/null 2>>"$log" &&
     rm -rf "$work/check" "$work/check.bedesnapshot"
 }
-if $have_before && seal_to "$before" "$kept" "$public" && { [[ -z "$lost" ]] || copy_opens; }; then
+if $have_before && seal_to "$before" "$kept" "$public" && { [[ -z "$lost" || -z "$typed" ]] || copy_opens; }; then
   safety="$kept"
-elif [[ -n "$lost" ]]; then
+elif [[ -n "$lost" && -z "$from" ]]; then
   rm -f "$kept"
   info "$t_lost_nocopy\n$log"; exit 1
-else
+elif [[ -z "$from" ]]; then
   confirm "$t_nosafety" || { info "$t_cancel"; exit 0; }
 fi
 
-if [[ -n "$lost" ]]; then begin_undo || { rm -f "$kept"; give_up "$t_lost_unsure"; }
+if $recoverable; then
+  # Without a copy that can be restored by itself, the records stay here too.
+  [[ -n "$safety" && -z "$lost" || "$fit" == empty ]] || keep=yes
+  begin_undo "$new/env" || { [[ -z "$lost" ]] || rm -f "$kept"; give_up "$t_unchanged"; }
 else id="$(date +%Y%m%d%H%M%S)"; fi
 incoming="bede_incoming_$id"
 previous="bede_before_$id"
@@ -881,6 +1056,7 @@ load_incoming() {
 }
 if ! load_incoming; then
   [[ -z "$lost" ]] || give_up "$t_lost_rolled"
+  ! $recoverable || give_up "$t_unchanged"
   dc exec -T db rm -f /tmp/bede-snapshot.sql
   sql "DROP DATABASE IF EXISTS $incoming"
   info "$t_unchanged\n$log"
@@ -889,26 +1065,40 @@ fi
 dc exec -T db rm -f /tmp/bede-snapshot.sql
 
 # 2. Swap it in. The current database is renamed, not deleted, until Bede answers.
-[[ -n "$lost" ]] || cp .env "$work/env.before"
-# An earlier unfinished restore keeps its own record until one succeeds.
 was_broken=false
 [[ ! -f snapshot-interrupted ]] || was_broken=true
-[[ -n "$lost" ]] || $was_broken || printf '%s\n' "${safety:-$log}" > snapshot-interrupted
+if ! $recoverable; then
+  cp .env "$work/env.before"
+  # The old settings, where a power cut cannot take them, until Bede has answered.
+  cp .env ".env.before-$id" && chmod 600 ".env.before-$id" && sync || { info "$t_space"; exit 1; }
+  # An earlier unfinished restore keeps its own record until one succeeds.
+  $was_broken || printf '%s\n' "${safety:-$log}" > snapshot-interrupted
+fi
 swap_in() {
   dc down --remove-orphans || return 1
-  app=""  # their containers are gone, and the settings that made them are lost
-  { [[ -n "$lost" ]] || put_settings "$new/env"; } && start_db || return 1
-  if [[ -n "$lost" ]]; then sql "ALTER DATABASE bede RENAME TO $previous" || return 1
-  elif exists bede; then sql "ALTER DATABASE bede RENAME TO $previous" || return 1; fi
+  app=""  # their containers are gone, and the settings that made them may be lost
+  if $recoverable; then
+    # .env stays as it is until Bede has answered on the restored records.
+    use_settings "$new/env" && start_db &&
+      { [[ -z "$lost" ]] && ! exists bede || sql "ALTER DATABASE bede RENAME TO $previous"; } &&
+      sql "ALTER DATABASE $incoming RENAME TO bede" && set_password "$new/env" &&
+      dc run --rm -T migrate && keep_kit && start_trial &&
+      ready_settings "$new/env" && keep_undo answered
+    return
+  fi
+  put_settings "$new/env" && start_db || return 1
+  if exists bede; then sql "ALTER DATABASE bede RENAME TO $previous" || return 1; fi
   sql "ALTER DATABASE $incoming RENAME TO bede" && set_password "$new/env" &&
-    dc run --rm -T migrate && keep_kit && { [[ -n "$lost" ]] || put_certificates "$new/caddy"; } &&
-    dc "${up[@]}" && wait_api || return 1
-  # Without a good settings file, this note is what makes the restore final.
-  [[ -z "$lost" ]] || { ready_settings "$new/env" && keep_undo answered; }
+    dc run --rm -T migrate && keep_kit && put_certificates "$new/caddy" && dc "${up[@]}" && wait_api
 }
 put_back() {
-  if [[ -n "$lost" ]]; then
-    if [[ "$(stage)" == answered ]]; then finish_swap; else records_back drop; fi
+  if $recoverable; then
+    if [[ "$(stage)" == answered ]]; then finish_swap || return 1
+    else
+      records_back || return 1
+      [[ -z "$lost" ]] || return 0
+    fi
+    use_settings .env && dc "${up[@]}" && wait_api
     return
   fi
   dc down --remove-orphans
@@ -921,13 +1111,15 @@ put_back() {
   set_password .env && dc run --rm -T migrate && put_certificates "$before/caddy" && dc "${up[@]}" && wait_api
 }
 # Stopped half-way (a closed window, a shutdown): put things back first.
-trap 'trap "" INT TERM HUP; put_back && ! $was_broken && rm -f snapshot-interrupted; exit 1' INT TERM HUP
-if ! swap_in; then
-  if [[ -n "$lost" ]]; then
-    if put_back; then info "$t_lost_rolled\n$log"; else info "$t_undo_failed\n$log"; fi
-  elif put_back; then
-    $was_broken || rm -f snapshot-interrupted
-    info "$t_rolled\n$log"
+trap 'trap "" INT TERM HUP; put_back && ! $was_broken && rm -f snapshot-interrupted ".env.before-$id"; exit 1' INT TERM HUP
+if ! swap_in && [[ "$(stage)" != answered ]]; then
+  if put_back; then
+    $was_broken || rm -f snapshot-interrupted ".env.before-$id"
+    if [[ -n "$lost" ]]; then info "$t_lost_rolled\n$log"; else info "$t_rolled\n$log"; fi
+  elif $recoverable; then
+    if [[ -e snapshot-undo ]]; then info "$t_undo_failed\n$log"
+    elif [[ -n "$lost" ]]; then info "$t_lost_rolled\n$log"
+    else info "$t_rolled_stopped\n$log"; fi
   else
     info "$t_broken\n${safety:-$log}"
   fi
@@ -935,19 +1127,17 @@ if ! swap_in; then
 fi
 trap - INT TERM HUP
 no_certificate=false
-if [[ -n "$lost" ]]; then
+started=true
+if $recoverable; then
   committed=true
   finish_swap || { info "$t_unfinished\n$log"; exit 1; }
   use_settings .env
+  { dc "${up[@]}" && wait_api; } || started=false
   put_certificates "$new/caddy" || no_certificate=true
-elif $recoverable && exists "$previous"; then
-  # Renamed first: a database under its old name means an unfinished restore.
-  done_with="bede_old_$id"
-  [[ -n "$safety" ]] || done_with="bede_kept_$id"
-  sql "ALTER DATABASE $previous RENAME TO $done_with" && previous="$done_with" || true
+else
+  [[ -z "$safety" ]] || { sql "DROP DATABASE IF EXISTS $previous" || true; rm -f ".env.before-$id"; }
 fi
 rm -f snapshot-interrupted
-[[ -z "$safety" ]] || sql "DROP DATABASE IF EXISTS $previous" || true
 key_line=""
 kit="$(kit_state public </dev/null || true)"
 if [[ "${kit%% *}" =~ ^[0-9a-f]{64}$ ]]; then
@@ -963,10 +1153,11 @@ else
   key_line="$t_needs_kit"
 fi
 # Only what was just typed has been proven to be on paper.
-[[ "$(cat snapshot-key.pub 2>/dev/null || true)" != "$public" ]] || remember code_confirmed "$(date +%s) $(date +%Y-%m-%d)"
+[[ -z "$typed" || "$(cat snapshot-key.pub 2>/dev/null || true)" != "$public" ]] || remember code_confirmed "$(date +%s) $(date +%Y-%m-%d)"
 remember restored "$(now)"
 
 message="$t_restored"
+$started || message="$t_start_failed\n$log"
 ! $no_certificate || message="$message\n\n$t_no_certificate"
 if gather "$work/after" && after="$(tool_run summary /work/after)"; then
   message="$message\n\n$t_counted: $(counts "$after")"
@@ -974,6 +1165,11 @@ if gather "$work/after" && after="$(tool_run summary /work/after)"; then
     message="$message\n$t_differ"
 fi
 [[ -z "$key_line" ]] || message="$message\n\n$key_line"
+[[ -n "$typed" ]] || t_kept="$t_kept_own"
 [[ -z "$lost" ]] || t_kept="$t_lost_kept"
 [[ -z "$safety" ]] || message="$message\n\n$t_kept:\n$safety"
+if [[ "$keep" == yes ]] && size="$(ask_db postgres "SELECT pg_size_pretty(pg_database_size('bede_kept_$id'))")" && [[ -n "$size" ]]; then
+  if [[ -s ".env.kept-$id" ]]; then printf -v note "$t_kept_back" "$size"; else printf -v note "$t_kept_note" "$size"; fi
+  message="$message\n\n$note"
+fi
 info "$message"

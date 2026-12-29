@@ -138,3 +138,12 @@ async def test_tutor_chat_router_defaults_to_english_when_auth_has_no_locale_cla
     chunks = [c async for c in response.body_iterator]
 
     assert "your safety matters most" in chunks[0]
+
+
+@pytest.mark.parametrize("locale,counselor,another", [
+    ("en", "a school counselor", "If that grown-up doesn't help, tell another one."),
+    ("es", "el orientador de tu escuela", "Si ese adulto no te ayuda, cuéntaselo a otro."),
+])
+def test_the_child_is_told_to_try_someone_else(locale, counselor, another):
+    reply = safeguarding_response(locale)
+    assert counselor in reply and another in reply

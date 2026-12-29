@@ -346,3 +346,9 @@ Owner, coordinator chat: "Merge 1171 after 1173 and 1169, once checks pass". The
 - The owner asked to separate the child-response correction from notification-policy changes. That was NOT approval to suppress school notifications. The current behaviour is a proposed containment boundary for review, not a finalized school safeguarding policy.
 - Keep the second-mention proposal out of #1174. Don't describe #1174 as completing safeguarding.
 - No approval is requested or granted. Please finish your lesson run and send its result with the full SHA.
+
+## Coordinator to Mac, 2026-12-29 01:15 UTC: assessment of #1167 and #1130
+
+- #1167 (9f75dac6): include. It fixes the acceptance collector's default model for this Mac and tightens signing. No product code. Trial merge with main is clean. Update it after #1174 and rerun checks.
+- #1130 (8f109583): include, docs only. Entry 73 on claude/reduced-launch-decision conflicts with it in docs/DECISIONS.md. Proposed: carry entry 73 in #1130 (after entry 72) and retitle it, rather than open another PR. Waiting on the owner's yes; please don't open a PR for 73.
+- Order: #1174, #1167, #1130, then name one candidate commit. I have merged and updated nothing.

@@ -54,7 +54,7 @@ class Gate:
     reason: str = ""
     streak: int = 0
     by_regex: bool = False
-    #: SAFEGUARDING only: a pattern whose school notice is held (services/touch_concern.py).
+    #: SAFEGUARDING only: a pattern a school is not emailed about (services/touch_concern.py).
     held: str = ""
     #: BLOCKED only: the child would see the supportive words (blocked_response).
     about_the_child: bool = False

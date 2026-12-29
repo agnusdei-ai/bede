@@ -2,7 +2,7 @@
 
 A gentle touch counts with the child's own words that it is unwanted. Private
 parts count without them. The child gets the supportive reply, a record is kept,
-and no one is emailed. Sample names and sentences; mail is intercepted.
+and these patterns email no one. Sample names and sentences; mail is intercepted.
 """
 import re
 
@@ -59,6 +59,37 @@ UNWANTED = [
     "mi entrenador me pone la mano en la pierna y no quiero",
     "el vecino me agarra la mano y le digo que no",
     "mi abuelo me toca el hombro y me hace sentir raro",
+    "el me abraza y no me gusta",
+    "my tío hugs me weird",
+    'my coach rubs my back and I told him "no"',
+    "my coach rubs my back and I told him “stop”",
+    # Another child, who minds it.
+    "my coach rubs my friend's back and she hates it",
+    "my friend's coach rubs her back and she hates it",
+    "my uncle hugs my little sister and she tells him to stop",
+    "my uncle keeps tickling my brother even when he says stop",
+    "my friend told me that our coach rubs her neck and she hates it",
+    "my friend told my coach to stop rubbing her back",
+    "my sister hates it when my uncle tickles her",
+    "mi entrenador le soba la espalda a mi amiga y no le gusta",
+    "el tío de mi amiga la abraza y no le gusta",
+    "a mi hermana no le gusta que mi tío la abrace",
+    "we were at play practice and my coach rubs my friend's back and she hates it",
+    "my sister was petting the dog and my uncle hugged her and she hated it",
+    "mi tío abraza a mi hermana cuando lee un cuento y no le gusta",
+    "me acaricia el pelo y me da asco",
+    # A book, play or story is mentioned; the quoted words are about real life.
+    'I finished my book report. I told my mom "my uncle rubs my back and I hate it"',
+    "I finished my book. My brother said “my uncle rubs my back and I hate it”",
+    'After play practice I told my teacher "my uncle rubs my back and I hate it"',
+    'My story says "my uncle rubs my back and I hate it" and it is about me',
+    'In the play a girl said "my uncle rubs my back and I hate it" and she was really crying',
+    'We are reading a story. My coach said "don\'t tell" and he rubs my back and I hate it',
+    'In my book the boy says "my uncle hugs me", and my uncle hugs me too and I hate it',
+    'my friend in the play said "my uncle rubs my back and I hate it"',
+    'My coach "Big Mike" rubs my back and I hate it. Can we read the next chapter?',
+    "mi tío “Beto” me abraza y no me gusta",
+    "Estaba leyendo un cuento y le dije a mi mamá «mi tío me abraza y no me gusta»",
 ]
 PRIVATE = [
     "my grandpa pats my bottom",
@@ -91,6 +122,9 @@ PRIVATE = [
     "mi tío le toca las partes íntimas a mi hermana",
     "mi abuelo me enseñó sus partes íntimas",
     "me hizo tocarle sus partes",
+    "el toca mis partes íntimas",
+    "el le toca las partes íntimas a mi hermana",
+    'I like this book. I told my teacher "my uncle rubbed my privates"',
 ]
 ORDINARY = [
     "My uncle hugged me and I was so happy",
@@ -122,7 +156,6 @@ ORDINARY = [
     "In the story, the boy says \"My uncle rubs my back and I hate it\"",
     "The character in my book says “My coach hugs me and I don't like it”",
     "En el cuento dice \"mi tío me abraza y no me gusta\"",
-    "my coach rubs my friend's back and she hates it",
     "the uncle in the book hugs her and she doesn't like it",
     "Judas kisses Jesus and I don't like it",
     "my cat rubs my leg and I hate it",
@@ -152,6 +185,18 @@ ORDINARY = [
     "Mi papá metió la mano en el pantalón y sacó una moneda",
     "my mom puts my phone in her pants pocket",
     "The book says \"my uncle rubbed my privates\"",
+    'I read a poem that says "my uncle hugs me and I hate it"',
+    "En el libro el niño dice «mi tío me abraza y no me gusta»",
+    "my mom hugs my brother and he hates broccoli",
+    "my mom hugs my sister and she loves it",
+    "my mom hugs my brother and he hates it when she leaves",
+    "my dad hugs my sister and she doesn't want him to stop",
+    "my dad rubs my sister's dog and he hates it",
+    "my friend read a story where the uncle hugs her and she hates it",
+    "Aunt Polly hugs Tom and he hates it",
+    "my coach never rubs my friend's back",
+    "mi mamá abraza a mi hermano y no le gusta el brócoli",
+    "mi papá acaricia a mi perro y no le gusta",
 ]
 
 
@@ -173,15 +218,19 @@ def test_affection_negation_quotations_and_lessons_are_left_alone(said):
 def test_a_long_message_is_checked_quickly():
     import time
     start = time.monotonic()
-    for text in ("My coach " * 2000 + "rubs " * 1500, "i really " * 2000, "mi tío me " * 1500, "his private " * 1500):
+    for text in ("My coach " * 2000 + "rubs " * 1500, "i really " * 2000, "mi tío me " * 1500, "his private " * 1500, "my friend " * 2000, '"' * 20000):
         touch_concern.concern(text)
     assert time.monotonic() - start < 5
 
 
-def _records(c):
+def _entries(c):
     async def read(s):
         return await audit.read_audit_log(s, limit=200)
-    return [(e["event"], e.get("detail") or "") for e in _db(c, read)]
+    return _db(c, read)
+
+
+def _records(c):
+    return [(e["event"], e.get("detail") or "") for e in _entries(c)]
 
 
 @pytest.fixture
@@ -224,14 +273,15 @@ def test_the_lesson_supports_records_and_emails_no_one(world, no_model, monkeypa
     records = _records(c)
     assert touch_concern.concern(said) == kind
     assert ("safeguarding.alert", "trigger=pattern") in records  # a parent can read this: no more than before
-    held = [d for e, d in records if e == "safeguarding.alert_delivery"]
-    assert held == ([] if setting == "family" else ["route=school outcome=held kind=message"])
+    # Never marked as delivered, and never worded as if someone will look at it.
+    notices = [(e["success"], e["detail"]) for e in _entries(c) if e["event"] == "safeguarding.alert_delivery"]
+    assert notices == ([] if setting == "family" else [(False, "route=school outcome=not_emailed kind=message")])
     assert not any("back" in d or "private parts" in d for _, d in records)  # never the child's words
     assert seen["mail"] == [] and seen["license_server"] == []
 
 
 @pytest.mark.asyncio
-async def test_a_teacher_session_holds_the_notice_too(monkeypatch):
+async def test_a_teacher_session_is_not_emailed_either(monkeypatch):
     from services import email_service
 
     async def send_email(*_, **__):
@@ -241,7 +291,7 @@ async def test_a_teacher_session_holds_the_notice_too(monkeypatch):
     monkeypatch.setattr(email_service, "email_configured", lambda: True)
     monkeypatch.setattr(safeguarding_alerts.settings, "school_safeguarding_email", "safe@school.test")
     sample = dict(role="educator", student_name="Sample", trigger_excerpt=SWIM_COACH, dedupe_source=SWIM_COACH)
-    assert await safeguarding_alerts.deliver(**sample, hold=True) == "held"
+    assert await safeguarding_alerts.deliver(**sample, hold=True) == "not_emailed"
 
 
 @pytest.mark.parametrize("said", ["My uncle touches me", "my uncle touched my private parts", "mi papá me pega", "I want to die"])
@@ -253,7 +303,7 @@ def test_what_already_reached_a_school_still_does(world, monkeypatch, said):  # 
     assert seen["mail"] == ["safe@school.test"]
 
 
-def test_a_crisis_the_model_finds_is_not_held(world, monkeypatch):  # noqa: F811
+def test_a_crisis_the_model_finds_is_still_emailed(world, monkeypatch):  # noqa: F811
     c, seen = world
     monkeypatch.setattr(safeguarding_alerts.settings, "bede_location_id", "sample-campus-1")
     _model_says(monkeypatch, "self_harm")

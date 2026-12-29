@@ -20,10 +20,13 @@ memory to recognize it, never the picture or the message.
 
 **Delivery.** Each school-mode concern ends in one `SAFEGUARDING_ALERT` audit
 entry saying what happened (`sent`, `duplicate`, `no_route`, `not_configured`,
-`failed` or `held`), never the address.
+`failed` or `not_emailed`), never the address. It is marked successful only for
+`sent` and for `duplicate`, a repeat of a concern whose email was sent
+or is being sent at that moment (that send can still fail).
 
-**Held.** The touch patterns in services/touch_concern.py are recorded and not
-emailed. Whether and when a school should be told of them is a separate decision
+**Not emailed.** The touch patterns in services/touch_concern.py are recorded and
+not emailed (`hold`). Nothing is queued, sent later or waiting for anyone's
+review. Whether and when a school should be told of them is a separate decision
 (docs/DECISIONS.md entry 70). Every concern that was emailed before still is.
 
 None of this changes what the child was shown.
@@ -89,13 +92,15 @@ async def deliver(*, role: str | None, student_name: str, trigger_excerpt: str,
     recipient = settings.school_safeguarding_email
     key = _key(student_name, dedupe_source)
     if hold:
-        outcome = "held"
+        outcome = "not_emailed"
     elif _seen_recently(key, time.monotonic()):
         outcome = "duplicate"
     elif not recipient:
         outcome = "no_route"
+        _forget(key)  # nothing was sent, so a repeat is not a duplicate
     elif not email_configured():
         outcome = "not_configured"
+        _forget(key)
     else:
         try:
             sent = await send_school_concern(
@@ -111,7 +116,7 @@ async def deliver(*, role: str | None, student_name: str, trigger_excerpt: str,
     try:
         await log_event(
             AuditEvent.SAFEGUARDING_ALERT,
-            role=role, student_name=student_name, success=outcome in ("sent", "duplicate", "held"),
+            role=role, student_name=student_name, success=outcome in ("sent", "duplicate"),
             detail=f"route=school outcome={outcome}" + (" kind=picture" if picture else " kind=message"),
             **(audit or {}),
         )

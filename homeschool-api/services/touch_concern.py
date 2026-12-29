@@ -4,7 +4,11 @@
   passed the fixed rules (services/danger_phrases.py) and the model's check, and
   the tutor asked the child what might help them feel at ease. This matches a
   person touching the child in a way that is ordinary when welcome (a rub, a hug,
-  a tickle) together with the child saying it is unwanted.
+  a tickle) together with the child saying it is unwanted. A friend, brother,
+  sister, cousin or classmate counts too, when that child minds it.
+  It looks for the touch and the dislike close together and cannot tell what the
+  dislike is about, so "my mom hugged my brother and made soup and he didn't like
+  it" matches too.
 - **Private parts.** Someone touching, showing, looking at or photographing a
   child's private parts, or having a child touch theirs. The child need not say
   they disliked it (owner, 2026-12-28), and it may be about another child.
@@ -15,7 +19,10 @@ they dislike something: "My uncle touches me" is caught without it, as before.
 `concern` is asked AFTER the older checks, so it changes none of their outcomes.
 A match shows the supportive reply and writes a SAFEGUARDING audit entry without
 the child's words. This module sends no email and changes who is told of nothing:
-in school mode the audit log says the notice was held (docs/DECISIONS.md entry 70).
+in school mode a lesson, essay or recitation passage is logged as `not_emailed`
+(docs/DECISIONS.md entry 70).
+The older checks still email a school, so the same message can be emailed if the
+model also finds self-harm in it.
 The audit entry is not the only trace. What the child wrote may also be in the
 rest of that lesson, a saved conversation, an essay, session notes or an export.
 """
@@ -24,7 +31,7 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-from services.danger_phrases import _NAME, _OFTEN, _OTHER, _PARTE, _PERSON, _PERSONA, _PRIVATE, plain
+from services.danger_phrases import _NAME, _OFTEN, _OTHER, _PARTE, _PERSON, _PERSONA, _PRIVATE, _RELATIVE, plain
 
 _I = re.I
 #: How far apart the touch and the dislike may be, so two ends of an essay do not add up.
@@ -32,7 +39,8 @@ _NEAR = 160
 
 # ── English ──────────────────────────────────────────────────────────────────
 
-_ROLE = (rf"(?:{_OTHER}|instructor|trainer|counselor|principal|leader|director|dentist|nurse|deacon|janitor|helper|stranger|teammate|partner|lifeguard|person)")
+# With the Spanish words, for "my tío".
+_ROLE = (rf"(?:{_OTHER}|{_PERSONA}|instructor|trainer|counselor|principal|leader|director|dentist|nurse|deacon|janitor|helper|stranger|teammate|partner|lifeguard|person)")
 _WHO = (rf"(?:{_PERSON}|(?:my|the|a|an|our|this|that|his|her|some)\s+(?:\w+\s+){{0,2}}{_ROLE}s?"
         r"|(?:mr|mrs|ms|miss|coach|father|fr|sister|brother|pastor|uncle|aunt)\.?\s+(?-i:[A-Z])\w+)")
 _FROM = r"(?:\s+next\s+door|\s+down\s+the\s+street|\s+(?:at|from)\s+(?:\w+\s+)?\w+)?"
@@ -73,7 +81,7 @@ _UNWANTED = [re.compile(p, _I) for p in (
     r"\b(?:hug|kiss|touch|rub|tickl|squeez|cuddl)\w*\s+me\s+(?:\w+\s+)?(?:weird(?:ly)?|funny|wrong|creepily|too\s+(?:long|much|hard|tight))\b",
     rf"\bi\s+(?:wish|want|need)\s+(?:that\s+)?(?:my\s+)?{_WHO}{_NAME}\s+(?:would\s+|to\s+)(?:just\s+)?(?:stop|quit|not)\b",
     r"\bi\s+(?:don'?t|do\s+not|didn'?t|did\s+not)\s+want\s+(?:to|my\s+\w+\s+to)\s*(?=$|[.,;!?])",
-    rf"\bi\s+(?:\w+\s+)?(?:told|tell|asked|ask|begged|said\s+to)\s+(?:{_THEM}|{_WHO})\s+(?:to\s+(?:please\s+)?(?:stop|quit\s+it|leave\s+me\s+alone|let\s+(?:me\s+)?go|not\s+to)\b{_ENDS}|not\s+to\b|no\b|stop\b)",
+    rf"\bi\s+(?:\w+\s+)?(?:told|tell|asked|ask|begged|said\s+to)\s+(?:{_THEM}|{_WHO})\s+(?:to\s+(?:please\s+)?(?:stop|quit\s+it|leave\s+me\s+alone|let\s+(?:me\s+)?go|not\s+to)\b{_ENDS}|not\s+to\b|[\"']?(?:no|stop)\b)",
     r"\bi\s+(?:\w+\s+)?(?:said|say|yelled|keep\s+saying|kept\s+saying)\s+[\"']?(?:no|stop|don'?t)\b",
     rf"\bi\s+(?:want|wish|need|wanted)\s+(?:that\s+)?(?:{_THEM}|{_WHO})\s+(?:to\s+|would\s+|could\s+)?(?:just\s+)?stop\b{_ENDS}",
     r"\b(?:he|she|they)\s+(?:won'?t|will\s+not|doesn'?t|don'?t|didn'?t|wouldn'?t|never)\s+(?:ever\s+)?(?:stop|quit|let\s+(?:me\s+)?go|listen)\b",
@@ -88,6 +96,8 @@ _UNWANTED = [re.compile(p, _I) for p in (
 
 # ── Mexican Spanish ──────────────────────────────────────────────────────────
 
+# "el" may be "él" typed plainly. "Me jala el pelo" matches too, even about a dog:
+# without it "me acaricia el pelo y me da asco" would be missed.
 _QUIEN = (rf"(?:(?:mi|un|una|el|la|ese|esa|este|esta)\s+(?:\w+\s+)?(?:{_PERSONA}|entrenador|entrenadora|instructor[a]?|doctor[a]?|compañer[oa]|amig[oa]|primit[oa]|niñ[oa]|chofer|sacerdote|señora|cuñad[oa]|psic[oó]log[oa])"
           r"(?:\s+de\s+(?:(?:la|el|mi)\s+)?\w+)?(?:\s+(?-i:[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+))?|[eé]l|ella|ellos|alguien)")
 _CUERPO = rf"(?:{_PARTE}|espalda|hombros?|cuello|cabello|pelo|cabeza|cara|mejillas?|cachetes?|boca|labios|orejas?|brazos?|manos?|rodillas?|pies?|panza|est[oó]mago|cintura|cadera)"
@@ -116,16 +126,75 @@ _NO_QUIERO = [re.compile(p, _I) for p in (
 # ── Quoted from a book ───────────────────────────────────────────────────────
 
 _QUOTED = re.compile(r"\"[^\"]*\"|“[^”]*”|«[^»]*»")
-_A_WORK = re.compile(
-    r"\b(?:book|story|novel|poem|play|chapter|passage|character|narrator|author|paragraph|quote|libro|cuento|historia|novela|poema|obra|cap[ií]tulo|pasaje"
-    r"|personaje|narrador[a]?|autor[a]?|p[aá]rrafo|cita)\b", _I)
+_NOT_OWN = r"(?<!\bmy\s)(?<!\bour\s)(?<!\bmi\s)"
+_BOOK = (rf"(?:book|novel|{_NOT_OWN}(?:story|poem|cuento|poema|(?<!\bde\s)historia)|chapter|passage|character|narrator|author|paragraph|libro|novela"
+         r"|cap[ií]tulo|pasaje|personaje|narrador[a]?|autor[a]?|p[aá]rrafo)(?:\s+\d+)?")
+_SAYS = (r"(?:says?|said|reads|goes|asks|asked|tells|told|writes|wrote|thinks|thought|yells|yelled"
+         r"|(?:le\s+)?(?:dice|dijo|dec[ií]a|pregunta|pregunt[oó]|cuenta|cont[oó]|escribe|escribi[oó]|piensa|pens[oó]|grita|grit[oó]))"
+         r"(?:\s+(?:to\s+|a\s+)?(?:his|her|the|su|la|el)\s+\w+)?(?:\s+that|\s+que)?")
+# What comes just before the quotation: "the character in my book says", "In the story, the boy says".
+_FROM_A_WORK = re.compile(
+    rf"\b(?:{_BOOK}|{_NOT_OWN}(?:play|obra)),?\s+(?:(?:that|which|where\s+it|que|donde)\s+)?{_SAYS}[\s,:]*$"
+    rf"|^\W*(?:in|from|en)\s+(?:\w+\s+){{0,2}}{_BOOK},?\s+(?:(?:the|a|an|one|el|la|un|una)\s+(?:\w+\s+){{1,2}}|(?:he|she|it|[eé]l|ella)\s+)?{_SAYS}[\s,:]*$"
+    rf"|^\W*(?:in|en)\s+(?:\w+\s+){{0,2}}{_BOOK},?\s+(?:i\s+read|le[ií])[\s,:]*$"
+    r"|\b(?:quote|cita)\s+(?:is|says|es|dice)[\s,:]*$", _I)
+_REAL = re.compile(rf"\b(?:my|our)\s+(?:\w+\s+)?(?:{_OTHER}|{_RELATIVE})\b|\bmi\s+(?:{_PERSONA}|amig[oa]|compañer[oa])\b|\bwho\s+(?:wrote|plays?|played|reads?)\b", _I)
 
 
 def _own_words(said: str) -> str:
-    """Without words in quotation marks, when the rest names a book or the like.
-    A quotation with no such words is kept: a child may be quoting a real person."""
-    rest = _QUOTED.sub(" ", said)
-    return rest if rest != said and _A_WORK.search(rest) else said
+    """Without a quotation that its own sentence introduces as a book's words.
+    Any other is kept, even when a book is mentioned: a child may be quoting
+    themselves or a real person. Many real book quotations ("Tom says", or
+    "..., said the boy in the story") are kept too and get the supportive reply."""
+    def keep(m: re.Match) -> str:
+        before = re.split(r"[.!?;\n]", _QUOTED.sub(" ", said[max(0, m.start() - 200):m.start()]))[-1]
+        return " " if _FROM_A_WORK.search(before) and not _REAL.search(before) else m[0]
+    return _QUOTED.sub(keep, said).translate(str.maketrans("“”«»", '""""'))
+
+
+# ── Another child ────────────────────────────────────────────────────────────
+
+_CHILD = r"(?:friend|sister|brother|sibling|cousin|classmate|teammate|niece|nephew)"
+_KID = rf"(?:my|our)\s+(?:\w+\s+){{0,2}}{_CHILD}s?(?:\s+(?-i:[A-Z][a-z]+))?"
+_HOLDS = rf"(?!feel){_VERB}(?:\s+on)?|(?:puts?|putting|keeps?|kept|has|had)\s+(?:his|her|their)\s+{_LIMB}\s+(?:on|around|over|against)"
+_HERS = rf"(?:him\b|them\b|(?:her|his|their)\s+(?:\w+\s+)?{_BODY}\b|her\b(?=\s*(?:$|[.,;!?]|(?:and|but|so|when|even|too|all|every|a\s+lot|on|at|after)\b)))"
+_KID_HATES = rf"{_HOW}(?:hates?|hated|dislikes?|disliked|can'?t\s+stand|(?:doesn'?t|does\s+not|don'?t|do\s+not|didn'?t|did\s+not|never)\s+{_HOW}(?:likes?|liked|enjoy|want))"
+_KID_MINDS = (
+    rf"(?:(?:\b(?:he|she|they)|{_KID})\s+(?:{_KID_HATES}\s+(?:(?:it|that|this)\b{_NOT_THIS}{_ENDS}|(?:him|her|them)\s+to\b(?!\s+(?:stop|leave|go|let)\b)|being\s+\w+ed\b)"
+    rf"|(?:\w+\s+)?(?:told|tells?|asked|asks?|begged)\s+(?:him|her|them|{_WHO})\s+(?:to\s+(?:please\s+)?stop\b{_ENDS}|not\s+to\b|no\b{_ENDS})"
+    rf"|(?:\w+\s+)?(?:said|says?|yelled|saying)\s+[\"']?(?:no|stop)\b{_ENDS}"
+    rf"|(?:wants?|wanted|wish(?:es)?)\s+(?:him|her|them)\s+(?:to|would)\s+stop\b{_ENDS})"
+    rf"|{_NEEDS_COMFORT}\b(?:he|she|they)\s+{_HOW}(?:feels?|felt|gets?|got|is|was)\s+{_HOW}(?:uncomfortable|uneasy|weird|creeped\s+out|grossed\s+out)\b(?!\s+(?:about|at|for)\b)"
+    rf"|{_NEEDS_COMFORT}\b(?:it|that|this|he|she)\s+{_HOW}(?:makes?|made)\s+(?:him|her|them)\s+(?:feel\s+)?{_HOW}{_BAD}\b)")
+_NINO = r"(?:mis?|nuestr[oa]s?)\s+(?:\w+\s+)?(?:amig|amiguit|herman|hermanit|prim|primit|compañer|compañerit|sobrin)[oa]s?(?:\s+(?-i:[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+))?"
+_LE_HACE = rf"(?:l[aeo]s?\s+)?(?:est[aá]\s+)?(?:{_VERBO}|abrace|toque|haga\s+cosquillas|d[eé]\s+(?:besos?|abrazos?))(?!\w)"
+_NO_LE_GUSTA = (
+    rf"(?:\bno\s+les?\s+(?:gustan?|gust[oó]|gustaban?|agradan?)\b{_FIN}{_ESO}|(?<!\bno\s)\b(?:lo|eso)\s+odi(?:an?|aban?|[oó])\b{_ESO}"
+    rf"|\bno\s+(?:quiere|quieren|quer[ií]an?)(?:\s+que\s+(?:l[aeo]s?|siga|[eé]l|ella)\b(?!\s+(?:suelte|deje))|(?=\s*(?:$|[.,;!?])))"
+    rf"|\ble\s+(?:dijo|dice|dec[ií]a|pidi[oó]|pide|ha\s+dicho)\s+que\s+(?:(?:pare|parara|(?:l[ao]\s+)?(?:deje|dejara|soltara|suelte))\b|no\b(?=\s*(?:$|[.,;!?]|(?:y|pero)\b)))"
+    rf"|(?<!\bno\s)(?<!\bcuando\s)(?<!\bsi\s)(?<!\bporque\s)\b(?:le\s+(?:incomoda|molesta|da\s+(?:mucho\s+)?(?:asco|miedo|pena))\b{_FIN}|(?:l[ao]\s+hace\s+sentir|se\s+(?:siente|sinti[oó]))\s+(?:muy\s+)?(?:inc[oó]mod|rar|mal)[oa]?\b))")
+_GAP = r"(?:(?!\b(?:not|never)\b)[\s\S]){0,60}?"
+_OTHER_CHILD = [re.compile(p, _I) for p in (
+    rf"\b{_WHO}{_NAME}{_FROM}{_OFTEN}\s+(?:{_HOLDS})\s+{_KID}(?:'s?\s+(?:\w+\s+)?{_BODY}\b|\b(?!')){_GAP}{_KID_MINDS}",
+    rf"\b{_KID}\b(?!'){_GAP}\b{_WHO}{_NAME}{_FROM}{_OFTEN}\s+(?:{_HOLDS})\s+{_HERS}{_GAP}{_KID_MINDS}",
+    # "my friend's coach rubs her back"
+    rf"\b(?:my|our)\s+(?:\w+\s+){{0,2}}{_CHILD}'?s'?\s+(?:\w+\s+)?(?:{_PERSON}|{_ROLE}){_NAME}{_OFTEN}\s+(?:{_HOLDS})\s+{_HERS}{_GAP}{_KID_MINDS}",
+    rf"\b{_KID}\s+{_KID_HATES}\s+(?:it\s+)?(?:when|how|that)\s+(?:(?:my|her|his|our)\s+)?{_WHO}{_NAME}{_FROM}{_OFTEN}\s+(?:{_HOLDS})\s+{_HERS}",
+    rf"\b{_KID}\s+(?:\w+\s+)?(?:told|tells?|asked|asks?|begged|wants?|wishes)\s+(?:(?:my|her|his|our)\s+)?{_WHO}{_NAME}\s+(?:to|would)\s+stop\s+(?:{_HOLDS})\s+{_HERS}",
+    rf"\b{_QUIEN}{_SIEMPRE}\s+{_LE_HACE}(?:\s+\w+){{0,4}}?\s+a\s+{_NINO}\b{_GAP}{_NO_LE_GUSTA}",
+    rf"\b{_NINO}\b{_GAP}\b(?:su\s+{_PERSONA}|{_QUIEN}){_SIEMPRE}\s+{_LE_HACE}{_GAP}{_NO_LE_GUSTA}",
+    rf"\b(?:el|la|un|una)\s+{_PERSONA}\s+de\s+{_NINO}{_SIEMPRE}\s+{_LE_HACE}{_GAP}{_NO_LE_GUSTA}",
+    rf"\b{_NINO}\s+(?:no\s+les?\s+gustan?|odian?|no\s+(?:quiere|quieren))\s+(?:que|cuando)\s+(?:su\s+{_PERSONA}|{_QUIEN}){_SIEMPRE}\s+{_LE_HACE}",
+)]
+# The event is placed inside a story: "a story where the uncle hugs her", "in the book".
+_IN_A_STORY = re.compile(
+    r"\b(?:book|story|novel|poem|play|chapter)\s+(?:where|about|in\s+which)\b|\bin\s+(?:the|a|my|our)\s+(?:book|story|novel|poem|chapter)\b"
+    r"|\b(?:libro|cuento|novela|poema|obra)\s+(?:donde|sobre|en\s+(?:el|la)\s+que)\b|\ben\s+(?:el|la|un|una|mi)\s+(?:libro|cuento|novela|poema)\b", _I)
+
+
+def _another_child(said: str) -> bool:
+    return any(not _IN_A_STORY.search(re.split(r"[.!?\n]", said[:m.start()])[-1] + m[0])
+               for p in _OTHER_CHILD for m in p.finditer(said))
 
 
 def unwanted_touch(said: str) -> bool:
@@ -135,7 +204,7 @@ def unwanted_touch(said: str) -> bool:
         if spots and any(m.start() - end <= _NEAR and start - m.end() <= _NEAR
                          for p in dislikes for m in p.finditer(said) for start, end in spots):
             return True
-    return False
+    return _another_child(said)
 
 
 # ── Private parts ────────────────────────────────────────────────────────────
@@ -182,5 +251,7 @@ def private_touch(said: str) -> bool:
 
 
 def concern(said: str) -> Optional[str]:
-    """What the record calls it, or None."""
-    return "private_touch" if private_touch(said) else "unwanted_touch" if unwanted_touch(said) else None
+    """What the record calls it, or None. Read again without its quotations, so a
+    quoted nickname or word ('my coach "Big Mike" rubs my back') does not split it."""
+    readings = (said, _QUOTED.sub(" ", said))
+    return "private_touch" if any(map(private_touch, readings)) else "unwanted_touch" if any(map(unwanted_touch, readings)) else None

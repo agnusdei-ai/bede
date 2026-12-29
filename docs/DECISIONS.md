@@ -4674,17 +4674,21 @@ parent can open are unchanged. A school's own safeguarding contact, if it names 
 Bede does not provide human monitoring, emergency help or a promise that an adult will be told. School
 notification, retention, legal and professional review questions stay open.
 
-**Two touch patterns added (2026-12-28).** A person touching the child when the child says it is unwanted,
-and a mention of a child's private parts being touched or shown, now get the supportive reply
-(`services/touch_concern.py`). They add to the older checks and are not a definition of abuse. Who is
-notified does not change.
+**Two touch patterns added (2026-12-28).** A person touching the child, or a friend, brother, sister, cousin
+or classmate, when that child says it is unwanted, and a mention of a child's private parts being touched or
+shown, now get the supportive reply (`services/touch_concern.py`). They add to the older checks, catch common
+wordings only and are not a definition of abuse. Who is notified does not change. Ordinary friction, care or
+a safety hold (a sibling's grab, a nurse, a hand held to cross the street) gets the same reply when the child
+says they dislike it, and so do many lines quoted from a book or story. The patterns look for a touch and
+words of dislike close together and cannot tell what the dislike is about, so "my mom hugged my brother and
+made soup and he didn't like it" gets it too.
 
 *What the software does by itself, as of this change.* It is not a completed safeguarding workflow:
 
 | Where | Older patterns | The two new patterns |
 |---|---|---|
 | Family install | No email | No email |
-| School install, lessons and essays | Emails `SCHOOL_SAFEGUARDING_EMAIL`, if set, on the first message | No email; recorded as held |
+| School install, lessons and essays | Emails `SCHOOL_SAFEGUARDING_EMAIL`, if set, on the first message | No email from the new patterns; recorded as `not_emailed`, and nothing is queued or reviewed. If the model also finds self-harm in the message, with medium or high confidence, the older email is sent |
 | Classroom tutor (`routers/pilot_tutor.py`) | No email | No email |
 
 It sends nothing to child-protection services or police. That describes the software only. It is not a policy
@@ -4693,8 +4697,12 @@ Those duties are unresolved and need legal advice.
 
 *Exposure that remains.* A parent who confirms their password can read the audit log through the API: the
 child's name, the time and that a safeguarding pattern matched. The concern is not hidden from a parent. The
-child's words are not in that entry but can be elsewhere: later turns of the same lesson, session notes a
-parent asks for, a saved conversation (off by default, kept 90 days), an essay draft and the records export.
+child's words are not in that entry but can be elsewhere: the AI model the install uses, later turns of the same
+subject, a saved conversation (off by default, kept 90 days), an essay draft, backups and the records export. A
+later narration record or learner profile could paraphrase them. **When a lesson run under a parent's sign-in
+ends, the app writes session notes from the conversation and shows them to that parent without being asked.**
+In test lessons on 2026-12-28 the notes sometimes said the child had made a disclosure. The same call can save
+a one-line resume point that is read into the next lesson. This predates the change and is not decided here.
 
 *Not decided here.* Whether and when a school is told of the new patterns, and how the three rows above should
 agree.

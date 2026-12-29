@@ -27,6 +27,7 @@ from core.sse_utils import (
     STREAM_STALL_TIMEOUT_SECONDS, QueueWaitTimeout, busy_message, with_stall_timeout,
 )
 from models.schemas import (
+    MAX_CHILD_MESSAGE_CHARS,
     CompanionMode,
     EmailSummaryRequest,
     demo_grade_to_stage,
@@ -55,7 +56,7 @@ from services.ai_service import (
 from services import (content_screen, file_safety, local_model_residency, moderation_fallback, pilot_authz,
                       safeguarding_alerts, turn_replay)
 from services.adversarial_detection import build_signals
-from services.document_extraction import extract_narration_text, UnsupportedNarrationFileError
+from services.document_extraction import read_narration_file, UnsupportedNarrationFileError
 from services.email_service import build_summary_email_html, email_configured, send_email
 from services.adapters import router as adapter_router
 from services.moderation import (
@@ -187,6 +188,16 @@ async def _demo_session_config(code: str | None = None) -> SessionConfig:
 
 # The three course subjects that exist only in the Grade 8 curriculum.
 _GRADE8_ONLY_SUBJECTS = frozenset({Subject.spanish, Subject.computing, Subject.movement_health})
+
+# A turn the model never finished, or that failed for a reason of Bede's own.
+_STALLED = {
+    "en": "Sorry, that took too long to come through. Could you try sending that again?",
+    "es": "Perdón, la respuesta tardó demasiado en llegar. ¿Puedes intentar enviarlo otra vez?",
+}
+_FAILED = {
+    "en": "Something went wrong on my end. Could you try sending that again?",
+    "es": "Algo salió mal de mi lado. ¿Puedes intentar enviarlo otra vez?",
+}
 
 _FILE_REFUSED = {
     "en": "Bede couldn't use that picture. Please try a different photo or drawing.",
@@ -682,7 +693,7 @@ async def chat(
             )
             yield json.dumps({
                 'type': 'text',
-                'content': "Sorry, that took too long to come through. Could you try sending that again?",
+                'content': _STALLED.get(auth.get("locale", "en"), _STALLED["en"]),
             })
             yield json.dumps({'type': 'done'})
         except Exception as exc:
@@ -715,7 +726,7 @@ async def chat(
                 'type': 'text',
                 'content': (
                     ai_unavailable_response(auth.get("locale", "en")) if refusals
-                    else "Something went wrong on my end. Could you try sending that again?"
+                    else _FAILED.get(auth.get("locale", "en"), _FAILED["en"])
                 ),
             })
             yield json.dumps({'type': 'done'})
@@ -760,10 +771,13 @@ async def extract_narration(req: NarrationUploadRequest, auth: dict = Depends(re
     except (file_safety.ScannerUnavailable, file_safety.UploadBusy) as e:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e)) from e
     try:
-        text = extract_narration_text(req.filename, req.content_base64)
+        text, cut = read_narration_file(req.filename, req.content_base64)
     except UnsupportedNarrationFileError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
-    return {"text": _sanitize_parent_field(text, max_len=2000) or ""}
+    # Cleaning can lengthen the text, so look one character past the limit:
+    # the child is told whenever the end of their file was left out.
+    cleaned = _sanitize_parent_field(text, max_len=MAX_CHILD_MESSAGE_CHARS + 1) or ""
+    return {"text": cleaned[:MAX_CHILD_MESSAGE_CHARS], "cut": cut or len(cleaned) > MAX_CHILD_MESSAGE_CHARS}
 
 
 @router.get("/voice")

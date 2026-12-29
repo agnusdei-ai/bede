@@ -745,10 +745,11 @@ export async function* streamTutorChat(
  * inq API to integrate against, so this is the realistic integration
  * surface: the family exports the file themselves and uploads it here. The
  * returned text is meant to be dropped into the normal chat input for the
- * child to review/edit before sending — see homeschool-api's
+ * child to review/edit before sending, and `cut` says the end of a long file
+ * was left out — see homeschool-api's
  * services/document_extraction.py.
  */
-export async function extractNarrationText(token: string, filename: string, contentBase64: string): Promise<string> {
+export async function extractNarrationText(token: string, filename: string, contentBase64: string): Promise<{ text: string; cut: boolean }> {
   const res = await fetch(`${BASE}/tutor/extract-narration`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -759,7 +760,7 @@ export async function extractNarrationText(token: string, filename: string, cont
     throw new Error(err.detail || 'Could not read that file — try a .txt or .pdf export instead.')
   }
   const data = await res.json()
-  return data.text
+  return { text: data.text, cut: data.cut === true }
 }
 
 // ── Sandbox (parent-only, direct-answer, nothing persisted) ──────────────────

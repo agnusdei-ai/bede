@@ -967,8 +967,9 @@ export default function SocraticChat({
         reader.onerror = () => reject(new Error(t('chat.couldNotReadFile')))
         reader.readAsDataURL(file)
       })
-      const text = await extractNarrationText(token, file.name, dataUrl.slice(dataUrl.indexOf(',') + 1))
+      const { text, cut } = await extractNarrationText(token, file.name, dataUrl.slice(dataUrl.indexOf(',') + 1))
       setInput((prev) => (prev.trim() ? prev + '\n' + text : text))
+      if (cut) addToolMessage('error', `⚠️ ${t('chat.fileCut', { max: MAX_CHILD_MESSAGE_CHARS })}`)
     } finally {
       setUploadingNarration(false)
     }

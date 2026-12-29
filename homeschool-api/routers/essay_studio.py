@@ -814,8 +814,15 @@ async def complete(
     await _write(db, student_name, auth, record)
     # Bede's reading for the parent, PENDING until they decide. Best effort:
     # finishing never fails because of it, and the student never sees it.
-    await _make_proposal(db, student_name, auth, record, config, request)
-    return _full(record, _locale(auth), None)
+    made = await _make_proposal(db, student_name, auth, record, config, request)
+    finished = _full(record, _locale(auth), None)
+    if made == _CONCERN:
+        # The words coaching answers with. Only this reply carries them: they
+        # are not stored, so no later read of the essay shows them to anyone.
+        from services import ai_service
+
+        finished |= {"safeguarding": True, "message": ai_service.safeguarding_response(_locale(auth))}
+    return finished
 
 
 class SupportStepRequest(BaseModel):
@@ -963,28 +970,39 @@ async def set_support(
 # ── Proposals and approval (owner decisions 19-26) ───────────────────────────
 
 PROPOSAL_TIMEOUT_SECONDS = 60
+#: What `_make_proposal` answers when the essay may hold a disclosure: there is
+#: no reading, and the student who just finished it gets the supportive words.
+_CONCERN = {"concern": True}
 
 
 async def _make_proposal(db: AsyncSession, student_name: str, auth: dict, record: _Record,
                          config: SessionConfig, request: Optional[Request]) -> Optional[dict]:
     """Ask the lesson's own routed client to read the finished piece, and
     store what it proposes as PENDING. Best effort: on any failure there is
-    no proposal and the parent can ask again. Saved mode only."""
+    no proposal and the parent can ask again. Saved mode only; with drafts
+    kept in memory the essay is still checked for a disclosure, by the fixed
+    phrases alone. `_CONCERN` when one is found."""
     from core.database import EssayProposal
     from services import ai_service, safeguarding_alerts
     from services.practice.extract import _text_of
 
     demo = _demo_proposal_list()
-    if demo is None and _persistence() != "saved":
-        return None
     d = record.detail
     band = d.get("band") or es.band_for(config)
     words = es.own_words(d)
     audit = audit_from_request(request) if request is not None else {}
-    gate = await safety_gate.check(
-        words, surface="essay_proposal", owner=_gate_owner(auth, student_name),
-        role=auth.get("role"), student_name=student_name, audit=audit,
-    )
+    if demo is None and _persistence() != "saved":
+        if not ai_service.check_safeguarding(words):
+            return None
+        gate = safety_gate.Gate(safety_gate.SAFEGUARDING, by_regex=True)
+    else:
+        gate = await safety_gate.check(
+            words, surface="essay_proposal", owner=_gate_owner(auth, student_name),
+            role=auth.get("role"), student_name=student_name, audit=audit,
+        )
+    if gate.outcome == safety_gate.BLOCKED and gate.about_the_child:
+        # Coaching answers this with the supportive words too (blocked_response).
+        return _CONCERN
     if gate.outcome in (safety_gate.BLOCKED, safety_gate.UNCHECKED):
         # No reading of a piece the check stopped or could not check; the
         # parent can ask again (POST .../proposal) once it can.
@@ -996,7 +1014,7 @@ async def _make_proposal(db: AsyncSession, student_name: str, auth: dict, record
             role=auth.get("role"), student_name=student_name, display_name=config.display_name,
             trigger_excerpt="(in an essay draft)", dedupe_source=words, audit=audit,
         ))
-        return None
+        return _CONCERN
     redacted = {**d, "text": ai_service._redact_credentials(d.get("text")) or "",
                 "prompt": ai_service._redact_credentials(d.get("prompt")) or ""}
     if demo is not None:
@@ -1076,7 +1094,7 @@ async def request_proposal(
     if any(p["draft_id"] == draft_id and p["status"] == "pending" for p in await _proposals(db, student_name)):
         raise HTTPException(status_code=409, detail={"code": "proposal_pending"})
     made = await _make_proposal(db, student_name, auth, record, config, request)
-    if made is None:
+    if made is None or made == _CONCERN:  # the parent is told no more than "could not read"
         raise HTTPException(status_code=503, detail="Bede could not read this piece just now. Try again later.")
     return made
 

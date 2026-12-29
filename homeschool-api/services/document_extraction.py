@@ -14,14 +14,15 @@ import io
 from pypdf import PdfReader
 from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject, NameObject
 
-# Mirrors TutorRequest.child_message's max_length (models/schemas.py) — the
-# extracted text is sent into the normal chat turn alongside/instead of
-# whatever the child typed, so it needs to fit that same field rather than
-# growing a second, parallel plumbing path through ai_service.py.
-MAX_NARRATION_CHARS = 2000
+from models.schemas import MAX_CHILD_MESSAGE_CHARS
+
+# The extracted text is sent into the normal chat turn alongside/instead of
+# whatever the child typed, so it holds exactly what one chat message holds
+# rather than growing a second, parallel plumbing path through ai_service.py.
+MAX_NARRATION_CHARS = MAX_CHILD_MESSAGE_CHARS
 
 # A narration is a child telling one passage back in their own words, and
-# MAX_NARRATION_CHARS above already caps the result at roughly one page of
+# MAX_NARRATION_CHARS above already caps the result at a few pages of
 # text. Parsing more pages than that can ever consume is work done to be
 # thrown away, and `routers/tutor.py`'s /tutor/extract-narration is reachable
 # by the public demo's anonymous role (`require_auth` admits it) with up to
@@ -132,6 +133,12 @@ def preflight_pdf(raw: bytes) -> PdfReader:
 
 
 def extract_narration_text(filename: str, content_base64: str) -> str:
+    return read_narration_file(filename, content_base64)[0]
+
+
+def read_narration_file(filename: str, content_base64: str) -> tuple[str, bool]:
+    """The file's text, at most MAX_NARRATION_CHARS of it, and whether any of
+    it was left out."""
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     if ext not in ("txt", "pdf"):
         raise UnsupportedNarrationFileError("Only .txt or .pdf files are supported")
@@ -141,6 +148,7 @@ def extract_narration_text(filename: str, content_base64: str) -> str:
     except Exception as e:
         raise UnsupportedNarrationFileError("Could not read that file") from e
 
+    unread_pages = False
     if ext == "txt":
         text = raw.decode("utf-8", errors="ignore")
     else:
@@ -148,11 +156,13 @@ def extract_narration_text(filename: str, content_base64: str) -> str:
             reader = preflight_pdf(raw)
             parts: list[str] = []
             length = 0
-            for page in reader.pages[:MAX_PDF_PAGES]:
+            pages = reader.pages[:MAX_PDF_PAGES]
+            for number, page in enumerate(pages, start=1):
                 extracted = page.extract_text() or ""
                 parts.append(extracted)
                 length += len(extracted) + 1  # the "\n" join adds one
-                if length >= MAX_NARRATION_CHARS:
+                if length > MAX_NARRATION_CHARS:
+                    unread_pages = number < len(pages)
                     break
             text = "\n".join(parts)
         except UnsupportedNarrationFileError:
@@ -164,4 +174,4 @@ def extract_narration_text(filename: str, content_base64: str) -> str:
     text = text.strip()
     if not text:
         raise UnsupportedNarrationFileError("No text found in that file")
-    return text[:MAX_NARRATION_CHARS]
+    return text[:MAX_NARRATION_CHARS], unread_pages or len(text) > MAX_NARRATION_CHARS

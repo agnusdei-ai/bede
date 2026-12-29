@@ -1450,9 +1450,9 @@ def test_a_dump_fails_rather_than_skipping_a_table_the_backup_role_cannot_read(p
 
 
 _PG_DOCKER = r"""#!/usr/bin/env bash
-# docker, for the two calls campus_backup.py's restore makes, against a real
-# local PostgreSQL: the migrator (with the users .env would give it) and psql
-# in the db container (as the owner).
+# docker, for the calls campus_backup.py's restore makes, against a real local
+# PostgreSQL: the migrator (with the users .env would give it), psql in the db
+# container (as the owner), and the step after a restore (as the API's user).
 echo "docker $*" >> "$SHIM_LOG"
 case " $* " in
   *" run --rm migrate "*)
@@ -1460,6 +1460,9 @@ case " $* " in
     DATABASE_URL="$SHIM_OWNER_URL" BEDE_APP_DB_USER="$SHIM_APP_USER" \
       BEDE_APP_DB_PASSWORD="$SHIM_APP_PASSWORD" BEDE_BACKUP_DB_USER="$SHIM_BACKUP_USER" \
       BEDE_BACKUP_DB_PASSWORD="${BEDE_BACKUP_DB_PASSWORD:-}" exec "$SHIM_PY" -m core.db_migrate ;;
+  *" -m scripts.signin_gate after-restore "*)
+    cd "$SHIM_API_DIR"
+    DATABASE_URL="$SHIM_APP_URL" exec "$SHIM_PY" -m scripts.signin_gate after-restore ;;
   *" exec -T db psql "*)
     shift 5
     out=()
@@ -1482,12 +1485,18 @@ def test_a_new_format_dump_restores_onto_an_install_without_the_backup_user(
     _migrate_all(pg)
     marker = "SELECT key FROM encryption_config WHERE key = 'sample_marker'"
     asyncio.run(_run(pg["app"], "INSERT INTO encryption_config (key, value, created_at) "
-                                "VALUES ('sample_marker', '\\x01', now())"))
+                                "VALUES ('sample_marker', '\\x01', now())",
+                     # The backup was made with somebody signed in and sign-in paused.
+                     "INSERT INTO open_sessions (sid, role, device, opened_at, expires_at) "
+                     "VALUES ('that-day', 'parent', 'ipad', now(), 4102444800)",
+                     "DELETE FROM signin_gate",
+                     "INSERT INTO signin_gate (id, state, update_id) VALUES (1, 'closed', 'that-update')"))
     dump = tmp_path / "backup.sql"
     with dump.open("w") as out:
         subprocess.run([pg_dump, "--no-password", "--clean", "--if-exists"],
                        env=_libpq(pg["backup_url"]), stdout=out, check=True)
     assert f"TO {pg['backup']};" in dump.read_text()
+    assert "that-day" in dump.read_text() and "that-update" in dump.read_text()
 
     # The other install: the data is gone and there is no backup user.
     asyncio.run(_run(pg["owner"], "DELETE FROM encryption_config",
@@ -1522,6 +1531,7 @@ def test_a_new_format_dump_restores_onto_an_install_without_the_backup_user(
     for key, value in {**_libpq(pg["owner"]), "PATH": f"{bindir}:{os.environ['PATH']}",
                        "SHIM_LOG": str(log), "SHIM_API_DIR": str(API_DIR),
                        "SHIM_PY": sys.executable, "SHIM_OWNER_URL": pg["owner"],
+                       "SHIM_APP_URL": pg["app"],
                        "SHIM_APP_USER": pg["role"], "SHIM_APP_PASSWORD": pg["password"],
                        "SHIM_BACKUP_USER": pg["backup"]}.items():
         monkeypatch.setenv(key, value)
@@ -1533,7 +1543,11 @@ def test_a_new_format_dump_restores_onto_an_install_without_the_backup_user(
     exists = f"SELECT count(*) FROM pg_roles WHERE rolname = '{pg['backup']}'"
     assert asyncio.run(_run(pg["owner"], exists, fetch=True)) == [(0,)]
     calls = log.read_text().splitlines()
-    assert len(calls) == 4 and calls[0] == calls[3] == "docker compose run --rm migrate"
+    assert len(calls) == 5 and calls[0] == calls[3] == "docker compose run --rm migrate"
+    assert calls[4].endswith("-m scripts.signin_gate after-restore")
+    # Neither is true today, and either would keep the family out or hold an update.
+    assert asyncio.run(_run(pg["app"], "SELECT count(*) FROM open_sessions", fetch=True)) == [(0,)]
+    assert asyncio.run(_run(pg["app"], "SELECT state, update_id FROM signin_gate", fetch=True)) == [("open", None)]
     assert "SELECT rolname FROM pg_roles" in calls[1]
     assert calls[2].endswith("-X --set ON_ERROR_STOP=1 --single-transaction")
 

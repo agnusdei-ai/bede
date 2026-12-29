@@ -97,13 +97,28 @@ fi
 # is first made by the `up` below, which only runs once .env is saved, so a new
 # install and one abandoned in the wizard have neither. A volume without .env
 # means the file was lost: the wizard would make new secrets that cannot open
-# those records. Exit 3 lets a launcher say this in the family's language.
-if [[ ! -s .env ]]; then
+# those records. Exit 3 lets a launcher say this in the family's language. A
+# file without a name Compose requires (cut short by a power failure, say)
+# cannot start Bede either.
+settings=""
+if [[ ! -s .env ]]; then settings=missing
+else
+  for name in $(grep -o '\${[A-Z0-9_]*:?' compose.yaml | tr -cd 'A-Z0-9_\n' | sort -u); do
+    [[ -n "$(sed -n "s/^$name=//p" .env | tail -n 1)" ]] || settings=damaged
+  done
+fi
+if [[ -n "$settings" ]]; then
   phase="settings-check"
   volumes="$(docker volume ls -q 2>/dev/null)" ||
     stop_check "Docker could not say whether this computer already has Bede records, so setup stopped. Nothing was changed. Restart Docker, then try again."
   if grep -qxF "${COMPOSE_PROJECT_NAME}_pgdata" <<< "$volumes"; then
-    lost="Bede's settings file is missing, but this computer still has Bede records. Your records were not changed. Setup stopped because new settings could not open them. Do not delete anything. Keep your backups and your Recovery Kit, and write to bede@agnusdei.ai for help."
+    lost="Bede's settings file is $settings, but this computer still has Bede records. Your records were not changed. Setup stopped because new settings could not open them. Do not delete anything."
+    # Only the family Bede on a Mac has the button that puts this right.
+    if [[ "$install_context" = homeschool && "$(uname -s)" = Darwin ]]; then
+      lost="$lost Choose Restore from a backup to bring Bede back. If you have no backup, write to bede@agnusdei.ai."
+    else
+      lost="$lost Keep your backups and your Recovery Kit, and write to bede@agnusdei.ai for help."
+    fi
     progress "Checking this Mac" failed "$lost"
     printf '%s\n' "$lost" >&2
     exit 3

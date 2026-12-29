@@ -28,13 +28,14 @@ exit 0
 """
 
 
-def _start(tmp_path, volumes="", env_file=None, no_answer=False, context="homeschool", campus="", lock=None):
+def _start(tmp_path, volumes="", env_file=None, no_answer=False, context="homeschool", campus="", lock=None,
+           compose="services: {}", system="Darwin"):
     folder, state, bin_dir = tmp_path / "bede-operator", tmp_path / "state", tmp_path / "bin"
     for made in (folder, state, bin_dir):
         made.mkdir()
     shutil.copy(BUNDLE / "start.sh", folder)
     for name, text in {"ARCH": "arm64", "WIZARD_IMAGE": "wizard", "IMAGE_DIGESTS": "", "images.tar": "x",
-                       "compose.yaml": "services: {}", "Caddyfile": ""}.items():
+                       "compose.yaml": compose, "Caddyfile": ""}.items():
         (folder / name).write_text(text)
     if env_file is not None:
         (folder / ".env").write_text(env_file)
@@ -45,7 +46,8 @@ def _start(tmp_path, volumes="", env_file=None, no_answer=False, context="homesc
     if no_answer:
         (state / "no-answer").touch()
     for name, body in {"docker": DOCKER, "curl": "#!/bin/bash\nexit 0\n", "open": "#!/bin/bash\nexit 0\n",
-                       "xdg-open": "#!/bin/bash\nexit 0\n"}.items():
+                       "xdg-open": "#!/bin/bash\nexit 0\n",
+                       "uname": f'#!/bin/bash\n[[ "$*" != -s ]] || {{ echo {system}; exit 0; }}\nexec /usr/bin/uname "$@"\n'}.items():
         (bin_dir / name).write_text(body)
         (bin_dir / name).chmod(0o755)
     result = subprocess.run(["/bin/bash", "./start.sh"], cwd=folder, capture_output=True, text=True, timeout=60,
@@ -66,6 +68,27 @@ def test_records_without_their_settings_never_open_the_wizard(tmp_path, env_file
     assert "settings file is missing" in said and "records were not changed" in said
     assert "bede@agnusdei.ai" in said and "Do not delete" in said
     assert not re.search(r"^(load|pull|run|compose .*up)", calls, re.M)
+
+
+@pytest.mark.parametrize("context, campus, system, restore", [
+    ("homeschool", "", "Darwin", True), ("homeschool", "", "Linux", False), ("campus", "north-1", "Darwin", False)])
+def test_restore_is_only_named_where_it_can_put_this_right(tmp_path, context, campus, system, restore):
+    volume = "bede_campus_north_1_pgdata" if campus else "bede_homeschool_local_pgdata"
+    result, _, _ = _start(tmp_path, volume + "\n", context=context, campus=campus, system=system)
+    said = next(l for l in result.stdout.splitlines() if "|failed|" in l)
+    assert ("Choose Restore from a backup" in said) is restore
+
+
+REQUIRED = "x: [\"${MASTER_SECRET:?needed}\", \"${DATABASE_URL:?needed}\"]\n"
+
+
+@pytest.mark.parametrize("env_file, stops", [
+    ("MASTER_SECRET=a\nDATABASE_URL=b\n", False), ("MASTER_SECRET=a\nDATABA", True),
+    ("MASTER_SECRET=\nDATABASE_URL=b\n", True), ("\0" * 40, True)])
+def test_a_settings_file_cut_short_stops_the_same_way(tmp_path, env_file, stops):
+    result, wizard, calls = _start(tmp_path, "bede_homeschool_local_pgdata\n", env_file, compose=REQUIRED)
+    assert not wizard and (result.returncode == 3) is stops and ("up -d" in calls) is not stops
+    assert ("settings file is damaged" in result.stdout) is stops
 
 
 @pytest.mark.parametrize("volumes", ["", "bede_homeschool_local_caddy_data_old\nbede_campus_x_pgdata\nmy_bede_homeschool_local_pgdata\n"])
@@ -128,7 +151,7 @@ def test_the_windows_starter_has_the_same_guard_before_the_wizard():
 def test_the_mac_app_refuses_another_version_in_plain_words():
     swift = (ROOT / "packaging/macos/BedeInstallerApp.swift").read_text()
     begin = swift.split("func begin() {", 1)[1].split("let task = Process()", 1)[0]
-    refusal = begin.split("if otherVersion && setUp {", 1)[1].split("return", 1)[0]
+    refusal = begin.split("if otherVersion && (setUp || settingsLost) {", 1)[1].split("return", 1)[0]
     for words in ("different version", "cannot update", "Nothing was changed", "records are safe",
                   "If your Bede is running", "\\(Self.address)", "the installer you set it up with", "Do not delete the Bede folder"):
         assert words in refusal
@@ -151,5 +174,9 @@ def test_the_mac_app_offers_backup_and_sign_in_only_once_bede_is_set_up():
     swift = (ROOT / "packaging/macos/BedeInstallerApp.swift").read_text()
     for start in ("func refreshBackupStatus() {", "func snapshot(_ action: String) {", "func helpSignIn("):
         assert "setUp && validContext" in swift.split(start, 1)[1].split("else {", 1)[0]
+    # Restore is also how a lost settings file comes back, so it does not need one.
+    restore = swift.split('Button("Restore from a backup…")', 1)[0].rsplit("if installer.", 1)[1]
+    assert restore.startswith("canRestore")
+    assert "setUp || (context == .homeschool && installed)" in swift
     assert "if installer.setUp" in swift.split("var toolButtons", 1)[1].split('Button("Back up Bede")', 1)[0]
     assert "if installer.setUp" in swift.split("var mainButtons", 1)[1].split('Button("Help me sign in")', 1)[0]

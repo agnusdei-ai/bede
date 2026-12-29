@@ -326,6 +326,20 @@ final class InstallerController: ObservableObject {
         return installed && size > 0
     }
 
+    /// This Bede was set up, and its settings file is now missing or empty. The
+    /// two files looked for are first made after the settings are saved, so a
+    /// setup left at its first step is not mistaken for a loss.
+    var settingsLost: Bool {
+        guard context == .homeschool && installed && !setUp else { return false }
+        return ["bede-root-ca.crt", "snapshot-status"].contains {
+            FileManager.default.fileExists(atPath: installationDirectory.appendingPathComponent("bede-operator/" + $0).path)
+        }
+    }
+
+    /// Restore needs no settings file for the family Bede: it brings one back.
+    /// snapshot.sh says so when nothing was ever set up here.
+    var canRestore: Bool { setUp || (context == .homeschool && installed) }
+
     @Published var helpingSignIn = false
     private var firstSignInOffered = false
 
@@ -371,7 +385,7 @@ final class InstallerController: ObservableObject {
     /// What the backup script last recorded. Reads files only; a status that
     /// cannot be read is left blank rather than shown as good.
     func refreshBackupStatus() {
-        guard setUp && validContext,
+        guard setUp && validContext || settingsLost,
               let script = bundleDirectory?.appendingPathComponent("snapshot.sh"),
               FileManager.default.fileExists(atPath: script.path) else { backupStatus = ""; return }
         let task = Process()
@@ -391,7 +405,7 @@ final class InstallerController: ObservableObject {
     /// One-click full snapshot or restore. The sealed script asks its own
     /// questions in dialogs; nothing is typed into a terminal.
     func snapshot(_ action: String) {
-        guard !running && !removing && !snapshotting && !helpingSignIn && setUp && validContext,
+        guard !running && !removing && !snapshotting && !helpingSignIn && (setUp && validContext || action == "restore" && canRestore),
               let script = bundleDirectory?.appendingPathComponent("snapshot.sh"),
               FileManager.default.fileExists(atPath: script.path) else {
             message = "Backup tools are missing from this installer. Please use an updated Bede installer."
@@ -561,7 +575,7 @@ final class InstallerController: ObservableObject {
                 (try? String(contentsOf: folder.appendingPathComponent("RELEASE"), encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
             }
             let otherVersion = installed && release(payload) != release(sealed)
-            if otherVersion && setUp {
+            if otherVersion && (setUp || settingsLost) {
                 message = "This installer is a different version of Bede and cannot update the Bede on this Mac. Nothing was changed and your records are safe. If your Bede is running, it opens at \(Self.address). If it does not open, open the installer you set it up with and choose Install Bede. Do not delete the Bede folder. If you need help, write to bede@agnusdei.ai."
                 return
             }
@@ -903,6 +917,8 @@ struct InstallerView: View {
         if installer.setUp && !installer.running && !installer.removing {
             Button("Back up Bede") { installer.snapshot("backup") }
                 .disabled(installer.snapshotting || installer.helpingSignIn)
+        }
+        if installer.canRestore && !installer.running && !installer.removing {
             Button("Restore from a backup…") { installer.snapshot("restore") }
                 .disabled(installer.snapshotting || installer.helpingSignIn)
         }

@@ -66,14 +66,51 @@ waits for your yes.
   restores in place; for any other, restore on another computer with a new Bede, or write to
   bede@agnusdei.ai. Do not delete anything first.
 - If a restore fails part way, Bede puts things back and says so.
-- If Bede says its settings file is missing, Restore cannot run on that
-  computer yet. Do not delete anything. Keep your backups and your Kit, and
-  write to bede@agnusdei.ai.
+- If a Mac says Bede's settings file is missing or damaged, see the next part.
 - On a new or wiped computer, install Bede first, then restore. The backup file
   and the Kit are enough.
 - After restoring, your Bede PIN is the one from the day of the backup. A
   fingerprint sign-in may not move to a new computer; use your PIN with the
   Recovery Kit or an authenticator code.
+
+## If the settings file is missing or damaged (Mac)
+
+Bede keeps its settings in one file. Without it Bede cannot start, but your
+records are still on the Mac. Do not delete anything.
+
+1. Open the Bede Installer app and choose **Restore from a backup…**
+2. Pick your **newest** backup and type your Recovery Kit (or the restore code,
+   for an older backup).
+
+Bede first tests that backup's settings with the records on the Mac.
+
+- **They belong together:** Bede starts again with the records on the Mac,
+  including work done after the backup. If you changed a setting after the
+  backup, change it again.
+- **They do not:** Bede changes nothing and asks you. Choose **Cancel** if you
+  have a newer backup to try. If you choose **OK**, the records are replaced by
+  the backup's, and work done after its date is lost. Bede keeps a complete copy
+  of what was there first; if it cannot, it stops. That copy cannot be opened
+  without its own settings file, so do not delete it.
+- **Bede cannot tell:** it stops and changes nothing.
+
+If Bede is cut off part way, choose **Restore from a backup…** again. It puts
+the records back the way they were before it starts.
+
+Without a backup and its Kit, Bede cannot do this. Do not delete anything, and
+write to bede@agnusdei.ai. On Linux and Windows, write to us too.
+
+This has been tested only with a stand-in for Docker. It has not yet been tried
+on a real Mac.
+
+## What Bede tells you in Parent Setup
+
+Parent Setup shows a short notice to adults when the last complete backup is
+more than 14 days old (two weekly backups), when Bede has no record of one, or
+when you have not yet typed your Recovery Kit to show that you have it. Only a
+backup that finished counts. Bede cannot see whether the USB drive still has the
+file. After you restore, make a new backup. A backup made from the Bede window on
+Windows is not counted there yet.
 
 ## What Bede does and does not protect
 
@@ -118,9 +155,33 @@ está configurado. Si abre una versión distinta, se detiene y no cambia nada.
 Siga usando el Bede que tiene. No lo quite ni borre su carpeta para poner uno
 más nuevo. Si tiene preguntas, escriba a bede@agnusdei.ai.
 
-**Si Bede dice que falta su archivo de ajustes**, todavía no se puede restaurar
-en esa computadora. No borre nada. Guarde sus copias y su Kit, y escriba a
-bede@agnusdei.ai.
+**Si en una Mac Bede dice que su archivo de ajustes falta o está dañado**, no
+borre nada: sus registros siguen en la Mac. Abra la aplicación Bede Installer,
+elija **Restore from a backup…** (restaurar), escoja su copia **más reciente** y
+escriba su Kit. Bede prueba primero los ajustes de esa copia con los registros de
+la Mac.
+
+- **Si corresponden**, Bede vuelve a funcionar con los registros de la Mac,
+  incluido el trabajo hecho después de la copia. Si cambió algún ajuste después,
+  cámbielo otra vez.
+- **Si no corresponden**, Bede no cambia nada y le pregunta. Elija **Cancel**
+  (cancelar) si tiene una copia más reciente. Si elige **OK**, los registros se
+  reemplazan por los de la copia y se pierde el trabajo posterior a su fecha.
+  Antes Bede guarda una copia completa de lo que había; si no puede, se detiene.
+  Esa copia no se puede abrir sin su propio archivo de ajustes: no la borre.
+- **Si Bede no puede saberlo**, se detiene y no cambia nada.
+
+Si se interrumpe, elija **Restore from a backup…** otra vez. Sin una copia y su
+Kit, Bede no puede hacer esto: escriba a bede@agnusdei.ai. En Linux y Windows,
+escríbanos también. Esto solo se ha probado con un sustituto de Docker; todavía
+no se ha probado en una Mac real.
+
+**Aviso en la configuración para padres.** Bede avisa a los adultos si la última
+copia completa tiene más de 14 días, si no tiene registro de ninguna, o si usted
+aún no ha escrito su Kit para mostrar que lo tiene. Solo cuenta una copia que
+terminó. Bede no puede ver si la memoria USB todavía tiene el archivo. Después de
+restaurar, haga una copia nueva. Las copias hechas desde la ventana de Bede en
+Windows todavía no se cuentan ahí.
 
 Bede **no es un antivirus**. Mantenga activada la protección de su computadora e
 instale las actualizaciones del sistema.

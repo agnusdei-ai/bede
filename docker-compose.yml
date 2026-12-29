@@ -97,6 +97,7 @@ services:
       - BEDE_GRADE8_CURRICULUM_ENABLED=${BEDE_GRADE8_CURRICULUM_ENABLED:-true}
       - BEDE_UPPER_CURRICULUM_ENABLED=${BEDE_UPPER_CURRICULUM_ENABLED:-true}
       - ELEVATION_TTL_MINUTES=${ELEVATION_TTL_MINUTES:-10}
+      - BACKUP_REMINDER_DAYS=${BACKUP_REMINDER_DAYS:-14}
       # LEGACY_TOKEN_GRACE — accept JWTs issued before identity domains
       # existed (core/identity.py). Off by default; only an upgrade straight
       # from a pre-2026-08-03 release needs it, for one day (8h token max).

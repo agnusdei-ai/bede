@@ -30,11 +30,42 @@ with open(state / "calls", "a") as log:
     log.write(line + "\n")
 if args == ["info"]:
     sys.exit(0)
+if os.environ.get("FAKE_CUT") and re.search(os.environ["FAKE_CUT"], line):
+    # The power goes, or the window is closed, just before this command.
+    import signal
+    how = getattr(signal, os.environ.get("FAKE_SIGNAL", "SIGKILL"))
+    os.killpg(os.getpgrp(), how)
+    if how != signal.SIGKILL:
+        import time
+        time.sleep(1)
 if os.environ.get("FAKE_FAIL") and re.search(os.environ["FAKE_FAIL"], line):
     once = state / "failed-once"
     if not once.exists():
         once.write_text("")
         sys.exit(1)
+if args == ["volume", "ls", "-q"]:
+    print((state / "volumes").read_text() if (state / "volumes").exists() else "bede_homeschool_local_pgdata")
+    sys.exit(0)
+if args[0] == "inspect":
+    print("MASTER_SECRET=what the containers still knew")
+    sys.exit(0)
+if "ps" in args:
+    print("c1" if (state / "running").exists() else "")
+    sys.exit(0)
+if "scripts.settings_fit" in args:
+    # state/belongs: the password and secret the database was made with.
+    work = next(a for a in args if a.endswith(":/work")).rsplit(":", 1)[0]
+    given = Path(args[-1].replace("/work", work, 1)).read_text()
+    if (state / "belongs").exists():
+        password, secret = (state / "belongs").read_text().split()
+        whole = f"POSTGRES_PASSWORD={password}\n" in given and f"MASTER_SECRET={secret}\n" in given
+        print("fits" if whole else "other")
+    else:
+        print("fits")
+    sys.exit(0)
+if "scripts.kit_state" in args and "backed_up" in args:
+    (state / "backed_up").write_text(" ".join(args[args.index("backed_up") + 1:]))
+    sys.exit(0)
 if "scripts.kit_state" in args:
     import json
     held = databases / "bede"
@@ -70,6 +101,8 @@ elif "cp" in args:
         shutil.copy(state / "dumped", target)
     elif target == "db:/tmp/bede-snapshot.sql":
         shutil.copy(source, state / "incoming")
+    elif target == "db:/tmp/role.sql":
+        shutil.copy(source, state / "role.sql")
     elif source == "caddy:/data/.":
         shutil.copytree(state / "caddy", target, dirs_exist_ok=True)
     elif target == "caddy:/data":
@@ -85,9 +118,21 @@ elif "psql" in args and "-c" in args or "-tAc" in args:
         (databases / m[1]).rename(databases / m[2])
     elif m := re.match(r"DROP DATABASE IF EXISTS (\w+)", sql):
         (databases / m[1]).unlink(missing_ok=True)
+    elif sql == "SELECT datname FROM pg_database":
+        print("\n".join(["postgres", *(d.name for d in databases.iterdir())]))
+    elif "rolpassword" in sql:
+        print((state / "role").read_text())
+    elif "adult_recovery_kit" in sql or "adult_pin" in sql:
+        for l in (databases / "bede").read_text().splitlines():
+            if l.startswith("-- KIT ") and "adult_recovery_kit" in sql:
+                print(l[7:])
+            if l.startswith("-- SETUP") and "adult_pin" in sql:
+                print("yes")
     elif m := re.search(r"datname='(\w+)'", sql):
         if (databases / m[1]).exists():
             print(1)
+elif "/tmp/role.sql" in args and "psql" in args:
+    (state / "role").write_text((state / "role.sql").read_text().split("'")[1])
 elif "/tmp/bede-snapshot.sql" in args and "psql" in args:
     shutil.copy(state / "incoming", databases / args[args.index("-d") + 1])
 sys.exit(0)
@@ -102,6 +147,7 @@ def dump(children, narrations, note):
 
 
 ORIGINAL = dump(2, 5, "original")
+ROLE = "SCRAM-SHA-256$4096:c2FsdA==$c3RvcmVk:c2VydmVy"  # how Postgres keeps a password
 
 
 @pytest.fixture
@@ -116,6 +162,7 @@ def install(tmp_path):
     (state / "caddy" / "pki" / "root.crt").write_text("original authority")
     (state / "databases").mkdir()
     (state / "databases" / "bede").write_text(ORIGINAL)
+    (state / "role").write_text(ROLE)
     drive = tmp_path / "USB drive"
     drive.mkdir()
     bin_dir = tmp_path / "bin"
@@ -132,7 +179,7 @@ def _run(install, action, answers, **extra):
     (state / "failed-once").unlink(missing_ok=True)
     return subprocess.run(["bash", str(ROOT / "scripts/snapshot/snapshot.sh"), action, str(folder)],
                           env=env, input="".join(a + "\n" for a in answers), capture_output=True,
-                          text=True, timeout=120)
+                          text=True, timeout=120, start_new_session=True)
 
 
 def _database(state):
@@ -212,7 +259,7 @@ def test_the_next_backup_asks_nothing(install):
 
 def test_status_says_what_happened_without_claiming_a_restore_test(install):
     folder = install[0]
-    assert "Never backed up" in _run(install, "status", []).stdout
+    assert "no record of a backup" in _run(install, "status", []).stdout
     _, snapshot = _first_backup(install)
     said = _run(install, "status", []).stdout
     assert "Last successful backup" in said and "restore not tested" in said and "Recovery Kit confirmed" in said
@@ -294,20 +341,6 @@ def test_a_backup_without_the_certificate_is_kept_and_says_so(install):
     result = _run(install, "backup", [], FAKE_FAIL="cp caddy:/data/")
     assert result.returncode == 0 and "certificate" in result.stdout
     assert "certificate" not in _run(install, "backup", []).stdout
-
-
-@pytest.mark.parametrize("left", [None, ""])
-def test_restore_needs_the_settings_file_and_changes_nothing_without_it(install, left):
-    """Why start.sh sends a family whose .env is gone to support, not to Restore."""
-    folder, state, _, _ = install
-    kit, made = _first_backup(install)
-    (folder / ".env").unlink()
-    if left is not None:
-        (folder / ".env").write_text(left)
-    before = _database(state)
-    result = _run(install, "restore", [str(made), kit, "y"])
-    assert result.returncode == 1 and "not set up" in result.stdout
-    assert _database(state) == before
 
 
 def test_two_runs_at_once_are_refused(install):

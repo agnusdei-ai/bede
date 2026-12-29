@@ -508,6 +508,11 @@ class Settings(BaseSettings):
     # sliding window would let one password entry hold administrator rights
     # for the whole session as long as someone kept clicking.
     elevation_ttl_minutes: int = 10
+    # How old the last complete backup may be before Parent Setup and the Bede
+    # Installer say so. The family guide asks for one every week, so 14 days is
+    # one missed week: a family that keeps to the guide never sees the notice,
+    # and one that stopped learns of it before a month of work is at risk.
+    backup_reminder_days: int = Field(default=14, ge=1, le=365)
     # Whether the elevation is actually ENFORCED on the management plane.
     #
     # Defaults ON as of 2026-08-04. It shipped OFF for a deliberate, temporary

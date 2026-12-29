@@ -22,6 +22,7 @@ import LicenseSettings from '../components/LicenseSettings'
 import ParentGreetingSettings from '../components/ParentGreetingSettings'
 import { useParentName } from '../hooks/useParentName'
 import AIProviderSettings from '../components/AIProviderSettings'
+import BackupNotice from '../components/BackupNotice'
 import VoiceStatusNotice from '../components/VoiceStatusNotice'
 import PilotOwnerPanel from '../components/PilotOwnerPanel'
 import AgenticLoopInsights from '../components/AgenticLoopInsights'
@@ -804,6 +805,7 @@ export default function ParentSetup() {
           )}
         </div>
 
+        <BackupNotice token={token!} />
         <ParentGreetingSettings token={token!} name={parentName} onChange={setParentName} />
         <ParentSecuritySettings token={token!} />
         <DeviceSettings token={token!} />

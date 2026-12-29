@@ -604,7 +604,24 @@ database, seals the current state, then loads the backup into a **new**
 database beside the current one. Only after that loads are `.env`, the database
 names, the certificates and the containers swapped, and the old database is
 dropped only once `/health` answers. Any failure swaps back; `snapshot-interrupted`
-marks a swap that never finished. `snapshot-status` feeds the status shown in
+marks a swap that never finished.
+
+**Settings file (`.env`) lost, damaged, or not the one these records were made
+with (Mac homeschool; `snapshot.sh` only, not `BedeControl.ps1`).** Restore tries
+the backup's `.env` with the live database first: `scripts.settings_fit` must
+sign in with its password and open the database's own key and learner records
+with its `MASTER_SECRET`. `fits` keeps the live records and saves only `.env`,
+last. `other` or `empty` offers the full restore after a sealed copy of what is
+here (no copy, no restore). No answer means unknown: stop, never replace. Never
+generate a secret here. `snapshot-undo` lets the next run put a cut-off
+replacement back; `.env` matching its checksum is what says it finished.
+
+A finished backup is noted in the database (`kit_state backed_up`,
+`core/backup_state.py`), which is all `GET /backup-status` and Parent Setup's
+`BackupNotice` know. `BACKUP_REMINDER_DAYS` is what counts as recent. Unknown is
+said as unknown.
+
+`snapshot-status` feeds the status shown in
 the Mac app, the Windows window and the Linux reminder; it says "copy checked,
 restore not tested" and must never call a file comparison a restore test. Local
 Postgres only. Family guide: `docs/PROTECTING_YOUR_BEDE.md`.

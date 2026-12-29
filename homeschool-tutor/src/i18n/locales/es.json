@@ -1941,6 +1941,19 @@
       "dot": "haz un punto"
     }
   },
+  "backupNotice": {
+    "title": "Proteja los registros de su familia",
+    "old": "Su última copia de seguridad completa se hizo el {{date}}. Si esta computadora falla, se perdería el trabajo hecho desde entonces.",
+    "unknown": "Bede no tiene registro de ninguna copia de seguridad completa. Si esta computadora falla, podrían perderse los registros de sus hijos.",
+    "unconfirmed": "Bede todavía no ha visto que usted escriba su Kit de recuperación. Sin el Kit no se puede abrir ninguna copia.",
+    "next": "En la computadora donde funciona Bede, elija Back up Bede (guardar una copia). En Mac está en la aplicación Bede Installer. Escriba su Kit si Bede se lo pide.",
+    "noKit": "Bede todavía no puede hacer copias de seguridad porque no tiene un Kit de recuperación para protegerlas. Si esta computadora falla, podrían perderse los registros de sus hijos.",
+    "noKitNext": "En la computadora donde funciona Bede, elija Help me sign in (ayuda para entrar). En Mac está en la aplicación Bede Installer. Configure la entrada y guarde el Kit que se le muestra.",
+    "kitUnread": "Bede no pudo leer los datos de su Kit de recuperación, así que no sabe si sus copias se pueden abrir.",
+    "kitUnreadNext": "No borre nada. Escriba a bede@agnusdei.ai.",
+    "failed": "Bede no pudo revisar sus copias de seguridad en este momento, así que no sabe si los registros de sus hijos están protegidos.",
+    "failedNext": "Vuelva a cargar esta página para revisar otra vez."
+  },
   "voiceStatus": {
     "title": "La voz de Bede",
     "local": {

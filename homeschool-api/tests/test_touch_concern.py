@@ -222,7 +222,8 @@ def test_the_lesson_supports_records_and_emails_no_one(world, no_model, monkeypa
     assert "1-800-422-4453" in reply and "911" in reply and "?" not in reply
     assert not re.search(r"notified|i('ve| have) told|someone will", reply, re.I)
     records = _records(c)
-    assert ("safeguarding.alert", f"trigger={kind}") in records
+    assert touch_concern.concern(said) == kind
+    assert ("safeguarding.alert", "trigger=pattern") in records  # a parent can read this: no more than before
     held = [d for e, d in records if e == "safeguarding.alert_delivery"]
     assert held == ([] if setting == "family" else ["route=school outcome=held kind=message"])
     assert not any("back" in d or "private parts" in d for _, d in records)  # never the child's words

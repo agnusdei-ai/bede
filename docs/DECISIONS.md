@@ -4675,12 +4675,29 @@ Bede does not provide human monitoring, emergency help or a promise that an adul
 notification, retention, legal and professional review questions stay open.
 
 **Two touch patterns added (2026-12-28).** A person touching the child when the child says it is unwanted,
-and any mention of a child's private parts being touched or shown, now get the supportive reply
-(`services/touch_concern.py`). They add to the older checks and are not a definition of abuse. The owner
-directed that records are kept and nothing is emailed until a repeated pattern surfaces, so these two are
-recorded and their school notice is held. Nothing counts repeats yet. Still open: what counts as repeated,
-who is told, whether the older school emails should wait too, and what should happen when the child names a
-parent. Bede contacts no authority; the reply gives the child Childhelp and 911.
+and a mention of a child's private parts being touched or shown, now get the supportive reply
+(`services/touch_concern.py`). They add to the older checks and are not a definition of abuse. Who is
+notified does not change.
+
+*What the software does by itself, as of this change.* It is not a completed safeguarding workflow:
+
+| Where | Older patterns | The two new patterns |
+|---|---|---|
+| Family install | No email | No email |
+| School install, lessons and essays | Emails `SCHOOL_SAFEGUARDING_EMAIL`, if set, on the first message | No email; recorded as held |
+| Classroom tutor (`routers/pilot_tutor.py`) | No email | No email |
+
+It sends nothing to child-protection services or police. That describes the software only. It is not a policy
+for every case and not a conclusion about whether the owner, a school or a parent must report, or how soon.
+Those duties are unresolved and need legal advice.
+
+*Exposure that remains.* A parent who confirms their password can read the audit log through the API: the
+child's name, the time and that a safeguarding pattern matched. The concern is not hidden from a parent. The
+child's words are not in that entry but can be elsewhere: later turns of the same lesson, session notes a
+parent asks for, a saved conversation (off by default, kept 90 days), an essay draft and the records export.
+
+*Not decided here.* Whether and when a school is told of the new patterns, and how the three rows above should
+agree.
 
 ## 71. `[PRODUCT]` A two-step judge: a verdict on the answer before the reply
 

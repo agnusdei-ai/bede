@@ -23,8 +23,8 @@ entry saying what happened (`sent`, `duplicate`, `no_route`, `not_configured`,
 `failed` or `held`), never the address.
 
 **Held.** The touch patterns in services/touch_concern.py are recorded and not
-emailed, while the owner settles when a repeated concern should reach a school.
-Every concern that was emailed before them still is.
+emailed. Whether and when a school should be told of them is a separate decision
+(docs/DECISIONS.md entry 70). Every concern that was emailed before still is.
 
 None of this changes what the child was shown.
 """

@@ -13,10 +13,11 @@ Neither is a definition of abuse, and no other safeguard needs the child to say
 they dislike something: "My uncle touches me" is caught without it, as before.
 
 `concern` is asked AFTER the older checks, so it changes none of their outcomes.
-A match shows the supportive reply and keeps a SAFEGUARDING record, without the
-child's words. It emails no one: in school mode the audit log says the notice was
-held. When repeated concerns should reach a school, and who decides, is an open
-policy question (docs/DECISIONS.md entry 70). Nothing here counts or escalates.
+A match shows the supportive reply and writes a SAFEGUARDING audit entry without
+the child's words. This module sends no email and changes who is told of nothing:
+in school mode the audit log says the notice was held (docs/DECISIONS.md entry 70).
+The audit entry is not the only trace. What the child wrote may also be in the
+rest of that lesson, a saved conversation, an essay, session notes or an export.
 """
 from __future__ import annotations
 

@@ -18,12 +18,22 @@ on:
     branches: [main]
     paths:
       - 'packaging/windows/**'
+      # The checks below run these too; the image list Install-Bede.ps1 must
+      # accept is written by build-bede-operator.yml.
+      - 'packaging/bundle/Install-Bede.ps1'
+      - 'packaging/tests/test_windows_first_install.py'
+      - '.github/workflows/build-bede-operator.yml'
       # BedeSetup.iss shows the repository LICENSE as its license page.
       - 'LICENSE'
       - '.github/workflows/build-windows-installer.yml'
   pull_request:
     paths:
       - 'packaging/windows/**'
+      # The checks below run these too; the image list Install-Bede.ps1 must
+      # accept is written by build-bede-operator.yml.
+      - 'packaging/bundle/Install-Bede.ps1'
+      - 'packaging/tests/test_windows_first_install.py'
+      - '.github/workflows/build-bede-operator.yml'
       # BedeSetup.iss shows the repository LICENSE as its license page.
       - 'LICENSE'
       - '.github/workflows/build-windows-installer.yml'
@@ -61,6 +71,15 @@ jobs:
             & powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File packaging/windows/BedeControl.ps1 -SelfTest -Language $language
             if ($LASTEXITCODE -ne 0) { throw ('BedeControl self-test failed: ' + $language) }
           }
+
+      # The real scripts, in Windows PowerShell 5.1, with stand-in docker.exe
+      # and curl.exe: no container engine, network or browser is used.
+      - name: First install on Windows PowerShell 5.1
+        shell: powershell
+        timeout-minutes: 15
+        run: |
+          python packaging/tests/test_windows_first_install.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Compile BedeSetup.iss (Inno Setup)
         uses: Minionguyjpro/Inno-Setup-Action@b8e8eb5936437c243592fda645c96dfc6488c275 # v1.2.2

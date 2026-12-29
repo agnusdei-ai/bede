@@ -9,6 +9,7 @@
  *     GET  /checkout/family-annual  the billing-address form
  *     POST /checkout/family-annual  tax at that address, then the total and a link to Stripe Checkout
  *     GET|POST /checkout/family-deposit  closed (503) until the deposit's mechanics are decided
+ *     /account, /account/*          a member's own pages: sign in by emailed code, key, bills, cancel
  *     POST /v1/trial                self-serve, no-card trial key
  *     POST /v1/webhooks/stripe      verified events → sync the subscription
  *     POST /v1/billing/portal       Stripe Customer Portal, by licence key
@@ -56,6 +57,10 @@ import {
 } from "./routes/cancel";
 import { cancelLinkPage, handleContractCancelPage } from "./routes/contract_cancel";
 import { finishContractCancellations } from "./billing/contract_cancellation";
+import { finishSelfService } from "./billing/self_service";
+import { purgeBuyerSignIns } from "./identity/buyer";
+import { sendNotices } from "./notices";
+import { ACCOUNT_PATHS, handleAccount } from "./routes/account";
 import { handleStorefront, handleSchools, handleFamilyAnnualCheckout, handleFamilyDepositCheckout, pageHeaders as cancelPageHeaders } from "./routes/storefront";
 import { handleMembership } from "./routes/membership";
 import { handleBillingPortal, handleKeyResend } from "./routes/billing";
@@ -108,6 +113,14 @@ export default {
         await finishContractCancellations(env);
       } catch (err) {
         console.error(`[license-server] 30-day cancellations not checked: ${err instanceof Error ? err.name : "error"}`);
+      }
+      for (const [what, job] of [["self-service steps", () => finishSelfService(env)],
+        ["member notices", () => sendNotices(env)], ["sign-in cleanup", () => purgeBuyerSignIns(env.DB)]] as const) {
+        try {
+          await job();
+        } catch (err) {
+          console.error(`[license-server] ${what} not finished: ${err instanceof Error ? err.name : "error"}`);
+        }
       }
       // The tick in the first quarter of each hour syncs every Bede
       // subscription from Stripe (src/reconcile.ts). It never throws into
@@ -233,6 +246,8 @@ async function route(request: Request, env: Env, ctx?: ExecutionContext): Promis
         if (method === "POST") return handleStripeWebhook(request, env);
         return methodNotAllowed("POST");
       default:
+        // A member's own pages (src/routes/account.ts).
+        if (path in ACCOUNT_PATHS) return handleAccount(request, env, globalLimiter);
         if (path === "/operator" || path.startsWith("/operator/")) {
           return handleOperator(request, env, globalLimiter);
         }

@@ -1,4 +1,5 @@
 import { householdFixture } from "./helpers/household";
+import { asBuyer } from "./helpers/buyer";
 /**
  * Tax at checkout (docs/DECISIONS.md entry 69), deposit closure, duplicate
  * payment events, and existing-subscription protection.
@@ -501,12 +502,11 @@ describe("approved offer restrictions that nothing enforces keep checkout shut",
     expect(unenforcedRestrictions(allDecided)).toEqual([]);
   });
 
-  it("the first 100 families and the deposit deadline are approved and unenforced, so checkout refuses either Family plan before any Stripe call", async () => {
+  it("the first 100 families and the deposit deadline are approved and unenforced, so checkout refuses the founding plan before any Stripe call", async () => {
     assumeOfferRestrictionsEnforcedForTests(false);
     const codes = ["first_qualifying_families", "deposit_before", "founding_eligibility"];
     expect(unenforcedRestrictions(foundingPlan())).toEqual(codes);
-    expect(unenforcedRestrictions(standardPlan())).toEqual(codes);
-    for (const keys of ["bede_family_founding_annual", "bede_family_annual"]) {
+    for (const keys of ["bede_family_founding_annual"]) {
       for (const req of [post("TX"), new Request("https://license.example.com/checkout/family-annual")]) {
         const response = await handleFamilyAnnualCheckout(req, checkoutEnv({ STRIPE_CHECKOUT_LOOKUP_KEYS: keys }), createSlidingWindowLimiter());
         expect(response.status, keys).toBe(503);
@@ -605,7 +605,9 @@ describe("which Family plan checkout sells is not chosen in code", () => {
     for (const [keys, plan] of [["bede_family_founding_annual", foundingPlan()], ["bede_family_annual", standardPlan()]] as const) {
       stripe = new StripeFake().install();
       stripe.prices = [foundingFakePrice(), annualFakePrice()];
-      const response = await handleFamilyAnnualCheckout(post("TX"), checkoutEnv({ STRIPE_CHECKOUT_LOOKUP_KEYS: keys }), createSlidingWindowLimiter());
+      const env = checkoutEnv({ STRIPE_CHECKOUT_LOOKUP_KEYS: keys });
+      const request = plan.founding ? post("TX") : await asBuyer(env, post("TX"));
+      const response = await handleFamilyAnnualCheckout(request, env, createSlidingWindowLimiter());
       expect(response.status, keys).toBe(200);
       expect(await response.json()).toMatchObject({ subtotal_cents: plan.amount_cents });
       expect(stripe.sessions[0], keys).toMatchObject({

@@ -21,10 +21,10 @@ const settle = (evidence = proof()) => recordSettledDeposit(db, evidence);
 describe("founding capacity ledger", () => {
   it("leaves the purchase and offer restrictions in place", () => {
     expect(DEPOSIT_PURCHASE_OPEN).toBe(false);
-    for (const plan of [foundingPlan(), standardPlan()]) {
-      expect(unenforcedRestrictions(plan)).toContain("first_qualifying_families");
-      expect(unenforcedRestrictions(plan)).toContain("founding_eligibility");
-    }
+    expect(unenforcedRestrictions(foundingPlan())).toContain("first_qualifying_families");
+    expect(unenforcedRestrictions(foundingPlan())).toContain("founding_eligibility");
+    // The standard plan is sold on its own (decision 74).
+    expect(unenforcedRestrictions(standardPlan())).toEqual([]);
   });
 
   it("holds at most 100 distinct slots across concurrent requests", async () => {

@@ -4,6 +4,7 @@ import { assumeOfferRestrictionsEnforcedForTests } from "../src/pricing";
 import type { HouseholdIdentity } from "../src/household";
 import type { Env } from "../src/types";
 import { createTestD1 } from "./helpers/d1sqlite";
+import { buyerCookie } from "./helpers/buyer";
 import { SAMPLE_TAX_CODE, StripeFake } from "./helpers/stripe_fake";
 
 const origin = "https://licensing.agnusdei.ai";
@@ -53,6 +54,16 @@ function requests(cookie?: string) {
   ];
 }
 
+/** The trial asks the household identity. The standard checkout never does: it
+ * needs a buyer session, so no household cookie or claim opens it. */
+async function refused(e: Env, trialStatus: number, cookie?: string) {
+  const [trial, checkout] = requests(cookie);
+  expect((await worker.fetch(trial!, e)).status).toBe(trialStatus);
+  const bought = await worker.fetch(checkout!, e);
+  expect(bought.status).toBe(401);
+  expect(await bought.json()).toEqual({ error: "sign_in_required" });
+}
+
 async function noSideEffects(e: Env) {
   for (const table of ["customers", "licenses", "membership_trials", "membership_orders", "license_deliveries"]) {
     expect(await e.DB.prepare("select count(*) as n from " + table).first(), table).toEqual({ n: 0 });
@@ -63,14 +74,14 @@ async function noSideEffects(e: Env) {
 describe("production household authority before a trial or checkout", () => {
   it("refuses a cookie or claimed household if the provider is missing", async () => {
     const e = env();
-    for (const req of requests("__Host-bede=forged")) expect((await worker.fetch(req, e)).status).toBe(403);
+    await refused(e, 403, "__Host-bede=forged");
     await noSideEffects(e);
   });
 
   it("does not ask the identity service to resolve a request without a session", async () => {
     const resolve = vi.fn(async () => verified);
     const e = env({ resolve });
-    for (const req of requests()) expect((await worker.fetch(req, e)).status).toBe(403);
+    await refused(e, 403);
     expect(resolve).not.toHaveBeenCalled();
     await noSideEffects(e);
   });
@@ -83,30 +94,35 @@ describe("production household authority before a trial or checkout", () => {
   ])("refuses an unverified or malformed identity (%j)", async identity => {
     const resolve = vi.fn(async () => identity as Awaited<ReturnType<HouseholdIdentity["resolve"]>>);
     const e = env({ resolve });
-    for (const req of requests("__Host-bede=fixture")) expect((await worker.fetch(req, e)).status).toBe(403);
-    expect(resolve).toHaveBeenCalledTimes(2);
+    await refused(e, 403, "__Host-bede=fixture");
+    expect(resolve).toHaveBeenCalledTimes(1);
     expect(resolve).toHaveBeenCalledWith("fixture", email);
     await noSideEffects(e);
   });
 
   it("returns a generic 503 before writing or calling Stripe during an identity service outage", async () => {
     const e = env({ resolve: async () => { throw new Error("private identity error"); } });
-    for (const req of requests("__Host-bede=fixture")) {
-      const result = await worker.fetch(req, e);
-      expect(result.status).toBe(503);
-      expect(result.headers.get("x-content-type-options")).toBe("nosniff");
-      expect(await result.json()).toEqual({ error: "identity_unavailable" });
-    }
+    const result = await worker.fetch(requests("__Host-bede=fixture")[0]!, e);
+    expect(result.status).toBe(503);
+    expect(result.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(await result.json()).toEqual({ error: "identity_unavailable" });
     await noSideEffects(e);
   });
 
-  it("does not confuse activation with purchase authority", async () => {
-    const noPurchase = env({ resolve: async () => ({ ...verified, canPurchase: false }) });
-    expect((await worker.fetch(requests("__Host-bede=fixture")[1]!, noPurchase)).status).toBe(403);
-    await noSideEffects(noPurchase);
+  it("does not confuse purchase authority with activation", async () => {
     const noActivation = env({ resolve: async () => ({ ...verified, activated: false }) });
     expect((await worker.fetch(requests("__Host-bede=fixture")[0]!, noActivation)).status).toBe(403);
     await noSideEffects(noActivation);
+  });
+
+  it("never lets a buyer's sign-in start a trial", async () => {
+    const resolve = vi.fn(async () => null);
+    const e = env({ resolve });
+    const buyer = await buyerCookie(e, "parent@family.example");
+    expect((await worker.fetch(requests(buyer)[0]!, e)).status).toBe(403);
+    // Nor does its value work under the household cookie's name.
+    expect((await worker.fetch(requests(buyer.replace("__Host-bede-buyer", "__Host-bede"))[0]!, e)).status).toBe(403);
+    await noSideEffects(e);
   });
 });
 

@@ -25,6 +25,7 @@ import {
   sendFailureReason,
   trialDeliveryEmail,
 } from "./email/resend";
+import { sendOperatorAlert } from "./alerts";
 import { storefrontUrl } from "./config";
 import { checkoutAvailable } from "./routes/storefront";
 import { trialEndLabel } from "./license/issue";
@@ -197,6 +198,11 @@ export async function deliverWithLedger(
       )
       .bind(retryAt, reason, input.licenseId)
       .run();
+    if (row.attempts === MAX_DELIVERY_ATTEMPTS) {
+      await sendOperatorAlert(env, { subject: "Bede: a license email is not going out", lines: [
+        `The key email for license ${input.licenseId} failed ${row.attempts} times (${reason}). A member can still see the key at ${storefrontUrl(env)}/account.`,
+      ] });
+    }
     return { status: "failed", attempts: row.attempts };
   }
 }
@@ -206,6 +212,7 @@ interface RetryCandidate {
   plan_name: string | null;
   tier: string;
   license_key: string;
+  payment_provider: string | null;
   email: string;
 }
 
@@ -221,7 +228,7 @@ export async function retryUndelivered(
   const staleBefore = addMinutes(nowIso, -STALE_PENDING_MINUTES);
   const due = await env.DB
     .prepare(
-      `select d.license_id, d.plan_name, l.tier, l.license_key, c.email
+      `select d.license_id, d.plan_name, l.tier, l.license_key, l.payment_provider, c.email
        from license_deliveries d
          join licenses l on l.id = d.license_id
          join customers c on c.id = l.customer_id
@@ -257,7 +264,9 @@ export async function retryUndelivered(
  * exactly this). */
 export function templateFor(
   env: Env,
-  row: { tier: string; license_key: string; plan_name: string | null; license_id?: string },
+  row: { tier: string; license_key: string; plan_name: string | null; license_id?: string;
+    /** "none" for a complimentary license, which has no membership page. */
+    payment_provider?: string | null },
 ): { subject: string; html: string } {
   if (row.tier === "trial") {
     return trialDeliveryEmail({
@@ -277,6 +286,7 @@ export function templateFor(
     planName: row.plan_name ?? "Annual Family Membership",
     licenseKey: row.license_key,
     cancelUrl: `${storefrontUrl(env)}/cancel`,
+    ...(row.payment_provider === "none" ? {} : { accountUrl: `${storefrontUrl(env)}/account` }),
   });
 }
 
@@ -296,12 +306,12 @@ export async function deliverUnsentKey(
 ): Promise<DeliveryOutcome | null> {
   const row = await env.DB
     .prepare(
-      `select l.license_key, l.tier, c.email
+      `select l.license_key, l.tier, l.payment_provider, c.email
        from licenses l join customers c on c.id = l.customer_id
        where l.id = ? and l.status = 'active'`,
     )
     .bind(licenseId)
-    .first<{ license_key: string; tier: string; email: string }>();
+    .first<{ license_key: string; tier: string; payment_provider: string | null; email: string }>();
   if (!row) return null;
   const template = templateFor(env, { ...row, plan_name: DEFAULT_PAID_PLAN_NAME, license_id: licenseId });
   return await deliverWithLedger(env, {
@@ -325,13 +335,13 @@ export async function deliverUnsentKey(
 export async function resendStoredKey(env: Env, licenseId: string): Promise<DeliveryOutcome | null> {
   const row = await env.DB
     .prepare(
-      `select l.license_key, l.tier, c.email, d.plan_name as plan_name
+      `select l.license_key, l.tier, l.payment_provider, c.email, d.plan_name as plan_name
        from licenses l join customers c on c.id = l.customer_id
          left join license_deliveries d on d.license_id = l.id
        where l.id = ?`,
     )
     .bind(licenseId)
-    .first<{ license_key: string; tier: string; email: string; plan_name: string | null }>();
+    .first<{ license_key: string; tier: string; payment_provider: string | null; email: string; plan_name: string | null }>();
   if (!row) return null;
   const planName = row.tier === "trial" ? null : (row.plan_name ?? DEFAULT_PAID_PLAN_NAME);
   const nowIso = new Date().toISOString();
@@ -344,7 +354,7 @@ export async function resendStoredKey(env: Env, licenseId: string): Promise<Deli
     )
     .bind(licenseId, planName, nowIso, nowIso)
     .run();
-  const template = templateFor(env, { tier: row.tier, license_key: row.license_key, plan_name: planName, license_id: licenseId });
+  const template = templateFor(env, { tier: row.tier, license_key: row.license_key, plan_name: planName, license_id: licenseId, payment_provider: row.payment_provider });
   return await deliverWithLedger(env, {
     licenseId,
     planName,

@@ -282,6 +282,7 @@ describe("GET /v1/health", () => {
         schema_0011: true,
         schema_0012: true,
         schema_0014: true,
+        schema_0015: true,
         signing_key: true,
         email_key: true,
         email_sender: true,

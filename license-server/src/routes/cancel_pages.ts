@@ -89,7 +89,7 @@ export function cancelEntryPage(): string {
 function cancelEntryBody(): string {
   return `<h1>Cancel Bede</h1>
 <h2>With your license key</h2>
-<p>It is in your purchase email, and in Bede under <strong>Parent Setup &rarr; License</strong>.</p>
+<p>It is in the email we sent when you bought Bede.</p>
 <form method="post" action="/cancel/view">
   <label for="license_key">License key</label>
   <input id="license_key" name="license_key" required autocomplete="off" />
@@ -97,7 +97,7 @@ function cancelEntryBody(): string {
 </form>
 
 <h2>By email</h2>
-<p>We will send a link that works for one hour.</p>
+<p>Members can also <a href="/account">sign in</a> to see their key, bills and renewal. Or we will send a link that works for one hour.</p>
 <form method="post" action="/cancel/email-link">
   <label for="link_email">Account email</label>
   <input id="link_email" name="account_email" type="email" required />
@@ -207,7 +207,8 @@ function cannotConfirmPage(status: number): Response {
   return page(
     "We couldn’t confirm your subscription",
     `<h1>We couldn’t confirm your subscription</h1>
-<p>Nothing has been changed. Send a request and we will reply by email.</p>
+<p>Nothing has been changed. <a href="/account">Sign in to your membership</a> to pay an overdue bill or end it yourself.</p>
+<p>Or send a request and we will reply by email.</p>
 <form method="post" action="${REQUEST_PAGE}">
   <label for="fb_email">Account email</label>
   <input id="fb_email" name="account_email" type="email" required />

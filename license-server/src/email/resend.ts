@@ -88,6 +88,8 @@ export function licenseDeliveryEmail(input: {
   licenseKey: string;
   /** Where a paid membership is canceled. */
   cancelUrl?: string;
+  /** The membership page. Absent for a complimentary license. */
+  accountUrl?: string;
 }): { subject: string; html: string } {
   return {
     subject: `Your Bede license: ${input.planName}`,
@@ -96,7 +98,9 @@ export function licenseDeliveryEmail(input: {
         "<p>Thank you for choosing Bede.</p>",
         `<p>Your ${escapeHtml(input.planName)} is active.</p>`,
         ...activationSteps(input.licenseKey, "Your license key:"),
-        "<p>Keep this email, since it holds your key. If you lose it, write to us and we will send it again.</p>",
+        input.accountUrl
+          ? `<p>Your key, bills and renewal are on your membership page. You sign in with this email address: <a href="${escapeHtml(input.accountUrl)}">${escapeHtml(input.accountUrl)}</a></p>`
+          : "<p>Keep this email, since it holds your key. If you lose it, write to us and we will send it again.</p>",
         input.cancelUrl
           ? `<p>To cancel a paid membership: <a href="${escapeHtml(input.cancelUrl)}">${escapeHtml(input.cancelUrl)}</a></p>`
           : "",
@@ -105,6 +109,49 @@ export function licenseDeliveryEmail(input: {
       `Your ${input.planName} is active. Your key and download link are inside.`,
     ),
   };
+}
+
+/** The buyer's sign-in code (src/identity/buyer.ts). */
+export function buyerSignInCode(code: string): { subject: string; html: string } {
+  return {
+    subject: "Your Bede sign-in code",
+    html: branded([
+      "<p>Type this code on the Bede page that asked for it. It works once, for 10 minutes.</p>",
+      emailKeyBlock("Your code:", escapeHtml(code)),
+      "<p>Didn't ask for it? Ignore this email. We will never ask you for this code.</p>",
+    ], "Your code works for 10 minutes."),
+  };
+}
+
+/** What a member is told without asking (src/notices.ts). `dateIso` is the
+ * renewal date, the last day of lessons, or the new paid-through date. */
+export function membershipNotice(input: {
+  kind: "renewal_coming" | "payment_failed" | "renewed"; accountUrl: string; dateIso: string; licenseKey: string;
+}): { subject: string; html: string } {
+  const date = escapeHtml(formatInstantCentral(input.dateIso));
+  const button = (label: string) => emailButton(escapeHtml(input.accountUrl), label);
+  if (input.kind === "renewal_coming") {
+    return { subject: "Your Bede membership renews soon", html: branded([
+      `<p>Your Bede membership renews on <strong>${date}</strong>. We will charge the card on file for another year.</p>`,
+      "<p>You can check the price, change your card, or turn off renewal on your membership page.</p>",
+      button("Go to my membership"), "<p>The Bede team</p>",
+    ], "You can change your card or turn off renewal.") };
+  }
+  if (input.kind === "payment_failed") {
+    return { subject: "Your Bede renewal payment did not go through", html: branded([
+      "<p>We could not charge your card for another year of Bede.</p>",
+      `<p>Lessons keep working until <strong>${date}</strong>. After that, you can still view and export your family's records.</p>`,
+      "<p>You can pay with this card or another one on your membership page. You can also end your membership there.</p>",
+      button("Fix my payment"), "<p>The Bede team</p>",
+    ], "Lessons keep working for a few more days.") };
+  }
+  return { subject: "Your Bede membership is renewed", html: branded([
+    `<p>Thank you. You have paid for Bede until <strong>${date}</strong>.</p>`,
+    "<p>Here is your new license key. In Bede, open Parent Setup, find License, paste the key, and save it. Your old key will stop working soon.</p>",
+    emailKeyBlock("Your new license key:", escapeHtml(input.licenseKey)),
+    "<p>Your lessons and records stay as they are.</p>",
+    button("Go to my membership"), "<p>The Bede team</p>",
+  ], "Your new license key is inside.") };
 }
 
 /** The trial template — deliberately its own email (the spec's delivery

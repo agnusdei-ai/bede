@@ -1,4 +1,3 @@
-import { renewalStopped } from "./subscription";
 import type { PaymentEvent } from "../adapters/base";
 import { sendOperatorAlert } from "../alerts";
 import { newOperationId, record } from "../audit/billing_events";
@@ -77,7 +76,8 @@ export async function reconcileReversal(env: Env, event: PaymentEvent) {
       total !== charge.amount_captured || total !== invoice.amount_paid || total !== payment.amount_paid) {
     // Our own 30-day refund, still on its way: nothing to review or hold.
     if (pending && !dispute && !failed && !refunds.has_more && await env.DB.prepare(
-      "select 1 from contract_cancellations where charge=? and state in ('signed','refund_started')").bind(id).first())
+      `select 1 from contract_cancellations where charge=? and state in ('signed','refund_started')
+       union all select 1 from unmatched_refunds where charge=?`).bind(id, id).first())
       return { held: 0, pending: true };
     const reason = dispute ? "dispute" : failed ? "failed refund" : pending ? "pending refund" : "partial refund";
     const result = await review(reason, subId, invoiceId);
@@ -97,7 +97,9 @@ export async function reconcileReversal(env: Env, event: PaymentEvent) {
     .bind(subId, customer).first<{ id: string }>();
   if (revoked) await record(env.DB, { action: "license_revoked", actorKind: "provider_webhook",
     operationId, licenseId: revoked.id, subscriptionId: subId, outcome: "confirmed", providerDetail: "full refund" });
-  if (!renewalStopped(sub) && !["canceled","incomplete_expired"].includes(sub.status)) {
+  // Ended at Stripe even when its renewal was already off, so nothing about a
+  // refunded membership is left live there.
+  if (!["canceled","incomplete_expired"].includes(sub.status)) {
     const stopped = await stripe.subscriptions.cancel(subId, { invoice_now: false, prorate: false });
     if (stopped.id !== subId || stopped.status !== "canceled") throw Error("Renewal stop not confirmed");
   }

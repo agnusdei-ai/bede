@@ -10,7 +10,7 @@
  *      The license server has no passwords and must not grow one, so this is
  *      what "sign in to billing" means here. Confirms the outcome.
  *   2. LICENCE-KEY ROUTE — the key the family already holds, in their own
- *      email and in Parent Setup. Authenticates the PURCHASE without an
+ *      email and on /account. Authenticates the PURCHASE without an
  *      account login at all, and still confirms the outcome. This is the tier
  *      that answers "I cannot get into my email either".
  *   3. RECORDED REQUEST — no authentication. Durably records the request and
@@ -39,6 +39,7 @@ import { describe, describeOutcome, alternativeRouteMayAsk } from "../cancellati
 import { ADOPTED_PROMISES, type PromiseAuthorisation, mayPromise } from "../promises";
 import { cancellationConfirmedEmail, cancellationLinkEmail, createResendClient, sendFailureReason } from "../email/resend";
 import { storefrontUrl } from "../config";
+import { LICENSE_FOR_KEY } from "../license/lookup";
 import { sendOperatorAlert } from "../alerts";
 import type { OriginalExpiryRule, RemainingTrialAccess } from "../cancellation";
 import { maskEmail, record as recordBillingEvent } from "../audit/billing_events";
@@ -130,11 +131,11 @@ async function subscriptionForLicenseKey(
     .prepare(
       `select l.id as license_id, l.external_subscription_id, c.email
          from licenses l join customers c on c.id = l.customer_id
-        where l.license_key = ?
+        where l.id = ${LICENSE_FOR_KEY}
           and l.external_subscription_id is not null
           and l.external_subscription_id != ''`,
     )
-    .bind(licenseKey)
+    .bind(licenseKey, licenseKey)
     .first<{ license_id: string; external_subscription_id: string; email: string }>();
   if (row === null) return null;
   return {

@@ -40,6 +40,10 @@ import { PLAN_METADATA_KEY } from "./pricing";
 import { entitlementForPlanId } from "./license/entitlements";
 import { mintPaidLicenseKey, upsertCustomer, type Logger } from "./license/issue";
 import { deliverUnsentKey, deliverWithLedger, getDelivery, templateFor, type DeliveryOutcome } from "./delivery";
+import { ensureTermKey } from "./license/renew";
+import { queueNotice } from "./notices";
+import { RECOVERY_DAYS } from "./config";
+import { renewalStopped } from "./billing/subscription";
 import { holdIfCustomerFlagged } from "./billing/holds";
 import { maskEmail, newOperationId, record as recordBillingEvent, type ActorKind } from "./audit/billing_events";
 import { sendOperatorAlert } from "./alerts";
@@ -59,6 +63,12 @@ export interface SubscriptionState {
   /** A positive invoice is paid in full. Null when Stripe did
    * not say (the invoice was not expanded). Only true issues or reactivates. */
   readonly latestInvoicePaid: boolean | null;
+  /** The next renewal is off. */
+  readonly renewalStopped?: boolean;
+  /** Stripe ended it because the renewal was never paid. */
+  readonly endedForNonpayment?: boolean;
+  /** Paid, but the payment does not match the order it was sold under. */
+  readonly orderMismatch?: boolean;
 }
 
 export type SyncOutcome =
@@ -144,6 +154,8 @@ export function stateFromStripe(sub: Stripe.Subscription): SubscriptionState {
     currentPeriodEnd: end,
     renewal: failedRenewal(sub),
     latestInvoicePaid: invoicePaid(sub.latest_invoice),
+    renewalStopped: renewalStopped(sub),
+    endedForNonpayment: sub.cancellation_details?.reason === "payment_failed",
   };
 }
 
@@ -161,7 +173,7 @@ async function retrieve(env: Env, subscriptionId: string): Promise<SubscriptionS
     const invoice = sub.latest_invoice;
     if (state.status === "active" && state.latestInvoicePaid && invoice && typeof invoice !== "string" &&
         !(await verifyOrder(env, sub, invoice))) {
-      return { ...state, latestInvoicePaid: false };
+      return { ...state, latestInvoicePaid: false, orderMismatch: true };
     }
     return state;
   } catch (err) {
@@ -202,22 +214,27 @@ export async function syncSubscription(env: Env, subscriptionId: string, options
   }
   const subject = { subscriptionId: state.id, operationId };
 
+  if (licence && state.renewalStopped !== undefined) {
+    await env.DB.prepare(`insert into membership_renewal(subscription,stopped,checked_at) values (?,?,?)
+      on conflict(subscription) do update set stopped=excluded.stopped,checked_at=excluded.checked_at`)
+      .bind(state.id, Number(state.renewalStopped || TERMINAL_STATUSES.has(state.status)), new Date().toISOString()).run();
+  }
+
+  // Overdue, or ended by Stripe for non-payment inside the recovery days:
+  // lessons run to the end of those days either way (entry 70).
   if (licence?.status === "active" && state.renewal &&
-      (state.status === "past_due" || state.status === "unpaid") &&
+      (state.status === "past_due" || state.status === "unpaid" ||
+        (state.status === "canceled" && state.endedForNonpayment &&
+          Date.now() < (state.renewal.due + RECOVERY_DAYS * 86_400) * 1000)) &&
       await recover(env, state.id, state.renewal)) {
+    if (state.status === "canceled") await rememberEnded(env.DB, state);
+    await queueNotice(env.DB, licence.id, "payment_failed", new Date(state.renewal.due * 1000).toISOString());
     return { outcome: "unchanged", operationId, licenseId: licence.id };
   }
 
   if (ENDED_STATUSES.has(state.status)) {
     if (TERMINAL_STATUSES.has(state.status)) {
-      // Terminal in Stripe: remembered, so a later stale read cannot issue.
-      await env.DB
-        .prepare(
-          `insert into ended_subscriptions (payment_provider, external_subscription_id, status, ended_at)
-           values ('stripe', ?, ?, ?) on conflict do nothing`,
-        )
-        .bind(state.id, state.status, new Date().toISOString())
-        .run();
+      await rememberEnded(env.DB, state);
     }
     const revokedBy = TERMINAL_STATUSES.has(state.status) ? "provider_cancelled" : "provider_dunning";
     // Revoked by subscription id, after the ended row is recorded and not
@@ -270,6 +287,7 @@ export async function syncSubscription(env: Env, subscriptionId: string, options
       return { outcome: "ended", operationId };
     }
     if (state.latestInvoicePaid !== true) {
+      if (state.orderMismatch) await alertMismatch(env, state.id, operationId);
       logger.info(`subscription ${state.id}: latest invoice not paid yet; nothing issued`);
       return { outcome: "awaiting_payment", operationId };
     }
@@ -302,6 +320,8 @@ export async function syncSubscription(env: Env, subscriptionId: string, options
       .run();
     if (recovery) await env.DB.prepare("delete from membership_recovery where subscription=? and due=? and released=0")
       .bind(state.id, recovery.due).run();
+    // Checked on every sync, so a renewal interrupted here is finished later.
+    if (await ensureTermKey(env, licence.id)) await queueNotice(env.DB, licence.id, "renewed", validUntil);
     if (Number(moved.meta?.changes ?? 0) === 0) return { outcome: "unchanged", operationId, licenseId: licence.id };
     await recordBillingEvent(env.DB, {
       action: "license_renewed",
@@ -324,6 +344,7 @@ export async function syncSubscription(env: Env, subscriptionId: string, options
       .bind(validUntil, validUntil, licence.id, licence.revoked_by)
       .run();
     if (Number(changed.meta?.changes ?? 0) === 0) return { outcome: "unchanged", operationId, licenseId: licence.id };
+    if (await ensureTermKey(env, licence.id)) await queueNotice(env.DB, licence.id, "renewed", validUntil);
     await recordBillingEvent(env.DB, {
       action: "license_renewed",
       actorKind: options.actor,
@@ -362,6 +383,31 @@ export async function syncSubscription(env: Env, subscriptionId: string, options
   return { outcome: "kept_revoked", operationId, licenseId: licence.id };
 }
 
+/** Terminal in Stripe: remembered, so a later stale read cannot issue. */
+async function rememberEnded(db: D1Database, state: SubscriptionState): Promise<void> {
+  await db
+    .prepare(
+      `insert into ended_subscriptions (payment_provider, external_subscription_id, status, ended_at)
+       values ('stripe', ?, ?, ?) on conflict do nothing`,
+    )
+    .bind(state.id, state.status, new Date().toISOString())
+    .run();
+}
+
+/** Told once for each subscription. The family can take a refund themselves
+ * on their membership page, so this is for finding the fault. */
+async function alertMismatch(env: Env, subscription: string, operationId: string): Promise<void> {
+  const first = await env.DB.prepare("insert or ignore into membership_reviews(charge,reason,subscription,invoice) values (?,'order mismatch',?,null)")
+    .bind(subscription, subscription).run();
+  if (first.meta.changes !== 1) return;
+  await recordBillingEvent(env.DB, { action: "subscription_check_failed", actorKind: "system_cron", subscriptionId: subscription,
+    outcome: "failed", providerDetail: "paid, but not matched to its order", operationId });
+  await sendOperatorAlert(env, { subject: "Bede: a payment does not match its order", lines: [
+    `Stripe took a payment that does not match what checkout sold, so no license was issued. Operation ${operationId}: find it with GET /operator/operations/${operationId}.`,
+    "The family can refund it themselves on their membership page.",
+  ] });
+}
+
 async function issue(
   env: Env,
   state: SubscriptionState,
@@ -383,6 +429,7 @@ async function issue(
     licenseId,
     customerEmail: email,
     entitlement,
+    validUntil,
     environment: env.BEDE_ENVIRONMENT,
   });
   const customerId = await upsertCustomer(env.DB, email, nowIso);

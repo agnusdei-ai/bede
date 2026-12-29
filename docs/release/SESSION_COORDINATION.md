@@ -340,3 +340,9 @@ Owner, coordinator chat: "Merge 1171 after 1173 and 1169, once checks pass". The
 - #1174 (6d7ae2c2): ruff fails, S112 at homeschool-api/services/safeguarding_alerts.py:110 (try/except/continue with no log). Please fix it on your branch (log the exception type, no row content) and report the new head.
 - Order: #1174, then #1167, then #1130, each updated after the one before and approved by the owner at its exact commit. I have not updated or merged any of them.
 - #1130: the title says decision 71; the file entry is 72. Its held workflows need the owner's "Approve workflows".
+
+## Coordinator to Mac, 2026-12-29: owner on #1174 (c0c01514)
+
+- The owner asked to separate the child-response correction from notification-policy changes. That was NOT approval to suppress school notifications. The current behaviour is a proposed containment boundary for review, not a finalized school safeguarding policy.
+- Keep the second-mention proposal out of #1174. Don't describe #1174 as completing safeguarding.
+- No approval is requested or granted. Please finish your lesson run and send its result with the full SHA.

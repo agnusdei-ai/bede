@@ -73,9 +73,16 @@ class AuditEvent:
     SUSPICIOUS_REQUEST       = "suspicious_request"
     SAFEGUARDING             = "safeguarding.alert"
     # services/safeguarding_alerts.py: where the real-time email for a
-    # SAFEGUARDING concern was routed (parent or school) and what happened
-    # (sent, duplicate, no_route, not_configured, failed). Never the address.
+    # SAFEGUARDING concern was routed (a school only) and what happened (sent,
+    # duplicate, no_route, not_configured, failed, not_emailed). Never the address.
     SAFEGUARDING_ALERT       = "safeguarding.alert_delivery"
+    # append_correction(): a later note about a protected entry, which stays as
+    # it was. Detail: the entry's id and a fixed reason, never free text.
+    SAFEGUARDING_CORRECTION  = "safeguarding.correction"
+    # Someone asked Bede to change or delete audit entries and was refused. An
+    # access-control event about the log as a whole, not a sign of abuse.
+    # Detail: the kind of request only.
+    AUDIT_CHANGE_DENIED      = "audit.change_denied"
     SUMMARY_EMAILED          = "summary.emailed"
     DIAGNOSTIC_VIEW          = "diagnostic.view"
     FEEDBACK_SUBMITTED       = "feedback.submitted"
@@ -179,6 +186,31 @@ class AuditEvent:
     # the picture or the model's reply.
     UPLOAD_REFUSED             = "upload.refused"
     FILE_FLAGGED               = "file.flagged"
+
+
+# ── Protected entries ────────────────────────────────────────────────────────
+# A safety match must not be erased, altered or shown by Bede's own controls to
+# a parent who may be the person the child named (docs/DECISIONS.md). Protected
+# entries are left alone by purge_audit_log and left out of a family's
+# GET /admin/audit. This is application behavior: whoever administers the
+# computer can still delete or replace the database (docs/RETENTION_POLICY.md).
+
+PROTECTED_EVENTS = frozenset({
+    AuditEvent.SAFEGUARDING, AuditEvent.SAFEGUARDING_ALERT, AuditEvent.SAFEGUARDING_CORRECTION,
+})
+CORRECTION_REASONS = ("recorded_in_error", "wrong_learner", "more_context")
+#: How long a child's supportive reply may wait for its entry to be saved. The
+#: write carries on after that.
+_PROTECTED_WAIT_SECONDS = 3.0
+
+
+def is_protected(entry: dict) -> bool:
+    """A safety entry, or another entry from the same turn that would give it
+    away: marked `restricted` when written, or, for older rows, naming self-harm."""
+    if entry.get("event") in PROTECTED_EVENTS or entry.get("restricted"):
+        return True
+    return (entry.get("event") in (AuditEvent.MODERATION_FLAGGED, AuditEvent.UPLOAD_REFUSED)
+            and "self_harm" in str(entry.get("detail", "")))
 
 
 # ── Anomaly detection (AIUC-1 E009) ─────────────────────────────────────────
@@ -358,15 +390,16 @@ async def log_event(
     student_name: Optional[str] = None,
     success: bool = True,
     detail: str = "",
+    restricted: bool = False,
 ) -> None:
     """
     Encrypt and persist one audit event. Creates its own short-lived DB session
     so callers don't need to manage transaction boundaries for audit writes.
     Failures are caught and logged locally — never propagated to the caller.
-    """
-    from core.database import AsyncSessionLocal, AuditLog
-    from core.encryption import encrypt
 
+    `restricted` marks an ordinary event that would give away a safety match
+    made in the same turn (is_protected).
+    """
     entry: dict = {
         "ts": _now_iso(),
         "event": event,
@@ -380,6 +413,34 @@ async def log_event(
         entry["student"] = student_name
     if detail:
         entry["detail"] = detail[:500]
+    if restricted:
+        entry["restricted"] = True
+
+    if is_protected(entry):
+        # Minimized now, because a protected entry is never rewritten later.
+        if ip not in _NO_IP_VALUES:
+            entry["ip"] = ip_pseudonym(ip)
+        entry["ua"] = ""
+        # A slow database must not hold up the reply, and a child who closes
+        # the page must not cancel the write.
+        await asyncio.wait({run_in_background(_store(entry))}, timeout=_PROTECTED_WAIT_SECONDS)
+    else:
+        await _store(entry)
+
+    # Anomaly watch runs regardless of whether the write above succeeded —
+    # the pattern lives in this process's in-memory window either way.
+    # Fire-and-forget, same reasoning as the safeguarding alert: the request
+    # this call is part of must never wait on an outbound email.
+    trigger_count = _check_anomaly(event, ip)
+    if trigger_count is not None:
+        _track_background_task(
+            asyncio.create_task(_fire_anomaly_alert(event, ip, trigger_count))
+        )
+
+
+async def _store(entry: dict) -> None:
+    from core.database import AsyncSessionLocal, AuditLog
+    from core.encryption import encrypt
 
     try:
         # Tier 4 — docs/DATA_CLASSIFICATION.md. audit_log has an
@@ -395,18 +456,28 @@ async def log_event(
             db.add(AuditLog(event_enc=blob))
             await db.commit()
     except Exception as exc:
-        # Audit failure must never crash the request
-        log.warning("Audit write failed: %s", exc)
+        # Audit failure must never crash the request. The type only: a
+        # database error quotes the row it could not save.
+        log.warning("Audit write failed: %s", type(exc).__name__)
 
-    # Anomaly watch runs regardless of whether the write above succeeded —
-    # the pattern lives in this process's in-memory window either way.
-    # Fire-and-forget, same reasoning as the safeguarding alert: the request
-    # this call is part of must never wait on an outbound email.
-    trigger_count = _check_anomaly(event, ip)
-    if trigger_count is not None:
-        _track_background_task(
-            asyncio.create_task(_fire_anomaly_alert(event, ip, trigger_count))
-        )
+
+async def append_correction(entry_id: int, reason: str) -> bool:
+    """Add a note about a protected entry. The entry itself is not touched.
+    False when there is no such entry. No screen or route offers this yet."""
+    from core.database import AsyncSessionLocal, AuditLog
+    from core.encryption import decrypt
+
+    if reason not in CORRECTION_REASONS:
+        raise ValueError("unknown correction reason")
+    async with AsyncSessionLocal() as db:
+        row = await db.get(AuditLog, entry_id)
+    try:
+        if row is None or not is_protected(json.loads(decrypt(row.event_enc, _AUDIT_AAD))):
+            return False
+    except Exception:
+        return False
+    await log_event(AuditEvent.SAFEGUARDING_CORRECTION, detail=f"corrects={entry_id} reason={reason}")
+    return True
 
 
 def log_event_nowait(*args, **kwargs) -> None:
@@ -425,30 +496,43 @@ def log_event_nowait(*args, **kwargs) -> None:
 
 # ── Read ─────────────────────────────────────────────────────────────────────
 
-async def read_audit_log(db, limit: int = 100) -> list[dict]:
+_READ_BATCH = 200
+
+
+async def read_audit_log(db, limit: int = 100, include_protected: bool = False) -> list[dict]:
     """
     Decrypt and return the most recent audit entries.
     Returns only safe display fields — never raw embeddings or key material.
+
+    Protected entries are left out unless asked for, and older ones fill the
+    page, so neither the list nor its length shows that any exist.
     """
     from core.database import AuditLog
     from core.encryption import decrypt
 
-    result = await db.execute(
-        select(AuditLog)
-        .order_by(AuditLog.created_at.desc())
-        .limit(min(limit, 200))
-    )
-    rows = result.scalars().all()
-
+    limit = max(0, min(limit, 200))
     safe_fields = {"ts", "event", "ip", "ua", "success", "role", "student", "detail"}
-    entries = []
-    for row in rows:
-        try:
-            entry = json.loads(decrypt(row.event_enc, _AUDIT_AAD))
-            entries.append({k: v for k, v in entry.items() if k in safe_fields})
-        except Exception:
-            entries.append({"_corrupt": True})
-    return entries
+    entries: list[dict] = []
+    offset = 0
+    while len(entries) < limit:
+        rows = (await db.execute(
+            select(AuditLog)
+            .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+            .offset(offset)
+            .limit(_READ_BATCH)
+        )).scalars().all()
+        for row in rows:
+            try:
+                entry = json.loads(decrypt(row.event_enc, _AUDIT_AAD))
+            except Exception:
+                entries.append({"_corrupt": True})
+                continue
+            if include_protected or not is_protected(entry):
+                entries.append({k: v for k, v in entry.items() if k in safe_fields})
+        if len(rows) < _READ_BATCH:
+            break
+        offset += _READ_BATCH
+    return entries[:limit]
 
 
 # ── Request context helper ────────────────────────────────────────────────────
@@ -465,8 +549,8 @@ def audit_from_request(request) -> dict:
 # An audit row keeps the requesting IP and user-agent, which are persistent
 # identifiers of a device in a household. Two rules bound them:
 #
-#   * a row older than settings.audit_retention_days is deleted (the row's
-#     created_at column is plaintext, so the delete needs no decryption);
+#   * a row older than settings.audit_retention_days is deleted, once it has
+#     been decrypted and is not a protected entry (is_protected);
 #   * a row older than settings.audit_ip_truncate_days keeps the event but has
 #     its IP replaced by a keyed pseudonym and its user-agent cleared. The IP
 #     sits inside event_enc, so this decrypts, changes two fields, and
@@ -512,24 +596,24 @@ async def purge_audit_log(now: Optional[datetime] = None) -> dict:
     {"deleted": rows removed, "minimised": rows whose IP/UA were replaced,
      "corrupt": rows that could not be decrypted and were left untouched}.
 
+    A protected entry is neither deleted nor rewritten. A row that cannot be
+    decrypted might be one, so it is kept too: losing the key must not turn into
+    a way to have the entry cleaned up.
+
     Best-effort at the caller: main.py wraps it in its own try block so a
     failure here cannot stop the demo sweep, and it is safe to re-run.
     """
     from sqlalchemy import delete, update
 
     from core.config import settings
-    from core.database import AsyncSessionLocal, AuditLog
+    from core.database import AUDIT_RETENTION, AsyncSessionLocal, AuditLog
     from core.encryption import decrypt, encrypt
 
     now = now or datetime.now(timezone.utc)
     delete_before = now - timedelta(days=settings.audit_retention_days)
     truncate_before = now - timedelta(days=settings.audit_ip_truncate_days)
 
-    async with AsyncSessionLocal() as db:
-        result = await db.execute(delete(AuditLog).where(AuditLog.created_at < delete_before))
-        deleted = result.rowcount or 0
-        await db.commit()
-
+    deleted = 0
     minimised = 0
     corrupt = 0
     last_id = 0
@@ -537,20 +621,26 @@ async def purge_audit_log(now: Optional[datetime] = None) -> dict:
         async with AsyncSessionLocal() as db:
             rows = (
                 await db.execute(
-                    select(AuditLog.id, AuditLog.event_enc)
-                    .where(AuditLog.created_at < truncate_before, AuditLog.id > last_id)
+                    select(AuditLog.id, AuditLog.event_enc, AuditLog.created_at < delete_before)
+                    .where(AuditLog.created_at < max(delete_before, truncate_before), AuditLog.id > last_id)
                     .order_by(AuditLog.id)
                     .limit(_MINIMISE_BATCH)
                 )
             ).all()
             if not rows:
                 break
-            for row_id, blob in rows:
+            expired = []
+            for row_id, blob, past_retention in rows:
                 last_id = row_id
                 try:
                     entry = json.loads(decrypt(blob, _AUDIT_AAD))
                 except Exception:
                     corrupt += 1
+                    continue
+                if is_protected(entry):
+                    continue
+                if past_retention:
+                    expired.append(row_id)
                     continue
                 if not _needs_minimising(entry):
                     continue
@@ -560,9 +650,16 @@ async def purge_audit_log(now: Optional[datetime] = None) -> dict:
                 entry["ua"] = ""
                 new_blob = encrypt(json.dumps(entry, separators=(",", ":")).encode(), _AUDIT_AAD)
                 await db.execute(
-                    update(AuditLog).where(AuditLog.id == row_id).values(event_enc=new_blob)
+                    update(AuditLog).where(AuditLog.id == row_id).values(event_enc=new_blob),
+                    execution_options={AUDIT_RETENTION: True},
                 )
                 minimised += 1
+            if expired:
+                await db.execute(
+                    delete(AuditLog).where(AuditLog.id.in_(expired)),
+                    execution_options={AUDIT_RETENTION: True},
+                )
+                deleted += len(expired)
             await db.commit()
         await asyncio.sleep(0)
 

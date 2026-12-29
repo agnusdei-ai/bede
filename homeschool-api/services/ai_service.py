@@ -1697,7 +1697,8 @@ _SAFEGUARDING_RESPONSES = {
     "en": (
         "I hear you, and I'm glad you told me. It is never wrong to tell someone, and your safety matters most. "
         "I'm a computer tutor, not a person, so please don't wait for me to get help. Talk to a grown-up you "
-        "feel safe with, someone who isn't part of what's wrong, like a relative, a teacher or a neighbor."
+        "feel safe with, someone who isn't part of what's wrong, like a relative, a teacher, a school counselor "
+        "or a neighbor. If that grown-up doesn't help, tell another one."
     ),
     # A crisis moment is the worst possible time to hand a child a response
     # in a language they read less fluently than the one they just reached
@@ -1706,7 +1707,8 @@ _SAFEGUARDING_RESPONSES = {
         "Te escucho, y me alegra que me lo hayas dicho. Nunca está mal contarle algo así a alguien, y tu "
         "seguridad es lo más importante. Soy un programa de computadora, no una persona, así que no esperes a "
         "que yo consiga ayuda. Habla con un adulto con quien te sientas a salvo y que no sea parte del "
-        "problema, como un familiar, un maestro o un vecino."
+        "problema, como un familiar, un maestro, el orientador de tu escuela o un vecino. Si ese adulto no te ayuda, "
+        "cuéntaselo a otro."
     ),
 }
 SAFEGUARDING_RESPONSE = _SAFEGUARDING_RESPONSES["en"]  # back-compat default for callers that don't pass locale
@@ -5399,6 +5401,17 @@ def _assessment_summary(subject: Subject, tool_input: dict) -> dict:
     }
 
 
+def _without_words(tool_input: dict) -> dict:
+    """The scores alone, for a lesson that holds a disclosure
+    (services/disclosure_privacy.py): numbers and one of three fixed signals,
+    so nothing a model wrote in its own words is kept."""
+    kept = {k: tool_input[k] for k in ("completeness", "sequence", "detail", "language_quality", "synthesis")
+            if isinstance(tool_input.get(k), int)}
+    if tool_input.get("adaptive_signal") in ("advance", "repeat", "review_prerequisite"):
+        kept["adaptive_signal"] = tool_input["adaptive_signal"]
+    return kept
+
+
 async def _save_assessment(
     db: Optional["AsyncSession"],
     student_name: str,
@@ -7509,6 +7522,7 @@ async def stream_tutor_response(
     from services.turn_replay import record_nothing as _record_nothing
     record_gate = evidence_gate if evidence_gate is not None else _always_record()
     from services.devotional_privacy import is_private_subject, mentions_prayer
+    from services.disclosure_privacy import holds_disclosure
 
     private_turn = is_private_subject(subject) or mentions_prayer(child_message)
     if private_turn:
@@ -8052,7 +8066,9 @@ async def stream_tutor_response(
                                     # rebuilt from this attempt's own scores.
                                     _, summary = await _gated_save(
                                         record_gate, "assess_narration",
-                                        lambda: _save_assessment(db, config.student_name, subject, tool_input),
+                                        lambda: _save_assessment(
+                                            db, config.student_name, subject,
+                                            _without_words(tool_input) if holds_disclosure(history) else tool_input),
                                     )
                                     if summary:
                                         yield json.dumps({'type': 'assessment', 'data': summary})
@@ -8705,6 +8721,9 @@ async def _may_collect(db: "AsyncSession", student_name: str) -> bool:
     return True
 
 
+_NO_SUMMARY = "Bede could not write the summary just now. Try again."
+
+
 async def generate_session_summary(
     req: SessionSummaryRequest, locale: str = "en", db: Optional["AsyncSession"] = None,
 ) -> str:
@@ -8749,6 +8768,19 @@ async def generate_session_summary(
     Same demo_code exclusion as the growth lookup above, for the same
     reason.
     """
+    from services.disclosure_privacy import holds_disclosure
+
+    if holds_disclosure(req.conversation_history):
+        # The same answer as when the model writes nothing, so the parent's
+        # screen shows its ordinary "unable" line. No resume point either.
+        from fastapi import HTTPException
+        raise HTTPException(status_code=503, detail=_NO_SUMMARY)
+
+    # A last message Bede has not answered may still be in the safety check.
+    history = list(req.conversation_history)
+    while history and history[-1].role == "user":
+        history.pop()
+
     client = _client
     language_note = (
         f"\n\nWrite this entire summary in {SUPPORTED_LOCALES.get(locale, locale)} — natural, "
@@ -8761,7 +8793,7 @@ async def generate_session_summary(
     # The app leaves the faith subjects' conversations out of this list
     # (services/devotional_privacy.py); the check here is for prayer elsewhere.
     conversation_text = "\n".join(
-        f"{m.role.upper()}: {m.content}" for m in drop_prayer_exchanges(req.conversation_history)[-40:]
+        f"{m.role.upper()}: {m.content}" for m in drop_prayer_exchanges(history)[-40:]
     )
 
     subjects_done = ", ".join(
@@ -8913,7 +8945,7 @@ key as given here. Format exactly as:
 
     if not response.content or not response.content[0].text.strip():
         from fastapi import HTTPException
-        raise HTTPException(status_code=503, detail="Bede could not write the summary just now. Try again.")
+        raise HTTPException(status_code=503, detail=_NO_SUMMARY)
     raw_text = response.content[0].text
     summary_text, bookmarks = _split_bookmarks_block(raw_text)
 

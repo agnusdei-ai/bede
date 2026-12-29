@@ -35,6 +35,7 @@ from typing import Optional, Tuple
 
 from core.audit import AuditEvent, log_event, log_event_nowait
 from services import moderation_fallback
+from services import touch_concern
 from services.danger_phrases import may_be_about_the_child
 from services.moderation import classify_child_message, is_unchecked, unavailable
 
@@ -53,6 +54,8 @@ class Gate:
     reason: str = ""
     streak: int = 0
     by_regex: bool = False
+    #: SAFEGUARDING only: a pattern a school is not emailed about (services/touch_concern.py).
+    held: str = ""
     #: BLOCKED only: the child would see the supportive words (blocked_response).
     about_the_child: bool = False
 
@@ -82,7 +85,8 @@ async def check(
     if is_unchecked(result):
         reason = unavailable(result.get("reason", "error") if isinstance(result, dict) else "error")["reason"]
         streak = moderation_fallback.note_unavailable(owner, text)
-        await log_event(
+        # Not awaited: a stuck database must not hold up the reply.
+        log_event_nowait(
             AuditEvent.MODERATION_UNAVAILABLE, role=role, student_name=student_name,
             success=False, detail=f"reason={reason} streak={streak} surface={surface}", **audit,
         )
@@ -90,21 +94,30 @@ async def check(
             AuditEvent.AI_BACKEND_FAILURE, role=role, student_name=student_name, success=False,
             detail=f"cause=moderation_{reason} subject={surface}", **audit,
         )
+        if held := touch_concern.concern(text):
+            return Gate(SAFEGUARDING, by_regex=True, held=held)
         return Gate(UNCHECKED, reason=reason, streak=streak)
     if result.get("status") != "skipped":
         moderation_fallback.note_classified(owner, text)
     categories = tuple(result.get("categories") or ())
+    held = touch_concern.concern(text)
     if result["flagged"]:
         await log_event(
             AuditEvent.MODERATION_FLAGGED, role=role, student_name=student_name, success=True,
             detail=(f"categories={','.join(categories)} confidence={result['confidence']} "
                     f"blocked={result['should_block']} surface={surface}"),
+            restricted=bool(held) or (result["should_block"] and (
+                "self_harm" in categories or may_be_about_the_child(text))),
             **audit,
         )
     if result["should_block"]:
         if "self_harm" in categories:
             return Gate(SAFEGUARDING, categories=categories)
+        if held:
+            return Gate(SAFEGUARDING, categories=categories, by_regex=True, held=held)
         return Gate(BLOCKED, categories=categories, about_the_child=may_be_about_the_child(text))
+    if held:
+        return Gate(SAFEGUARDING, categories=categories, by_regex=True, held=held)
     return Gate(CLEAR, categories=categories)
 
 

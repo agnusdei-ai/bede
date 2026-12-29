@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { getApiMessages, useSessionStore } from './sessionStore'
+import { getApiMessages, getSummaryMessages, useSessionStore } from './sessionStore'
 import { segmentMessages } from '../utils/lessonSaving'
 import type { Subject } from '../types'
 
@@ -32,5 +32,25 @@ describe('faith subject conversations are not kept', () => {
     useSessionStore.setState({ currentSubject: 'mathematics' })
     useSessionStore.getState().finalizeAssistantMessage()
     expect(segmentMessages(useSessionStore.getState().displayMessages, 0)).toEqual([])
+  })
+})
+
+describe('a summary leaves out a message Bede never answered', () => {
+  beforeEach(() => useSessionStore.setState({ displayMessages: [], currentSubject: 'mathematics' }))
+  const sent = () => getSummaryMessages(useSessionStore.getState().displayMessages).map((m) => m.content)
+
+  it('when an error card took the place of the reply', () => {
+    say('mathematics', 'seven')
+    useSessionStore.getState().addUserMessage('lost')
+    useSessionStore.getState().addToolMessage('error', 'No connection')
+    say('mathematics', 'eight')
+    expect(sent()).toEqual(['seven', 'heard seven', 'No connection', 'eight', 'heard eight'])
+  })
+
+  it('when the session ends before the reply, and in a faith subject', () => {
+    say('saints', 'Francis')
+    say('mathematics', 'seven')
+    useSessionStore.getState().addUserMessage('still waiting')
+    expect(sent()).toEqual(['seven', 'heard seven'])
   })
 })

@@ -174,7 +174,8 @@ operator's retention choice. The redaction removes the child's name and words,
 not the need to set a retention period.
 
 **Audit log (`audit_log`, encrypted).** Every security-relevant event is
-recorded as one encrypted row. Two settings govern it:
+recorded as one encrypted row. Two settings govern it, except for protected
+safety entries (below):
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -195,12 +196,43 @@ see that two events came from one device. The pseudonym is keyed on
 user-agent string can also identify a device, so it is cleared on the same
 schedule rather than kept.
 
+**Protected safety entries.** The entries written when a safety check matches
+(`safeguarding.*`), and the check's own entry from the same message, are
+handled differently (`is_protected` in `core/audit.py`):
+
+- The cleanup job does not delete or rewrite them. **No end date is set**: how
+  long they are kept is an open owner decision, and this is not a decision to
+  keep them forever. Until it is made, `AUDIT_RETENTION_DAYS` does not apply.
+- They are written with the pseudonym and without the user-agent from the
+  start. Rows written before 2026-12-28 are not rewritten, so one still holding
+  an address keeps it.
+- No route, learner deletion or bulk statement in the application changes them.
+  A correction is a new entry (`append_correction`; no screen offers it yet). A
+  refused attempt is logged as `audit.change_denied`, with no content.
+- A family's `GET /admin/audit` leaves them out. A school's does not. In a
+  family install no screen or route shows them; reading them takes access to
+  the computer's database and keys.
+- They hold the time, the learner's name, the role and which kind of check
+  matched. They do not hold what the child said, and are not a preserved
+  conversation. Entries written before December 22, 2026 can hold up to the
+  first 80 characters of the message; they are not rewritten.
+- A row that cannot be decrypted is kept, since it might be one of these.
+
+**What this does not protect against.** Whoever administers the computer, who in
+a home is often the parent, can edit or delete the database, delete its volume,
+change or remove the keys in `.env`, or stop the database so that nothing is
+recorded. Bede's own **Restore from a backup** replaces the whole database, so
+entries made after that backup are gone from it. Removing Bede in a school
+install deletes the data. None of this is reliably detectable afterwards on a
+device that person controls.
+
 Known limits, stated plainly:
 
 - Student deletion does not remove audit rows. The audit log is kept
   deliberately so that a deletion is itself evidenced. Some audit entries
   record a learner's name in their encrypted payload, and those names remain
-  until the audit retention window passes. Whether those names should also be
+  until the audit retention window passes (protected safety entries have no end
+  date yet). Whether those names should also be
   pseudonymised is an open owner decision.
 - Minimisation runs in the periodic purge task (every six hours, `main.py`).
   A deployment that is shut down for longer than the window applies the

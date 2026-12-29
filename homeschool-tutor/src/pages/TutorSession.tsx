@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { LogOut, FileText, ChevronDown, Loader2, AlertCircle, PenLine, Mail, Check, MessageSquare, HelpCircle, Bug } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
-import { getApiMessages, useSessionStore } from '../store/sessionStore'
+import { getSummaryMessages, useSessionStore } from '../store/sessionStore'
 import SocraticChat from '../components/SocraticChat'
 import SubjectDrawer from '../components/SubjectDrawer'
 import FeedbackModal from '../components/FeedbackModal'
@@ -414,7 +414,7 @@ export default function TutorSession() {
         const elapsed = sessionStartedAt ? Math.ceil((Date.now() - sessionStartedAt.getTime()) / 60000) : 0
         setSummaryDurationMin(elapsed)
         // Read now: a sign-out during the wait below clears the messages.
-        const history = getApiMessages(useSessionStore.getState().displayMessages.filter((m) => !m.private))
+        const history = getSummaryMessages(useSessionStore.getState().displayMessages)
         await placeSaved
         const text = await fetchSessionSummary(token, sessionConfig, history, covered, elapsed, endingSessionId)
         setSummary(text)
@@ -435,7 +435,7 @@ export default function TutorSession() {
       loading={summaryLoading}
       onDone={() => { logout(); navigate('/') }}
       onEmail={notesEmailEnabled ? (email) => emailSessionSummary(
-        token!, email, sessionConfig, getApiMessages(useSessionStore.getState().displayMessages.filter((m) => !m.private)), subjectsCompleted, summaryDurationMin
+        token!, email, sessionConfig, getSummaryMessages(useSessionStore.getState().displayMessages), subjectsCompleted, summaryDurationMin
       ) : undefined}
     />
   )

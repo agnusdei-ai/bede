@@ -4725,8 +4725,11 @@ reopens the same record. The page and email say "started" until Stripe confirms 
 continues until then. The 15-minute job finishes anything interrupted and alerts the owner when a person is
 needed. The 30 days are entry 70's. After them, only renewal can be canceled.
 
-**Left to the owner.** A dispute, an earlier refund, more than one invoice, or more than 30 days since
-payment with no activation on record. The request is kept and the owner is alerted; nothing is refunded.
+**With no activation on record,** the 30 days count from the payment, which is when the key was sent. An
+installation that never checks in looks the same as one never used. After a renewal they are always over.
+
+**Left to the owner.** A dispute, an earlier refund, or more than one paid invoice within the 30 days. The
+request is kept and the owner is alerted; nothing is refunded.
 
 **Not covered.** The two-installment founding purchase is not sold, so its refund is not built. An installed
 app that does not check in with the license server does not learn that access ended. Checkout stays closed.
@@ -4752,9 +4755,15 @@ checks in would have kept working long after a membership ended. Each renewal ma
 it on `/account`. Older keys still name the same membership. Complimentary keys are unchanged.
 
 **Chosen here, for the owner to change.** Codes are 8 digits, last 10 minutes and allow 5 tries, with 1 a minute,
-5 an hour and 10 a day for one address. A sign-in lasts an hour. One email address is one family. Cards only. The
+5 an hour and 10 a day for one address from one network, and 20 an hour and 60 a day from all networks, so a
+stranger on one network cannot lock a family out. A stranger with many networks still could for a while; the
+license key and `/cancel` keep working. A sign-in lasts an hour. One email address is one family. Cards only. The
 renewal notice goes out 30 days ahead. A payment that matches no order can be refunded by the family after 10
-minutes. Ending an overdue membership ends access at once and voids the unpaid bill. An offline installation keeps
+minutes. Ending an overdue membership ends access at once and voids the unpaid bill. Stripe starts the new year about an
+hour before it charges; turning off renewal in that hour ends the membership then, with no charge. A renewal paid
+partly or fully from account credit counts as paid. A renewal payment that does not match gives no year: the
+family can refund it, which ends the membership. If the membership has already ended, it is refunded without
+asking. A disputed payment is left to the bank. Member emails are retried until they are no longer true. An offline installation keeps
 working until its signed date after a refund.
 
 **Ships closed.** Production lists no plan to sell, so checkout answers 503. The settings that open it are in

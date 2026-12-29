@@ -11,6 +11,9 @@ create table if not exists buyer_accounts (
 create table if not exists buyer_codes (
   challenge text primary key not null,
   email text not null,
+  -- A digest of the network that asked, so one stranger cannot use up a
+  -- member's codes. Kept a day, like the row.
+  network text not null,
   code text not null,
   created_at integer not null,
   expires integer not null,
@@ -58,10 +61,13 @@ create table if not exists membership_notices (
   attempts integer not null default 0,
   claimed_at text,
   sent_at text,
+  -- When the operator was told that it is not going out.
+  alerted_at text,
   primary key (license_id, kind, term)
 );
 
--- A family ended an overdue membership. Finished by the cron if Stripe is down.
+-- A membership that is ending or has ended with a bill still open. Finished,
+-- bill voided, by the cron if Stripe is down.
 create table if not exists membership_endings (
   subscription text primary key not null,
   license_id text not null references licenses(id),
@@ -69,12 +75,20 @@ create table if not exists membership_endings (
   finished_at text
 );
 
--- One full refund asked for a payment that could not be matched to its order.
+-- A payment that bought nothing, and its full refund: a checkout Bede could
+-- not match to its order, or a renewal that gave no new year. One per charge.
 create table if not exists unmatched_refunds (
-  operation text primary key not null references membership_orders(operation),
-  subscription text not null unique,
-  charge text not null,
+  charge text primary key not null,
+  operation text unique references membership_orders(operation),
+  license_id text references licenses(id),
+  subscription text not null,
   amount integer not null,
+  currency text not null,
   requested_at text not null,
-  refund text
+  refund text,
+  -- disputed: the family's bank decides, so there is nothing to refund here.
+  state text not null default 'requested'
+    check (state in ('requested','started','complete','failed','disputed')),
+  check (operation is not null or license_id is not null)
 );
+create index if not exists unmatched_refunds_subscription on unmatched_refunds(subscription);

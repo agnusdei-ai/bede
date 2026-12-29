@@ -267,8 +267,8 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
     checks.schema_0014 = false;
   }
   try {
-    await env.DB.prepare(`select a.household, c.code, s.digest, f.statement, k.license_key, r.stopped,
-      n.kind, e.finished_at, u.refund from buyer_accounts a, buyer_codes c, buyer_sessions s, buyer_confirmations f,
+    await env.DB.prepare(`select a.household, c.network, s.digest, f.statement, k.license_key, r.stopped,
+      n.alerted_at, e.finished_at, u.state from buyer_accounts a, buyer_codes c, buyer_sessions s, buyer_confirmations f,
       license_keys k, membership_renewal r, membership_notices n, membership_endings e, unmatched_refunds u limit 0`).first();
     checks.schema_0015 = true;
   } catch {

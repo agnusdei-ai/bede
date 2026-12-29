@@ -7,6 +7,7 @@
  * re-delivers the stored key), never silently swallowed.
  */
 
+import { dollars } from "../pricing";
 import type { Env } from "../types";
 import { TRIAL_DAYS } from "../license/issue";
 import { DOWNLOAD_URL, SUPPORT_EMAIL } from "../onboarding";
@@ -127,13 +128,15 @@ export function buyerSignInCode(code: string): { subject: string; html: string }
  * renewal date, the last day of lessons, or the new paid-through date. */
 export function membershipNotice(input: {
   kind: "renewal_coming" | "payment_failed" | "renewed"; accountUrl: string; dateIso: string; licenseKey: string;
+  /** What a renewal costs before tax. Null when this server did not sell it. */
+  renewalCents?: number | null;
 }): { subject: string; html: string } {
   const date = escapeHtml(formatInstantCentral(input.dateIso));
   const button = (label: string) => emailButton(escapeHtml(input.accountUrl), label);
   if (input.kind === "renewal_coming") {
     return { subject: "Your Bede membership renews soon", html: branded([
-      `<p>Your Bede membership renews on <strong>${date}</strong>. We will charge the card on file for another year.</p>`,
-      "<p>You can check the price, change your card, or turn off renewal on your membership page.</p>",
+      `<p>Your Bede membership renews on <strong>${date}</strong>. We will charge the card on file ${input.renewalCents ? `<strong>${dollars(input.renewalCents)} plus tax</strong> ` : ""}for another year.</p>`,
+      "<p>You can change your card or turn off renewal on your membership page.</p>",
       button("Go to my membership"), "<p>The Bede team</p>",
     ], "You can change your card or turn off renewal.") };
   }
@@ -365,7 +368,9 @@ export function cancellationConfirmedEmail(input: {
       `<p><strong>Reference:</strong> ${escapeHtml(input.reference)}</p>`,
       input.paidAccessEndsAtIso === null
         ? "<p>You can keep using the plan you have already paid for.</p>"
-        : "<p>You can keep using your paid plan until the access-end date above.</p>",
+        : Date.parse(input.paidAccessEndsAtIso) <= Date.parse(input.confirmedAtIso)
+          ? "<p>Your paid year has ended, so lessons have stopped. We did not charge you for another year. You can still view and export your family's records.</p>"
+          : "<p>You can keep using your paid plan until the access-end date above.</p>",
       // The disclaimer, not a promise. Present so nobody assumes the inverse.
       "<p>Cancelling renewal does not automatically refund your current payment.</p>",
       `<p>Your account: <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a></p>`,

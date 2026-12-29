@@ -26,6 +26,7 @@ declare interface D1PreparedStatement {
 
 declare interface D1Database {
   prepare(query: string): D1PreparedStatement;
+  batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]>;
   withSession(constraint?: string): D1DatabaseSession;
 }
 

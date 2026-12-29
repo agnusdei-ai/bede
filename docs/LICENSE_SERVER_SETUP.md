@@ -64,7 +64,7 @@ involved. The founding price and the deposit stay closed whatever is set.
 | Page | What a family does there |
 |---|---|
 | `/checkout/family-annual` | Enters an emailed code, checks the adult box, gives a billing address, sees the total with tax, goes to Stripe |
-| `/account` | Sees the key and the paid-through date, changes a card, pays an overdue renewal, stops an overdue membership, takes back a payment that could not be matched |
+| `/account` | Sees the key and the paid-through date, changes a card, pays an overdue renewal, stops an overdue membership, takes back a payment or renewal that could not be matched, retries a refund that failed |
 | `/cancel` | Cancels for a refund in the first 30 days, or stops renewal after that |
 
 **Do these in order, first on staging with test keys, then live.** Each row is
@@ -98,8 +98,10 @@ Staging runs `/account` and `/cancel` too, and sells what its own
 `STRIPE_CHECKOUT_LOOKUP_KEYS` names.
 
 **What still reaches the operator** is one alert each for: a payment that does
-not match its order, a key email that failed six times, and a refund the
-cancellation form cannot decide (entry 72). In the first two
+not match its order, a finished checkout whose payment cannot be read back, a
+key email that failed six times, a renewal email that failed 12 times (it is
+still being tried), a refund Stripe could not complete, and a refund the
+cancellation form cannot decide (entry 72). In all but the second and the last
 the family already has a way forward on `/account`.
 
 **Do the sections in order.** The keypair handover (next section) is first
@@ -329,8 +331,8 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    | `charges.retrieve`, `refunds.retrieve`, `refunds.list` | Verify reversal status and totals | Charges and refunds read |
    | `invoicePayments.list`, `invoices.retrieve`, `paymentIntents.retrieve` | Verify settlement and scope | Invoice and payment read |
    | `checkout.sessions.retrieve`, `checkout.sessions.expire` | Verify orders and close duplicate sessions | Checkout Sessions read and write |
-   | `refunds.create` | The signed first-30-days cancellation, and a payment that matches no order | Charges and refunds: write |
-   | `invoices.voidInvoice` | Ending an overdue membership from `/account` | Invoices: write |
+   | `refunds.create` | The signed first-30-days cancellation, and a payment that matches no order or gave no new year | Charges and refunds: write |
+   | `invoices.finalizeInvoice`, `invoices.voidInvoice` | Ending an unpaid membership, so no bill for it can still be paid. Stripe voids only a finalized bill | Invoices: write |
    | `invoices.list` (all statuses) | The same form: the first payment and its date | Invoices: read |
    | `subscriptions.cancel` | Stop renewal of the fully refunded current term without proration or invoicing | Subscriptions write |
    | `customers.retrieve` | The staging-only test-clock route | Customers: read (test mode only) |
@@ -610,7 +612,7 @@ following the same in-repo small-service precedent as
    | `0012_checkout_release.sql` | Preserve pending orders until Stripe confirms an expired, unpaid session. Apply after 0011. |
    | `0013_founding_reservations.sql` | Founding capacity and replay protection ledger. No checkout or Stripe handler uses it yet; applying it does not open sales. |
    | `0014_contract_cancellations.sql` | `contract_cancellations`: the signed first-30-days cancellation, one per license, and its one refund. Apply before deploying the code. |
-   | `0015_family_checkout.sql` | Buyer sign-in codes and sessions, what a buyer confirmed, every key a license has had, renewal state, member notices, ended memberships and refunds of unmatched payments. Additive. Apply before deploying the code. |
+   | `0015_family_checkout.sql` | Buyer sign-in codes and sessions, what a buyer confirmed, every key a license has had, renewal state, member notices, ended memberships and refunds of payments that bought nothing. Additive. Apply before deploying the code. |
    | `0010_sync_from_stripe.sql` | `ended_subscriptions` (subscriptions Stripe reported cancelled, never issued again) and `key_resends` (the family resend cooldown). The `fulfilments` table from 0008 is kept with its rows, unused: the licence now follows the subscription's state in Stripe |
 
    ```bash

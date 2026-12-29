@@ -40,6 +40,8 @@ import { ADOPTED_PROMISES, type PromiseAuthorisation, mayPromise } from "../prom
 import { cancellationConfirmedEmail, cancellationLinkEmail, createResendClient, sendFailureReason } from "../email/resend";
 import { storefrontUrl } from "../config";
 import { LICENSE_FOR_KEY } from "../license/lookup";
+import { endUnpaidMembership } from "../billing/self_service";
+import { syncSubscription } from "../sync";
 import { sendOperatorAlert } from "../alerts";
 import type { OriginalExpiryRule, RemainingTrialAccess } from "../cancellation";
 import { maskEmail, record as recordBillingEvent } from "../audit/billing_events";
@@ -311,6 +313,11 @@ export async function handleCancelState(
 
   const read = await provider.read(ref.subscriptionId);
   if (read === null) return providerUnavailable();
+  // Its renewal was declined. There is nothing to turn off, but the family can
+  // pay it or end it.
+  if (read.subscription.status === "past_due" || read.subscription.status === "unpaid") {
+    return Response.json({ ok: false, error: "renewal_overdue", alternative_route: "/v1/cancel/confirm" }, { status: 409 });
+  }
 
   const policy = deps.policy ?? CURRENT_POLICY;
   const state = verifiedStateFrom({
@@ -332,7 +339,9 @@ export async function handleCancelState(
       { status: 409 },
     );
   }
-  return Response.json({ ok: true, screen: described.screen });
+  return Response.json({ ok: true, screen: described.screen,
+    // The paid year is over and the next one is about to be charged.
+    renewal_due: read.subscription.renewal === "unpaid" });
 }
 
 /**
@@ -382,7 +391,25 @@ export async function handleCancelConfirm(
   }
 
   const updated = await provider.cancelAtPeriodEnd(ref.subscriptionId);
-  if (updated === null || updated.cancel_at_period_end !== true) {
+  let confirmed = updated?.cancel_at_period_end === true;
+  // Stripe has already moved to the next year, so "at the end of the period"
+  // is a year too late. Not paid yet: end it now, and void the bill. Paid: the
+  // family has that year, once it is on the license.
+  let ended = false;
+  let paidUntil: string | null = null;
+  if (updated?.renewal || updated?.status === "past_due" || updated?.status === "unpaid") {
+    try {
+      ended = await endUnpaidMembership(env, ref.licenseId, ref.subscriptionId, ref.actorKind);
+      if (!ended) await syncSubscription(env, ref.subscriptionId, { actor: ref.actorKind });
+      paidUntil = (await env.DB.prepare("select valid_until from licenses where id=?").bind(ref.licenseId)
+        .first<{ valid_until: string | null }>())?.valid_until ?? null;
+      confirmed = true;
+    } catch (err) {
+      console.error(`[license-server] renewal not stopped: ${err instanceof Error ? err.name : "error"}`);
+      confirmed = false;
+    }
+  }
+  if (updated === null || !confirmed) {
     // The provider did not confirm. Record the request so "we received your
     // request on <timestamp>" is a true sentence, and say nothing about
     // charges having stopped.
@@ -443,6 +470,8 @@ export async function handleCancelConfirm(
   const paidAccessEndsAtIso =
     updated.status === "trialing"
       ? null
+      : paidUntil !== null
+      ? paidUntil
       : typeof updated.current_period_end === "number" && updated.current_period_end > 0
         ? new Date(updated.current_period_end * 1000).toISOString()
         : null;
@@ -459,7 +488,7 @@ export async function handleCancelConfirm(
       ref.email,
       ref.licenseId,
       nowIso,
-      `cancel_at_period_end set on ${updated.id}`,
+      ended ? `unpaid renewal ended on ${updated.id}` : `cancel_at_period_end set on ${updated.id}`,
     )
     .run();
 
@@ -502,13 +531,16 @@ export async function handleCancelConfirm(
     licenseId: ref.licenseId,
     subscriptionId: ref.subscriptionId,
     outcome: "confirmed",
-    providerDetail: `cancel_at_period_end set on ${updated.id}`,
+    providerDetail: ended ? `unpaid renewal ended on ${updated.id}` : `cancel_at_period_end set on ${updated.id}`,
   });
 
   return Response.json({
     ok: true,
     outcome: "confirmed",
     confirmed_at: nowIso,
+    membership_ended: ended,
+    // Paid for a year the license did not get. /account offers it back.
+    renewal_unmatched: !ended && paidUntil !== null && Date.parse(paidUntil) <= Date.parse(nowIso),
     paid_access_ends_at: paidAccessEndsAtIso,
     trial_access_until: trialAccessUntilIso,
     claims: describeOutcome({

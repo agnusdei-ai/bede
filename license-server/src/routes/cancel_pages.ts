@@ -143,6 +143,8 @@ interface ScreenPayload {
       | null;
   };
   readonly refusals?: readonly string[];
+  readonly error?: string;
+  readonly renewal_due?: boolean;
   readonly alternative_route?: string;
 }
 
@@ -151,6 +153,8 @@ interface OutcomePayload {
   readonly confirmed_at?: string;
   readonly paid_access_ends_at?: string | null;
   readonly trial_access_until?: string | null;
+  readonly membership_ended?: boolean;
+  readonly renewal_unmatched?: boolean;
   readonly request_id?: string;
   readonly request_recorded_at?: string;
   readonly received_at?: string;
@@ -219,6 +223,21 @@ function cannotConfirmPage(status: number): Response {
   );
 }
 
+/** The renewal was declined. Paying it needs the membership page; ending it
+ * needs only what the family used to get here. */
+function overduePage(field: string, credential: string): Response {
+  return page("Your renewal payment did not go through", `<h1>Your renewal payment did not go through</h1>
+<p>To keep Bede, sign in to pay or change your card.</p>
+<p><a class="cta" href="/account">Go to my membership</a></p>
+<h2>Don’t want to renew?</h2>
+<p>End your membership now. You will not owe this bill. Lessons stop, and you can still view and export your family’s records.</p>
+<form method="post" action="/cancel/confirm">
+  <input type="hidden" name="${field}" value="${esc(credential)}" />
+  <button class="secondary" type="submit">End my membership</button>
+</form>
+<p><a href="/cancel">Back</a></p>`);
+}
+
 function money(amount: { minorUnits: number; currency: string }): string {
   // Minor units divided by 100 covers the currencies this service sells in.
   // A zero-decimal currency would need its own rule, and none is configured,
@@ -254,7 +273,9 @@ export async function handleCancelViewPage(
     field: credentialField, value: fields.get(credentialField) ?? "" });
   if (signed) return page("Your cancellation", `<h1>Your cancellation</h1>\n${contract}\n<p><a href="/cancel">Back</a></p>`);
   if (!body.ok || body.screen === undefined) {
-    if (contract !== "") return page("Cancel Bede", `<h1>Cancel Bede</h1>\n${contract}
+    if (body.error === "renewal_overdue") return overduePage(credentialField, fields.get(credentialField) ?? "");
+    // The note alone is no way forward; the signed form is.
+    if (contract.includes("<form")) return page("Cancel Bede", `<h1>Cancel Bede</h1>\n${contract}
 <p><a href="/cancel">Back</a></p>`);
     return cannotConfirmPage(res.status === 404 ? 404 : 409);
   }
@@ -294,6 +315,9 @@ ${trialAccessSentence}`
 subscription, so the scheduled subscription charge will not be made. It does
 not restart or extend the trial.</p>
 ${trialAccessSentence}`
+        : body.renewal_due
+        ? `<p>Your paid year has just ended. We have not charged you for another one. If you turn off
+renewal now, lessons stop and we will not charge you. You can still view and export your family’s records.</p>`
         : `<p>You can use Bede until the time you paid for ends. We will not charge you for
 another year. You will not get a refund.</p>`;
 
@@ -310,7 +334,8 @@ another year. You will not get a refund.</p>`;
     screen.action === null
       ? ""
       : `<form method="post" action="/cancel/confirm">
-  <input type="hidden" name="${fields.has("token") ? "token" : "license_key"}" value="${esc(credential)}" />
+  <input type="hidden" name="${fields.has("token") ? "token" : "license_key"}" value="${esc(credential)}" />${body.renewal_due ? `
+  <input type="hidden" name="renewal_due" value="yes" />` : ""}
   <button type="submit">${screen.action === "cancel_subscription" ? "Confirm cancellation" : "Turn off renewal"}</button>
 </form>
 <p><a href="/cancel">Keep Bede</a></p>`;
@@ -337,7 +362,7 @@ export async function handleCancelConfirmPage(
     sendConfirmation?: (input: { to: string; subject: string; html: string }) => Promise<void>;
   } = {},
 ): Promise<Response> {
-  const { req } = await asJsonRequest(request);
+  const { req, fields } = await asJsonRequest(request);
   const res = await handleCancelConfirm(req, env, limiter, deps);
   if (res.status === 429) {
     return page("Please try again shortly", `<h1>Please try again shortly</h1>
@@ -363,11 +388,26 @@ ${body.confirmed_at ? `<p class="fine">Confirmed ${when(body.confirmed_at)}</p>`
     );
   }
 
+  if (claims.mayShowSuccess && body.renewal_unmatched) {
+    return page("Renewal is canceled", `<h1>Renewal is canceled</h1>
+<p>We will not charge you again. You had already paid for another year, but we could not match that payment, so your membership was not renewed.</p>
+<p><a class="cta" href="/account">Get my money back</a></p>`);
+  }
+  if (claims.mayShowSuccess && body.membership_ended) {
+    return page("Your membership has ended", `<h1>Your membership has ended</h1>
+<p>It will not renew, and we did not charge you for another year.</p>
+<p>You can still view and export your family’s records in Bede.</p>
+${body.confirmed_at ? `<p class="fine">Confirmed ${when(body.confirmed_at)}</p>` : ""}
+<p>${claims.mayClaimEmailSent ? "We emailed you a confirmation." : "We could not email you a confirmation. Keep this page as your record."}</p>
+<p><a href="/cancel">Back</a></p>`);
+  }
+
   if (claims.mayShowSuccess) {
     const endsAt = body.paid_access_ends_at;
     return page(
       "Renewal is canceled",
       `<h1>Renewal is canceled</h1>
+${fields.get("renewal_due") === "yes" ? `<p>This year’s renewal payment went through before you turned it off.</p>` : ""}
 ${claims.mayClaimChargesStopped ? `<p>Your subscription will not renew.</p>` : ""}
 ${endsAt ? `<p>You can use Bede until ${when(endsAt)}.</p>` : ""}
 ${body.confirmed_at ? `<p class="fine">Confirmed ${when(body.confirmed_at)}</p>` : ""}

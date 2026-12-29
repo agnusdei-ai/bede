@@ -46,23 +46,43 @@ export class StripeWorld {
   }
 
   /** A year later: Stripe moves the period, bills it, and charges or fails. */
-  renew(subId: string, paid = true): void {
+  renew(subId: string, paid = true, credit = 0): void {
+    this.startRenewal(subId, credit);
+    const sub = this.subs.get(subId)!;
+    if (paid) this.settle(sub);
+    else { Object.assign(this.invoices.get(sub.latest_invoice)!, { status: "open", attempted: true }); sub.status = "past_due"; }
+  }
+
+  /** The hour before the charge: the period has moved, the bill is a draft. */
+  startRenewal(subId: string, credit = 0): void {
     const sub = this.subs.get(subId)!;
     const item = sub.items.data[0];
     item.current_period_start = item.current_period_end;
     item.current_period_end += YEAR;
     this.bill(sub, "subscription_cycle", this.invoices.get(sub.latest_invoice)!.total);
-    if (paid) this.settle(sub);
-    else { this.invoices.get(sub.latest_invoice)!.attempted = true; sub.status = "past_due"; }
+    const invoice = this.invoices.get(sub.latest_invoice)!;
+    Object.assign(invoice, { status: "draft", starting_balance: -credit, ending_balance: 0, amount_due: invoice.total - credit });
   }
+  /** The subscription's latest invoice. */
+  latestBill(subId: string) { return this.invoices.get(this.subs.get(subId)!.latest_invoice)!; }
 
   payOverdue(subId: string): void { this.settle(this.subs.get(subId)!); }
 
   settleRefund(status = "succeeded"): string {
     const refund = [...this.refunds.values()].at(-1)!;
     refund.status = status;
-    if (status === "succeeded") Object.assign(this.charges.get(refund.charge)!, { refunded: true, amount_refunded: refund.amount });
+    const charge = this.charges.get(refund.charge)!;
+    if (status === "succeeded") charge.amount_refunded += refund.amount;
+    charge.refunded = charge.amount_refunded === charge.amount_captured;
     return refund.id;
+  }
+
+  /** A refund made in Stripe's dashboard, done at once. */
+  dashboardRefund(amount?: number): string {
+    const charge = [...this.charges.values()].at(-1)!;
+    const refund = { id: this.id("re"), object: "refund", status: "pending", currency: "usd", charge: charge.id, amount: amount ?? charge.amount_captured };
+    this.refunds.set(refund.id, refund);
+    return this.settleRefund();
   }
 
   private stripePrice() {
@@ -85,10 +105,10 @@ export class StripeWorld {
   private settle(sub: Row) {
     const invoice = this.invoices.get(sub.latest_invoice)!;
     const charge = { id: this.id("ch"), livemode: false, paid: true, disputed: false, refunded: false, customer: sub.customer,
-      amount_captured: invoice.total, amount_refunded: 0, currency: "usd", created: now(), payment_intent: this.id("pi"), invoice: invoice.id };
-    this.charges.set(charge.id, charge);
-    Object.assign(invoice, { status: "paid", amount_paid: invoice.total, status_transitions: { paid_at: now() } });
-    sub.status = "active";
+      amount_captured: invoice.amount_due, amount_refunded: 0, currency: "usd", created: now(), payment_intent: this.id("pi"), invoice: invoice.id };
+    if (invoice.amount_due > 0) this.charges.set(charge.id, charge);
+    Object.assign(invoice, { status: "paid", amount_paid: invoice.amount_due, status_transitions: { paid_at: now() } });
+    if (sub.status !== "canceled") sub.status = "active";
   }
 
   private chargeOf(match: (c: Row) => boolean) { return [...this.charges.values()].find(match); }
@@ -118,7 +138,7 @@ export class StripeWorld {
           const tax = Math.round(259_900 * this.taxRate);
           const s = { id: this.id("cs"), object: "checkout.session", livemode: false, mode: p.mode, status: "open", payment_status: "unpaid", customer: p.customer,
             metadata: p.metadata, sub_metadata: p.subscription_data.metadata, subscription: null, currency: "usd", amount_total: 259_900 + tax,
-            expires_at: now() + DAY, params: p, url: "" };
+            created: now(), expires_at: now() + DAY, params: p, url: "" };
           s.url = `https://checkout.stripe.com/c/pay/${s.id}`;
           this.sessions.set(s.id, s);
           return s;
@@ -136,7 +156,7 @@ export class StripeWorld {
       } },
       subscriptions: {
         retrieve: call("subscriptions.retrieve", expandSub),
-        update: call("subscriptions.update", (id: string, change: object) => Object.assign(get(this.subs)(id), change)),
+        update: call("subscriptions.update", (id: string, change: object) => { Object.assign(get(this.subs)(id), { ...change, expand: undefined }); return expandSub(id, change as { expand?: string[] }); }),
         cancel: call("subscriptions.cancel", (id: string) => Object.assign(get(this.subs)(id), { status: "canceled",
           cancellation_details: { reason: "cancellation_requested" } })),
         search: call("subscriptions.search", () => ({ data: [...this.subs.values()], has_more: false, next_page: null })),
@@ -145,7 +165,14 @@ export class StripeWorld {
         list: call("invoices.list", (q: Row) => ({ has_more: false, data: [...this.invoices.values()].reverse()
           .filter((i) => i.parent.subscription_details.subscription === q.subscription && (!q.status || i.status === q.status)) })),
         retrieve: call("invoices.retrieve", get(this.invoices)),
-        voidInvoice: call("invoices.void", (id: string) => Object.assign(get(this.invoices)(id), { status: "void" })),
+        finalizeInvoice: call("invoices.finalize", (id: string, o: { auto_advance?: boolean }) => {
+          if (get(this.invoices)(id).status !== "draft" || o.auto_advance !== false) throw Error("cannot finalize");
+          return Object.assign(get(this.invoices)(id), { status: "open" });
+        }),
+        voidInvoice: call("invoices.void", (id: string) => {
+          if (!["open", "uncollectible"].includes(get(this.invoices)(id).status)) throw Error("cannot void");
+          return Object.assign(get(this.invoices)(id), { status: "void" });
+        }),
       },
       invoicePayments: { list: call("invoicePayments.list", (q: Row) => {
         const c = this.chargeOf((x) => x.invoice === q.invoice || x.payment_intent === q.payment?.payment_intent);

@@ -372,7 +372,8 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
   <section class="lic-card" aria-labelledby="family-heading">
     <h2 id="family-heading">Family Membership</h2>
     <p>One price for the household, for up to six children.</p>
-    ${options.plan ? `<p class="lic-price-line" id="open-price"><strong class="amount">${dollars(options.plan.amount_cents)} a year</strong></p>` : `<div class="lic-prices">
+    ${options.plan ? `<p class="lic-price-line" id="open-price"><strong class="amount">${dollars(options.plan.amount_cents)} a year</strong></p>${options.plan.founding === true ? "" : `
+    <p id="renewal-line">Renews each year. Full refund in the first ${CONTRACT_DAYS} days.</p>`}` : `<div class="lic-prices">
       <div class="lic-price">
         <p class="lic-price-line">Founding families: <strong class="amount">${founding} a year</strong>, kept while you renew.</p>
       </div>
@@ -488,7 +489,7 @@ const REFUSAL_COPY: Record<CheckoutRefusal, { title: string; body: string }> = {
   },
   busy: {
     title: "Too many attempts in a short time",
-    body: "Please wait a minute, then try Subscribe again.",
+    body: "Please wait a minute, then try again.",
   },
   failed: {
     title: "Checkout could not be started",
@@ -496,8 +497,8 @@ const REFUSAL_COPY: Record<CheckoutRefusal, { title: string; body: string }> = {
   },
 };
 
-/** The page itself. Nothing is charged or collected here; it points at the
- * inquiry form, which works whether or not trials or checkout are open. */
+/** The page itself. Nothing is charged or collected here. A passing fault
+ * offers another try; only a closed checkout points at the inquiry form. */
 export function checkoutUnavailablePage(reason: CheckoutRefusal = "unconfigured"): string {
   const copy = REFUSAL_COPY[reason];
   return licensingLayout({
@@ -506,8 +507,8 @@ export function checkoutUnavailablePage(reason: CheckoutRefusal = "unconfigured"
     body: `
   <h1>${copy.title}</h1>
   <p class="lede">Nothing was charged. ${copy.body}</p>
-  <p>Contact us and we will reply by email.</p>
-  ${contactButton}`,
+  ${reason === "unconfigured" ? `<p>Contact us and we will reply by email.</p>
+  ${contactButton}` : `<a class="cta" id="try-again" href="${CHECKOUT_PATH}">Try again</a>`}`,
   });
 }
 
@@ -641,7 +642,8 @@ export const ADULT_STATEMENT = "I am an adult, and the parent or guardian of the
 const escapeText = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
   .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-/** The terms on the total page, kept with the buyer's confirmation. */
+/** The terms a buyer reads beside the box they tick, and again with the total;
+ * kept with the buyer's confirmation. */
 export function termsShown(plan: Plan): readonly string[] {
   return [
     `Your membership renews each year at ${dollars(plan.amount_cents)} plus tax. We email you before it renews.`,
@@ -678,6 +680,7 @@ export function addressFormPage(plan: Plan, error: string | null = null, email: 
     <select id="state" name="state" autocomplete="address-level1" required><option value="">Choose a state</option>${STATE_OPTIONS}</select>
     <label for="postal_code">ZIP code</label>
     <input id="postal_code" name="postal_code" autocomplete="postal-code" inputmode="numeric" required>
+    ${plan.founding === true ? "" : `<ul id="terms">${termsShown(plan).map((line) => `<li>${line}</li>`).join("")}</ul>`}
     ${email === null ? "" : `<label><input type="checkbox" id="adult" name="adult" value="yes" required> ${ADULT_STATEMENT}</label>`}
     <button class="cta" type="submit">Show my total</button>
   </form>`,

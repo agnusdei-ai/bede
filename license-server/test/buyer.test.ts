@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { buyerFor, normalizeBuyerEmail, redeemBuyerCode } from "../src/identity/buyer";
+import { buyerFor, networkOf, normalizeBuyerEmail, redeemBuyerCode } from "../src/identity/buyer";
 import type { Env } from "../src/types";
 import { createTestD1 } from "./helpers/d1sqlite";
 import { buyerCookie } from "./helpers/buyer";
@@ -40,4 +40,12 @@ it("refuses a session or code cookie that was never issued", async () => {
     expect(await buyerFor(from(`__Host-bede-buyer=${value}`), env)).toBeNull();
     expect(await redeemBuyerCode(from(`__Host-bede-code=${value}`), env, "12345678")).toBeNull();
   }
+});
+
+it("counts one home's or one stranger's whole IPv6 block as one network", () => {
+  const net = (ip: string) => networkOf(new Request("https://x.example", { headers: { "cf-connecting-ip": ip } }));
+  expect(net("2001:db8:0001:2::9")).toBe(net("2001:0DB8:1:ffff:1:2:3:4"));
+  expect(net("2001:db8::1")).toBe("2001:db8:0");
+  expect(net("2001:db8:2::1")).not.toBe(net("2001:db8:1::1"));
+  expect(net("192.0.2.1")).toBe("192.0.2.1");
 });

@@ -107,6 +107,13 @@ export async function currentSubscription(env: Env, household: string): Promise<
   return row?.subscription ?? null;
 }
 
+/** Account credit Stripe used on a renewal: what lowers amount_due below the
+ * total. A first purchase has none. */
+export function renewalCredit(invoice: Stripe.Invoice): number {
+  if (invoice.billing_reason !== "subscription_cycle") return 0;
+  return Math.max(0, (invoice.ending_balance ?? 0) - (invoice.starting_balance ?? 0));
+}
+
 /** Do not interpret a dashboard tag, redirect or paid-by-credit invoice as
  * proof of purchase. Historical subscriptions retain their original terms. */
 export async function verifyOrder(env: Env, sub: Stripe.Subscription, invoice: Stripe.Invoice) {
@@ -130,8 +137,8 @@ export async function verifyOrder(env: Env, sub: Stripe.Subscription, invoice: S
       line.quantity !== 1 || line.period.end !== item.current_period_end ||
       line.period.start !== item.current_period_start || item.price.unit_amount !== order.subtotal ||
       invoice.currency !== order.currency || invoice.subtotal !== order.subtotal ||
-      invoice.total !== invoice.amount_due || invoice.total < order.subtotal ||
-      invoice.status !== "paid" || invoice.amount_paid !== invoice.total || invoice.total <= 0) return false;
+      invoice.total !== invoice.amount_due + renewalCredit(invoice) || invoice.total < order.subtotal ||
+      invoice.status !== "paid" || invoice.amount_paid !== invoice.amount_due || invoice.total <= 0) return false;
 
   const stripe = stripeClient(env);
   if (invoice.billing_reason === "subscription_create") {
@@ -142,20 +149,22 @@ export async function verifyOrder(env: Env, sub: Stripe.Subscription, invoice: S
         session.currency !== order.currency || session.amount_total !== order.total ||
         invoice.total !== order.total) return false;
   } else if (invoice.billing_reason !== "subscription_cycle" || order.subscription !== sub.id) return false;
+  // A renewal paid in full from account credit has no card payment to check.
+  else if (invoice.amount_due === 0) return true;
 
   const payments = await stripe.invoicePayments.list({ invoice: invoice.id, status: "paid", limit: 2 });
   const payment = payments.data[0];
   const intentId = ref(payment?.payment.payment_intent);
   if (!payment || !intentId || payments.has_more || payments.data.length !== 1 ||
-      payment.amount_paid !== invoice.total || ref(payment.invoice) !== invoice.id) return false;
+      payment.amount_paid !== invoice.amount_due || ref(payment.invoice) !== invoice.id) return false;
   const intent = await stripe.paymentIntents.retrieve(intentId, { expand: ["latest_charge"] });
   const charge = intent.latest_charge;
   if (!charge || typeof charge === "string" || !charge.paid || charge.disputed ||
       charge.refunded || charge.livemode !== live || ref(charge.customer) !== order.customer ||
-      charge.amount_captured !== invoice.total || charge.currency !== order.currency ||
+      charge.amount_captured !== invoice.amount_due || charge.currency !== order.currency ||
       ref(charge.payment_intent) !== intentId || intent.status !== "succeeded" ||
       intent.livemode !== live || intent.currency !== order.currency ||
-      intent.amount_received !== invoice.total || ref(intent.customer) !== order.customer) return false;
+      intent.amount_received !== invoice.amount_due || ref(intent.customer) !== order.customer) return false;
   const bound = await env.DB.prepare(
     `update membership_orders set subscription=? where operation=?
        and not exists (select 1 from unpaid_checkout_releases r where r.operation=membership_orders.operation)

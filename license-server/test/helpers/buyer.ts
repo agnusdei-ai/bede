@@ -6,7 +6,7 @@ const cookiePair = (header: string) => header.split(";")[0]!;
 /** Sign in through the real code exchange. Returns the session cookie. */
 export async function buyerCookie(env: Env, email = "parent@family.example"): Promise<string> {
   let code = "";
-  const sent = await sendBuyerCode(env, email, async (c) => { code = c; });
+  const sent = await sendBuyerCode(new Request("https://x.example"), env, email, async (c) => { code = c; });
   if (sent.status !== "sent") throw Error(sent.status);
   const session = await redeemBuyerCode(new Request("https://x.example", { headers: { cookie: cookiePair(sent.cookie) } }), env, code);
   return cookiePair(session!.cookies[0]!);

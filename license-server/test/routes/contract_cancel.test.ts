@@ -216,7 +216,7 @@ describe("the 30-day form", () => {
 });
 
 describe("who may use it, and when", () => {
-  it.each([[31, 31, "ended"], [40, 29, "open"], [40, null, "check"], [29, null, "open"]] as const)(
+  it.each([[31, 31, "ended"], [40, 29, "open"], [40, null, "ended"], [29, null, "open"]] as const)(
     "paid %s days ago, activated %s days ago: %s", async (paidDaysAgo, activatedDaysAgo, expected) => {
       const s = world({ paidDaysAgo }); const env = await seed({ activatedDaysAgo });
       const html = await (await post(env, "/cancel/view", { license_key: KEY })).text();
@@ -224,10 +224,9 @@ describe("who may use it, and when", () => {
       expect(html.includes("Your 30-day refund period ended")).toBe(expected === "ended");
       expect(html).toContain('action="/cancel/confirm"');
       const res = await post(env, "/cancel/contract", SIGNED);
-      expect(res.status).toBe({ open: 200, ended: 409, check: 202 }[expected]);
+      expect(res.status).toBe({ open: 200, ended: 409 }[expected]);
       expect(s.refunds).toHaveLength(expected === "open" ? 1 : 0);
-      // One that needs a person reaches the owner, and is listed for them.
-      expect(owner()).toHaveLength(expected === "check" ? 1 : 0);
+      expect(owner(), "the date decides, not a person").toHaveLength(0);
     });
 
   it.each([

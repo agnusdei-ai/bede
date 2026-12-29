@@ -5,6 +5,7 @@ import { entitlementForPlanId } from "../license/entitlements";
 import { expectedStripeLivemode, stripeClient } from "../stripe_client";
 import type { Env } from "../types";
 import { ref } from "./membership";
+import { finishNow, settleOrder } from "./payment_refund";
 
 /** A signed notification is only a pointer. Resolve the actual invoice and
  * current refund balance before acting. Never infer scope from a customer. */
@@ -72,12 +73,22 @@ export async function reconcileReversal(env: Env, event: PaymentEvent) {
     await env.DB.prepare(`update contract_cancellations set state='refund_failed'
       where charge=? and refund_id is ? and state in ('refund_started','refunded')`).bind(id, refund?.id ?? null).run();
   }
+  // Ours is the refund on record, not an earlier one that failed before it.
+  for (const item of refunds.data) {
+    if (item.status === "failed" || item.status === "canceled") await env.DB.prepare(
+      "update unmatched_refunds set state='failed' where charge=? and refund=? and state in ('started','complete')").bind(id, item.id).run();
+  }
+  // An order Bede never issued: its household must be free to buy again
+  // whoever refunded or disputed the payment.
+  const order = { operation: sub.metadata.bede_operation ?? "", customer };
+  const unissued = { subscription: subId, charge: id, amount: charge.amount_captured, currency: charge.currency };
+  if (dispute && !license && await settleOrder(env, order, unissued)) await finishNow(env, id);
   if (dispute || pending || !charge.refunded || total <= 0 || total !== charge.amount_refunded ||
       total !== charge.amount_captured || total !== invoice.amount_paid || total !== payment.amount_paid) {
-    // Our own 30-day refund, still on its way: nothing to review or hold.
-    if (pending && !dispute && !failed && !refunds.has_more && await env.DB.prepare(
-      `select 1 from contract_cancellations where charge=? and state in ('signed','refund_started')
-       union all select 1 from unmatched_refunds where charge=?`).bind(id, id).first())
+    // Our own refund, still on its way: nothing to review or hold.
+    if (pending && !dispute && !refunds.has_more && await env.DB.prepare(
+      `select 1 from contract_cancellations where charge=? and state in ('signed','refund_started') and ?=0
+       union all select 1 from unmatched_refunds where charge=? and state in ('requested','started')`).bind(id, Number(failed), id).first())
       return { held: 0, pending: true };
     const reason = dispute ? "dispute" : failed ? "failed refund" : pending ? "pending refund" : "partial refund";
     const result = await review(reason, subId, invoiceId);
@@ -105,5 +116,8 @@ export async function reconcileReversal(env: Env, event: PaymentEvent) {
   }
   await env.DB.prepare(`update contract_cancellations set state='refunded',refunded_at=?
     where charge=? and state<>'refunded'`).bind(new Date().toISOString(), id).run();
+  if (!license) await settleOrder(env, order, unissued);
+  await env.DB.prepare("update unmatched_refunds set state='complete',refund=coalesce(refund,?) where charge=?")
+    .bind(refund?.id ?? refunds.data.find((item) => item.status === "succeeded")!.id, id).run();
   return { held: 0, refunded: true };
 }

@@ -76,19 +76,19 @@ export async function contractEligibility(
   const billed = invoices.data.filter((i) => i.status !== "void");
   const invoice = billed[0];
   const paidAt = invoice?.status_transitions?.paid_at;
-  if (!license?.customer || license.tier !== "core" || license.status !== "active" ||
-      sub.id !== subscriptionId || sub.livemode !== live || sub.status !== "active" ||
+  if (!license?.customer || license.tier !== "core" || sub.id !== subscriptionId || sub.livemode !== live ||
       ref(sub.customer) !== license.customer) return { kind: "review" };
 
-  // A renewed membership is past its first 30 days. Not something to review.
+  // Decision 70 counts from the later of payment and activation. An
+  // installation that never checks in has no activation here, so its 30 days
+  // count from the payment, which is when the key was sent. A renewed
+  // membership is always past them. Neither is something for a person.
   const first = invoices.data.filter((i) => i.billing_reason === "subscription_create" && i.status === "paid")[0];
   const started = Math.max((first?.status_transitions?.paid_at ?? 0) * 1000, Date.parse(license.activated ?? "") || 0);
-  const deadlineMs = started + CONTRACT_DAYS * 86_400_000;
-  if (first && nowMs >= deadlineMs) {
-    // Decision 70 counts from the later of payment and activation. With no
-    // activation on record, the page cannot say the time has passed.
-    return license.activated ? { kind: "ended", deadlineIso: new Date(deadlineMs).toISOString() } : { kind: "review" };
-  }
+  const renewed = billed.filter((i) => i.billing_reason === "subscription_cycle").map((i) => i.created * 1000);
+  const deadlineMs = Math.min(first || !renewed.length ? started + CONTRACT_DAYS * 86_400_000 : Infinity, ...renewed);
+  if (renewed.length || (first && nowMs >= deadlineMs)) return { kind: "ended", deadlineIso: new Date(deadlineMs).toISOString() };
+  if (license.status !== "active" || sub.status !== "active") return { kind: "review" };
   if (!invoice || !paidAt || invoices.has_more || billed.length !== 1 || invoice.status !== "paid" ||
       invoice.billing_reason !== "subscription_create" || invoice.livemode !== live ||
       ref(invoice.customer) !== license.customer || invoice.amount_paid <= 0 ||

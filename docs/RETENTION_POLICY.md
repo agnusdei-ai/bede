@@ -214,7 +214,8 @@ handled differently (`is_protected` in `core/audit.py`):
   the computer's database and keys.
 - They hold the time, the learner's name, the role and which kind of check
   matched. They do not hold what the child said, and are not a preserved
-  conversation.
+  conversation. Entries written before December 22, 2026 can hold up to the
+  first 80 characters of the message; they are not rewritten.
 - A row that cannot be decrypted is kept, since it might be one of these.
 
 **What this does not protect against.** Whoever administers the computer, who in
@@ -230,7 +231,8 @@ Known limits, stated plainly:
 - Student deletion does not remove audit rows. The audit log is kept
   deliberately so that a deletion is itself evidenced. Some audit entries
   record a learner's name in their encrypted payload, and those names remain
-  until the audit retention window passes. Whether those names should also be
+  until the audit retention window passes (protected safety entries have no end
+  date yet). Whether those names should also be
   pseudonymised is an open owner decision.
 - Minimisation runs in the periodic purge task (every six hours, `main.py`).
   A deployment that is shut down for longer than the window applies the

@@ -152,9 +152,10 @@ def _refuse_audit_change(kind: str) -> None:
     raise AuditAppendOnly("audit entries are append-only")
 
 
-# These two cover every statement sent through a session. Raw SQL text and a
-# direct connection are not covered, and neither is anyone who administers the
-# database.
+# These cover ordinary updates, deletes and object changes sent through a
+# session. Raw SQL text, a direct connection, upserts, aliased updates and the
+# legacy session.bulk_* methods are not covered (no application code uses them
+# on this table), and neither is anyone who administers the database.
 @event.listens_for(Session, "do_orm_execute")
 def _audit_no_bulk_change(state) -> None:
     if (state.is_update or state.is_delete) and not state.execution_options.get(AUDIT_RETENTION):

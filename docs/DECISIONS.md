@@ -4669,8 +4669,8 @@ some. Nothing in the repository counts factual errors yet.
 changes its license or asks Agnus Dei to review the household, and it is not emailed to a parent. The
 alert to the parent's address was removed, not switched off. Flagged messages, trick attempts and refused
 pictures no longer count toward the general alarm that emails it. Emailed session notes are paused in
-code until sensitive content can be kept out of them reliably. Saved records, audit entries and what a
-parent can open are unchanged. A school's own safeguarding contact, if it names one, is still emailed.
+code until sensitive content can be kept out of them reliably. Saved conversations and essay drafts are unchanged; audit entries and
+lesson notes changed later that day (below). A school's own safeguarding contact, if it names one, is still emailed.
 Bede does not provide human monitoring, emergency help or a promise that an adult will be told. School
 notification, retention, legal and professional review questions stay open.
 
@@ -4699,7 +4699,7 @@ Those duties are unresolved and need legal advice.
 controls do not delete or change a safety entry, and in a family install `GET /admin/audit` leaves it out, along
 with the check's own entry from the same message. A school administrator's view is unchanged. What the entry holds,
 and what this does not protect against, is in `docs/RETENTION_POLICY.md`: whoever administers the computer can
-still remove it. It holds no words from the child, so it is not a preserved conversation.
+still remove it. A new entry holds no words from the child, so it is not a preserved conversation.
 
 *Writing made for a parent.* When a fixed rule matched in the conversation, or Bede gave its supportive reply, code
 (`services/disclosure_privacy.py`) stops the end-of-lesson notes before the model is asked. The parent sees the
@@ -4712,7 +4712,8 @@ parent can read and delete the saved conversation and the draft.
 
 *Not decided here.* How long safety entries are kept; whether any of the child's words should be preserved, and
 who could read them; whether an independently held copy is wanted; and how leaving these entries out fits a
-parent's right to review a child's information, which needs legal advice.
+parent's right to review and delete a child's information and section 6 of the consent notice, which needs legal
+advice.
 
 *Not decided here.* Whether and when a school is told of the new patterns, and how the three rows above should
 agree.

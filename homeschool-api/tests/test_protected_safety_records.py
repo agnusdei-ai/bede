@@ -199,8 +199,8 @@ async def test_a_familys_view_shows_no_sign_of_a_protected_entry(demo_db):
     assert len(everything) == 5 and not any("restricted" in e for e in everything)
 
 
-@pytest.mark.parametrize("location, shown", [("", False), ("campus-1", True)])
-def test_the_route_hides_them_from_a_family_and_leaves_a_schools_view_alone(client, monkeypatch, location, shown):
+@pytest.mark.parametrize("location, pilot, shown", [("", False, False), ("campus-1", False, True), ("", True, True)])
+def test_the_route_hides_them_from_a_family_and_leaves_a_schools_view_alone(client, monkeypatch, location, pilot, shown):
     from routers import admin
 
     asked = []
@@ -211,6 +211,7 @@ def test_the_route_hides_them_from_a_family_and_leaves_a_schools_view_alone(clie
 
     monkeypatch.setattr(admin, "read_audit_log", read)
     monkeypatch.setattr(settings, "bede_location_id", location)
+    monkeypatch.setattr(settings, "educator_pilot_enabled", pilot)
     monkeypatch.setattr(settings, "elevation_enforced", False)
     assert client.get("/admin/audit", headers=_parent_headers(client)).status_code == 200
     assert asked == [shown]
@@ -312,8 +313,9 @@ def test_no_resume_point_is_kept_from_one_either(history):
 
 def test_a_narration_record_keeps_its_scores_and_drops_the_models_words():
     scores = {"completeness": 4, "sequence": 3, "adaptive_signal": "advance"}
-    words = {"bede_observation": SAID, "misconceptions": [SAID], "concepts_demonstrated": [SAID], "term_topic": SAID}
+    words = {"bede_observation": SAID, "misconceptions": [SAID], "concepts_demonstrated": [SAID], "term_topic": SAID, "other": SAID}
     assert ai_service._without_words({**scores, **words}) == scores
+    assert ai_service._without_words({"sequence": SAID, "adaptive_signal": SAID}) == {}
     assert not holds_disclosure(ORDINARY)
 
 
@@ -348,3 +350,110 @@ async def test_a_stuck_write_does_not_hold_the_reply(monkeypatch):
     released.set()
     await _settle()
     assert finished == [AuditEvent.SAFEGUARDING]
+
+
+# ── The same protections, through the lesson itself ──────────────────────────
+
+def _lesson_store(monkeypatch, *, hang=()):
+    """Keeps what each audit write held; the named events never finish."""
+    kept = []
+
+    async def store(entry):
+        kept.append(entry)
+        if entry["event"] in hang:
+            await asyncio.sleep(3600)
+
+    monkeypatch.setattr(audit, "_store", store)
+    monkeypatch.setattr(audit, "_PROTECTED_WAIT_SECONDS", 0.05)
+    return kept
+
+
+TOUCH = "my swim coach rubs my back and I hate it"
+
+
+async def _chat(monkeypatch, verdict):
+    from routers import tutor
+    from tests.test_moderation_router import _chat_request, _drain
+
+    async def classify(text, student_name=None):
+        return verdict
+
+    monkeypatch.setattr(tutor, "classify_child_message", classify)
+    return await _drain(_chat_request(TOUCH))
+
+
+@pytest.mark.asyncio
+async def test_a_stuck_database_and_a_failed_check_still_leave_the_child_answered(monkeypatch):
+    from services import safety_gate
+    from services.moderation import unavailable
+
+    _lesson_store(monkeypatch, hang=(AuditEvent.MODERATION_UNAVAILABLE, AuditEvent.AI_BACKEND_FAILURE,
+                                     AuditEvent.SAFEGUARDING))
+
+    async def classify(text, student_name=None):
+        return unavailable("timeout")
+
+    monkeypatch.setattr(safety_gate, "classify_child_message", classify)
+    try:
+        gate = await asyncio.wait_for(safety_gate.check(
+            TOUCH, surface="essay_coaching", owner="child:Sam", role="child", student_name="Sam"), 3)
+        assert gate.outcome == safety_gate.SAFEGUARDING
+    finally:
+        for task in list(audit._background_tasks):
+            task.cancel()
+
+
+def test_a_refused_lesson_picture_is_marked_and_an_ordinary_refusal_is_not(monkeypatch):
+    from services import content_screen
+
+    seen = []
+    monkeypatch.setattr(audit, "log_event_nowait", lambda event, **kw: seen.append(kw["restricted"]))
+    for category, context in (("sexual_content", "lesson"), ("self_harm", "lesson"),
+                              ("graphic_violence", "lesson"), ("sexual_content", "worksheet")):
+        content_screen.record_refusal(content_screen.ContentRefused(category, context))
+    assert seen == [True, True, False, False]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("history, kept", [(DISCLOSED[0], False), (ORDINARY, True)])
+async def test_a_lesson_saves_a_narration_without_words_after_a_disclosure(monkeypatch, history, kept):
+    from contextlib import asynccontextmanager
+    from unittest.mock import MagicMock
+
+    from tests.test_narration_unscored_in_faith_subjects import RUBRIC, _events
+
+    saved = []
+
+    async def save(db, name, subject, tool_input):
+        saved.append(tool_input)
+
+    @asynccontextmanager
+    async def stream(**_):
+        class Reply:
+            async def __aiter__(self):
+                for event in _events("assess_narration", {**RUBRIC, "bede_observation": "A remark."}):
+                    yield event
+
+            async def get_final_message(self):
+                return MagicMock(stop_reason="end_turn", content=[], usage=MagicMock(
+                    input_tokens=1, output_tokens=1, cache_creation_input_tokens=0, cache_read_input_tokens=0))
+        yield Reply()
+
+    monkeypatch.setattr(ai_service, "_save_assessment", save)
+    config = SessionConfig(student_name="Sam", grade="4", grade_stage=GradeStage.core_mastery, subjects=[Subject.history])
+    with patch.object(ai_service._client.messages, "stream", side_effect=stream):
+        async for _ in ai_service.stream_tutor_response(
+                config=config, subject=Subject.history, history=history, child_message="Then Rome fell.", db=None):
+            pass
+    assert saved and all(("bede_observation" in s) is kept for s in saved)
+
+
+@pytest.mark.asyncio
+async def test_notes_leave_out_a_last_message_bede_has_not_answered():
+    reply = SimpleNamespace(content=[SimpleNamespace(text="A good day.")],
+                            usage=SimpleNamespace(input_tokens=1, output_tokens=1))
+    create = AsyncMock(return_value=reply)
+    with patch.object(ai_service._client.messages, "create", create), patch("core.api_usage.record_usage", AsyncMock()):
+        await ai_service.generate_session_summary(_summary_request([*ORDINARY, ChatMessage(role="user", content="PENDING")]))
+    prompt = create.await_args.kwargs["messages"][0]["content"]
+    assert "PENDING" not in prompt and "touched the ground" in prompt

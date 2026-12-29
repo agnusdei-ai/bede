@@ -465,7 +465,8 @@ async def chat(
                 moderation.get("reason", "error") if isinstance(moderation, dict) else "error"
             )["reason"]
             streak = moderation_fallback.note_unavailable(moderation_owner, req.child_message)
-            await log_event(
+            # Not awaited: a stuck database must not hold up the reply below.
+            log_event_nowait(
                 AuditEvent.MODERATION_UNAVAILABLE,
                 role=auth.get("role"),
                 student_name=req.session_config.student_name,

@@ -85,7 +85,8 @@ async def check(
     if is_unchecked(result):
         reason = unavailable(result.get("reason", "error") if isinstance(result, dict) else "error")["reason"]
         streak = moderation_fallback.note_unavailable(owner, text)
-        await log_event(
+        # Not awaited: a stuck database must not hold up the reply.
+        log_event_nowait(
             AuditEvent.MODERATION_UNAVAILABLE, role=role, student_name=student_name,
             success=False, detail=f"reason={reason} streak={streak} surface={surface}", **audit,
         )

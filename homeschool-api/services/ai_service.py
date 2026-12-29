@@ -5399,14 +5399,15 @@ def _assessment_summary(subject: Subject, tool_input: dict) -> dict:
     }
 
 
-#: What a model writes in its own words about a narration.
-_ASSESSMENT_WORDS = ("concepts_demonstrated", "misconceptions", "bede_observation", "term_topic", "term_topic_level")
-
-
 def _without_words(tool_input: dict) -> dict:
     """The scores alone, for a lesson that holds a disclosure
-    (services/disclosure_privacy.py)."""
-    return {k: v for k, v in tool_input.items() if k not in _ASSESSMENT_WORDS}
+    (services/disclosure_privacy.py): numbers and one of three fixed signals,
+    so nothing a model wrote in its own words is kept."""
+    kept = {k: tool_input[k] for k in ("completeness", "sequence", "detail", "language_quality", "synthesis")
+            if isinstance(tool_input.get(k), int)}
+    if tool_input.get("adaptive_signal") in ("advance", "repeat", "review_prerequisite"):
+        kept["adaptive_signal"] = tool_input["adaptive_signal"]
+    return kept
 
 
 async def _save_assessment(
@@ -8773,6 +8774,11 @@ async def generate_session_summary(
         from fastapi import HTTPException
         raise HTTPException(status_code=503, detail=_NO_SUMMARY)
 
+    # A last message Bede has not answered may still be in the safety check.
+    history = list(req.conversation_history)
+    while history and history[-1].role == "user":
+        history.pop()
+
     client = _client
     language_note = (
         f"\n\nWrite this entire summary in {SUPPORTED_LOCALES.get(locale, locale)} — natural, "
@@ -8785,7 +8791,7 @@ async def generate_session_summary(
     # The app leaves the faith subjects' conversations out of this list
     # (services/devotional_privacy.py); the check here is for prayer elsewhere.
     conversation_text = "\n".join(
-        f"{m.role.upper()}: {m.content}" for m in drop_prayer_exchanges(req.conversation_history)[-40:]
+        f"{m.role.upper()}: {m.content}" for m in drop_prayer_exchanges(history)[-40:]
     )
 
     subjects_done = ", ".join(

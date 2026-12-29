@@ -23,9 +23,10 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 let extractOk = true
+let cut = false
 const fetchMock = vi.fn(async (url: string) => {
   if (String(url).endsWith('/tutor/extract-narration')) {
-    return extractOk ? json({ text: 'Texto de muestra' }) : json({ detail: 'Sample refusal' }, 422)
+    return extractOk ? json({ text: 'Texto de muestra', cut }) : json({ detail: 'Sample refusal' }, 422)
   }
   // The opener's request never answers; nothing here needs it.
   return new Promise<Response>(() => {})
@@ -33,6 +34,7 @@ const fetchMock = vi.fn(async (url: string) => {
 
 beforeEach(() => {
   extractOk = true
+  cut = false
   sessionStorage.clear()
   vi.stubGlobal('fetch', fetchMock)
   fetchMock.mockClear()
@@ -88,6 +90,31 @@ describe('a PDF through the photo button, in Spanish', () => {
     render(<SocraticChat />)
     choose(new File(['x'], 'foto.gif', { type: 'image/gif' }))
     expect((await screen.findByRole('alert')).textContent).toBe(es.chat.photoTooLarge)
+  })
+})
+
+describe('a file longer than one message', () => {
+  const addNarration = () => {
+    const input = document.querySelector('input[type=file][accept*=".txt"]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(['x'], 'river.txt', { type: 'text/plain' })] } })
+  }
+
+  it.each([['en', /only the first part is in the box \(up to 6000 characters\)/],
+    ['es', /solo está la primera parte \(hasta 6000 caracteres\)/]])(
+    'says the end was left out, in %s', async (lang, words) => {
+      cut = true
+      i18n.changeLanguage(lang)
+      render(<SocraticChat />)
+      addNarration()
+      expect(await screen.findByText(words)).toBeTruthy()
+      expect(screen.getByDisplayValue('Texto de muestra')).toBeTruthy()
+    })
+
+  it('says nothing when the whole file fits', async () => {
+    render(<SocraticChat />)
+    addNarration()
+    expect(await screen.findByDisplayValue('Texto de muestra')).toBeTruthy()
+    expect(screen.queryByText(/only the first part/)).toBeNull()
   })
 })
 

@@ -16,6 +16,7 @@ parent. These pin:
 - the parent sandbox naming the providers and the anonymous demo not doing so;
 - the parent-run "Check AI providers" endpoint, including its throttle.
 """
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -220,6 +221,25 @@ async def test_a_bug_in_bede_still_reads_as_before(monkeypatch, tutor_audit):
     assert "went wrong" in body
     detail = [kw for e, kw in tutor_audit if e == AuditEvent.AI_BACKEND_FAILURE][0]["detail"]
     assert "providers=" not in detail
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("raised", [asyncio.TimeoutError(), RuntimeError("our bug")])
+async def test_a_stalled_or_failed_turn_answers_in_the_childs_language(monkeypatch, tutor_audit, raised):
+    async def broken(*args, **kwargs):
+        raise raised
+        yield  # pragma: no cover
+
+    monkeypatch.setattr(tutor_module, "stream_tutor_response", broken)
+
+    async def said(locale):
+        response = await tutor_module.chat(
+            _tutor_request(), _request(), auth={"role": "parent", "locale": locale}, db=None)
+        return "".join(await _collect(response))
+
+    assert "Could you try sending that again?" in await said("en")
+    spanish = await said("es")
+    assert "¿Puedes intentar enviarlo otra vez?" in spanish and "Could you" not in spanish
 
 
 def test_both_locales_have_the_unavailable_message():

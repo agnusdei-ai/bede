@@ -234,7 +234,9 @@ All routes are under `/essay-studio/{student_name}`.
   `{safeguarding: true, message}`. 409 stale or `coaching_in_progress`, 429 past
   the daily limit, 503 when the model cannot be reached or its reply is refused
   (the draft is untouched).
-- `POST /drafts/{id}/complete` → `Draft`.
+- `POST /drafts/{id}/complete` → `Draft`, plus `{safeguarding: true, message}`
+  (coaching's own reply) when the finished essay may hold a disclosure. Only
+  this reply carries it; the parent asking for a reading gets the usual 503.
 - `GET /drafts` (parent) → `{drafts: [DraftSummary]}`. `DELETE /drafts/{id}` (parent) → 204;
   also removes that draft's readings.
 - Phase 2. `GET /status` also returns `suggested` (the ladder's next exercise

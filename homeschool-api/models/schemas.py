@@ -1078,16 +1078,21 @@ class StoredSessionConfig(SessionConfig):
     config_version: str
 
 
+#: The most one chat message from a child may hold. It holds a five-minute
+#: spoken answer (useHybridVoiceInput.ts's MAX_RECORDING_MS): fast speech is
+#: about 200 words a minute, so 1,000 words, at about 5.5 characters a word
+#: with its space and punctuation, is about 5,500 characters. Text read out of
+#: a narration file goes into the same message, so services/
+#: document_extraction.py uses this too. SocraticChat.tsx's
+#: MAX_CHILD_MESSAGE_CHARS mirrors it and a test fails if the two disagree.
+MAX_CHILD_MESSAGE_CHARS = 6000
+
+
 class TutorRequest(BaseModel):
     session_config: SessionConfig
     current_subject: Subject
     conversation_history: List[ChatMessage] = []
-    # Holds a five-minute spoken answer (useHybridVoiceInput.ts's
-    # MAX_RECORDING_MS): fast speech is about 200 words a minute, so 1,000
-    # words, at about 5.5 characters a word with its space and punctuation,
-    # is about 5,500 characters. SocraticChat.tsx's MAX_CHILD_MESSAGE_CHARS
-    # mirrors this and a test fails if the two disagree.
-    child_message: str = Field(..., min_length=1, max_length=6000)
+    child_message: str = Field(..., min_length=1, max_length=MAX_CHILD_MESSAGE_CHARS)
     # Base64 PNG (no "data:image/..." prefix) from the handwriting canvas, sent to
     # Claude as an image so Bede reads the child's actual work instead of a text
     # placeholder. ~8MB base64 ceiling comfortably covers a canvas drawing.

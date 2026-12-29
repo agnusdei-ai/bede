@@ -153,6 +153,10 @@ export type EssayCoachResult =
   | { coaching: EssayCoaching; safeguarding?: undefined }
   | { safeguarding: true; message: string; coaching?: undefined }
 
+/** The finished essay, with the same supportive message coaching gives when
+ *  the writing may hold a disclosure. Only this one reply carries it. */
+export type EssayFinished = EssayDraft & { safeguarding?: true; message?: string }
+
 /** Limits stated in docs/ESSAY_STUDIO.md; the server enforces them too. */
 export const ESSAY_MAX_CHARS = 20_000
 export const ESSAY_MAX_PLAN_POINTS = 6
@@ -233,7 +237,7 @@ export const requestEssayCoaching = (token: string, studentName: string, draftId
   })
 
 export const completeEssayDraft = (token: string, studentName: string, draftId: string) =>
-  call<EssayDraft>(token, studentName, `/drafts/${encodeURIComponent(draftId)}/complete`, { method: 'POST' })
+  call<EssayFinished>(token, studentName, `/drafts/${encodeURIComponent(draftId)}/complete`, { method: 'POST' })
 
 /** A parent's list row: the summary plus how much was pasted in. */
 export interface EssayParentDraftSummary extends EssayDraftSummary {

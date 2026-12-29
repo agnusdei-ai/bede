@@ -20,6 +20,8 @@ export default function AdultEnroll() {
   const [pin, setPin] = useState('')
   const [again, setAgain] = useState('')
   const [passkeys, setPasskeys] = useState<boolean | null>(null)
+  // What a new PIN or authenticator app would replace for every adult.
+  const [inUse, setInUse] = useState({ pin: false, app: false })
   const [app, setApp] = useState<{ secret: string; otpauth_uri: string } | null>(null)
   const [code, setCode] = useState('')
   const [kit, setKit] = useState('')
@@ -34,7 +36,10 @@ export default function AdultEnroll() {
   useEffect(() => {
     // Take the one-time link out of the address bar and history.
     window.history.replaceState(window.history.state, '', window.location.pathname)
-    void fetchAdultStatus().then(s => setPasskeys(!!s?.passkeys_available && webauthnSupported()))
+    void fetchAdultStatus().then(s => {
+      setInUse({ pin: !!s?.enrolled, app: !!s?.methods.includes('authenticator_and_pin') })
+      setPasskeys(!!s?.passkeys_available && webauthnSupported())
+    })
   }, [])
 
   const pinReady = PIN_SHAPE.test(pin) && (needsPin || pin === again)
@@ -135,6 +140,7 @@ export default function AdultEnroll() {
         <fieldset className="space-y-3">
           <legend className="text-sm font-semibold text-navy-800 mb-1">{t('adult.pinTitle')}</legend>
           <p className="text-xs text-gray-600">{t('adult.pinHelp')}</p>
+          {inUse.pin && <p className="text-sm font-semibold text-navy-800">{t('adult.pinReplaces')}</p>}
           <Field id="adult-pin" secret label={t('adult.pin')} inputMode="numeric" autoComplete="new-password"
             value={pin} onChange={e => setPin(e.target.value)} />
           <Field id="adult-pin-again" secret label={t('adult.pinAgain')} inputMode="numeric" autoComplete="new-password"
@@ -145,6 +151,11 @@ export default function AdultEnroll() {
       {alert}
       {error && !app && passkeys && <p className="text-xs text-gray-600">{t('adult.tryApp')}</p>}
       {error && <Link to="/adult-recover" className="block text-sm text-navy-700 underline">{t('adult.newLink')}</Link>}
+      {inUse.app && (
+        <p className="text-sm font-semibold text-navy-800">
+          {t('adult.appReplaces')}{passkeys && !app && ` ${t('adult.appReplacesPasskey')}`}
+        </p>
+      )}
       {app ? (
         <form className="space-y-3" onSubmit={e => {
           e.preventDefault()

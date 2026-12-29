@@ -128,6 +128,35 @@ describe('AdultEnroll', () => {
     expect(api.finishAuthenticator).toHaveBeenCalledWith('abc', '482915', '123456')
   })
 
+  it('says what a new PIN and app replace when sign-in is already set up', async () => {
+    api.fetchAdultStatus.mockResolvedValue({
+      passkeys_available: true, methods: ['authenticator_and_pin'], enrolled: true })
+    api.startAuthenticator.mockResolvedValue({ secret: 'JBSWY3DP', otpauth_uri: 'otpauth://totp/x' })
+    open('#ticket=abc')
+    expect(await screen.findByText(/now replaces the old one/)).toBeTruthy()
+    expect(screen.getByText(/stops the first one from working for every adult.*That keeps their app working/)).toBeTruthy()
+    type('PIN', '482915')
+    type('PIN again', '482915')
+    fireEvent.click(button('No, or I’m not sure'))
+    await screen.findByText('JBSWY3DP')
+    expect(screen.getByText(/stops the first one from working for every adult/)).toBeTruthy()
+  })
+
+  it('leaves the PIN line out when the link keeps the current PIN', async () => {
+    api.fetchAdultStatus.mockResolvedValue({
+      passkeys_available: false, methods: ['authenticator_and_pin'], enrolled: true })
+    open('#ticket=abc&pin=current')
+    expect(await screen.findByText(/stops the first one from working for every adult/)).toBeTruthy()
+    expect(screen.queryByText(/now replaces the old one/)).toBeNull()
+    expect(screen.queryByText(/That keeps their app working/)).toBeNull()
+  })
+
+  it('warns about nothing the first time', async () => {
+    open('#ticket=abc')
+    await screen.findByRole('button', { name: 'Yes, set it up' })
+    expect(screen.queryByText(/replaces the old one|stops the first one/)).toBeNull()
+  })
+
   it('says a used link is used, in Spanish too', async () => {
     api.enrolPasskey.mockRejectedValue(new AdultAuthError('This link is invalid', 401))
     await i18n.changeLanguage('es')

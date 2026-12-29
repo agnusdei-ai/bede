@@ -71,7 +71,7 @@
    "phonemes": "ˌamədˈeɪjəs",
    "espeak": "amˈadɪəs",
    "kind": "proper_name",
-   "why": "espeak says 'a-MAD-ee-us'; Mozart's name is 'am-uh-DAY-us' (a glide keeps the 'ay' and 'us' apart, see Mateo)"
+   "why": "espeak says 'a-MAD-ee-us'; Mozart's name is 'am-uh-DAY-us' (a glide keeps the 'ay' and 'us' apart)"
   },
   "amply": {
    "phonemes": "ˈampli",
@@ -899,7 +899,7 @@
    "phonemes": "matˈeɪˌəʊ",
    "espeak": "mɐtˈeɪəʊ",
    "kind": "given_name",
-   "why": "espeak reads it mɐtˈeɪəʊ, the same mistake; corrected as Mateo"
+   "why": "espeak reads it mɐtˈeɪəʊ, the same mistake; corrected the same way"
   },
   "matías": {
    "phonemes": "matˈiːəs",

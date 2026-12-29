@@ -835,7 +835,7 @@ def respelling_phonemes(respelling: str, phonemize: Callable[[str], str],
     separate_vowels (names only): a syllable that starts with a vowel after
     one that ends in a diphthong ("mah-TAY-oh") is marked as its own syllable
     (a secondary stress), so the two are not run together: Kokoro reads the
-    bare "eɪəʊ" of "Mateo" as "tee-yo" with the "oh" swallowed. An unstressed
+    bare "eɪəʊ" at the end of a name as "tee-yo" with the "oh" swallowed. An unstressed
     "uh" is the schwa of "sofa" ("sah-FEE-uh"), not the "uh" of "hum"."""
     parts = respelling.split("-")
     out = []
@@ -1225,8 +1225,8 @@ GREEK_ENGLISH_TOO = frozenset([
 
 
 # ── The pronunciation lexicon and learners' names ──────────────────────────
-# Owner report 2026-12-10: "bullied" sounded like "bull-id" and "Mateo" like
-# "Ma-tee-yo". voice-service/lexicon.json holds words espeak-ng reads wrong,
+# Owner report 2026-12-10: "bullied" sounded like "bull-id", and a name ending
+# in "ay-oh" lost its "oh". voice-service/lexicon.json holds words espeak-ng reads wrong,
 # found by scripts/voice/pronunciation_audit.py against a reference dictionary
 # and reviewed one by one: each entry is the reading Bede speaks, the reading
 # espeak gave when it was measured, and why. An entry applies to a whole word

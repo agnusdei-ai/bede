@@ -13,6 +13,8 @@ changes nothing, and prints one word:
     password  the same, but the database refuses the password
     other     the secret does not open the key
     empty     this database has no key and no learner record yet
+    refused   Bede does not accept a value in these settings, so it cannot
+              start with them, whosever records these are
 
 Anything else (a database that does not answer, a cut-short key, records that no
 longer open with their own key) is an error and prints nothing. The caller must
@@ -90,7 +92,21 @@ async def _password_accepted(password: str) -> bool:
     return True
 
 
+def settings_refused() -> bool:
+    """Compose has given this program the settings in question, as it gives them to Bede."""
+    from pydantic import ValidationError
+    from pydantic_settings import SettingsError
+
+    try:
+        import core.config  # noqa: F401 (Bede's own check of its settings)
+    except (ValidationError, SettingsError):
+        return True
+    return False
+
+
 def run(env_file: str, records_file: str) -> str:
+    if settings_refused():
+        return "refused"
     text = Path(env_file).read_text(encoding="utf-8", errors="replace")
     said = verdict(json.loads(Path(records_file).read_text(encoding="utf-8")), value(text, "MASTER_SECRET"))
     if said == "fits" and not asyncio.run(_password_accepted(value(text, "POSTGRES_PASSWORD"))):

@@ -190,6 +190,11 @@ if "scripts.settings_fit" in args:
     else:
         print("fits" if accepts(given) else "password")
     sys.exit(0)
+if "scripts.kit_state" in args and "--env-file" in args:
+    # As the real one: it needs settings Bede accepts, its database and its password.
+    short = (state / "real_fit.py").exists() and min(len(setting(env_file(), n)) for n in ("MASTER_SECRET", "SECRET_KEY")) < 32
+    if short or not (databases / "bede").exists() or not accepts(env_file()):
+        sys.exit(1)
 if "scripts.kit_state" in args and "backed_up" in args:
     (state / "backed_up").write_text(" ".join(args[args.index("backed_up") + 1:]))
     sys.exit(0)

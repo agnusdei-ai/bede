@@ -1,0 +1,194 @@
+"""Faults an independent review found in scripts/snapshot/snapshot.sh: an answer
+of "could not tell" that was read as "fine", a settings file Bede refuses, a
+backup that would open nothing, and a restore cut off where the settings are
+saved first (Linux).
+"""
+import os
+import re
+import subprocess
+
+import pytest
+
+from test_lost_settings_recovery import NEWER, SETTINGS, _lose
+from test_recovery_review import _text, real  # noqa: F401 (real is a fixture)
+from test_restore_cut_off_matrix import ready_to_start, start_normally
+from test_restore_cut_off_same_records import COMPOSE
+from test_snapshot import (  # noqa: F401 (install is a fixture)
+    ROOT, _database, _first_backup, _run, _set_kit, bede_snapshot, install, pretend_to_be, pytestmark, scram,
+)
+
+OTHER = SETTINGS.replace("original", "another")
+
+
+def _always_fails(install, pattern):
+    docker = install[3] / "docker"
+    text = docker.read_text()
+    first = 'if args == ["info"]:'
+    assert first in text
+    docker.write_text(text.replace(first, f"if re.search({pattern!r}, line):\n    sys.exit(1)\n{first}", 1))
+
+
+# ── Starting never remakes the containers unless the settings surely fit ────
+
+@pytest.mark.parametrize("why, said", [("cannot tell", "could not check whether"), ("does not fit", "does not belong")])
+def test_install_leaves_the_containers_alone_unless_the_settings_surely_fit(install, why, said):
+    folder, state, _, bin_dir = install
+    pretend_to_be(bin_dir, "Darwin")
+    (folder / "compose.yaml").write_text(COMPOSE)
+    ready_to_start(install)
+    (state / "api_env").write_text(SETTINGS)
+    (state / "db_env").write_text(SETTINGS)
+    (folder / ".env").write_text(OTHER)
+    if why == "cannot tell":
+        _always_fails(install, "settings_fit")
+    code, shown = start_normally(install, "Install")
+    assert code != 0 and said in shown, shown
+    assert (state / "api_env").read_text() == SETTINGS
+
+
+@pytest.mark.parametrize("name", ["MASTER_SECRET", "SECRET_KEY"])
+def test_a_secret_cut_short_is_replaced_by_the_one_the_containers_hold(real, name):
+    install, ours, _ = real
+    folder, state, _, _ = install
+    records = _database(state)
+    (folder / ".env").write_text(_text({**ours, name: ours[name][:9]}))
+    if name == "MASTER_SECRET":
+        code, shown = start_normally(install, "Install")
+        assert code != 0 and "missing or damaged" in shown, shown
+    result = _run(install, "restore", [])
+    assert "Bede is back" in result.stdout or result.returncode == 0, result.stdout + result.stderr
+    assert ours[name] in (folder / ".env").read_text()
+    assert _database(state) == records
+
+
+# ── A backup is only called saved when it can open the records ──────────────
+
+def test_no_backup_is_made_with_settings_that_do_not_open_the_records(install):
+    folder, state, drive, bin_dir = install
+    pretend_to_be(bin_dir, "Darwin")
+    kit = _set_kit(state)
+    (folder / ".env").write_text(OTHER)
+    result = _run(install, "backup", [kit, str(drive)])
+    assert result.returncode != 0 and "no backup was made" in result.stdout, result.stdout
+    assert not list(drive.iterdir())
+    assert "last_failed=" in (folder / "snapshot-status").read_text()
+
+
+def test_no_backup_is_called_good_when_the_settings_could_not_be_checked(install):
+    _, state, drive, bin_dir = install
+    pretend_to_be(bin_dir, "Darwin")
+    kit = _set_kit(state)
+    _always_fails(install, "settings_fit")
+    result = _run(install, "backup", [kit, str(drive)])
+    assert result.returncode != 0 and "The backup did not work" in result.stdout
+    assert not list(drive.iterdir())
+
+
+# ── Nothing is removed before what it holds is saved ────────────────────────
+
+def test_records_are_not_replaced_when_the_containers_settings_cannot_be_saved(install):
+    folder, state, _, _ = install
+    (folder / "compose.yaml").write_text(COMPOSE)
+    kit, backup, records = _lose(install, fits=False)
+    (state / "api_env").write_text(OTHER.replace("another", "a third"))
+    _always_fails(install, "^inspect")
+    result = _run(install, "restore", [str(backup), kit, "y"])
+    assert result.returncode != 0
+    assert _database(state) == records and " down " not in (state / "calls").read_text()
+
+
+def test_the_old_records_stay_when_the_safety_copy_does_not_open(install):
+    folder, state, _, bin_dir = install
+    pretend_to_be(bin_dir, "Darwin")
+    kit, backup = _first_backup(install)
+    held = state / "databases" / "bede"
+    held.write_text(held.read_text().splitlines(True)[0] + NEWER)
+    newer = _database(state)
+    _always_fails(install, "open /work/check.bedesnapshot")
+    result = _run(install, "restore", [str(backup), kit, "y", "y"])
+    assert "could not be read, so it cannot be saved" in result.stdout, result.stdout
+    assert result.returncode == 0, result.stdout + result.stderr
+    kept = list((state / "databases").glob("bede_kept_*"))
+    assert len(kept) == 1 and "work done after the backup" in kept[0].read_text() and "work done after" in newer
+    assert not list(folder.glob("before-restore-*"))
+
+
+# ── The tablets' certificate ────────────────────────────────────────────────
+
+def test_a_certificate_that_was_not_put_back_is_said(install):
+    folder, state, _, bin_dir = install
+    pretend_to_be(bin_dir, "Darwin")
+    kit, backup = _first_backup(install)
+    (state / "caddy/pki/root.crt").write_text("a new computer's authority")
+    _run(install, "restore", [str(backup), kit, "y"], FAKE_CUT=r"cp \S*caddy/\. caddy:/data$")
+    assert (state / "caddy/pki/root.crt").read_text() == "a new computer's authority"
+    assert "trust Bede again on each tablet" in _run(install, "status", []).stdout
+    assert "trust Bede again on each tablet" in _run(install, "restore", []).stdout
+    assert "trust Bede again on each tablet" not in _run(install, "status", []).stdout
+
+
+# ── A leftover lock ─────────────────────────────────────────────────────────
+
+def test_only_one_of_many_runs_takes_over_a_leftover_lock(install):
+    folder, state, drive, bin_dir = install
+    lock = folder / "snapshot-lock"
+    lock.mkdir()
+    (lock / "pid").write_text("999999\n")
+    env = {"PATH": f"{bin_dir}{os.pathsep}/usr/bin:/bin", "HOME": str(state), "LANG": "en_US.UTF-8",
+           "BEDE_NO_DIALOGS": "1", "FAKE_STATE": str(state), "FAKE_API": str(ROOT / "homeschool-api")}
+    pretend_to_be(bin_dir, "Darwin")
+    _set_kit(state)
+    runs = [subprocess.Popen(["/bin/bash", str(ROOT / "scripts/snapshot/snapshot.sh"), "backup", str(folder)], env=env,
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for _ in range(6)]
+    # Those that hold the lock wait here for the Kit; the others say so and stop.
+    waiting = []
+    for run in runs:
+        try:
+            run.wait(timeout=8)
+        except subprocess.TimeoutExpired:
+            waiting.append(run)
+    for run in waiting:
+        run.communicate("\n\n", timeout=60)
+    assert len(waiting) <= 1
+    assert not lock.exists() and not list(folder.glob("snapshot-lock.*"))
+
+
+# ── Linux: the settings are saved before the databases are swapped ──────────
+
+@pytest.mark.parametrize("cut", [" down ", "RENAME TO bede_before", "RENAME TO bede$", r"psql.* -f /tmp/role.sql"])
+def test_a_cut_off_restore_on_linux_is_put_right_by_the_next_one(install, cut):
+    folder, state, _, bin_dir = install
+    pretend_to_be(bin_dir, "Linux")
+    kit, backup = _first_backup(install)
+    settings = OTHER.replace("abc123", "newpw")
+    (folder / ".env").write_text(settings)
+    (state / "role").write_text(scram("newpw"))
+    held = state / "databases" / "bede"
+    held.write_text(held.read_text().replace("SECRET original", "SECRET another") + "-- new work\n")
+    records = _database(state)
+    _run(install, "restore", [str(backup), kit, "y"], FAKE_CUT=cut)
+    (state / "calls").write_text("")
+
+    result = _run(install, "restore", [])  # and then nothing is chosen
+    assert "could not read this computer's Recovery Kit" not in result.stdout, result.stdout
+    assert (folder / ".env").read_text() == settings
+    assert (state / "role").read_text() == scram("newpw")
+    assert _database(state) == records
+    if cut != " down ":
+        assert "put your records back" in result.stdout
+    again = _run(install, "restore", [str(backup), kit, "y"])
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert re.search("SECRET original", (state / "databases" / "bede").read_text())
+    assert not (folder / "snapshot-interrupted").exists()
+
+
+def test_linux_never_drops_records_while_it_puts_things_right(install):
+    folder, state, _, bin_dir = install
+    pretend_to_be(bin_dir, "Linux")
+    kit, backup = _first_backup(install)
+    (folder / ".env").write_text(OTHER.replace("abc123", "newpw"))
+    (state / "role").write_text(scram("newpw"))
+    _run(install, "restore", [str(backup), kit, "y"], FAKE_CUT=r"psql.* -f /tmp/role.sql")
+    before = sorted(d.read_text() for d in (state / "databases").iterdir())
+    _run(install, "restore", [])
+    assert sorted(d.read_text() for d in (state / "databases").iterdir()) == before

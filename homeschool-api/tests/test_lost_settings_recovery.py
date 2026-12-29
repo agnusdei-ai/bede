@@ -722,9 +722,14 @@ def test_an_error_never_shows_a_piece_of_a_secret(tmp_path, script, harm):
     given = [str(tmp_path / "env"), str(tmp_path / "records")] if script == "settings_fit" else ["public"]
     ran = subprocess.run([sys.executable, "-m", f"scripts.{script}", *given], cwd=ROOT / "homeschool-api",
                          env=env, capture_output=True, text=True, timeout=120)
-    assert ran.returncode not in (0, 2) and ran.stdout == "", ran.stderr
+    # The restore needs to know that Bede refuses the settings, and only that.
+    refused = script == "settings_fit" and harm.startswith("refused")
+    if refused:
+        assert (ran.returncode, ran.stdout) == (0, "refused\n"), ran.stderr
+    else:
+        assert ran.returncode not in (0, 2) and ran.stdout == "", ran.stderr
     assert "made-up" not in ran.stderr and not re.search("|".join(v[:4] for v in SECRETS.values()) + "|ddff|gghh|jjkk", ran.stderr), ran.stderr
-    assert f"{script}: " in ran.stderr
+    assert refused or f"{script}: " in ran.stderr
 
 
 def test_a_setting_refused_as_bede_starts_is_named_without_its_value():

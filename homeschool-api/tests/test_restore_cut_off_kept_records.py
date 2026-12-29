@@ -13,7 +13,7 @@ from test_restore_cut_off_matrix import (
 from test_restore_cut_off_ways_back import ANOTHER, ORDINARY
 from test_snapshot import ORIGINAL, _run, make_install, pytestmark  # noqa: F401
 
-GO_BACK = ["settings_fit", "pg_dump -U sage -d bede_kept", *ORDINARY[2:], "DROP DATABASE IF EXISTS bede_kept"]
+GO_BACK = ["settings_fit", "pg_dump -U sage -d bede_kept", *("RENAME TO bede_kept" if at == "RENAME TO bede_old" else at for at in ORDINARY[2:]), "DROP DATABASE IF EXISTS bede_kept"]
 
 
 def _go_back(tmp_path, by, undo, at):

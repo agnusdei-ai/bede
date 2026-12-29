@@ -57,7 +57,7 @@ if args == ["volume", "ls", "-q"]:
 if "info" in args:
     print("arm64")  # start.sh asks for the engine's kind of processor
     sys.exit(0)
-if args[0] == "inspect" and "--format" in args:
+if args[0] == "inspect" and "--format" in args and ".Name" in line:
     print("MASTER_SECRET=what the containers still knew" if "Config.Env" in line else "")
     sys.exit(0)
 
@@ -65,11 +65,14 @@ def services(settings):
     """compose.yaml's services as Compose would read them with these settings."""
     import yaml
     found = {}
-    def fill(match):
-        name, default = match[1], (match[2] or "")
-        return settings.get(name) or (default[2:] if default.startswith(":-") else "")
+    def fill(text):  # the innermost first
+        while "${" in text:
+            text = re.sub(r"\$\{(\w+)(?::?([-?])([^${}]*))?\}",
+                          lambda m: (settings.get(m[1]) or (m[3] if m[2] == "-" else "")).replace("$", "\0"), text)
+        return text.replace("\0", "$")
     for name, spec in ((yaml.safe_load(Path("compose.yaml").read_text()) or {}).get("services") or {}).items():
-        lines = [re.sub(r"\$\{(\w+)(:?[-?][^}]*)?\}", fill, e) for e in spec.get("environment") or []]
+        given = spec.get("environment") or []
+        lines = [fill(e) for e in ([f"{k}={v}" for k, v in given.items()] if isinstance(given, dict) else given)]
         found[name] = {"environment": dict(l.split("=", 1) for l in lines), "image": spec.get("image", "")}
     return found
 
@@ -84,9 +87,15 @@ def as_compose_reads(text):
 if args[0] == "inspect":
     import json
     made = as_compose_reads((state / "api_env").read_text()) if (state / "api_env").exists() else {}
+    if "--format" in args:
+        print("\n".join(f"{k}={v}" for k, v in services(made).get("api", {"environment": {}})["environment"].items()) if made else "")
+        sys.exit(0)
+    all_made = services(made)
+    if (state / "db_env").exists() and "db" in all_made:  # it can be older than the others
+        all_made["db"] = services(as_compose_reads((state / "db_env").read_text()))["db"]
     print(json.dumps([{"Config": {"Image": s["image"], "Labels": {"com.docker.compose.service": n},
                                   "Env": ["PATH=/bin"] + [f"{k}={v}" for k, v in s["environment"].items()]}}
-                      for n, s in services(made).items() if n in args and made]))
+                      for n, s in all_made.items() if n in args and made]))
     sys.exit(0)
 if "config" in args:
     import json
@@ -119,7 +128,10 @@ def accepts(text):
     return scram(setting(text, "POSTGRES_PASSWORD")) == (state / "role").read_text()
 
 if args[0] == "ps":
-    print("the-db" if "db" in names("running") else "")
+    if "service=api" in line:
+        print("api" if "api" in names("containers") else "")
+    else:
+        print("the-db" if "db" in names("running") else "")
     sys.exit(0)
 if args[0] == "exec" and "db" not in names("running"):
     sys.exit(1)
@@ -137,6 +149,8 @@ if verb:
         if given == ["api"]:
             now.add("db")  # what it depends on
             made |= now
+        if (not given or "db" in given) and "--no-recreate" not in args:
+            (state / "db_env").write_text(env_file())
         if not given or "api" in given:
             (state / "api_env").write_text(env_file())
     elif verb == "down":
@@ -160,6 +174,11 @@ if "exec -T api python" in line:
     used = (state / "api_env").read_text()
     good = "api" in names("running") and (databases / "bede").exists() and accepts(used)
     sys.exit(0 if good and secret_of("bede") in (None, setting(used, "MASTER_SECRET")) else 1)
+if "scripts.settings_fit" in args and (state / "real_fit.py").exists():
+    # The real check, in the environment Compose gives the API (test_recovery_review.py).
+    work = next(a for a in args if a.endswith(":/work")).rsplit(":", 1)[0]
+    sys.exit(subprocess.call([sys.executable, str(state / "real_fit.py"), args[args.index("--env-file") + 1],
+                              *(a.replace("/work", work, 1) for a in args[-2:])], cwd=os.environ["FAKE_API"]))
 if "scripts.settings_fit" in args:
     work = next(a for a in args if a.endswith(":/work")).rsplit(":", 1)[0]
     given, records = (Path(a.replace("/work", work, 1)).read_text() for a in args[-2:])
@@ -223,6 +242,9 @@ elif "psql" in args and "-c" in args or "-tAc" in args:
     sql, target = args[-1], args[args.index("-d") + 1]
     if "json_build_object" in sql and "COPY public." not in (databases / target).read_text():
         sys.exit(1)  # no such table
+    elif "json_build_object" in sql and (state / "real_records.json").exists():
+        import json
+        print(json.dumps(json.loads((state / "real_records.json").read_text())[secret_of(target)]))
     elif "json_build_object" in sql:
         print(secret_of(target) or "none")
     elif "pg_tables" in sql:
@@ -250,6 +272,8 @@ elif "psql" in args and "-c" in args or "-tAc" in args:
     elif m := re.search(r"datname='(\w+)'", sql):
         if (databases / m[1]).exists():
             print(1)
+elif args[-2:] == ["-f", "/tmp/role.sql"] and "rm" in args:
+    (state / "role.sql").unlink(missing_ok=True)
 elif "/tmp/role.sql" in args and "psql" in args:
     given = (state / "role.sql").read_text().split("'")[1]
     (state / "role").write_text(given if given.startswith("SCRAM") else scram(given))

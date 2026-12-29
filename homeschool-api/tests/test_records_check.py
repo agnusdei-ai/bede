@@ -99,7 +99,7 @@ def test_records_set_aside_keep_bede_closed_and_send_the_parent_to_restore(mac, 
 
 
 @pytest.mark.parametrize("how", ["Install", "sign-in help"])
-@pytest.mark.parametrize("fails", ["pg_isready", "SELECT datname", "up -d --no-build --pull never *db$"])
+@pytest.mark.parametrize("fails", ["pg_isready", "SELECT datname", "up -d --no-build --pull never.* db$"])
 def test_a_database_that_cannot_be_asked_is_said_and_not_guessed_about(mac, how, fails, monkeypatch):
     _, state, _, bin_dir = mac
     (state / "running").write_text("")

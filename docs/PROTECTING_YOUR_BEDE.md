@@ -120,8 +120,8 @@ as your records take now, once for each such restore.
   If their settings were lost, pick a backup whose settings open them, and Bede
   asks then.
 - **Bede never deletes them for you,** in a later restore, backup or install, or
-  with **Remove**. They go away only when you go back to them. To delete them,
-  write to bede@agnusdei.ai.
+  with **Remove**. When you go back to them, the records you were using take their
+  place and are kept the same way. To delete them, write to bede@agnusdei.ai.
 
 If a restore is cut off, Bede stays closed until you choose **Restore from a
 backup…**, so nobody works in the wrong records. If Bede cannot ask its records
@@ -218,7 +218,8 @@ en la Mac y Bede le dice cuánto espacio ocupan: más o menos lo mismo que sus
 registros actuales, por cada restauración así. Para volver a ellos, elija
 **Restore from a backup…** y Bede se lo preguntará primero; si se perdieron sus
 ajustes, escoja una copia cuyos ajustes los abran. Bede nunca los borra por usted,
-ni con **Remove** (quitar): solo desaparecen cuando vuelve a ellos. Un niño que
+ni con **Remove** (quitar). Cuando vuelve a ellos, los que estaba usando ocupan su
+lugar y se guardan de la misma manera. Un niño que
 usted borre después seguirá en ellos. Para borrarlos, escriba a bede@agnusdei.ai.
 Si una restauración se interrumpe, Bede sigue cerrado hasta que elija **Restore
 from a backup…**; así nadie trabaja en los registros equivocados.

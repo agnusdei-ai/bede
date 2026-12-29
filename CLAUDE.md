@@ -600,7 +600,8 @@ The Kit is asked for again every 90 days, through stdin, never argv. Signing bac
 Kit; opening a backup takes the Kit alone.
 
 Restore authenticates the whole file, shows counts from it and from the current
-database, seals the current state, then loads the backup into a **new**
+database, stops all but the database once the adult says yes, copies it again and
+seals that (work saved while the question was open must not be lost), then loads the backup into a **new**
 database beside the current one. Only after that loads are `.env`, the database
 names, the certificates and the containers swapped, and the old database is
 dropped only once `/health` answers. Any failure swaps back; `snapshot-interrupted`
@@ -629,7 +630,10 @@ nobody has used it. `snapshot.sh check` asks the database before `start.sh` and
 the sign-in help start anything; a new way to start Bede must ask too. `.env` is
 not touched until Bede has answered. A replacement without a copy that restores by
 itself keeps the old database as `bede_kept_ID`, with `.env.kept-ID` when its
-settings are known; Restore offers it back, and nothing else may delete it.
+settings are known; Restore offers it back, and nothing else may delete it. Going
+back keeps the newer database the same way. `check` also refuses a whole `.env`
+of other records, since `up` would replace the containers that still hold the
+right settings; `start_db` never recreates the database container.
 Everything else that holds a secret lives in `snapshot-work` (mode 700, removed at
 the end and by the next run), and `keep_log` takes every known value out of
 `snapshot.log`. `tests/test_restore_cut_off_*.py` cut every stage.

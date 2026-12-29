@@ -36,7 +36,7 @@
 import type { Env } from "../types";
 import type { SlidingWindowLimiter } from "../ratelimit";
 import { licensingLayout, pageHeaders } from "./storefront";
-import { formatInstantUtc } from "../email/resend";
+import { formatInstantCentral, formatInstantUtc } from "../email/resend";
 import {
   handleCancelConfirm,
   handleCancelEmailLink,
@@ -54,6 +54,11 @@ import type { PromiseAuthorisation } from "../promises";
  * markup and shown beside it. The readable form never stands alone. */
 function timeTag(iso: string): string {
   return `<time datetime="${esc(iso)}"><strong>${esc(formatInstantUtc(iso))}</strong></time> (${esc(iso)})`;
+}
+
+/** For a family to read, in Central time; the exact instant is in the tag. */
+function when(iso: string): string {
+  return `<time datetime="${esc(iso)}"><strong>${esc(formatInstantCentral(iso))}</strong></time>`;
 }
 
 function esc(text: string): string {
@@ -82,21 +87,17 @@ export function cancelEntryPage(): string {
 }
 
 function cancelEntryBody(): string {
-  return `<h1>Cancel a Bede subscription</h1>
-<p>Choose whichever of these you can do. Any of them works on its own.</p>
-
-<h2>Use your license key</h2>
-<p>The key is in the email we sent when you subscribed, and in
-<strong>Parent Setup &rarr; License</strong> on your own Bede instance.</p>
+  return `<h1>Cancel Bede</h1>
+<h2>With your license key</h2>
+<p>It is in your purchase email, and in Bede under <strong>Parent Setup &rarr; License</strong>.</p>
 <form method="post" action="/cancel/view">
   <label for="license_key">License key</label>
   <input id="license_key" name="license_key" required autocomplete="off" />
   <button type="submit">Continue</button>
 </form>
 
-<h2>Email me a link instead</h2>
-<p>We will send a one-time link to the address on the account. It works for one
-hour.</p>
+<h2>By email</h2>
+<p>We will send a link that works for one hour.</p>
 <form method="post" action="/cancel/email-link">
   <label for="link_email">Account email</label>
   <input id="link_email" name="account_email" type="email" required />
@@ -104,19 +105,17 @@ hour.</p>
 </form>
 
 <h2 id="request">Can’t do either?</h2>
-<p>Send us the request without signing in. We will verify it and confirm the
-outcome to you.</p>
+<p>Send a request. We will reply by email.</p>
 <form method="post" action="/cancel/request">
   <label for="req_email">Account email</label>
   <input id="req_email" name="account_email" type="email" required />
   <label for="req_name">Your name (optional)</label>
   <input id="req_name" name="name" autocomplete="off" />
-  <label for="req_ref">Subscription or invoice reference (optional)</label>
+  <label for="req_ref">License key or invoice number (optional)</label>
   <input id="req_ref" name="subscription_reference" autocomplete="off" />
   <button class="secondary" type="submit">Send cancellation request</button>
 </form>
-<p class="note">We will never ask for your password, your full card number, or
-a card security code on this page.</p>`;
+<p class="fine">We never ask for your password or card number here.</p>`;
 }
 
 /** Shapes the handlers answer with. Declared structurally so this module reads
@@ -208,16 +207,13 @@ function cannotConfirmPage(status: number): Response {
   return page(
     "We couldn’t confirm your subscription",
     `<h1>We couldn’t confirm your subscription</h1>
-<p>We were not able to read your subscription’s current state, so we are not
-going to show you a page about it. Nothing has been changed.</p>
-<p>You can send a cancellation request without signing in, and we will verify
-it and confirm the outcome to you.</p>
+<p>Nothing has been changed. Send a request and we will reply by email.</p>
 <form method="post" action="${REQUEST_PAGE}">
   <label for="fb_email">Account email</label>
   <input id="fb_email" name="account_email" type="email" required />
   <button type="submit">Send cancellation request</button>
 </form>
-<p><a href="/cancel">Back to the cancellation options</a></p>`,
+<p><a href="/cancel">Back</a></p>`,
     status,
   );
 }
@@ -246,20 +242,19 @@ export async function handleCancelViewPage(
     return page(
       "Please try again shortly",
       `<h1>Please try again shortly</h1>
-<p>Too many attempts from this connection. Wait about a minute and try again —
-or <a href="/cancel">send a request without signing in</a>, which is not
-affected.</p>`,
+<p>Too many tries. Wait a minute, then try again.</p>`,
       429,
     );
   }
   const body = (await res.json()) as ScreenPayload;
   const credentialField = fields.has("token") ? "token" : "license_key";
   const who = await peekSubscription(env.DB, { [credentialField]: fields.get(credentialField) ?? "" });
-  const contract = who === null ? "" : await contractSection(env, who, {
+  const { html: contract, signed } = who === null ? { html: "", signed: false } : await contractSection(env, who, {
     field: credentialField, value: fields.get(credentialField) ?? "" });
+  if (signed) return page("Your cancellation", `<h1>Your cancellation</h1>\n${contract}\n<p><a href="/cancel">Back</a></p>`);
   if (!body.ok || body.screen === undefined) {
-    if (contract !== "") return page("Your Bede membership", `<h1>Your Bede membership</h1>\n${contract}
-<p><a href="/cancel">Back to the cancellation options</a></p>`);
+    if (contract !== "") return page("Cancel Bede", `<h1>Cancel Bede</h1>\n${contract}
+<p><a href="/cancel">Back</a></p>`);
     return cannotConfirmPage(res.status === 404 ? 404 : 409);
   }
 
@@ -271,8 +266,8 @@ affected.</p>`,
   const heading = trial
     ? "Cancel your subscription"
     : screen.action === null
-      ? "Renewal is cancelled"
-      : "Cancel renewal";
+      ? "Renewal is canceled"
+      : contract.includes("<form") ? "Cancel Bede" : "Cancel renewal";
 
   // The remaining-trial-access sentence, chosen by the description rather than
   // by this module. Both branches are real copy for a real ruling; which one
@@ -292,43 +287,32 @@ complete.</p>`;
       ? screen.trialAccess !== null
         ? `<p>Your Bede trial will not convert to a paid subscription.</p>
 ${trialAccessSentence}`
-        : `<p>Your subscription will not renew. Nothing further is needed.</p>`
+        : `<p>Your subscription will not renew.</p>`
       : trial
         ? `<p>Cancelling will stop your trial from converting to a paid
 subscription, so the scheduled subscription charge will not be made. It does
 not restart or extend the trial.</p>
 ${trialAccessSentence}`
-        : `<p>Cancelling renewal stops the next charge. Your paid access
-continues to the end of the period you have already paid for.</p>
-<p>Cancelling renewal does not automatically refund your current payment.</p>`;
+        : `<p>This stops your next charge. Bede works until your paid time ends.
+This does not automatically refund you.</p>`;
 
   const invoiceNote = screen.mayClaimNoFurtherCharges
     ? ""
-    : `<div class="note"><strong>There is an existing billing item that needs
-review.</strong><dl>${screen.invoicesNeedingReview
+    : `<div class="note"><strong>An open bill needs review.</strong><dl>${screen.invoicesNeedingReview
         .map(
           (inv) =>
             `<dt>${esc(inv.dateIso.slice(0, 10))}</dt><dd>${esc(money(inv.amount))} — ${esc(inv.status)}</dd>`,
         )
-        .join("")}</dl><p>You do not need to resolve this before cancelling
-your renewal. Cancelling takes effect either way.</p></div>`;
+        .join("")}</dl><p>You can still cancel your renewal.</p></div>`;
 
   const action =
     screen.action === null
       ? ""
       : `<form method="post" action="/cancel/confirm">
   <input type="hidden" name="${fields.has("token") ? "token" : "license_key"}" value="${esc(credential)}" />
-  <button type="submit">${screen.action === "cancel_subscription" ? "Confirm cancellation" : "Confirm — cancel renewal"}</button>
+  <button type="submit">${screen.action === "cancel_subscription" ? "Confirm cancellation" : "Cancel renewal"}</button>
 </form>
-<p><a href="/cancel">Keep my subscription</a></p>`;
-
-  const extras = [
-    screen.mayViewInvoices ? `<li><a href="/cancel">View invoices</a></li>` : "",
-    screen.mayManagePaymentMethod ? `<li><a href="/cancel">Manage payment method</a></li>` : "",
-    screen.mayShowRefundLink ? `<li><a href="/cancel">View refund eligibility</a></li>` : "",
-  ]
-    .filter((item) => item.length > 0)
-    .join("");
+<p><a href="/cancel">Keep Bede</a></p>`;
 
   return page(
     heading,
@@ -336,8 +320,7 @@ your renewal. Cancelling takes effect either way.</p></div>`;
 ${contract}
 ${lead}
 ${invoiceNote}
-${action}
-${extras.length > 0 ? `<h2>Also available</h2><ul>${extras}</ul>` : ""}`,
+${action}`,
   );
 }
 
@@ -357,8 +340,7 @@ export async function handleCancelConfirmPage(
   const res = await handleCancelConfirm(req, env, limiter, deps);
   if (res.status === 429) {
     return page("Please try again shortly", `<h1>Please try again shortly</h1>
-<p>Too many attempts from this connection. Nothing has been changed. Wait about
-a minute, or <a href="/cancel">send a request without signing in</a>.</p>`, 429);
+<p>Too many tries. Nothing has been changed. Wait a minute, then try again.</p>`, 429);
   }
   const body = (await res.json()) as OutcomePayload;
   const claims = body.claims;
@@ -370,11 +352,11 @@ a minute, or <a href="/cancel">send a request without signing in</a>.</p>`, 429)
       `<h1>Your Bede trial will not convert to a paid subscription.</h1>
 <p>You can continue using your trial until ${timeTag(body.trial_access_until)}.</p>
 <p>Cancelling does not restart or extend the trial.</p>
-<dl><dt>Confirmed</dt><dd>${esc(body.confirmed_at ?? "")}</dd></dl>
+${body.confirmed_at ? `<p class="fine">Confirmed ${when(body.confirmed_at)}</p>` : ""}
 <p>${
   claims.mayClaimEmailSent
-    ? "We have sent a confirmation to the address on your account."
-    : "We could not send a confirmation email. Your cancellation is confirmed regardless — this page is your record of it."
+    ? "We emailed you a confirmation."
+    : "We could not email you a confirmation, but your cancellation is confirmed. Keep this page as your record."
 }</p>
 <p><a href="/cancel">Back</a></p>`,
     );
@@ -383,15 +365,15 @@ a minute, or <a href="/cancel">send a request without signing in</a>.</p>`, 429)
   if (claims.mayShowSuccess) {
     const endsAt = body.paid_access_ends_at;
     return page(
-      "Renewal is cancelled",
-      `<h1>Renewal is cancelled</h1>
+      "Renewal is canceled",
+      `<h1>Renewal is canceled</h1>
 ${claims.mayClaimChargesStopped ? `<p>Your subscription will not renew.</p>` : ""}
-${endsAt ? `<p>Your paid access continues until <strong>${esc(endsAt)}</strong>.</p>` : ""}
-<dl><dt>Confirmed</dt><dd>${esc(body.confirmed_at ?? "")}</dd></dl>
+${endsAt ? `<p>Bede works until ${when(endsAt)}.</p>` : ""}
+${body.confirmed_at ? `<p class="fine">Confirmed ${when(body.confirmed_at)}</p>` : ""}
 <p>${
   claims.mayClaimEmailSent
-    ? "We have sent a confirmation to the address on your account."
-    : "We could not send a confirmation email. Your cancellation is confirmed regardless — this page is your record of it."
+    ? "We emailed you a confirmation."
+    : "We could not email you a confirmation, but your cancellation is confirmed. Keep this page as your record."
 }</p>
 <p><a href="/cancel">Back</a></p>`,
     );
@@ -404,17 +386,15 @@ ${endsAt ? `<p>Your paid access continues until <strong>${esc(endsAt)}</strong>.
     `<h1>We couldn’t confirm cancellation yet</h1>
 ${
   claims.mayClaimRequestReceived
-    ? `<p>Your request was received on <strong>${esc(body.request_recorded_at ?? "")}</strong>.</p>`
+    ? `<p>We received your request${body.request_recorded_at ? ` ${when(body.request_recorded_at)}` : ""}.</p>`
     : ""
 }
-<p>Your subscription’s cancellation status has not been confirmed yet. We are
-not going to tell you that charges have stopped until the provider confirms
-it.</p>
+<p>It is not canceled yet, so you could still be charged.</p>
 ${body.request_id ? `<dl><dt>Reference</dt><dd class="ref">${esc(body.request_id)}</dd></dl>` : ""}
 ${claims.mayPromiseRetry ? `<p>We will retry processing your request and send you an update.</p>` : ""}
 ${
   claims.mustOfferAlternativeRoute
-    ? `<p><a href="${REQUEST_PAGE}">Use the alternative cancellation route</a></p>`
+    ? `<p><a href="/cancel#request">Send us a request instead</a></p>`
     : ""
 }
 <p><a href="/cancel">Try again</a></p>`,
@@ -437,10 +417,10 @@ export async function handleCancelRequestPage(
       `<h1>We couldn’t accept that</h1>
 <p>${esc(
         detail.error === "unexpected_fields"
-          ? "That form sent a field we do not accept. We never ask for a password or card details here."
+          ? "We do not accept that field. We never ask for a password or card details here."
           : "Please check the account email and try again.",
       )}</p>
-<p><a href="/cancel">Back to the cancellation options</a></p>`,
+<p><a href="/cancel">Back</a></p>`,
       res.status,
     );
   }
@@ -448,13 +428,8 @@ export async function handleCancelRequestPage(
   return page(
     "Cancellation request received",
     `<h1>Cancellation request received</h1>
-<dl>
-  <dt>Reference</dt><dd class="ref">${esc(body.request_id ?? "")}</dd>
-  <dt>Received</dt><dd>${esc(body.received_at ?? "")}</dd>
-</dl>
-<p>Submitting this request does not yet confirm that billing has stopped. We
-will use the contact details you gave to verify the request and confirm the
-outcome.</p>
+<p>It is not canceled yet. We will check your request and email you.</p>
+<p class="fine">Received ${body.received_at ? when(body.received_at) : ""}<br>Reference <span class="ref">${esc(body.request_id ?? "")}</span></p>
 <p><a href="/cancel">Back</a></p>`,
     202,
   );
@@ -475,18 +450,15 @@ export async function handleCancelEmailLinkPage(
       "We couldn’t accept that",
       `<h1>We couldn’t accept that</h1>
 <p>Please check the account email and try again.</p>
-<p><a href="/cancel">Back to the cancellation options</a></p>`,
+<p><a href="/cancel">Back</a></p>`,
       res.status,
     );
   }
   return page(
     "Check your email",
     `<h1>Check your email</h1>
-<p>If that address has a subscription, a cancellation link is on its way. It
-works for one hour.</p>
-<p>If it does not arrive, you can
-<a href="/cancel">cancel with your license key, or send a request without
-signing in</a> — neither needs that mailbox.</p>`,
+<p>If that address has a subscription, a link is on its way. It works for one hour.</p>
+<p>No email? <a href="/cancel">Use your license key or send a request</a>.</p>`,
     202,
   );
 }

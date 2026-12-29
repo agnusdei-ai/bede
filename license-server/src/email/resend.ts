@@ -340,9 +340,9 @@ export function cancellationLinkEmail(link: string): { subject: string; html: st
   return {
     subject: "Your Bede cancellation link",
     html: branded([
-      "<p>Use this link to cancel your renewal, or to cancel your contract if you are in your first 30 days. Opening it changes nothing.</p>",
+      "<p>Use this link to cancel Bede. Opening it changes nothing.</p>",
       emailButton(escapeHtml(link), "Continue"),
-      "<p>It works once, for one hour. If you did not ask for it, you can ignore this email.</p>",
+      "<p>It works once, for one hour. Didn't ask for it? Ignore this email.</p>",
     ], "Opening this link changes nothing."),
   };
 }
@@ -350,21 +350,19 @@ export function cancellationLinkEmail(link: string): { subject: string; html: st
 /** The family's copy of the 30-day cancellation they signed (decision 72). */
 export function contractCancelledEmail(input: {
   statement: string; signedName: string; signedAtIso: string; amount: number; currency: string;
-  refunded: boolean; reference: string; storefrontUrl: string;
+  refunded: boolean; reference: string;
 }): { subject: string; html: string } {
   const money = escapeHtml(formatMoney(input.amount, input.currency));
   return {
     subject: "Your Bede contract is canceled",
     html: branded([
       input.refunded
-        ? `<p>Stripe confirmed your refund of <strong>${money}</strong>. Your bank may take several business days to show it.</p>`
-        : `<p>Your refund of <strong>${money}</strong> has started. It is done when Stripe, our payment company, confirms it.</p>`,
-      "<p>You owe us nothing more. We will not charge you again.</p>",
-      `<p>${input.refunded ? "Your access has ended." : "You can use Bede until the refund goes through."} Your family's records stay on your computer.</p>`,
+        ? `<p>Your <strong>${money}</strong> refund is done. Your bank may take a few days to show it.</p>`
+        : `<p>Your <strong>${money}</strong> refund has started. It is done once Stripe confirms it.</p>`,
+      `<p>You owe nothing more. ${input.refunded ? "Your access has ended." : "Bede works until the refund goes through."} Your records stay on your computer.</p>`,
       `<p><strong>You signed:</strong> ${escapeHtml(input.statement)}</p>`,
       `<p>${escapeHtml(input.signedName)}, ${escapeHtml(formatInstantCentral(input.signedAtIso))}</p>`,
       `<p><strong>Reference:</strong> ${escapeHtml(input.reference)}</p>`,
-      `<p>Your account: <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a></p>`,
       "<p>The Bede team</p>",
     ], "Your contract is canceled."),
   };

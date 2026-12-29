@@ -213,10 +213,10 @@ describe("the paid screen", () => {
       provider: providerWithInvoice(),
     });
     const html = await res.text();
-    expect(html).toMatch(/existing billing item that needs\s+review/i);
+    expect(html).toMatch(/open bill needs\s+review/i);
     expect(html).toMatch(/199\.00 USD/);
     // It needs review; it is not a condition on stopping a renewal.
-    expect(html).toMatch(/do not need to resolve this before cancelling/i);
+    expect(html).toMatch(/can still cancel your renewal/i);
     expect(html).toContain('action="/cancel/confirm"');
   });
 });
@@ -229,7 +229,7 @@ describe("the already-cancelled screen", () => {
       provider: provider(snapshot({ cancel_at_period_end: true })),
     });
     const html = await res.text();
-    expect(html).toMatch(/Renewal is cancelled/);
+    expect(html).toMatch(/Renewal is cancell?ed/);
     expect(html).not.toContain('action="/cancel/confirm"');
     expect(html).not.toMatch(/reactivate|resume subscription|restart/i);
   });
@@ -343,11 +343,11 @@ describe("the confirmed screen says only what the provider agreed to", () => {
     });
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toMatch(/Renewal is cancelled/);
+    expect(html).toMatch(/Renewal is cancell?ed/);
     expect(html).toMatch(/will not renew/i);
     expect(html).toContain("2027-10-12T00:00:00.000Z");
     expect(sentTo).toBe(EMAIL);
-    expect(html).toMatch(/sent a confirmation/i);
+    expect(html).toMatch(/emailed you a confirmation/i);
   });
 
   it("still confirms the cancellation when the email fails", async () => {
@@ -362,9 +362,9 @@ describe("the confirmed screen says only what the provider agreed to", () => {
     });
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toMatch(/Renewal is cancelled/);
-    expect(html).toMatch(/could not send a confirmation email/i);
-    expect(html).toMatch(/confirmed regardless/i);
+    expect(html).toMatch(/Renewal is cancell?ed/);
+    expect(html).toMatch(/could not email you a confirmation/i);
+    expect(html).toMatch(/your cancellation is confirmed/i);
   });
 });
 
@@ -378,12 +378,12 @@ describe("a write that did not take renders as a request, never a confirmation",
     expect(res.status).toBe(502);
     const html = await res.text();
     expect(html).toMatch(/couldn’t confirm cancellation yet/i);
-    expect(html).toMatch(/request was received on/i);
+    expect(html).toMatch(/received your request/i);
     expect(html).not.toMatch(/will not renew/i);
-    expect(html).not.toMatch(/Renewal is cancelled/);
+    expect(html).not.toMatch(/Renewal is cancell?ed/);
     // No retry is implemented, so none is promised.
     expect(html).not.toMatch(/we will retry/i);
-    expect(html).toContain("/cancel/request");
+    expect(html).toContain("/cancel#request");
   });
 
   it("is not labelled a cancellation confirmation", async () => {
@@ -393,8 +393,8 @@ describe("a write that did not take renders as a request, never a confirmation",
       provider: unconfirming(),
     });
     const html = await res.text();
-    expect(html).not.toMatch(/<h1>[^<]*cancelled<\/h1>/i);
-    expect(html).not.toMatch(/confirmation to/i);
+    expect(html).not.toMatch(/<h1>[^<]*cancell?ed<\/h1>/i);
+    expect(html).not.toMatch(/emailed you a confirmation|confirmation to/i);
   });
 });
 
@@ -405,7 +405,7 @@ describe("tier 3's own pages", () => {
     expect(res.status).toBe(202);
     const html = await res.text();
     expect(html).toMatch(/Cancellation request received/i);
-    expect(html).toMatch(/does not yet confirm that billing has stopped/i);
+    expect(html).toMatch(/not canceled yet/i);
   });
 
   it("refuses a password field and says what it never asks for", async () => {
@@ -560,9 +560,6 @@ describe("the markup renders; it does not decide", () => {
       "mayPromiseRetry",
       "mustOfferAlternativeRoute",
       "mayClaimNoFurtherCharges",
-      "mayViewInvoices",
-      "mayShowRefundLink",
-      "mayManagePaymentMethod",
     ]) {
       expect(source, permission).toContain(permission);
     }

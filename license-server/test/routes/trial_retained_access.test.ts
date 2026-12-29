@@ -249,7 +249,7 @@ describe("a verified trial cancellation", () => {
     });
     const html = await res.text();
     expect(html).toMatch(/continue using your trial until/i);
-    expect(html).toMatch(/could not send a confirmation email/i);
+    expect(html).toMatch(/could not email you a confirmation/i);
   });
 
   it("no trial sentence when authorisation is withheld at confirm", async () => {

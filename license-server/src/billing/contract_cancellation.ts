@@ -13,7 +13,6 @@
 import type Stripe from "stripe";
 import { sendOperatorAlert } from "../alerts";
 import { maskEmail, record, type ActorKind } from "../audit/billing_events";
-import { storefrontUrl } from "../config";
 import { contractCancelledEmail, createResendClient, sendFailureReason } from "../email/resend";
 import { expectedStripeLivemode, stripeClient } from "../stripe_client";
 import type { Env } from "../types";
@@ -206,7 +205,7 @@ async function tell(env: Env, row: ContractRow): Promise<void> {
           .bind(row.license_id).first<{ email: string }>();
         await createResendClient(env).send({ to: to!.email, ...contractCancelledEmail({
           statement: row.statement, signedName: row.signed_name, signedAtIso: row.signed_at, amount: row.amount,
-          currency: row.currency, refunded: row.state === "refunded", reference: row.id, storefrontUrl: storefrontUrl(env) }) });
+          currency: row.currency, refunded: row.state === "refunded", reference: row.id }) });
       } catch (err) {
         console.error(`[license-server] contract cancellation ${row.id}: email failed (${sendFailureReason(err)})`);
         await env.DB.prepare("update contract_cancellations set email_sent_at=null where id=? and email_sent_at=?")

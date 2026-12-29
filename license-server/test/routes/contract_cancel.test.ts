@@ -116,8 +116,8 @@ describe("the 30-day form", () => {
     const s = world(); const env = await seed();
     const html = await (await post(env, "/cancel/view", { license_key: KEY })).text();
     expect(html).toContain("$2,754.94");
-    expect(html).toContain("You owe us nothing more. We will not charge you again.");
-    expect(html).toContain("You can use Bede until the refund goes through");
+    expect(html).toContain("You owe nothing more.");
+    expect(html).toContain("Bede works until the refund goes through");
     expect(html).toContain("My family will not be enrolling in Bede");
     expect(html).toContain("Anything you'd like us to know or improve?");
     expect(html).toContain("Cancel my contract</button>");
@@ -133,8 +133,8 @@ describe("the 30-day form", () => {
     const html = await res.text();
     expect(res.status).toBe(200);
     expect(s.calls).toEqual(["stop", "refund"]);
-    expect(html).toMatch(/refund of <strong>\$2,754\.94<\/strong> has started/);
-    expect(html).not.toMatch(/Stripe confirmed your refund|access has ended/);
+    expect(html).toMatch(/<strong>\$2,754\.94<\/strong> refund has started/);
+    expect(html).not.toMatch(/refund is done|access has ended/);
     expect(await licenseStatus(env)).toBe("active");
     expect(await row(env)).toMatchObject({ state: "refund_started", signed_name: "Sample Parent", feedback: "Sample note",
       statement: "I am canceling my Bede contract within the first 30 days. My family will not be enrolling in Bede." });
@@ -151,7 +151,8 @@ describe("the 30-day form", () => {
     expect(await licenseStatus(env)).toBe("revoked");
     expect((await row(env))!.state).toBe("refunded");
     const again = await (await post(env, "/cancel/contract", SIGNED)).text();
-    expect(again).toContain("Stripe confirmed your refund");
+    expect(again).toContain("refund is done");
+    expect((await (await post(env, "/cancel/view", { license_key: KEY })).text())).not.toContain('action="/cancel/confirm"');
     expect(s.refunds).toHaveLength(1);
     expect(family()).toHaveLength(1);
   });
@@ -167,7 +168,7 @@ describe("the 30-day form", () => {
     const s = world(); const env = await seed(); s.stopWorks = false;
     const res = await post(env, "/cancel/contract", SIGNED);
     expect(res.status).toBe(202);
-    expect(await res.text()).toContain("has not confirmed that your renewal is stopped yet");
+    expect(await res.text()).toContain("Your renewal is not stopped yet");
     expect(s.calls).not.toContain("refund");
     expect(family()).toHaveLength(0);
     s.stopWorks = true;
@@ -190,7 +191,7 @@ describe("the 30-day form", () => {
     expect((await row(env))!.state).toBe("refund_failed");
     expect(await licenseStatus(env)).toBe("active");
     expect(owner().filter((m) => m.subject.includes("30-day"))).toHaveLength(1);
-    expect(await (await post(env, "/cancel/contract", SIGNED)).text()).toContain("could not complete the refund");
+    expect(await (await post(env, "/cancel/contract", SIGNED)).text()).toContain("refund did not go through");
   });
 
   it("a refund already made by hand is not made again", async () => {
@@ -220,7 +221,7 @@ describe("who may use it, and when", () => {
       const s = world({ paidDaysAgo }); const env = await seed({ activatedDaysAgo });
       const html = await (await post(env, "/cancel/view", { license_key: KEY })).text();
       expect(html.includes("Cancel my contract</button>")).toBe(expected === "open");
-      expect(html.includes("The 30-day cancellation ended on")).toBe(expected === "ended");
+      expect(html.includes("Your 30-day refund period ended")).toBe(expected === "ended");
       expect(html).toContain('action="/cancel/confirm"');
       const res = await post(env, "/cancel/contract", SIGNED);
       expect(res.status).toBe({ open: 200, ended: 409, check: 202 }[expected]);

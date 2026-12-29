@@ -341,8 +341,8 @@ not exposed. No production demo session was started.
 Recorded from the owner's written answers; they narrow the decisions below
 and do not close them.
 
-- **Data:** sample records only for the pilot; counsel and school
-  authorization are required before any real learner data.
+- **Data:** sample records only for the pilot; school
+  authorization is required before any real learner data.
 - **Language:** English-only teacher screens.
 - **Inference:** local-only, with room to point the `local` adapter at a
   private-network OpenAI-compatible endpoint (`LOCAL_LLM_BASE_URL`, no code
@@ -388,8 +388,8 @@ included to make each choice concrete, not to make it on the owner's behalf.
 3. **Learner-data scope:** state whether the initial customer environment
    will use sample records or real learner data. The current school notice
    is sample-data scoped. Real data requires applicable school-administrator
-   authorization and counsel's review of the notice; this packet cannot
-   waive either.
+   authorization; this packet cannot
+   waive it.
 4. **Teacher-facing language and feature scope:** confirm English-only or
    Spanish teacher screens. Recommendation: keep this RC English-only unless
    Spanish use is required by the customer. Decide whether Teacher Quiz
@@ -480,7 +480,7 @@ close it:
 | Functional and language qualification | Qualification engineer runs the required teacher journeys and isolation/recovery cases. If Spanish is approved, run an end-to-end journey with the approved mock tutor and label the result as a mock. Actual local-model Spanish or tool-call claims require an explicitly authorized machine with the model already installed; they are not a gate for mock verification. | Complete exact-candidate matrix and evidence manifest. Mock tutor results must be labeled as mock. |
 | Number Time acceptance | After owner candidate selection, qualification engineer adds Number Time-specific mock responses and browser journeys to `scripts/qualification/browser_journeys/`, then runs the real UI/API with the harness's loopback mock provider and disposable SQLite store. Use temporary math attempts only. The current PR branch predates merged PR #857 and has no Number Time journey. Do not send live model traffic or use household data. | Cover count, compare, add, subtract, and number-bond topics across Watch, Together, and Your turn; first-try, second-try, and answer-shown outcomes; the count-only evidence rule for counter-building; invitation, consent, grade/subject, per-sign-in quota, and retry/race boundaries; accessible labels and responsive layout. Prove no household access and no change to existing demo progress stores. Bind results to the exact candidate. |
 | Physical Mac and Safari | Owner alone operates the pilot Mac; engineering prepares one bounded session and exact install/rollback steps. | Actual owner-recorded results. Until then every physical row remains `NOT_RUN`. |
-| School data authorization and notice | School administrator supplies required authorization; counsel reviews the school notice before real learner data. | Current notice hash and required authorization/review evidence; no wording here claims those occurred. |
+| School data authorization and notice | School administrator supplies required authorization before real learner data. | Current notice hash and required authorization evidence; no wording here claims those occurred. |
 
 These are not a permanent stop list: each names the person or role who can
 act and what evidence closes the gap. If a prerequisite needs a workflow

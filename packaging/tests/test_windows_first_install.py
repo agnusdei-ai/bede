@@ -205,7 +205,7 @@ class FirstInstall(unittest.TestCase):
         self.say(health=json.dumps({"model": {"state": "ready", "reason": ""}}), wizard="save")
         system = Path(os.environ["SystemRoot"], "System32")
         self.env = {**os.environ, "BEDE_TEST_STATE": str(self.state), "LOCALAPPDATA": str(self.local),
-                    "PROGRAMFILES": str(self.programs),
+                    "BEDE_TEST_PROGRAMS": str(self.programs),
                     "PATH": os.pathsep.join(map(str, (self.bin, system, system / "WindowsPowerShell/v1.0")))}
 
     def say(self, **answers):
@@ -245,19 +245,27 @@ class FirstInstall(unittest.TestCase):
         self._shim(self.window)
         harness = self.window / "BedeControl.ps1"
         harness.write_text(code + NO_BROWSER + """
+# Windows can give a new process the real Program Files, so set it from inside.
+$env:ProgramFiles = $env:BEDE_TEST_PROGRAMS
 function Ask-YesNo([string]$Question) { return $true }
 $script:shown = @()
 function Show-BedeMessage([string]$Message) { $script:shown += $Message }
 $script:closed = $false
-$form.Add_FormClosed({ $script:closed = $true })
+# Closing destroys the window and its text, so keep the last words shown.
+$script:last = $null
+$form.Add_FormClosed({ $script:closed = $true; $script:last = $status.Text })
 $form.ShowInTaskbar = $false
 $form.Show()
 """ + before + """
 Invoke-BedeAction 'Install'
-$answer = @{ status = $status.Text; shown = @($script:shown); closed = $script:closed; failed = $script:Failed } | ConvertTo-Json -Compress
+$said = if ($script:closed) { $script:last } else { $status.Text }
+$answer = @{ status = $said; shown = @($script:shown); closed = $script:closed; failed = $script:Failed } | ConvertTo-Json -Compress
 [System.IO.File]::WriteAllText((Join-Path $env:BEDE_TEST_STATE 'answer'), $answer)
 """, encoding="utf-8-sig")
-        run = self._run(harness, "-Language", language, timeout=timeout)
+        try:
+            run = self._run(harness, "-Language", language, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            self.fail("the window never finished: " + repr(self.calls()[-20:]))
         answer = self.state / "answer"
         self.assertTrue(answer.exists(), run.stdout + run.stderr)
         return json.loads(answer.read_text(encoding="utf-8"))

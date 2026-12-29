@@ -61,18 +61,19 @@ export async function contractSection(env: Env, who: IdentifiedSubscription, cre
     return `<p class="note">If you are in your first 30 days and want a refund, we need to check your payment first.
 <a href="/cancel#request">Send us a cancellation request</a> and we will reply by email.</p>`;
   }
-  return `<section class="lic-card"><h2>Cancel my contract and refund me</h2>
-<p>You are in your first 30 days, until <strong>${esc(formatInstantCentral(can.deadlineIso))}</strong>.</p>
+  return `<section class="lic-card"><h2>Cancellation agreement</h2>
+<p>You can cancel for a full refund until <strong>${esc(formatInstantCentral(can.deadlineIso))}</strong>.</p>
 <ul>
-  <li>We refund everything you paid, including tax: <strong>${esc(formatMoney(can.amount, can.currency))}</strong>.</li>
-  <li>Your membership will not renew, and you will owe no later payment or installment.</li>
-  <li>Lessons work until the refund is complete, which can be right away. Your family's records stay on your computer.</li>
+  <li>We will refund everything you paid: <strong>${esc(formatMoney(can.amount, can.currency))}</strong>, tax included.</li>
+  <li>You owe us nothing more. We will not charge you again.</li>
+  <li>You can use Bede until the refund goes through, which may be right away.</li>
+  <li>Your family's records stay on your computer.</li>
 </ul>
 <form method="post" action="/cancel/contract">
   <input type="hidden" name="${credential.field}" value="${esc(credential.value)}" />
-  <p>${esc(CONTRACT_STATEMENT)}</p>
-  <label><input type="checkbox" name="agree" value="yes" required /> My family will not be enrolling in Bede</label>
-  <label for="signed_name">Your full name (adult on the account)</label>
+  <p><strong>${esc(CONTRACT_STATEMENT)}</strong></p>
+  <label><input type="checkbox" name="agree" value="yes" required /> I agree. My family will not be enrolling in Bede</label>
+  <label for="signed_name">Sign here: your full name (adult on the account)</label>
   <input id="signed_name" name="signed_name" required maxlength="${MAX_NAME}" autocomplete="name" />
   <label for="feedback">Anything you'd like us to know or improve? (optional)</label>
   <textarea id="feedback" style="box-sizing:border-box;width:100%;font:inherit;padding:.7rem .9rem" name="feedback" rows="3" maxlength="${MAX_FEEDBACK}"></textarea>
@@ -85,14 +86,14 @@ function result(row: ContractRow): string {
   const money = esc(formatMoney(row.amount, row.currency));
   const refund = {
     signed: `<p>We have your signed cancellation. Stripe has not confirmed the refund of ${money} yet. We will keep trying; you do not need to send it again.</p>`,
-    refund_started: `<p>Your refund of <strong>${money}</strong> has started. We will not call it finished until Stripe confirms it.</p>`,
+    refund_started: `<p>Your refund of <strong>${money}</strong> has started. It is done when Stripe, our payment company, confirms it.</p>`,
     refunded: `<p>Stripe confirmed your refund of <strong>${money}</strong>. Your bank may take several business days to show it.</p>`,
     refund_failed: `<p>We have your signed cancellation, but Stripe could not complete the refund of ${money}. We need to look at it. You do not need to send it again.</p>`,
     review: `<p>We have your signed cancellation, but we need to check the payment before refunding ${money}. You do not need to send it again.</p>`,
   }[row.state];
   return `<section class="lic-card">${refund}
-<p>${row.renewal_stopped_at ? "Your membership will not renew, and you owe no later payment or installment." : "Stripe has not confirmed that your renewal is stopped yet."}</p>
-<p>${row.state === "refunded" ? "Your access has ended." : "Lessons work until the refund is complete."} Your family's records stay on your computer.</p>
+<p>${row.renewal_stopped_at ? "You owe us nothing more. We will not charge you again." : "Stripe has not confirmed that your renewal is stopped yet."}</p>
+<p>${row.state === "refunded" ? "Your access has ended." : "You can use Bede until the refund goes through."} Your family's records stay on your computer.</p>
 <p>${row.email_sent_at ? "We sent a confirmation to the address on your account." : "Keep this page as your record."}</p>
 <dl><dt>Signed by</dt><dd>${esc(row.signed_name)}, ${esc(formatInstantCentral(row.signed_at))}</dd>
 <dt>Reference</dt><dd class="ref">${esc(row.id)}</dd></dl></section>`;

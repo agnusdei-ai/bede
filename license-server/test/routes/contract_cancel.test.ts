@@ -116,8 +116,8 @@ describe("the 30-day form", () => {
     const s = world(); const env = await seed();
     const html = await (await post(env, "/cancel/view", { license_key: KEY })).text();
     expect(html).toContain("$2,754.94");
-    expect(html).toContain("no later payment or installment");
-    expect(html).toContain("Lessons work until the refund is complete");
+    expect(html).toContain("You owe us nothing more. We will not charge you again.");
+    expect(html).toContain("You can use Bede until the refund goes through");
     expect(html).toContain("My family will not be enrolling in Bede");
     expect(html).toContain("Anything you'd like us to know or improve?");
     expect(html).toContain("Cancel my contract</button>");
@@ -137,7 +137,7 @@ describe("the 30-day form", () => {
     expect(html).not.toMatch(/Stripe confirmed your refund|access has ended/);
     expect(await licenseStatus(env)).toBe("active");
     expect(await row(env)).toMatchObject({ state: "refund_started", signed_name: "Sample Parent", feedback: "Sample note",
-      statement: "I am canceling my Bede membership contract within the first 30 days. My family will not be enrolling in Bede." });
+      statement: "I am canceling my Bede contract within the first 30 days. My family will not be enrolling in Bede." });
     expect(family()).toHaveLength(1);
     expect(family()[0]!.html).toContain("has started");
 

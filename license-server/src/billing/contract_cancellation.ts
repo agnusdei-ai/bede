@@ -26,7 +26,7 @@ const MAX_EMAIL_ATTEMPTS = 6;
 /** What the adult signs. Stored with each form, so a later edit here never
  * changes what an earlier family agreed to. */
 export const CONTRACT_STATEMENT =
-  "I am canceling my Bede membership contract within the first 30 days. My family will not be enrolling in Bede.";
+  "I am canceling my Bede contract within the first 30 days. My family will not be enrolling in Bede.";
 
 export type ContractState = "signed" | "refund_started" | "refunded" | "refund_failed" | "review";
 

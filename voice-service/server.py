@@ -1235,7 +1235,7 @@ GREEK_ENGLISH_TOO = frozenset([
 # context rule above settles (read, lead, wind...) keeps that rule.
 #
 # A learner's name can also be said the family's way: the API sends the name
-# and a plain respelling a parent typed ("mah-TAY-oh") with each line
+# and a plain respelling a parent typed ("SOO-zun") with each line
 # (`names` in the request), and that name is said as the respelling. Nothing
 # is kept after the line.
 

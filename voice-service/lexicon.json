@@ -881,7 +881,7 @@
    "phonemes": "matˈeɪˌəʊ",
    "espeak": "mɐtˈeɪəʊ",
    "kind": "given_name",
-   "why": "owner report 2026-12-10: Bede said 'Ma-tee-yo'. espeak gives mɐtˈeɪəʊ: a reduced 'muh' first and the 'ay' and 'oh' run together (Kokoro hears the ɪə inside eɪəʊ as the 'ear' vowel and drops the 'oh'); 'mah-TAY-oh' with the last syllable kept its own"
+   "why": "espeak gives mɐtˈeɪəʊ: a reduced 'muh' first and the 'ay' and 'oh' run together (Kokoro hears the ɪə inside eɪəʊ as the 'ear' vowel and drops the 'oh'); 'mah-TAY-oh' with the last syllable kept its own"
   },
   "matias": {
    "phonemes": "matˈiːəs",

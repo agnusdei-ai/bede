@@ -502,7 +502,7 @@ anyway.
 ### The pronunciation harness
 
 A child heard "bullied" said like "bull-id", so it was hard to tell from
-"bulled", and a learner named Mateo heard his name as "Ma-tee-yo" (owner
+"bulled", and a name ending in "ay-oh" lost its last syllable (owner
 report, 2026-12-10). Rules for words people happened to hear catch only those
 words, so Bede now checks every word it is likely to say.
 
@@ -516,11 +516,11 @@ espeak-ng from espeakng-loader 0.2.4, British English):
 | bullies | bˈʊlɪz | bˈʊliz |
 | bullying | bˈʊlɪɪŋ | bˈʊliɪŋ |
 | bulled | bˈʊld | bˈʊld (unchanged: already right, and now clearly different from bullied) |
-| Mateo | mɐtˈeɪəʊ | matˈeɪˌəʊ |
+| a name ending in "ay-oh" | mɐtˈeɪəʊ | matˈeɪˌəʊ |
 
 espeak-ng ends some "-y" words with the short vowel of "bit" instead of the
-"ee" of "carried" (kˈaɹid), so "bullied" came out as "bull" plus "-id". For
-Mateo it reduced the first vowel to "muh" and ran "ay" straight into "oh";
+"ee" of "carried" (kˈaɹid), so "bullied" came out as "bull" plus "-id". For a
+name ending in "ay-oh" it reduced the first vowel to "muh" and ran "ay" straight into "oh";
 the voice heard the middle of that as the vowel of "ear" and swallowed the
 "oh". The new reading keeps "mah", stresses "TAY" and gives "oh" its own
 syllable.
@@ -543,7 +543,7 @@ The "bit" vowel at the end of a "-y" word is reported on its own, as
 pip install cmudict          # in the voice service's environment, with kokoro-onnx
 python scripts/voice/pronunciation_audit.py                      # Bede's words
 python scripts/voice/pronunciation_audit.py --everything         # every dictionary word
-python scripts/voice/pronunciation_audit.py --words bully,Mateo  # just these
+python scripts/voice/pronunciation_audit.py --words bully,Ximena  # just these
 python scripts/voice/pronunciation_audit.py --markdown report.md --suggest proposals.json
 python scripts/voice/pronunciation_audit.py --check-lexicon      # every correction, checked
 ```
@@ -559,7 +559,7 @@ replacement. Each entry is one word (or name) with the reading Bede speaks
 (`phonemes`), what espeak-ng said when it was measured (`espeak`), its `kind`
 (`word`, `proper_name` or `given_name`) and `why`. There are English and
 Spanish sections. An entry applies to the whole word only, in any case, with
-a possessive "'s" kept ("Mateo's"), never inside another word, and only to
+a possessive "'s" kept ("Ximena's"), never inside another word, and only to
 what is spoken; the words on screen do not change. A word one of the rules
 above settles keeps that rule. Today it holds 251 English entries (the bully
 family and other "-y" words, catechism, archangel, hast, Aquinas, Plato,
@@ -585,7 +585,7 @@ Mexican names the Spanish voice misreads).
 
 **A learner's own name.** A parent can write how a name sounds in Parent
 Setup, next to the preferred name ("How to say this name", for example
-`mah-TAY-oh`, with a hyphen between syllables and the stressed one in
+`SOO-zun`, with a hyphen between syllables and the stressed one in
 capitals; in Spanish, `ma-TE-o`). The app sends that name and its respelling
 with each line Bede's voice speaks, and the voice says the name that way in
 that line only; it keeps nothing. The respelling wins over the lexicon. It is

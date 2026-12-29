@@ -453,7 +453,7 @@ Bede sends a child's name to its AI provider only where the lesson or your notes
 
 ### How Bede's voice says each child's name (optional)
 
-Bede's voice already knows how to say many names, including common Spanish and Latin American names such as Mateo, Joaquín, Ximena and Guadalupe. If it still says your child's name wrong, fill in **How to say this name** under the preferred name.
+Bede's voice already knows how to say many names, including common Spanish and Latin American names such as Joaquín, Ximena and Guadalupe. If it still says your child's name wrong, fill in **How to say this name** under the preferred name.
 
 **How long Bede thinks before answering.** When Bede runs on this computer, it
 can think a little or a bit more before each reply. Under the name, choose:
@@ -476,11 +476,11 @@ None of this changes anything when Bede uses an online AI service.
 
 Write the name the way it sounds, with a hyphen between syllables and the loud syllable in capitals:
 
-- Mateo: `mah-TAY-oh`
+- Susan: `SOO-zun`
 - Sofía: `soh-FEE-uh`
 - Ximena: `hee-MAY-nah`
 
-If you use Bede in Spanish, write it the Spanish way, for example `ma-TE-o`. Leave the box empty if the voice already says the name right.
+If you use Bede in Spanish, write it the Spanish way, for example `su-SA-na`. Leave the box empty if the voice already says the name right.
 
 Bede uses this only when its voice says your child's name aloud. It is saved with your child's plan, it is not shown to your child, and it is never sent to the AI that writes Bede's lessons. If you change the preferred name, check that the spelling here still matches.
 

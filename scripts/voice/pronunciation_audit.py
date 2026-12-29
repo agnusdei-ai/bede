@@ -5,7 +5,7 @@ the SAME phonemizer path voice-service/server.py uses, compared with a
 reference pronunciation dictionary. Run by hand (it needs the voice service's
 own environment, kokoro-onnx with espeak-ng, and the `cmudict` package for
 its data); not part of CI, which has neither. Owner report 2026-12-10: Bede
-read "bullied" like "bull-id" and "Mateo" as "Ma-tee-yo"; one-off rules had
+read "bullied" like "bull-id" and a name ending in "ay-oh" without its "oh"; one-off rules had
 caught only the words someone happened to hear, so this checks them all.
 
 What it reads (word sources, `SOURCES`): Bede's own catalogs (poetry,

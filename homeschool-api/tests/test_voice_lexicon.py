@@ -1,6 +1,6 @@
 """
 Bede's pronunciation lexicon, learners' names, and the pronunciation harness
-(owner report 2026-12-10: "bully versus bull-ed", and "Mateo" said
+(owner report 2026-12-10: "bully versus bull-ed", and a name ending in "ay-oh" said
 "Ma-tee-yo"; docs/VOICE_SETUP.md, "The pronunciation harness").
 
 1. voice-service/lexicon.json: every entry records the reading Bede speaks,
@@ -184,9 +184,9 @@ def test_the_built_synthesizer_feeds_kokoro_the_lexicon_reading_and_the_text_is_
 # ── 3. Learners' names ─────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("typed,kept", [
-    ("mah-TAY-oh", "mah-TAY-oh"),
+    ("SOO-zun", "SOO-zun"),
     ("  mah--TAY - oh ", "mah-TAY oh"),
-    ("<mah>-TAY-oh{}!?", "mah-TAY-oh"),
+    ("<SOO>-zun{}!?", "SOO-zun"),
     ("ma-TE-o", "ma-TE-o"),
     ("Mary GRACE", "Mary GRACE"),
     ("123", ""),
@@ -195,7 +195,7 @@ def test_the_built_synthesizer_feeds_kokoro_the_lexicon_reading_and_the_text_is_
 ])
 def test_a_respelling_is_cleaned_never_rejected(typed, kept):
     assert clean_name_pronunciation(typed) == kept
-    config = SessionConfig(student_name="Mateo", grade="3", grade_stage="3-5", subjects=["mathematics"],
+    config = SessionConfig(student_name="Susan", grade="3", grade_stage="3-5", subjects=["mathematics"],
                            name_pronunciation=typed)
     assert config.name_pronunciation == kept
 
@@ -203,16 +203,16 @@ def test_a_respelling_is_cleaned_never_rejected(typed, kept):
 def test_the_speak_request_cleans_both_and_defaults_to_nothing():
     plain = SpeakRequest(text="Hello.")
     assert (plain.name, plain.name_pronunciation) == ("", "")
-    req = SpeakRequest(text="Hello.", name="  Mateo<script> ", name_pronunciation="mah-TAY-oh!!")
-    assert (req.name, req.name_pronunciation) == ("Mateoscript", "mah-TAY-oh")
+    req = SpeakRequest(text="Hello.", name="  Susan<script> ", name_pronunciation="SOO-zun!!")
+    assert (req.name, req.name_pronunciation) == ("Susanscript", "SOO-zun")
 
 
 def test_the_voice_drops_a_malformed_name_and_keeps_at_most_four():
-    good = {"name": "Mateo", "say": "mah-TAY-oh"}
-    assert mod.clean_names([good]) == [("Mateo", "mah-TAY-oh")]
-    assert mod.clean_names("Mateo") == []
-    assert mod.clean_names([{"name": "Mateo", "say": "<x>"}, {"name": 3, "say": "a"}, "x"]) == []
-    assert mod.clean_names([{"name": "Mateo", "say": "a" * 61}]) == []
+    good = {"name": "Susan", "say": "SOO-zun"}
+    assert mod.clean_names([good]) == [("Susan", "SOO-zun")]
+    assert mod.clean_names("Susan") == []
+    assert mod.clean_names([{"name": "Susan", "say": "<x>"}, {"name": 3, "say": "a"}, "x"]) == []
+    assert mod.clean_names([{"name": "Susan", "say": "a" * 61}]) == []
     assert len(mod.clean_names([good] * 9)) == mod.MAX_NAMES
 
 
@@ -240,9 +240,9 @@ def test_the_name_is_said_the_family_s_way_everywhere_it_appears_and_wins_over_t
 
 
 def test_a_spanish_respelling_is_read_in_spanish():
-    fake = stand_in({"ma": "mˈa", "te": "tˈe", "o": "ˈo", "mateo": "matˈeo"})
-    assert mod.name_phonemes("ma-TE-o", fake, "es-419") == "matˈeo"
-    assert mod.name_phonemes("mateo", fake, "es-419") == "matˈeo"
+    fake = stand_in({"su": "sˈu", "sa": "sˈa", "na": "nˈa", "susana": "susˈana"})
+    assert mod.name_phonemes("su-SA-na", fake, "es-419") == "susˈana"
+    assert mod.name_phonemes("susana", fake, "es-419") == "susˈana"
 
 
 class FakeKokoro:

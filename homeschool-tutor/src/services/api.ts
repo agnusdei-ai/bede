@@ -73,14 +73,12 @@ export interface AvailableLocale {
 // English-only deployment (the default), same "toggle just isn't there"
 // behavior as before this feature existed.
 export async function fetchAvailableLocales(): Promise<AvailableLocale[]> {
-  try {
-    const res = await fetch(`${BASE}/auth/locales`)
-    if (!res.ok) return []
-    const data = await res.json()
-    return data.locales ?? []
-  } catch {
-    return []
-  }
+  // Throws when the server did not answer: "could not ask" must not read as
+  // "only English is offered", which Login.tsx acts on.
+  const res = await fetch(`${BASE}/auth/locales`)
+  if (!res.ok) throw new ApiRequestError(res.status, 'Could not load the language choices')
+  const data = await res.json()
+  return data.locales ?? []
 }
 
 export async function login(
@@ -114,7 +112,7 @@ export async function login(
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
-    throw new Error(err.detail || 'Login failed')
+    throw new ApiRequestError(res.status, typeof err.detail === 'string' ? err.detail : err.detail?.message || 'Login failed')
   }
   return toLoginResult(await res.json())
 }
@@ -1102,7 +1100,7 @@ export async function fetchStudentConfig(token: string, studentName: string): Pr
   const res = await fetch(`${BASE}/pod/configs/${encodeURIComponent(studentName)}`, {
     headers: { Authorization: `Bearer ${token}` },
   })
-  if (!res.ok) throw new Error(`No configuration found for ${studentName} — ask a parent to set up today's pod.`)
+  if (!res.ok) throw new ApiRequestError(res.status, `No configuration found for ${studentName} — ask a parent to set up today's pod.`)
   return res.json()
 }
 

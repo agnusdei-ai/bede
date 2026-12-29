@@ -37,6 +37,10 @@ import { setLogoutNotice } from '../utils/logoutNotice'
  * rather than silently discarding the token its retry depends on.
  */
 const CREDENTIAL_CHECK_PATHS = [
+  // A wrong PIN or password is answered on the sign-in page itself. Navigating
+  // to '/' here dropped ?returnTo=, and with it the child's name from a
+  // tablet link, so the next, correct PIN was refused too.
+  '/auth/login',
   '/auth/elevate',
   '/mfa/totp/authenticate/verify',
   '/mfa/webauthn/authenticate/verify',

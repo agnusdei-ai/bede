@@ -130,7 +130,7 @@ describe("GET / — the storefront page", () => {
       expect(text.replace(/\/family\/month/g, "")).not.toMatch(/\/month|a month/i);
     }
     for (const canPay of [true, false]) {
-      const page = storefrontPage({ checkoutAvailable: canPay }).replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+      const page = storefrontPage({ checkoutAvailable: canPay, trialsOpen: true }).replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
       expect(page).toContain(founding);
       expect(page).toContain(regular);
       expect(page.toLowerCase()).toContain(publishedFigure("child cap", /Up to \w+ children/g, identity).toLowerCase());
@@ -170,7 +170,7 @@ describe("GET / — the storefront page", () => {
    * a trial or rate. This marketing change does not change billing behavior.
    */
   it("renders the trial term from TRIAL_DAYS without advertising it on the inquiry page", () => {
-    const page = storefrontPage();
+    const page = storefrontPage({ trialsOpen: true });
     expect(page).toContain(`${TRIAL_DAYS}-day free trial`);
 
     expect(LAUNCH).not.toMatch(/\d+-day free trial|\$\s*\d/);
@@ -190,8 +190,29 @@ describe("GET / — the storefront page", () => {
     const page = storefrontPage({ checkoutAvailable: false });
     expect(page).not.toContain('id="subscribe"');
     expect(page).not.toContain("/checkout/family-annual");
+    // The deploy workflow's live check looks for this sentence.
     expect(page).toContain("Paid membership is not open yet");
-    expect(page).toContain('id="trial-form"');
+  });
+
+  it("with trials and checkout both closed, offers neither and links to the inquiry form", async () => {
+    const page = await handleStorefront(new Request("https://license.example.com/"), makeEnv({ STRIPE_CHECKOUT_LOOKUP_KEYS: "" })).text();
+    expect(page).toContain("Bede is not open for sign-up yet");
+    expect(page).toContain(`href="${SITE}/inquire/?audience=homeschool">Contact us about Bede`);
+    expect(page).toContain("These are the prices we plan to charge when sign-up opens.");
+    expect(page).not.toMatch(/trial-form|\/v1\/trial|<script|start free trial|no card|license key/i);
+    // Nothing but the exact setting opens the trial.
+    for (const [value, open] of [["enabled", true], ["", false], ["true", false], [undefined, false]] as const) {
+      const html = await handleStorefront(new Request("https://license.example.com/"), makeEnv({ FAMILY_TRIALS: value })).text();
+      expect(html.includes('id="trial-form"'), String(value)).toBe(open);
+    }
+  });
+
+  it("with checkout open and trials closed, sells the membership without saying sign-up is closed", () => {
+    const page = storefrontPage({ checkoutAvailable: true });
+    expect(page).toContain('id="subscribe"');
+    expect(page).toContain('params.get("welcome")');
+    expect(page).toContain("Free trials are not open yet.");
+    expect(page).not.toMatch(/not open for sign-up|trial-form/);
   });
 
   it("shows Subscribe only with the plan opened by lookup key and a Stripe key", async () => {
@@ -205,7 +226,7 @@ describe("GET / — the storefront page", () => {
 
   it("tells a family to download and install Bede, never to run a command", () => {
     for (const canPay of [true, false]) {
-      const page = storefrontPage({ checkoutAvailable: canPay });
+      const page = storefrontPage({ checkoutAvailable: canPay, trialsOpen: true });
       expect(page).not.toContain("make setup");
       expect(page).not.toContain("Parent Setup");
       expect(page).toContain("Download and install Bede");
@@ -213,7 +234,7 @@ describe("GET / — the storefront page", () => {
   });
 
   it("posts the trial form to /v1/trial — an email field, never a card field", () => {
-    const page = storefrontPage();
+    const page = storefrontPage({ trialsOpen: true });
     expect(page).toContain('id="trial-form"');
     expect(page).toContain("/v1/trial");
     expect(page).toContain('type="email"');
@@ -239,7 +260,7 @@ describe("GET / — the storefront page", () => {
 
   it("states the trial's terms from the signed contract", () => {
     for (const canPay of [true, false]) {
-      const page = storefrontPage({ checkoutAvailable: canPay });
+      const page = storefrontPage({ checkoutAvailable: canPay, trialsOpen: true });
       expect(page).toContain(`${TRIAL_DAYS}-day free trial`);
       expect(page).toContain("up to six children");
       expect(page).toContain("no card required");
@@ -346,7 +367,8 @@ describe("/checkout/family-annual", () => {
     expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
     const body = await response.text();
     expect(body).toContain("Nothing was charged");
-    expect(body).toContain('href="/#trial-form"');
+    expect(body).toContain(`${SITE}/inquire/?audience=homeschool`);
+    expect(body).not.toMatch(/trial/i);
   });
 
   it("answers a BROWSER with a page when Stripe fails or the visitor is rate-limited, never raw JSON", async () => {
@@ -462,6 +484,7 @@ function visibleText(html: string): string {
 const PAGES: readonly (readonly [string, string])[] = [
   ["families, checkout closed", storefrontPage({ checkoutAvailable: false })],
   ["families, checkout open", storefrontPage({ checkoutAvailable: true })],
+  ["families, trials open", storefrontPage({ checkoutAvailable: false, trialsOpen: true })],
   ["schools", schoolsPage()],
   ["checkout not open", checkoutUnavailablePage("unconfigured")],
   ["checkout busy", checkoutUnavailablePage("busy")],
@@ -517,10 +540,10 @@ describe("the two paths from agnusdei.ai", () => {
     expect(page).toContain("Each campus needs its own license");
   });
 
-  it("sends a co-op to the co-op inquiry and a family to the trial", () => {
+  it("sends a co-op to the co-op inquiry and a family to the family inquiry", () => {
     const page = storefrontPage({ checkoutAvailable: false });
     expect(page).toContain(`${SITE}/inquire/?audience=coop`);
-    expect(page).toContain('id="trial-form"');
+    expect(page).toContain(`${SITE}/inquire/?audience=homeschool`);
   });
 
   it("marks which path is current and links the other", () => {

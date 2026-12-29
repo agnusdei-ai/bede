@@ -844,12 +844,21 @@ npx wrangler deploy            # production: the top-level block (same as --env=
 
 Wrangler prints the Worker's URL (`https://<your-worker-subdomain>.workers.dev`).
 Opening it in a browser renders the storefront page: the Family Membership
-card and the trial card, with the figures from `src/pricing.json` (founding
+card and, only where `FAMILY_TRIALS` is `enabled`, the trial form, with the figures from `src/pricing.json` (founding
 families $1,999 a year, kept while they renew; $2,599 a year after the first
-100; before tax, up to six children; 30-day trial, no card to start) and, once checkout is open, one
+100; before tax, up to six children) and, once checkout is open, one
 path into it, no processor choice. The storefront test checks those figures
 against `docs/marketing/membership-pricing.html` and
 [`DECISIONS.md`](DECISIONS.md) entry 69.
+
+**Free trials.** `FAMILY_TRIALS` in `wrangler.jsonc` decides whether a family
+can start one. It is empty in production, so the page says sign-up is not open
+and links to the inquiry form, and `POST /v1/trial` answers 503
+`trials_not_open`. A trial already issued keeps working. Staging sets it to
+`enabled` so the trial can be tested. The website's own pages
+(`site/index.html`, `site/homeschool/index.html`) say the same in plain text;
+change them together with this setting. `/v1/health` reports it as
+`info.trials`.
 
 ### Deploying with the manual workflow
 

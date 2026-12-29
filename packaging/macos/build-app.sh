@@ -21,8 +21,11 @@ app="$output/Bede Installer.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 target_arch="$(cat "$payload/ARCH")"
 if [[ "$target_arch" = arm64 ]]; then target="arm64-apple-macos14.0"; else target="x86_64-apple-macos14.0"; fi
-swiftc -target "$target" -parse-as-library -o "$app/Contents/MacOS/BedeInstaller" \
-  "$root/packaging/macos/BedeInstallerApp.swift"
+# Compiled by its short name from its own folder: a full path would end up inside
+# the program, and the release check could not rebuild the same bytes elsewhere.
+swiftc --version
+program="$(cd "$app/Contents/MacOS" && pwd)/BedeInstaller"
+(cd "$root/packaging/macos" && swiftc -target "$target" -parse-as-library -o "$program" BedeInstallerApp.swift)
 cp "$root/packaging/macos/BedeIcon.png" "$app/Contents/Resources/BedeIcon.png"
 # Finder and Launch Services require an .icns asset, not only a PNG.
 iconset="$output/BedeInstaller.iconset"

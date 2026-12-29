@@ -6,15 +6,16 @@
 # one could change both.
 set -euo pipefail
 out="$1"
+source "$(dirname "$0")/retry.sh"
 [[ "$ARTIFACT_ID" =~ ^[0-9]+$ && "$ARTIFACT_SHA256" =~ ^[0-9a-f]{64}$ && "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Missing build identity"; exit 1; }
 work="$(mktemp -d)"; mounted="$(mktemp -d)"
 mkdir "$out"
 gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$work/build.zip"
 [[ "$(shasum -a 256 "$work/build.zip" | cut -d' ' -f1)" == "$ARTIFACT_SHA256" ]] || { echo "::error::The build is not the file GitHub recorded"; exit 1; }
 unzip -q "$work/build.zip" "Bede-Engineering-Mac-$SOURCE_ARCH.dmg" -d "$work"
-hdiutil attach -readonly -nobrowse -mountpoint "$mounted" "$work/Bede-Engineering-Mac-$SOURCE_ARCH.dmg" >/dev/null
+retry hdiutil attach -readonly -nobrowse -mountpoint "$mounted" "$work/Bede-Engineering-Mac-$SOURCE_ARCH.dmg" >/dev/null
 ditto "$mounted/Bede Installer.app" "$out/Bede Installer.app"
-hdiutil detach "$mounted" >/dev/null
+retry hdiutil detach "$mounted" >/dev/null
 app="$out/Bede Installer.app"
 test "$(cat "$app/Contents/Resources/bede-operator/RELEASE")" = "$SOURCE_SHA"
 test "$(cat "$app/Contents/Resources/bede-operator/ARCH")" = "$SOURCE_ARCH"

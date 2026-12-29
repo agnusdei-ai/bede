@@ -1,4 +1,5 @@
 name: Bede Mac trusted distribution (manual gate)
+run-name: "${{ inputs.publish && format('SIGN AND PUBLISH version {0}', inputs.version) || 'Sign only, publish nothing' }}: ${{ inputs.architecture }} ${{ inputs.source_sha }}"
 on:
   workflow_dispatch:
     inputs:
@@ -44,7 +45,8 @@ jobs:
   verify:
     name: Check the build came only from its source
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-15
+    # The same kind of runner that built the app, so its program can be rebuilt.
+    runs-on: ${{ inputs.architecture == 'amd64' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 30
     permissions:
       actions: read
@@ -102,14 +104,26 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: tools
+          fetch-depth: 0
           persist-credentials: false
+      - name: The source must be part of main's own history
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A tag can also be called "main", so the run's branch name is no proof.
+          git -C tools merge-base --is-ancestor "$SOURCE_SHA" "$GITHUB_SHA" || { echo "::error::This commit is not on main"; exit 1; }
+          if [[ "$PUBLISH" == true && "$SOURCE_SHA" != "$GITHUB_SHA" ]]; then
+            # GitHub refuses a release on an older commit when workflow files changed.
+            git -C tools diff --quiet "$SOURCE_SHA^" "$GITHUB_SHA" -- .github/workflows ||
+              { echo "::error::Workflow files changed since this build. Publish a build of main's newest commit"; exit 1; }
+          fi
       - name: Exact source of the build
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.source_sha }}
           path: source
           persist-credentials: false
-      - name: Rebuild the installation files and compare them with the app
+      - name: Rebuild the whole app from source and compare every file
         id: payload
         shell: bash
         env:
@@ -125,8 +139,15 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes --no-deps --only-binary :all: -r "$RUNNER_TEMP/yaml.txt"
           RELEASE_SHA="$SOURCE_SHA" RELEASE_ARCH="$SOURCE_ARCH" "$RUNNER_TEMP/venv/bin/python" source/packaging/build_operator_bundle.py
           app="$RUNNER_TEMP/build/Bede Installer.app"
-          python3 tools/scripts/release/verify_mac_payload.py --app "$app" --rebuilt source/dist/bede-operator \
-            --source source --sha "$SOURCE_SHA" --arch "$SOURCE_ARCH"
+          # Records the build run wrote itself. They are data, checked separately.
+          for name in IMAGE_DIGESTS RELEASE_PROVENANCE.json IMAGE_SIZES.txt PAYLOAD_METRICS.txt; do
+            record="$app/Contents/Resources/bede-operator/$name"
+            if [[ -f "$record" ]]; then cp "$record" "source/dist/bede-operator/$name"; fi
+          done
+          bash source/packaging/macos/build-app.sh "$PWD/source/dist/bede-operator" "$RUNNER_TEMP/rebuilt"
+          codesign --force --deep --sign - "$RUNNER_TEMP/rebuilt/Bede Installer.app"
+          python3 tools/scripts/release/verify_mac_payload.py --app "$app" --rebuilt "$RUNNER_TEMP/rebuilt/Bede Installer.app" \
+            --sha "$SOURCE_SHA" --arch "$SOURCE_ARCH"
           if [[ "$PUBLISH" == true ]]; then
             shown="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
             [[ "$shown" == "$VERSION" ]] || { echo "::error::The app says version $shown, not $VERSION"; exit 1; }
@@ -152,6 +173,12 @@ jobs:
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y clamav
           sudo systemctl stop clamav-freshclam || true
           sudo freshclam
+          # freshclam can succeed without updating, so check the age itself.
+          daily="$(ls /var/lib/clamav/daily.c[lv]d | head -n 1)"
+          built="$(sigtool --info "$daily" | sed -n 's/^Build time: //p')"
+          age=$(( ($(date +%s) - $(date -d "$built" +%s)) / 86400 ))
+          echo "Malware definitions are $age days old"
+          [[ -n "$built" && "$age" -le 4 ]] || { echo "::error::Malware definitions are too old"; exit 1; }
       - name: Scan the seven images
         env:
           IMAGES: ${{ needs.verify.outputs.images }}
@@ -202,6 +229,8 @@ jobs:
             [[ -n "${!field}" ]] || { echo "::error::Missing required Apple Developer ID or notarization secret: $field"; exit 1; }
           done
           [[ "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]] || { echo "::error::Invalid Apple Developer Team ID"; exit 1; }
+          [[ "$(spctl --status 2>&1)" == "assessments enabled" ]] || { echo "::error::This runner does not enforce Apple's checks"; exit 1; }
+          source scripts/release/retry.sh
           app="$RUNNER_TEMP/signed/Bede Installer.app"
           dmg="$RUNNER_TEMP/Bede-Trusted-Mac-${SOURCE_ARCH}.dmg"
           keychain="$RUNNER_TEMP/bede-release.keychain-db"
@@ -212,6 +241,8 @@ jobs:
           printf '%s' "$APPLE_P12_B64" | base64 --decode > "$private/developer-id.p12"
           printf '%s' "$APPLE_NOTARY_KEY" > "$private/AuthKey.p8"
           security create-keychain -p "$keychain_password" "$keychain"
+          # Stay unlocked while Apple's checks run.
+          security set-keychain-settings -lut 21600 "$keychain"
           security unlock-keychain -p "$keychain_password" "$keychain"
           security import "$private/developer-id.p12" -k "$keychain" -P "$APPLE_P12_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
@@ -240,7 +271,7 @@ jobs:
           ditto -c -k --keepParent "$app" "$private/app.zip"
           notarize "$private/app.zip"
           xcrun stapler staple "$app"
-          hdiutil create -volname "Bede Installer" -srcfolder "$app" -ov -format UDZO "$dmg"
+          retry hdiutil create -volname "Bede Installer" -srcfolder "$app" -ov -format UDZO "$dmg"
           codesign --timestamp --keychain "$keychain" --sign "$identity" "$dmg"
           notarize "$dmg"
           xcrun stapler staple "$dmg"
@@ -248,13 +279,13 @@ jobs:
           spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
           # Check the app inside the finished file, which is what a family opens.
           mounted="$(mktemp -d)"
-          hdiutil attach -readonly -nobrowse -mountpoint "$mounted" "$dmg"
+          retry hdiutil attach -readonly -nobrowse -mountpoint "$mounted" "$dmg"
           final="$mounted/Bede Installer.app"
           codesign --verify --deep --strict "$final"
           xcrun stapler validate "$final"
           spctl --assess --type execute --verbose=2 "$final"
           test "$(cat "$final/Contents/Resources/bede-operator/RELEASE")" = "$SOURCE_SHA"
-          hdiutil detach "$mounted"
+          retry hdiutil detach "$mounted"
           (cd "$RUNNER_TEMP" && shasum -a 256 "${dmg##*/}" > "${dmg##*/}.sha256")
           echo "dmg_sha256=$(cut -d' ' -f1 "$dmg.sha256")" >> "$GITHUB_OUTPUT"
       - name: Upload trusted build only after Apple verification
@@ -295,9 +326,13 @@ jobs:
           echo "$SIGNED_SHA256  $file" > "$file.sha256"
           sha256sum -c "$file.sha256"
           # A published version is never replaced: a fix gets a new number.
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > published.txt
-          gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' >> published.txt
-          if grep -qxF "v$VERSION" published.txt; then echo "::error::Version $VERSION is already published"; exit 1; fi
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > published.txt
+          gh api --paginate "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' >> published.txt
+          if grep -qxF "v$VERSION" published.txt; then
+            echo "::error::Version $VERSION is already published, or an earlier try left a draft release to remove"; exit 1
+          fi
+          newest="$({ grep -xE 'v[0-9]+\.[0-9]+\.[0-9]+' published.txt || true; echo "v$VERSION"; } | sort -V | tail -n 1)"
+          [[ "$newest" == "v$VERSION" ]] || { echo "::error::$newest is already published and is newer"; exit 1; }
           printf '%s\n' "Bede $VERSION for Mac (Apple silicon), for homeschool families." "" \
             "Open Bede-Installer-Mac.dmg to install or update Bede." "" "SHA-256: $SIGNED_SHA256" > notes.md
           gh release create "v$VERSION" "$file" "$file.sha256" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \

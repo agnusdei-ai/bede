@@ -98,9 +98,10 @@ non-destructive cross-version migration has been qualified.
    from protected main with that source run ID/SHA and the selected
    `architecture` (arm64 or amd64). It works in this order, and stops at the
    first failure:
-   - **Check:** the build must be a successful main run of the operator
-     workflow, match the digest GitHub recorded, and hold only files that
-     match a fresh rebuild from the exact source commit.
+   - **Check:** the source commit must be in main's history, the build must
+     be a successful run of the operator workflow and match the digest GitHub
+     recorded, and every file in the app, its program included, must match a
+     fresh rebuild from that commit.
    - **Scan:** the seven container images are fetched by digest and scanned
      with ClamAV. This finds known malware only.
    - **Owner approves signing** (`mac-trusted-distribution` environment).
@@ -112,8 +113,10 @@ non-destructive cross-version migration has been qualified.
      newest version. A published version is never replaced. The address
      works only while the repository is public.
 
-   The compiled `BedeInstaller` program cannot be compared with a rebuild,
-   because Swift does not produce the same bytes twice. None of this proves
+   Builds made before the program was compiled by its short name cannot pass
+   the check. Neither can one made with a different Xcode: build again. When
+   publishing a commit that is not main's newest, workflow files must not
+   have changed since. None of this proves
    software free of malware. As of December 29, 2026 the signing steps have
    not yet completed a run: the Apple credentials were not set up.
 4. For Windows, dispatch `windows-trusted-distribution.yml` from protected

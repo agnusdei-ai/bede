@@ -10,7 +10,7 @@ set -euo pipefail
 list="$1"; arch="$2"
 work="$(mktemp -d)"
 trap 'sudo rm -rf -- "$work"' EXIT
-scan() { sudo clamscan --recursive --infected --no-summary --alert-exceeds-max=yes --cross-fs=no \
+scan() { sudo clamscan --recursive --infected --no-summary --alert-exceeds-max=yes --alert-encrypted-archive=yes --cross-fs=no \
   --max-filesize=2000M --max-scansize=4000M --max-scantime=0 --max-files=0 --max-recursion=30 "$1"; }
 
 # The EICAR test text, put together here so the repository never holds it.
@@ -27,7 +27,7 @@ while read -r image digest extra || [[ -n "${image:-}" ]]; do
   docker pull --quiet --platform "linux/$arch" "$exact" >/dev/null
   box="$(docker create --platform "linux/$arch" "$exact" none)"
   mkdir "$work/files"
-  docker export "$box" | sudo tar -x -C "$work/files" --no-same-permissions --exclude='dev/*'
+  docker export "$box" | sudo tar -x -C "$work/files" --no-same-permissions
   docker rm "$box" >/dev/null
   status=0; scan "$work/files" || status=$?
   [[ "$status" == 0 ]] || { echo "::error::Malware scan failed for $exact (exit $status)"; exit 1; }

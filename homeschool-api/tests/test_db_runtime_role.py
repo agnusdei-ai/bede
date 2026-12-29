@@ -452,6 +452,13 @@ def test_campus_backup_dumps_through_the_dump_script_and_restores_the_grants(
         ("run", campus_backup.AFTER_RESTORE_COMMAND),
     ]
 
+    def fails(args, check):
+        if args == campus_backup.AFTER_RESTORE_COMMAND:
+            raise subprocess.CalledProcessError(1, args)
+    monkeypatch.setattr(campus_backup.subprocess, "run", fails)
+    with pytest.raises(subprocess.CalledProcessError):  # never reported as restored
+        campus_backup.restore(archive, secret, acknowledge=True)
+
 
 # ── The dump and restore scripts, run for real with docker replaced ───────────
 
@@ -467,6 +474,9 @@ case " $* " in
   *" run --rm -T migrate "*|*" run --rm migrate "*)
     echo "migrator log line"   # a container log line can reach stdout
     [[ "$FAKE_FAIL" == migrate ]] && exit 2
+    exit 0 ;;
+  *" run --rm --no-deps -T --entrypoint python api -m scripts.signin_gate after-restore "*)
+    [[ "$FAKE_FAIL" == signin_gate ]] && exit 1
     exit 0 ;;
   *" run --rm -T backup "*)
     [[ "$FAKE_FAIL" == backup ]] && { echo "-- partial"; exit 1; }
@@ -621,6 +631,31 @@ def test_make_db_backup_on_an_install_the_conversion_leaves_alone(fake_docker):
                             text=True, env={**os.environ, "FAKE_FAIL": "backup"})
     assert failed.returncode != 0 and "nothing was saved" in failed.stdout
     assert list((work / "backups").glob("bede-*.sql")) == []
+
+
+@pytest.mark.skipif(shutil.which("make") is None, reason="make not installed")
+def test_make_db_restore_forgets_the_backups_sign_ins_or_says_it_did_not_finish(fake_docker, tmp_path):
+    """The real recipe. A failure there is not reported as restored, and
+    running the same command again finishes the job."""
+    work = fake_docker["work"]
+    _copy_make_tree(work)
+    for name in ("hash_env_secrets.sh", "check_disk_encryption.sh"):
+        (work / "scripts" / name).write_text("exit 0\n")
+    (tmp_path / "bin" / "sleep").write_text("#!/bin/sh\n")
+    (tmp_path / "bin" / "sleep").chmod(0o755)
+    (work / ".env").write_text(_STANDARD_952 + "BEDE_BACKUP_DB_PASSWORD=backpw\n")
+    (work / "b.sql").write_text("SELECT 1;\n")
+
+    def restore(**env):
+        return subprocess.run(["make", "-s", "db-restore", "FILE=b.sql"], cwd=work, capture_output=True,
+                              text=True, env={**os.environ, "FAKE_ROLES": "sage", **env})
+    failed = restore(FAKE_FAIL="signin_gate")
+    assert failed.returncode != 0 and "Restored from" not in failed.stdout
+    again = restore()
+    assert again.returncode == 0 and "Restored from" in again.stdout, again.stderr
+    calls = [c.split(" [")[0] for c in fake_docker["calls"]()]
+    assert calls[-2:] == ["docker compose run --rm migrate",
+                          "docker compose run --rm --no-deps -T --entrypoint python api -m scripts.signin_gate after-restore"]
 
 
 _GRANTY_DUMP = '''\

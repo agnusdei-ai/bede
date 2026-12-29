@@ -12,6 +12,7 @@ import TextSizeControl from '../components/TextSizeControl'
 import TouchTitles from '../components/TouchTitles'
 import { AgnusDeiMark, BedeWordmark } from '../components/BedeMark'
 import { flushActiveLesson } from '../hooks/useLessonSaving'
+import { answerOtherTabs } from '../services/openSessions'
 
 const VALIDATE_INTERVAL_MS = 5 * 60 * 1000   // re-validate token every 5 min
 // The 30-minute window and what counts as activity both live in
@@ -71,7 +72,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const forceLogout = (notice: LogoutReason, detail: string) => {
     console.warn('[AppShell] Forced logout:', detail)
     setLogoutNotice(notice)
-    logout()
+    logout(notice === 'inactivity' ? 'idle' : undefined)
     setReady(false)
     navigate('/', { replace: true })
   }
@@ -86,6 +87,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       // not ended the sign-in, and the lesson's own requests are refused
       // until it can.
       if (res.status === 401 || res.status === 403) {
+        // The answer is about a sign-in that has already been replaced.
+        if (useSessionStore.getState().token !== currentToken) return false
         forceLogout('session-expired', 'Token rejected by server')
         return false
       }
@@ -152,7 +155,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       else setIdleWarning(action === 'warn')
     }, IDLE_CHECK_INTERVAL_MS)
 
+    // A copied tab shares this sign-in. If that one is forgotten, it asks
+    // before ending the sign-in for both.
+    const stopAnswering = answerOtherTabs(token, () => asleepRef.current || busyRef.current || idleAction({
+      status: idleStatus({ lastActiveAt: lastActivityRef.current, now: Date.now() }),
+      role: roleRef.current, lessonPaused: pausedRef.current,
+    }) !== 'logout')
+
     return () => {
+      stopAnswering()
       if (validateTimerRef.current) clearInterval(validateTimerRef.current)
       if (inactivityTimerRef.current) clearInterval(inactivityTimerRef.current)
       activityEvents.forEach((e) => window.removeEventListener(e, resetActivity))

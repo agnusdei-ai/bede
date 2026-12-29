@@ -4,6 +4,12 @@ Run in the API's own container, like scripts/kit_state.py:
 
     close [--adult ID]            pause sign-in, unless Bede is in use.
                                   ID is the confirming adult's own session.
+    running ID                    what is still running now that the update
+                                  named ID has closed sign-in. Ask after the
+                                  web entrance is stopped, until it is idle,
+                                  and only then stop the API: the adult who
+                                  confirmed can still start work until then
+                                  (core/signin_gate.py gives the order).
     status --updater alive|gone   what state sign-in is in. The caller says
                                   whether the updater still holds its lock.
     open ID                       reopen what the update named ID closed;
@@ -14,6 +20,8 @@ Run in the API's own container, like scripts/kit_state.py:
 Answers are lines of name=value. ``state`` is always first:
 
     close    closed (with update=ID), in_use, not_adult, no_answer, already_closed
+    running  idle, working (running=N), no_answer, or not_closed when that
+             update does not have sign-in closed
     status   open, updating (update=ID), abandoned (update=ID)
     open     open, or other_update when a different update closed it
 
@@ -70,6 +78,13 @@ async def run(args) -> tuple[int, list[str]]:
         if done.running:
             lines.append(f"running={done.running}")
         return (0 if done.result == "closed" else 3), lines + _session_lines(done.sessions)
+    if args.command == "running":
+        if not await signin_gate.is_closed_by(args.update):
+            return 3, ["state=not_closed"]
+        left = await _running(args.update)
+        if left is None:
+            return 3, ["state=no_answer"]
+        return (3, ["state=working", f"running={left}"]) if left else (0, ["state=idle"])
     if args.command == "status":
         state, update_id = await signin_gate.status(args.updater == "alive")
         async with AsyncSessionLocal() as db:
@@ -87,6 +102,7 @@ def parse(argv: list[str]):
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("close").add_argument("--adult")
     commands.add_parser("status").add_argument("--updater", choices=("alive", "gone"), required=True)
+    commands.add_parser("running").add_argument("update")
     commands.add_parser("open").add_argument("update")
     commands.add_parser("after-restore")
     return parser.parse_args(argv)

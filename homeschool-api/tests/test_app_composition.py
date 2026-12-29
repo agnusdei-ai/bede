@@ -314,7 +314,8 @@ GUARDS = {
     ('GET', '/maintenance/running'): 'PUBLIC',
     ('GET', '/admin/sessions'): 'require_parent',
     ('POST', '/auth/login'): 'PUBLIC',
-    ('POST', '/auth/logout'): 'require_auth',
+    # Any token this server signed may end its own sign-in and nothing else.
+    ('POST', '/auth/logout'): 'PUBLIC',
     ('GET', '/auth/recovery/methods'): 'PUBLIC',
     ('POST', '/auth/educator-login'): 'PUBLIC',
     ('GET', '/auth/educator-mode'): 'PUBLIC',

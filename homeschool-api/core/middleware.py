@@ -344,6 +344,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             bucket, limit = "auth_recovery", settings.rate_limit_account_recovery_per_minute
         elif request.method == "GET" and _AUTH_READ_ONLY_STATUS_PATH.search(path.rstrip("/")):
             bucket, limit = "api", settings.rate_limit_api_per_minute
+        elif request.method == "POST" and path.rstrip("/").endswith("/auth/logout"):
+            # Signing out proves nothing and guesses nothing. Counted as a
+            # sign-in, a few children leaving one after another used up the
+            # home's allowance and refused the parent's correct password.
+            bucket, limit = "api", settings.rate_limit_api_per_minute
         elif "/auth/" in path:
             bucket, limit = "auth", settings.rate_limit_auth_per_minute
         elif _VOICE_STREAM_SESSION_PATH.search(path):

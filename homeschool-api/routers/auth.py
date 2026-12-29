@@ -709,6 +709,10 @@ async def assign_child_learner(
     else:
         binding.student_name = assignment.student_name
         binding.nonce = secrets.token_hex(24)
+    # The new nonce already stops a shared-PIN sign-in on this tablet from
+    # opening any lesson. One made with a child's own PIN follows that PIN,
+    # not the tablet, and carries on.
+    await open_sessions.forget_shared_pin(db, device_id)
     await db.commit()
     return {"assigned": True}
 
@@ -893,12 +897,25 @@ async def elevation_status(
 
 
 @router.post("/logout")
-async def logout(request: Request, db: AsyncSession = Depends(get_db), auth: dict = Depends(require_auth)):
+async def logout(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: AsyncSession = Depends(get_db),
+):
     """
     Explicit logout. The token stops working right away instead of riding out
     its remaining expiry: a demo code is deleted, and any other role's open
     session is (core/open_sessions.py).
+
+    Any token this server signed that has not expired can end its own sign-in,
+    and nothing else: the checks every other route makes (same address and
+    browser, password version, device) are skipped, because a tablet that
+    moved to another network must still be able to sign out. The answer is
+    always the same, so it says nothing about the token.
     """
+    auth = decode_token(credentials.credentials)
+    if not auth:
+        return {"success": True}
     ctx = audit_from_request(request)
     if auth.get("role") == "demo_code":
         await end_code_session(auth.get("code", ""))

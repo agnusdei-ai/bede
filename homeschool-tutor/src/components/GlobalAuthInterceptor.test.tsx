@@ -73,6 +73,29 @@ describe('a 401 while a session was live', () => {
   })
 })
 
+describe('a 401 that answers an earlier sign-in', () => {
+  const late = (token: string) => ({ Authorization: `Bearer ${token}` })
+
+  it.each([
+    ['plain headers', () => ['/api/essay-studio/x', { headers: late('earlier') }]],
+    ['Headers', () => ['/api/essay-studio/x', { headers: new Headers(late('earlier')) }]],
+    ['a Request', () => [new Request(`${window.location.origin}/api/essay-studio/x`, { headers: late('earlier') })]],
+  ])('leaves the person signed in now alone (%s)', async (_how, args) => {
+    useSessionStore.setState({ token: 'next-person', role: 'parent' })
+    const wrapped = mountInterceptor(async () => respond(401))
+    expect((await wrapped(...(args() as Parameters<typeof fetch>))).status).toBe(401)
+    expect(useSessionStore.getState().token).toBe('next-person')
+    expect(takeLogoutNotice()).toBe(null)
+  })
+
+  it('still ends the current sign-in when its own token is refused', async () => {
+    useSessionStore.setState({ token: 'live-token', role: 'parent' })
+    const wrapped = mountInterceptor(async () => respond(401))
+    await wrapped('/api/essay-studio/x', { headers: late('live-token') })
+    expect(useSessionStore.getState().token).toBe(null)
+  })
+})
+
 describe('a 401 with no session behind it', () => {
   it('records no notice — a wrong password is not an expired session', async () => {
     // POST /auth/login with the wrong password returns 401 and passes

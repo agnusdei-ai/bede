@@ -11,9 +11,19 @@ start together:
 
 ``close`` never ends anyone's sign-in. It shuts the gate, looks for open
 sign-ins, then for work still running, and opens the gate again if there is
-any. The order matters: with no open sign-in left and none allowed, no new
-work can start, so work counted after that is all the work there is, including
-a reply that began just before its sign-in expired.
+any. The order matters: with no other sign-in left and none allowed, nobody
+else can start work, so the count includes all of theirs, even a reply that
+began just before its sign-in expired.
+
+The named adult is still signed in and can start work after "closed". So can
+a page that needs no sign-in. An updater must therefore go in this order:
+
+1. ``close``;
+2. stop the web entrance (caddy), so nothing new can reach the API;
+3. ask ``running`` until it answers ``idle``;
+4. stop the API, back up and replace.
+
+Stopping the API any earlier can cut off that adult's own save.
 
 If ``close`` itself dies half-way, its check lapses within CHECK_SECONDS and
 sign-in works again. Once closed, only ``reopen`` with the same update's id,
@@ -165,6 +175,14 @@ async def close(
     finally:
         if not closed:
             await reopen(update_id)
+
+
+async def is_closed_by(update_id: str) -> bool:
+    """Whether this update has the gate closed (not merely being checked)."""
+    from core.database import AsyncSessionLocal
+
+    async with AsyncSessionLocal() as db:
+        return await _read(db) == ("closed", update_id)
 
 
 async def reopen(update_id: str) -> bool:

@@ -4,7 +4,7 @@ Every full sign-in (parent, child, educator) goes through ``issue()``, which
 writes one row and puts its id in the token. ``core/deps.py`` refuses a token
 whose row is gone. A sign-in ends only by its own sign-out, by its token
 expiring, or by a rule that already ended it (a new parent password, a new or
-removed child PIN, a removed device, a deleted learner, a changed educator
+removed child PIN, a removed device or one given to another child, a deleted learner, a changed educator
 account); each of those calls ``forget()``. Nothing here treats a quiet or
 closed device as finished: a sleeping tablet is still signed in.
 
@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import signin_gate
 from core.config import settings
-from core.database import ClassicalEducator, OpenSession
+from core.database import ChildPin, ClassicalEducator, OpenSession
 from core.security import create_access_token, now_seconds, token_expiry
 
 # Roles whose token must name an open session. A token without one is from
@@ -89,6 +89,16 @@ async def forget(db: AsyncSession, **match) -> None:
     """Delete the matching rows. The caller commits, together with whatever
     ended these sign-ins."""
     await db.execute(delete(OpenSession).filter_by(**match))
+
+
+async def forget_shared_pin(db: AsyncSession, device_id: str) -> None:
+    """Delete the shared-PIN child sign-ins of one tablet; the caller commits.
+    Setting a child's own PIN ends their shared-PIN ones, so a row naming a
+    child who has a PIN was made with it."""
+    await db.execute(delete(OpenSession).where(
+        OpenSession.device_id == device_id, OpenSession.role == "child",
+        or_(OpenSession.student_name.is_(None),
+            OpenSession.student_name.not_in(select(ChildPin.student_name)))))
 
 
 async def purge_expired(db: AsyncSession) -> int:

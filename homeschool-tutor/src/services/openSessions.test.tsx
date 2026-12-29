@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import OpenSessions from '../components/OpenSessions'
 import i18n from '../i18n'
 import { useSessionStore } from '../store/sessionStore'
-import { SAVES_LEFT_MS, fetchSignInPaused, trackRequest } from './openSessions'
+import { RETRY_MS, SAVES_LEFT_MS, fetchSignInPaused, trackRequest, trackSaves } from './openSessions'
 
 const answer = vi.fn()
 const sent = () => answer.mock.calls.filter(([url]) => url === '/api/auth/logout')
@@ -37,6 +37,31 @@ describe('signing out', () => {
     useSessionStore.getState().logout()
     await vi.runAllTimersAsync()
     expect(useSessionStore.getState().token).toBeNull()
+    expect(sent()).toHaveLength(1 + RETRY_MS.length)  // a few tries, then no more
+  })
+
+  it.each([429, 503])('tries again when the server answers %i', async (status) => {
+    answer.mockResolvedValueOnce(new Response('{}', { status }))
+    useSessionStore.getState().logout()
+    await vi.runAllTimersAsync()
+    expect(sent()).toEqual(['Bearer tok', 'Bearer tok'])
+  })
+
+  it('takes any other answer as final', async () => {
+    answer.mockResolvedValue(new Response('{}', { status: 401 }))
+    useSessionStore.getState().logout()
+    await vi.runAllTimersAsync()
+    expect(sent()).toHaveLength(1)
+  })
+
+  it('waits as long as it takes for saves queued behind one another', async () => {
+    let saved = () => {}
+    trackSaves(new Promise<void>((resolve) => { saved = resolve }))
+    useSessionStore.getState().logout()
+    await vi.advanceTimersByTimeAsync(SAVES_LEFT_MS * 3)
+    expect(sent()).toEqual([])
+    saved()
+    await vi.advanceTimersByTimeAsync(10)
     expect(sent()).toHaveLength(1)
   })
 
@@ -51,7 +76,7 @@ describe('signing out', () => {
     expect(sent()).toHaveLength(1)
   })
 
-  it('does not wait forever for a save that never ends', async () => {
+  it('does not wait forever for a request that never ends', async () => {
     let end = () => {}
     trackRequest(new Promise<void>((resolve) => { end = resolve }))
     useSessionStore.getState().logout()

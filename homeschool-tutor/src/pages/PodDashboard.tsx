@@ -153,7 +153,7 @@ export default function PodDashboard() {
               <FlaskConical size={14} /> {t('podDashboard.sandbox')}
             </button>
             <button
-              onClick={logout}
+              onClick={() => logout()}
               className="text-xs text-gray-500 hover:text-gray-700 underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 rounded"
             >
               {t('podDashboard.logOut')}

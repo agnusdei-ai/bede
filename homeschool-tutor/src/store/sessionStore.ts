@@ -106,7 +106,8 @@ interface SessionState {
   // default again, not whatever the last person picked.
   locale: string | null
   setAuth: (token: string, role: 'parent' | 'child' | 'educator', locale?: string) => void
-  logout: () => void
+  /** 'idle': nobody touched this tab, so another tab using the same sign-in keeps it. */
+  logout: (why?: 'idle') => void
 
   // Pod — all students configured for today's session (parent's device)
   podStudents: SessionConfig[]
@@ -292,9 +293,9 @@ export const useSessionStore = create<SessionState>()(
     if (replaced && replaced !== token) void signOutOnServer(replaced)
     set({ token, role, locale: locale ?? null })
   },
-  logout: () => {
+  logout: (why) => {
     const ending = get().token
-    if (ending) void signOutOnServer(ending)
+    if (ending) void signOutOnServer(ending, why === 'idle')
     // A child's unsent words must not wait in the box for whoever signs in
     // next on a shared tablet (utils/chatDraft.ts).
     clearAllDrafts()

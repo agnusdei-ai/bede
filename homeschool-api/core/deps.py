@@ -27,6 +27,8 @@ load-bearing and covered by tests/test_deps_policy_equivalence.py: this
 refactor claims to change where the decision is made, not what gets decided.
 """
 
+from contextlib import contextmanager
+
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.exc import SQLAlchemyError
@@ -47,6 +49,19 @@ _bearer = HTTPBearer()
 _optional_bearer = HTTPBearer(auto_error=False)
 
 
+@contextmanager
+def _database_answers():
+    """A database that cannot answer refuses access as "try again", never as
+    a sign-out: the app keeps the sign-in and the person loses nothing."""
+    try:
+        yield
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Bede can't check your sign-in right now. Please try again in a moment.",
+        ) from exc
+
+
 async def require_live_hosted_child_pairing(
     request: Request, payload: dict, db: AsyncSession | None = None,
 ) -> None:
@@ -65,11 +80,12 @@ async def require_live_hosted_child_pairing(
     device_id = payload.get("device_id")
     pairing = None
     if device_id:
-        if db is None:
-            async with AsyncSessionLocal() as session:
-                pairing = await session.get(ChildDevicePairing, device_id)
-        else:
-            pairing = await db.get(ChildDevicePairing, device_id)
+        with _database_answers():
+            if db is None:
+                async with AsyncSessionLocal() as session:
+                    pairing = await session.get(ChildDevicePairing, device_id)
+            else:
+                pairing = await db.get(ChildDevicePairing, device_id)
 
     if pairing is None or pairing.state != "paired":
         await log_event(
@@ -185,11 +201,12 @@ async def require_live_child_pin(request: Request, payload: dict, db: AsyncSessi
     from core import child_pin
     from core.database import AsyncSessionLocal
 
-    if db is None:
-        async with AsyncSessionLocal() as session:
-            live = await child_pin.token_is_live(session, payload)
-    else:
-        live = await child_pin.token_is_live(db, payload)
+    with _database_answers():
+        if db is None:
+            async with AsyncSessionLocal() as session:
+                live = await child_pin.token_is_live(session, payload)
+        else:
+            live = await child_pin.token_is_live(db, payload)
     if not live:
         await log_event(
             AuditEvent.TOKEN_INVALID,
@@ -225,17 +242,12 @@ async def require_open_session(request: Request, payload: dict, db: AsyncSession
 
     if payload.get("role") not in open_sessions.SESSION_ROLES and "sid" not in payload:
         return
-    try:
+    with _database_answers():
         if isinstance(db, AsyncSession):
             live = await open_sessions.is_open(db, payload)
         else:
             async with AsyncSessionLocal() as session:
                 live = await open_sessions.is_open(session, payload)
-    except (SQLAlchemyError, OSError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Bede can't check your sign-in right now. Please try again in a moment.",
-        ) from exc
     if not live:
         await log_event(
             AuditEvent.TOKEN_INVALID,

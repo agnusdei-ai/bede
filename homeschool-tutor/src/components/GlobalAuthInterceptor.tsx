@@ -50,6 +50,11 @@ const CREDENTIAL_CHECK_PATHS = [
   '/auth/logout',
 ]
 
+function tokenSentWith([input, init]: Parameters<typeof fetch>): string | null {
+  const headers = init?.headers ?? (input instanceof Request ? input.headers : undefined)
+  return new Headers(headers).get('Authorization')?.replace(/^Bearer /i, '') ?? null
+}
+
 export default function GlobalAuthInterceptor() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -79,7 +84,12 @@ export default function GlobalAuthInterceptor() {
           // getState() rather than a subscribed value: this closure is built
           // once, when the effect runs, and a subscribed token would be the
           // value from that moment rather than from the moment of the 401.
-          const signedIn = !!useSessionStore.getState().token
+          const current = useSessionStore.getState().token
+          const signedIn = !!current
+          // A late answer to an earlier sign-in's request says nothing about
+          // the person signed in now.
+          const sentWith = tokenSentWith(args)
+          if (sentWith && sentWith !== current) return response
           // Nobody is signed in and this is the sign-in page: the page (or its
           // voice check) says what happened. Navigating would drop ?returnTo=,
           // and with it the child's name from a tablet link.

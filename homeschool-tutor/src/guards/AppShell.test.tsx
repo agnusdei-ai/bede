@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessionStore } from '../store/sessionStore'
 import { IDLE_TIMEOUT_MS, IDLE_WARNING_MS } from '../utils/idleTimeout'
 import { takeLogoutNotice } from '../utils/logoutNotice'
+import { TAB_ANSWER_MS, answerOtherTabs, usedInAnotherTab } from '../services/openSessions'
 import AppShell from './AppShell'
 import { useLessonSaving } from '../hooks/useLessonSaving'
 import type { SessionConfig } from '../types'
@@ -205,4 +206,76 @@ describe('the idle sign-out saves the open lesson first', () => {
     expect(useSessionStore.getState().token).toBe(null)
     expect(saves()).toHaveLength(0)
   })
+})
+
+describe('two tabs sharing one sign-in', () => {
+  // Another tab is another copy of the store, so it is played by the function
+  // each AppShell answers with (services/openSessions.ts).
+  const shared = `h.${btoa(JSON.stringify({ sid: 'one-sign-in' }))}.s`
+  const other = `h.${btoa(JSON.stringify({ sid: 'someone-else' }))}.s`
+  const channels = new Set<FakeChannel>()
+  class FakeChannel {
+    onmessage: ((e: { data: unknown }) => void) | null = null
+    constructor() { channels.add(this) }
+    postMessage(data: unknown) {
+      for (const c of channels) if (c !== this) queueMicrotask(() => c.onmessage?.({ data }))
+    }
+    close() { channels.delete(this) }
+  }
+  const signOuts = () => vi.mocked(fetch).mock.calls.filter(([u]) => String(u).endsWith('/auth/logout')).length
+
+  beforeEach(() => {
+    channels.clear()
+    vi.stubGlobal('BroadcastChannel', FakeChannel)
+    useSessionStore.setState({ token: shared, role: 'child', lessonPaused: false })
+  })
+
+  it.each([
+    ['is in use', shared, true, 0],
+    ['is forgotten too', shared, false, 1],
+    ['belongs to another sign-in', other, true, 1],
+  ])('an idle tab signs out here, and on the server unless the other tab %s', async (_what, token, inUse, ended) => {
+    const stop = answerOtherTabs(token, () => inUse)
+    renderShell()
+    await advance(IDLE_TIMEOUT_MS + 20_000)
+    expect(useSessionStore.getState().token).toBe(null)
+    expect(signOuts()).toBe(ended)
+    stop()
+  })
+
+  it('a person pressing sign out ends it for every tab', async () => {
+    const stop = answerOtherTabs(shared, () => true)
+    renderShell()
+    useSessionStore.getState().logout()
+    await advance(1000)
+    expect(signOuts()).toBe(1)
+    stop()
+  })
+
+  it.each([
+    ['in use', () => {}, 0, 'yes'],
+    ['with Bede speaking, however long ago it was touched', () => useSessionStore.setState({ voiceActive: true }), IDLE_TIMEOUT_MS * 2, 'yes'],
+    ['with a paused lesson asleep', () => useSessionStore.setState({ lessonPaused: true }), IDLE_TIMEOUT_MS * 2, 'yes'],
+    ['nobody has touched', () => {}, IDLE_TIMEOUT_MS + 1, 'no'],
+  ])('a tab %s answers for itself', async (_what, set, wait, says) => {
+    act(set)
+    renderShell()
+    // One check short, so the untouched tab has not signed itself out yet.
+    if (says === 'no') vi.setSystemTime(Date.now() + wait)
+    else await advance(wait)
+    const asked = usedInAnotherTab(shared)
+    await advance(TAB_ANSWER_MS)
+    expect(await asked).toBe(says === 'yes')
+  })
+})
+
+it('an answer about an earlier sign-in does not end the next one', async () => {
+  let answer = (_r: Response) => {}
+  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((r) => { answer = r })))
+  renderShell()
+  await flush()
+  const late = answer
+  act(() => useSessionStore.setState({ token: 'next-person' }))
+  await act(async () => { late({ ok: false, status: 401 } as unknown as Response) })
+  expect(useSessionStore.getState().token).toBe('next-person')
 })

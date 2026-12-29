@@ -444,6 +444,21 @@ def test_a_restore_that_fails_leaves_the_current_data_in_place(install, step, me
         assert not (folder / "snapshot-interrupted").exists()
 
 
+def test_a_restore_forgets_the_backups_sign_ins_before_bede_starts(install):
+    state = install[1]
+    code, snapshot = _first_backup(install)
+    _damage(install)
+    (state / "calls").write_text("")
+    assert _run(install, "restore", [str(snapshot), code, "y"]).returncode == 0
+    calls = (state / "calls").read_text().splitlines()
+    [cleared] = [i for i, c in enumerate(calls) if c.endswith("-m scripts.signin_gate after-restore")]
+    restored = max(i for i, c in enumerate(calls) if c.endswith("RENAME TO bede"))
+    migrated = [i for i, c in enumerate(calls) if c.endswith("run --rm -T migrate")]
+    started = [i for i, c in enumerate(calls) if re.search(r" up( |$)", c)]
+    assert restored < cleared and any(restored < i < cleared for i in migrated)
+    assert started and max(started) > cleared and not any(restored < i < cleared for i in started)
+
+
 def test_an_unfinished_restore_blocks_backup_and_is_shown(install):
     folder = install[0]
     _first_backup(install)

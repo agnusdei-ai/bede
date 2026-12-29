@@ -169,6 +169,7 @@ def test_only_known_code_signs_or_reads_a_token():
     }
     assert _calls("decode_token") == {
         "core/deps.py:_validate_token", "routers/auth.py:validate_token",
+        "routers/auth.py:logout",  # ends that token's own sign-in, whatever its state
     }
     for reader in ("core/deps.py", "routers/auth.py"):
         assert "await require_open_session(request, payload, db)" in (API / reader).read_text()
@@ -298,6 +299,25 @@ def test_an_ended_unknown_or_older_token_is_refused(bede, path):
         assert bede.c.get(path, headers=headers).status_code == 401
 
 
+def test_a_child_with_their_own_pin_is_asked_to_try_again_when_the_database_is_down(bede, monkeypatch):
+    from core import child_pin
+
+    async def own(db):
+        db.add(StudentConfig(student_name=ONE, config_enc=b"x"))
+        await child_pin.set_pin(db, ONE, "481937")
+    bede.run(own)
+    child = bede.login("child", "481937", student_name=ONE)
+
+    async def down(*_a):
+        raise OperationalError("select", {}, Exception("down"))
+    with monkeypatch.context() as broken:
+        broken.setattr(child_pin, "token_is_live", down)
+        for path in ("/auth/validate", f"/pod/configs/{ONE}"):
+            r = bede.c.get(path, headers=child)
+            assert r.status_code == 503 and "try again" in r.json()["detail"], path
+    assert bede.valid(child) == 200  # still signed in
+
+
 def test_a_streaming_reply_is_refused_before_it_starts(bede):
     child = bede.child()
     bede.c.post("/auth/logout", headers=child)
@@ -320,7 +340,41 @@ def test_a_sign_out_ends_only_its_own_sign_in(bede):
     first, second = bede.login(), bede.login()
     bede.c.post("/auth/logout", headers=first)
     assert (bede.valid(first), bede.valid(second), len(bede.rows())) == (401, 200, 1)
-    assert bede.c.post("/auth/logout", headers=first).status_code == 401  # again: harmless
+    assert bede.c.post("/auth/logout", headers=first).status_code == 200  # again: harmless
+
+
+def test_a_family_signing_in_and_out_never_uses_up_the_next_sign_in(bede, monkeypatch):
+    """At the shipped limits, from one address, as a home network looks."""
+    from core.config import Settings
+    monkeypatch.setattr(settings, "rate_limit_auth_per_minute",
+                        Settings.model_fields["rate_limit_auth_per_minute"].default)
+    reset_rate_limiter()
+    children = [bede.child() for _ in range(6)]
+    assert [bede.c.post("/auth/logout", headers=h).status_code for h in children] == [200] * 6
+    assert bede.rows() == []
+    bede.login()
+
+
+def test_a_device_that_changed_address_or_browser_can_still_sign_out(bede):
+    child, other = bede.child(), bede.login()
+    moved = {**child, "User-Agent": "a newer browser"}
+    assert bede.valid(moved) == 401  # and signing out is all it can do
+    assert bede.c.post("/auth/logout", headers=moved).json() == {"success": True}
+    assert [r.role for r in bede.rows()] == ["parent"]
+    assert (bede.valid(child), bede.valid(other)) == (401, 200)
+
+
+def test_signing_out_says_the_same_whatever_the_token(bede):
+    """It ends that token's own sign-in or nothing, and tells nobody which."""
+    parent = bede.login()
+    sid = decode_token(_token(parent))["sid"]
+    forged = _token(parent)[:-4] + "AAAA"
+    unknown = create_access_token({"role": "parent", "sub": "parent", "sid": "never-issued"})
+    expired = create_access_token({"role": "parent", "sub": "parent", "sid": sid}, expires_delta=timedelta(seconds=-5))
+    for token in (forged, unknown, expired, "nonsense"):
+        r = bede.c.post("/auth/logout", headers=bede.bearer(token))
+        assert (r.status_code, r.json()) == (200, {"success": True})
+    assert bede.valid(parent) == 200
 
 
 # ── Expiry: the row and the token agree ─────────────────────────────────────
@@ -413,6 +467,30 @@ def test_password_pin_device_and_learner_rules_stop_a_row_counting(bede):
     assert bede.rows() == []
 
 
+def test_giving_a_tablet_to_another_child_ends_the_first_childs_sign_in_there(bede):
+    parent, first = bede.login(), bede.child()
+
+    async def two(db):
+        db.add(StudentConfig(student_name="Two", config_enc=b"x"))
+    bede.run(two)
+    r = bede.c.post(f"/auth/child-devices/{TABLET}/learner", json={"student_name": "Two"}, headers=parent)
+    assert r.status_code == 200, r.text
+    assert (bede.valid(first), [r.role for r in bede.rows()]) == (401, ["parent"])
+
+
+def test_giving_a_tablet_away_leaves_a_child_signed_in_with_their_own_pin(bede):
+    """That sign-in follows the PIN, not the tablet, and still opens lessons."""
+    from core import child_pin
+
+    async def set_up(db):
+        db.add_all([StudentConfig(student_name=n, config_enc=b"x") for n in (ONE, "Two")])
+        await child_pin.set_pin(db, ONE, "481937")
+    bede.run(set_up)
+    parent, own = bede.login(), bede.login("child", "481937", student_name=ONE, device_id=TABLET)
+    bede.c.post(f"/auth/child-devices/{TABLET}/learner", json={"student_name": "Two"}, headers=parent)
+    assert bede.valid(own) == 200
+
+
 # ── The gate ────────────────────────────────────────────────────────────────
 
 def test_a_sleeping_tablet_and_another_adult_each_hold_the_gate_and_stay_signed_in(bede):
@@ -444,6 +522,19 @@ def test_ids_can_always_be_given_to_the_script(bede):
     sid = decode_token(_token(bede.login()))["sid"]
     update = bede.script("close", "--adult", sid)[1][1].removeprefix("update=")
     assert all(set(one) <= set("0123456789abcdef") and len(one) == 32 for one in (sid, update))
+
+
+def test_the_updater_can_see_work_the_named_adult_starts_after_the_closing(bede, monkeypatch):
+    adult = bede.login()
+    update = bede.script("close", "--adult", decode_token(_token(adult))["sid"])[1][1].removeprefix("update=")
+    assert bede.script("running", update) == (0, ["state=idle"])
+    monkeypatch.setattr(RunningRequests, "count", RunningRequests.count + 2)
+    assert bede.script("running", update) == (3, ["state=working", "running=2"])
+    assert bede.script("running", "another-update") == (3, ["state=not_closed"])
+    monkeypatch.setattr(script, "_ask_api", lambda _id: None)
+    assert bede.script("running", update) == (3, ["state=no_answer"])
+    bede.script("open", update)
+    assert bede.script("running", update) == (3, ["state=not_closed"])
 
 
 def test_only_a_signed_in_parent_can_be_the_named_adult(bede):
@@ -690,14 +781,59 @@ def test_after_restore_changes_nothing_in_a_backup_that_holds_neither(bede):
     assert bede.run(gates) == 0
 
 
-@pytest.mark.parametrize("path, before", [
-    ("scripts/snapshot/snapshot.sh", "fresh_sign_ins && put"),
-    ("Makefile", "scripts.signin_gate after-restore"),
-    ("scripts/campus_backup.py", "subprocess.run(AFTER_RESTORE_COMMAND, check=True)"),
-    ("packaging/windows/BedeControl.ps1", "'scripts.signin_gate', 'after-restore'"),
-])
-def test_every_restore_route_clears_the_gate(path, before):
-    assert before in (API.parent / path).read_text()
+def test_the_windows_restore_clears_the_gate():
+    """Text only: Windows PowerShell does not run here. The Mac, make and
+    campus restores are run for real, with docker replaced, in
+    tests/test_snapshot.py and tests/test_db_runtime_role.py."""
+    window = (API.parent / "packaging/windows/BedeControl.ps1").read_text(encoding="utf-8-sig")
+    restore = window[window.index("'scripts.signin_gate', 'after-restore'") - 900:]
+    migrate, clear, start = (restore.index(x) for x in ("'migrate')", "'after-restore')", "Start-Restored $Install"))
+    assert migrate < clear < start
+
+
+# ── Closing ships only together with the way back ───────────────────────────
+
+_SHIPPED = ("scripts", "packaging", "homeschool-api/scripts")
+_COMMANDS = {"close", "status", "open", "running", "after-restore"}
+
+
+def _gate_commands(texts):
+    """Every signin_gate command the given files run. A call whose command is
+    not written out is an error: it could be "close"."""
+    import re
+    found = set()
+    for name, content in texts.items():
+        for call in re.finditer(r"""scripts[./]signin_gate(?:\.py)?["']?[\s,]*["']?([^\s"',)]*)""", content):
+            assert call[1] in _COMMANDS, f"{name}: write the signin_gate command out, not {call[1]!r}"
+            found.add(call[1])
+    return found
+
+
+def _way_back_ships_too(texts):
+    used = _gate_commands(texts)
+    return "close" not in used or {"status", "open"} <= used
+
+
+def test_nothing_shipped_can_close_the_gate_without_the_way_to_reopen_it():
+    root = API.parent
+    files = [p for folder in _SHIPPED for p in (root / folder).rglob("*")] + [p for p in root.iterdir()]
+    texts = {}
+    for path in files:
+        if path.is_file() and path.suffix != ".md" and path != API / "scripts/signin_gate.py" \
+                and "tests" not in path.relative_to(root).parts and not path.name.startswith(".env"):
+            texts[str(path.relative_to(root))] = path.read_text(errors="ignore")
+    assert "packaging/macos/BedeInstallerApp.swift" in texts and "scripts/snapshot/snapshot.sh" in texts
+    assert "after-restore" in _gate_commands(texts)  # the search does see real calls
+    assert _way_back_ships_too(texts)
+
+
+def test_that_check_notices_a_closing_shipped_alone():
+    close = {"update.sh": "python api -m scripts.signin_gate close --adult 1"}
+    swift = {"App.swift": '["-m", "scripts.signin_gate", "status", "--updater", "gone"]; ["scripts.signin_gate", "open", id]'}
+    assert not _way_back_ships_too(close)
+    assert _way_back_ships_too({**close, **swift})
+    with pytest.raises(AssertionError):
+        _gate_commands({"update.sh": 'scripts.signin_gate "$@"'})
 
 
 def test_a_build_from_before_the_session_list_gains_it_with_every_record_unchanged(monkeypatch):

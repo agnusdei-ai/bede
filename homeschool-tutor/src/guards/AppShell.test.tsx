@@ -63,6 +63,25 @@ afterEach(() => {
   useSessionStore.setState({ token: null, role: null, isStreaming: false, voiceActive: false })
 })
 
+describe('when the server answers the sign-in check', () => {
+  const answers = (status: number) => vi.stubGlobal('fetch', vi.fn(async () => (
+    { ok: false, status } as unknown as Response)))
+
+  it.each([500, 502, 503])('%i is not a sign-out: it could not check', async (status) => {
+    answers(status)
+    renderShell()
+    await flush()
+    expect(useSessionStore.getState().token).toBe('live-token')
+  })
+
+  it.each([401, 403])('%i signs out', async (status) => {
+    answers(status)
+    renderShell()
+    await flush()
+    expect(useSessionStore.getState().token).toBeNull()
+  })
+})
+
 describe('being signed out for sitting still', () => {
   it('records a reason the login screen can show', async () => {
     // The whole point. Before this, the session vanished and the login page

@@ -12,7 +12,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core import child_pin, child_throttle, device_registry, elevation, parent_lockout
+from core import child_pin, child_throttle, device_registry, elevation, open_sessions, parent_lockout
 from core.audit import AuditEvent, audit_from_request, log_event, log_event_nowait
 from core.config import settings, SUPPORTED_LOCALES
 from core.database import ChildDevicePairing, ChildLearnerBinding, StudentConfig, get_db
@@ -28,7 +28,9 @@ from core.deps import (
     require_demo_parent_config,
     require_live_child_pin,
     require_live_hosted_child_pairing,
+    require_open_session,
     require_parent,
+    require_sign_in_open,
 )
 from core.middleware import compute_fingerprint
 from core.parent_credential import current_credentials_version, verify_parent_password
@@ -287,7 +289,7 @@ async def educator_login(
     raise HTTPException(status_code=410, detail="Educator sign-in requires a verified passkey")
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse, dependencies=[Depends(require_sign_in_open)])
 async def login(req: LoginRequest, request: Request, db: AsyncSession = Depends(get_db)):
     if req.role == "demo_code":
         _require_public_demo_open()
@@ -447,9 +449,10 @@ async def login(req: LoginRequest, request: Request, db: AsyncSession = Depends(
             if req.device_id:
                 token_data["device_id"] = req.device_id
                 await device_registry.touch(db, req.device_id, "child", ctx["user_agent"])
-            token = create_access_token(
-                token_data, fingerprint=fp,
+            token = await open_sessions.issue(
+                db, token_data, fingerprint=fp,
                 expires_delta=timedelta(minutes=settings.child_token_expire_minutes),
+                user_agent=ctx["user_agent"], student_name=pin_row.student_name,
             )
             log_event_nowait(AuditEvent.AUTH_SUCCESS, role="child", success=True,
                              detail="signed in with own pin", **ctx)
@@ -504,6 +507,7 @@ async def login(req: LoginRequest, request: Request, db: AsyncSession = Depends(
         # MFA enrolled (the MFA branch above already embedded cv on its own
         # pending token and returned early).
         token_data["cv"] = cv
+    learner = None
     if req.role in ("parent", "child") and req.device_id:
         # touch() only runs at the point a REAL, usable token is issued —
         # never for the transient parent_pending token above, which isn't
@@ -515,6 +519,7 @@ async def login(req: LoginRequest, request: Request, db: AsyncSession = Depends(
             binding = await db.get(ChildLearnerBinding, req.device_id)
             if binding is not None:
                 token_data["learner_nonce"] = binding.nonce
+                learner = binding.student_name
         await device_registry.touch(db, req.device_id, req.role, ctx["user_agent"])
 
     # demo_code tokens skip IP+UA fingerprint binding (parent/child keep it
@@ -533,12 +538,14 @@ async def login(req: LoginRequest, request: Request, db: AsyncSession = Depends(
     # unlike parent/child. validate_fingerprint's own "no fp claim ->
     # allow" branch (core/security.py) makes this a true no-op for every
     # other role.
-    demo_fp = None if req.role == "demo_code" else fp
-    token = create_access_token(
-        token_data,
-        fingerprint=demo_fp,
-        expires_delta=expires,
-    )
+    if req.role == "demo_code":
+        # Its one-time code is already the server's record of this sign-in.
+        token = create_access_token(token_data, fingerprint=None, expires_delta=expires)
+    else:
+        token = await open_sessions.issue(
+            db, token_data, fingerprint=fp, expires_delta=expires,
+            user_agent=ctx["user_agent"], student_name=learner,
+        )
     log_event_nowait(AuditEvent.AUTH_SUCCESS, role=req.role, success=True, **ctx)
     return TokenResponse(access_token=token, role=req.role, device_token=child_device_token)
 
@@ -722,6 +729,7 @@ async def revoke_child_device(
     if binding is not None:
         await db.delete(binding)
     row.decided_at = datetime.now(timezone.utc)
+    await open_sessions.forget(db, device_id=device_id, role="child")
     await db.commit()
     log_event_nowait(AuditEvent.DEVICE_REVOKED, role="parent", success=True,
                      detail="child device pairing revoked", **audit_from_request(request))
@@ -763,6 +771,7 @@ async def validate_token(
         await live_educator(db, payload)
     await require_live_hosted_child_pairing(request, payload, db)
     await require_live_child_pin(request, payload, db)
+    await require_open_session(request, payload, db)
     return {"role": payload.get("role"), "valid": True}
 
 
@@ -886,22 +895,17 @@ async def elevation_status(
 @router.post("/logout")
 async def logout(request: Request, db: AsyncSession = Depends(get_db), auth: dict = Depends(require_auth)):
     """
-    Explicit logout. For the demo_code role this immediately deletes the
-    code server-side, so the token stops working right away instead of
-    riding out its remaining expiry — a real "instant terminate," not just
-    the client forgetting the token. Parent/child tokens are stateless JWTs
-    with no server-side session to revoke, so this is a no-op for them beyond
-    the audit log entry; the client is responsible for discarding the token.
+    Explicit logout. The token stops working right away instead of riding out
+    its remaining expiry: a demo code is deleted, and any other role's open
+    session is (core/open_sessions.py).
     """
     ctx = audit_from_request(request)
     if auth.get("role") == "demo_code":
         await end_code_session(auth.get("code", ""))
-    # A parent token is a stateless JWT that stays valid until it expires,
-    # so "logged out" is a client-side claim. The elevation is the one piece
-    # of this session that IS server-side state, and leaving it behind would
-    # mean a token recovered after logout came back still holding
-    # management-plane privilege.
     if auth.get("role") == "parent":
         await elevation.drop(db, auth.get("jti"))
+    if auth.get("sid"):
+        await open_sessions.forget(db, sid=auth["sid"])
+        await db.commit()
     log_event_nowait(AuditEvent.AUTH_SUCCESS, role=auth.get("role"), success=True, detail="logout", **ctx)
     return {"success": True}

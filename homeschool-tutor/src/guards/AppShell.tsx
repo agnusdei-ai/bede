@@ -82,7 +82,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         headers: { Authorization: `Bearer ${currentToken}` },
         credentials: 'same-origin',
       })
-      if (!res.ok) {
+      // Only a refusal signs out. A server that cannot check right now has
+      // not ended the sign-in, and the lesson's own requests are refused
+      // until it can.
+      if (res.status === 401 || res.status === 403) {
         forceLogout('session-expired', 'Token rejected by server')
         return false
       }

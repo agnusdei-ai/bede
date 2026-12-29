@@ -56,6 +56,8 @@ if "scripts.kit_state" in args:
         rest = [l for l in lines if not l.startswith("-- KIT ")]
         held.write_text("-- KIT " + given + chr(10) + "".join(rest))
     sys.exit(0)
+if "scripts.signin_gate" in args:
+    sys.exit(0)
 if "--entrypoint" in args:
     work = next(a for a in args if a.endswith(":/work")).rsplit(":", 1)[0]
     tail = [a.replace("/work", work, 1) if a.startswith("/work") else a for a in args[args.index("api") + 1:]]
@@ -425,6 +427,7 @@ def test_nothing_changes_unless_the_backup_opens_and_is_confirmed(install, probl
     (r"RENAME TO bede$", "put back"),
     ("run --rm -T migrate.*", "Bede has been restored"),  # the first, best-effort one
     (r"exec -T api python", "put back"),
+    ("scripts.signin_gate after-restore", "put back"),
     ("restart caddy", "put back"),
 ])
 def test_a_restore_that_fails_leaves_the_current_data_in_place(install, step, message):

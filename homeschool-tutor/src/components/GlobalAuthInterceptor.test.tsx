@@ -45,6 +45,15 @@ afterEach(() => {
 })
 
 describe('a 401 while a session was live', () => {
+  it('leaves the next person signed in when an earlier sign-out was too late', async () => {
+    useSessionStore.setState({ token: 'next-person', role: 'parent' })
+    const wrapped = mountInterceptor(async () => respond(401))
+
+    await wrapped('/api/auth/logout', { method: 'POST' })
+
+    expect(useSessionStore.getState().token).toBe('next-person')
+  })
+
   it('records a session-expired notice so the login screen can explain itself', async () => {
     useSessionStore.setState({ token: 'live-token', role: 'parent' })
     const wrapped = mountInterceptor(async () => respond(401))

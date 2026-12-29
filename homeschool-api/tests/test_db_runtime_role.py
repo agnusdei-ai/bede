@@ -449,6 +449,7 @@ def test_campus_backup_dumps_through_the_dump_script_and_restores_the_grants(
         ("run", campus_backup.MIGRATE_COMMAND),
         ("popen", campus_backup.RESTORE_COMMAND),
         ("run", campus_backup.MIGRATE_COMMAND),
+        ("run", campus_backup.AFTER_RESTORE_COMMAND),
     ]
 
 
@@ -968,6 +969,68 @@ def test_a_table_the_migrator_adds_later_is_covered_by_default_privileges(pg):
     rows = asyncio.run(_run(pg["app"], "INSERT INTO added_next_release (v) VALUES ('x')",
                             "SELECT v FROM added_next_release", fetch=True))
     assert rows == [("x",)]
+
+
+def test_a_sign_in_and_a_closing_that_start_together_are_settled_by_the_database(pg):
+    """core/signin_gate.py, on PostgreSQL as the runtime role, with only the
+    grants the migrator gives it. Whichever takes the gate row first decides:
+    a sign-in that is first is counted, one that is second is refused."""
+    from datetime import timedelta
+    from unittest.mock import patch
+
+    from fastapi import HTTPException
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    import core.database as database
+    from core import open_sessions, signin_gate
+
+    asyncio.run(db_migrate.migrate(pg["owner"], pg["role"], pg["password"]))
+
+    async def nothing(_update_id):
+        return 0
+
+    async def sign_in(factory):
+        async with factory() as db:
+            return await open_sessions.issue(
+                db, {"role": "parent", "sub": "parent"}, fingerprint=None, expires_delta=timedelta(hours=1))
+
+    async def race():
+        eng = create_async_engine(pg["app"], poolclass=NullPool)
+        factory = async_sessionmaker(eng, expire_on_commit=False)
+        with patch.object(database, "AsyncSessionLocal", factory):
+            # The sign-in holds the row and has not committed: close waits.
+            async with factory() as db:
+                assert await signin_gate.admit(db)
+                closing = asyncio.create_task(signin_gate.close(nothing))
+                await asyncio.sleep(0.5)
+                assert not closing.done()
+                await db.execute(text(
+                    "INSERT INTO open_sessions (sid, role, device, opened_at, expires_at) "
+                    "VALUES ('first', 'child', 'ipad', now(), 4102444800)"))
+                await db.commit()
+            assert (await closing).result == "in_use"
+            async with factory() as db:
+                await open_sessions.forget(db)
+                await db.commit()
+
+            # Together, many times over: never closed with somebody signed in.
+            for _ in range(20):
+                done, *signed = await asyncio.gather(
+                    signin_gate.close(nothing), *(sign_in(factory) for _ in range(4)), return_exceptions=True)
+                assert not isinstance(done, BaseException), done
+                for one in signed:
+                    assert isinstance(one, str) or (isinstance(one, HTTPException) and one.status_code == 423), one
+                async with factory() as db:
+                    count = len(await open_sessions.list_open(db))
+                    assert count == sum(isinstance(one, str) for one in signed)
+                    assert done.result == ("closed" if count == 0 else "in_use")
+                    await open_sessions.forget(db)
+                    await db.commit()
+                if done.update_id:
+                    assert await signin_gate.reopen(done.update_id)
+        await eng.dispose()
+
+    asyncio.run(race())
 
 
 def test_an_install_with_sage_owned_tables_upgrades_in_place(pg):

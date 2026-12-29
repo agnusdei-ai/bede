@@ -49,6 +49,11 @@ def run_in_background(coro) -> asyncio.Task:
     return task
 
 
+def running_background_tasks() -> int:
+    """How many of those are not finished (core/signin_gate.py)."""
+    return sum(not task.done() for task in _background_tasks)
+
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 

@@ -15,6 +15,7 @@ import { useLocation, useNavigate } from 'react-router'
 
 import { useSessionStore } from '../store/sessionStore'
 import { setLogoutNotice } from '../utils/logoutNotice'
+import { trackRequest } from '../services/openSessions'
 
 /**
  * Endpoints whose 401 means "that credential was wrong", NOT "your session
@@ -44,6 +45,9 @@ const CREDENTIAL_CHECK_PATHS = [
   '/auth/elevate',
   '/mfa/totp/authenticate/verify',
   '/mfa/webauthn/authenticate/verify',
+  // The sign-in being ended had already ended. By now somebody else may be
+  // signed in here, and it says nothing about them.
+  '/auth/logout',
 ]
 
 export default function GlobalAuthInterceptor() {
@@ -60,7 +64,9 @@ export default function GlobalAuthInterceptor() {
     const originalFetch = window.fetch.bind(window)
 
     window.fetch = async (...args) => {
-      const response = await originalFetch(...args)
+      const request = originalFetch(...args)
+      trackRequest(request)
+      const response = await request
       if (response.status === 401) {
         const url = typeof args[0] === 'string' ? args[0] : (args[0] as Request).url
         const isCredentialCheck = CREDENTIAL_CHECK_PATHS.some((p) => url.includes(p))

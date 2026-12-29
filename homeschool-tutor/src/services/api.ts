@@ -153,14 +153,6 @@ export async function clearChildPin(token: string, studentName: string): Promise
   if (!res.ok) throw new Error('Could not remove the PIN')
 }
 
-export async function logout(token: string): Promise<void> {
-  try {
-    await fetch(`${BASE}/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
-  } catch {
-    // best-effort — parent/child tokens are stateless JWTs anyway
-  }
-}
-
 // ── Parent MFA: FIDO2 security keys + TOTP ───────────────────────────────────
 
 export type RecoverySecretKind = 'pin' | 'code' | null

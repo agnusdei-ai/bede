@@ -441,6 +441,10 @@ keep_kit() {
   # An older backup carries no sign-in set-up: keep this computer's, so its password stays closed.
   [[ -z "$set_up" ]] || kit_state mark_set_up </dev/null >>"$log"
 }
+# A backup brings back who was signed in, and any pause on sign-in, of the day it was made.
+fresh_sign_ins() {
+  dc run --rm --no-deps -T --entrypoint python api -m scripts.signin_gate after-restore
+}
 value() { printf '%s\n' "$1" | sed -n "s/^$2=//p"; }
 in_file="$(tool_run summary /work/restore)" || { info "$t_wrong"; exit 1; }
 counts() { printf '%s %s, %s %s' "$(value "$1" children)" "$t_sum_children" "$(value "$1" records)" "$t_sum_records"; }
@@ -506,7 +510,7 @@ swap_in() {
     dc "${up[@]}" db && wait_db || return 1
   if exists bede; then sql "ALTER DATABASE bede RENAME TO $previous" || return 1; fi
   sql "ALTER DATABASE $incoming RENAME TO bede" && set_password .env &&
-    dc run --rm -T migrate && keep_kit && put_certificates "$new/caddy" && dc "${up[@]}" && wait_api
+    dc run --rm -T migrate && keep_kit && fresh_sign_ins && put_certificates "$new/caddy" && dc "${up[@]}" && wait_api
 }
 put_back() {
   dc down --remove-orphans

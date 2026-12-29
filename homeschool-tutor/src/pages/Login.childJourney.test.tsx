@@ -181,6 +181,59 @@ describe('leaving the voice check', () => {
   })
 })
 
+describe('a sign-in that never reaches the lesson', () => {
+  const ended = () => sent.filter((r) => r.path === '/api/auth/logout').length
+
+  it('is ended on the server when the tablet is not set up', async () => {
+    server['/api/pod/configs/Sample%20Learner'] = () => json(403, { detail: 'not assigned' })
+    show(LINK)
+    await signIn()
+    await waitFor(() => expect(ended()).toBe(1))
+  })
+
+  it('is not ended when the lesson opens', async () => {
+    await new Promise((r) => setTimeout(r, 200))  // earlier tests' sign-outs
+    sent = []
+    show(LINK)
+    await signIn()
+    await waitFor(() => expect(where()).toContain('/session'))
+    await new Promise((r) => setTimeout(r, 200))
+    expect(ended()).toBe(0)
+  })
+})
+
+describe('while Bede is being updated', () => {
+  const paused = (on: boolean) => { server['/api/auth/sign-in-state'] = () => json(200, { paused: on }) }
+
+  it.each(['en', 'es'])('says so in plain words before anyone types (%s), and Try again brings the form back', async (lang) => {
+    await i18n.changeLanguage(lang)
+    paused(true)
+    show(LINK)
+    const said = await screen.findByText(i18n.t('login.pausedChild'))
+    expect(said.textContent).not.toMatch(/\d|error|423/i)
+    expect(screen.queryByText(i18n.t('login.roleChild'))).toBeNull()
+    paused(false)
+    await act(async () => { fireEvent.click(screen.getByText(i18n.t('login.pausedRetry'))) })
+    expect(await screen.findByText(i18n.t('login.roleChild'))).toBeTruthy()
+    expect(screen.queryByText(i18n.t('login.pausedChild'))).toBeNull()
+  })
+
+  it('speaks to an adult on the plain sign-in page', async () => {
+    paused(true)
+    show()
+    expect(await screen.findByText(i18n.t('login.pausedAdult'))).toBeTruthy()
+  })
+
+  it('says the same when it starts after the page opened', async () => {
+    show(LINK)
+    await screen.findByText(i18n.t('login.roleChild'))
+    paused(true)
+    server['/api/auth/login'] = () => json(423, { detail: 'Bede is being updated.' })
+    await signIn()
+    expect(await screen.findByText(i18n.t('login.pausedChild'))).toBeTruthy()
+  })
+})
+
 describe('the language shown is the language sent', () => {
   it('sends Spanish when the page opens in Spanish, and keeps it for a refresh', async () => {
     await i18n.changeLanguage('es')

@@ -7,6 +7,7 @@ import { displayNameOf } from '../utils/displayName'
 import { clearAllCanvasPages } from '../utils/canvasPersistence'
 import { clearAllDrafts } from '../utils/chatDraft'
 import { clearSpeechCache } from '../utils/speechCache'
+import { signOutOnServer } from '../services/openSessions'
 
 interface DisplayMessage {
   id: string
@@ -285,8 +286,15 @@ export const useSessionStore = create<SessionState>()(
   token: null,
   role: null,
   locale: null,
-  setAuth: (token, role, locale) => set({ token, role, locale: locale ?? null }),
+  setAuth: (token, role, locale) => {
+    // A sign-in this one replaces is over, so the server is told.
+    const replaced = get().token
+    if (replaced && replaced !== token) void signOutOnServer(replaced)
+    set({ token, role, locale: locale ?? null })
+  },
   logout: () => {
+    const ending = get().token
+    if (ending) void signOutOnServer(ending)
     // A child's unsent words must not wait in the box for whoever signs in
     // next on a shared tablet (utils/chatDraft.ts).
     clearAllDrafts()

@@ -184,7 +184,7 @@ def model_host_resolution_problem(url: str, resolve) -> str | None:
         and not _is_home_or_loopback(_normal_address(item[4][0]))
     })
     if outside:
-        return (f"LOCAL_LLM_BASE_URL={url} names {host}, which resolves to {outside[0]}, "
+        return (f"LOCAL_LLM_BASE_URL names {host}, which resolves to {outside[0]}, "
                 "an address outside this computer and home network")
     return None
 
@@ -238,7 +238,8 @@ def local_model_url_problem(url: str, resolve=None) -> str | None:
         parsed, hostname = None, None
     if (parsed is None or parsed.scheme not in ("http", "https") or not hostname
             or parsed.username or parsed.password or not is_model_host(hostname)):
-        return (f"LOCAL_LLM_BASE_URL={url} is not a model server on this computer or the home "
+        # The host only: an address can carry a password, and this is logged.
+        return (f"LOCAL_LLM_BASE_URL (host {hostname or 'missing'}) is not a model server on this computer or the home "
                 "network (localhost, host.docker.internal, a compose service name, a private "
                 "home-network address, or a name for one), with no password in the address. "
                 "To use a model server you run elsewhere, set LOCAL_LLM_ALLOW_REMOTE=true; "

@@ -4,7 +4,9 @@ local_model_url_problem). LOCAL_LLM_ALLOW_REMOTE=true allows a model server
 run elsewhere, which /admin/status then reports as remote."""
 from __future__ import annotations
 
+import re
 import socket
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -78,3 +80,15 @@ def test_keep_everything_on_this_computer_refuses_allow_remote():
     problems = offline_problems({"LOCAL_LLM_BASE_URL": "http://localhost:11434/v1",
                                  "LOCAL_LLM_ALLOW_REMOTE": "true", "UVICORN_LOOP": "asyncio"})
     assert any("LOCAL_LLM_ALLOW_REMOTE" in p for p in problems)
+
+
+@pytest.mark.parametrize("url", ["http://user:s3cret@192.168.1.40:8000/v1", "https://user:s3cret@openrouter.ai/v1"])
+def test_the_refusal_never_repeats_a_password(url):
+    assert "s3cret" not in local_model_url_problem(url, NAMES)
+
+
+def test_docker_passes_the_setting_to_the_api():
+    """docker-compose.yml names every setting it passes; one left out is ignored."""
+    compose = (Path(__file__).resolve().parents[2] / "docker-compose.yml").read_text(encoding="utf-8")
+    api = re.search(r"^  api:\n(.*?)^  [a-z-]+:\n", compose, re.S | re.M).group(1)
+    assert "- LOCAL_LLM_ALLOW_REMOTE=${LOCAL_LLM_ALLOW_REMOTE:-false}" in api

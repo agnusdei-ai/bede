@@ -117,6 +117,8 @@ services:
       - MISTRAL_API_KEY=${MISTRAL_API_KEY:-}
       - MISTRAL_MODEL=${MISTRAL_MODEL:-mistral-large-latest}
       - LOCAL_LLM_BASE_URL=${LOCAL_LLM_BASE_URL:-}
+      # true allows a model server outside the home; reported as remote.
+      - LOCAL_LLM_ALLOW_REMOTE=${LOCAL_LLM_ALLOW_REMOTE:-false}
       - LOCAL_LLM_API_KEY=${LOCAL_LLM_API_KEY:-not-needed}
       - LOCAL_LLM_MODEL=${LOCAL_LLM_MODEL:-}
       - LOCAL_LLM_FALLBACK_MODELS=${LOCAL_LLM_FALLBACK_MODELS:-}

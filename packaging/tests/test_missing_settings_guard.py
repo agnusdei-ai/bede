@@ -89,7 +89,14 @@ def test_an_install_with_its_settings_is_not_asked(tmp_path):
 
 
 def test_setup_waits_for_a_running_backup_or_restore(tmp_path):
-    result, wizard, calls = _start(tmp_path, env_file="A=1\n", lock=os.getpid())
+    script = tmp_path / ("a long folder name " * 6) / "snapshot.sh"
+    script.parent.mkdir()
+    script.write_text("read -r _\n")
+    backup = subprocess.Popen(["bash", str(script)], stdin=subprocess.PIPE)
+    try:
+        result, wizard, calls = _start(tmp_path, env_file="A=1\n", lock=backup.pid)
+    finally:
+        backup.communicate(b"\n")
     assert result.returncode == 1 and "backup or restore is running" in result.stdout
     assert "up -d" not in calls and not wizard
 
@@ -98,6 +105,11 @@ def test_a_lock_left_by_a_run_that_ended_does_not_block(tmp_path):
     ended = subprocess.Popen([sys.executable, "-c", ""])
     ended.wait()
     _, _, calls = _start(tmp_path, env_file="A=1\n", lock=ended.pid)
+    assert "up -d" in calls
+
+
+def test_a_leftover_lock_whose_number_another_program_has_now_does_not_block(tmp_path):
+    _, _, calls = _start(tmp_path, env_file="A=1\n", lock=os.getpid())
     assert "up -d" in calls
 
 
@@ -116,11 +128,28 @@ def test_the_windows_starter_has_the_same_guard_before_the_wizard():
 def test_the_mac_app_refuses_another_version_in_plain_words():
     swift = (ROOT / "packaging/macos/BedeInstallerApp.swift").read_text()
     begin = swift.split("func begin() {", 1)[1].split("let task = Process()", 1)[0]
-    refusal = begin.split("guard currentRelease == sealedRelease else {", 1)[1].split("return", 1)[0]
+    refusal = begin.split("if otherVersion && setUp {", 1)[1].split("return", 1)[0]
     for words in ("different version", "cannot update", "Nothing was changed", "records are safe",
-                  "\\(Self.address)", "Do not delete the Bede folder"):
+                  "If your Bede is running", "\\(Self.address)", "the installer you set it up with", "Do not delete the Bede folder"):
         assert words in refusal
     assert "pilot build" not in swift
     assert "guard !snapshotting else" in begin.split("stopped = false", 1)[0]
     button = swift.split('Button("Install Bede")', 1)[1].split("}\n    }", 1)[0]
     assert "installer.snapshotting" in button
+
+
+def test_the_mac_app_replaces_a_setup_that_was_never_finished_and_keeps_its_files():
+    swift = (ROOT / "packaging/macos/BedeInstallerApp.swift").read_text()
+    begin = swift.split("func begin() {", 1)[1].split("let task = Process()", 1)[0]
+    replace = begin.split("if otherVersion || !installed {", 1)[1]
+    assert replace.index("copyItem(at: sealed, to: staging)") < replace.index("moveItem(at: payload, to: aside)") \
+        < replace.index("moveItem(at: staging, to: payload)")
+    assert "removeItem(at: payload)" not in begin
+
+
+def test_the_mac_app_offers_backup_and_sign_in_only_once_bede_is_set_up():
+    swift = (ROOT / "packaging/macos/BedeInstallerApp.swift").read_text()
+    for start in ("func refreshBackupStatus() {", "func snapshot(_ action: String) {", "func helpSignIn("):
+        assert "setUp && validContext" in swift.split(start, 1)[1].split("else {", 1)[0]
+    assert "if installer.setUp" in swift.split("var toolButtons", 1)[1].split('Button("Back up Bede")', 1)[0]
+    assert "if installer.setUp" in swift.split("var mainButtons", 1)[1].split('Button("Help me sign in")', 1)[0]

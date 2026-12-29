@@ -321,7 +321,9 @@ final class InstallerController: ObservableObject {
 
     /// Installed, and the setup questions were answered.
     var setUp: Bool {
-        installed && FileManager.default.fileExists(atPath: installationDirectory.appendingPathComponent("bede-operator/.env").path)
+        let settings = installationDirectory.appendingPathComponent("bede-operator/.env").path
+        let size = (try? FileManager.default.attributesOfItem(atPath: settings))?[.size] as? Int ?? 0
+        return installed && size > 0
     }
 
     @Published var helpingSignIn = false
@@ -331,7 +333,7 @@ final class InstallerController: ObservableObject {
     /// one-time page. `firstTime` asks nothing and does nothing when sign-in
     /// is already set up. The script's output is discarded, never shown or saved.
     func helpSignIn(firstTime: Bool = false) {
-        guard !running && !removing && !snapshotting && !helpingSignIn && installed && validContext else { return }
+        guard !running && !removing && !snapshotting && !helpingSignIn && setUp && validContext else { return }
         guard let script = bundleDirectory?.appendingPathComponent("scripts/sign_in_help.sh"),
               FileManager.default.fileExists(atPath: script.path) else {
             message = "The sign-in helper is missing from this installer. Please use an updated Bede installer."
@@ -369,7 +371,7 @@ final class InstallerController: ObservableObject {
     /// What the backup script last recorded. Reads files only; a status that
     /// cannot be read is left blank rather than shown as good.
     func refreshBackupStatus() {
-        guard installed && validContext,
+        guard setUp && validContext,
               let script = bundleDirectory?.appendingPathComponent("snapshot.sh"),
               FileManager.default.fileExists(atPath: script.path) else { backupStatus = ""; return }
         let task = Process()
@@ -389,7 +391,7 @@ final class InstallerController: ObservableObject {
     /// One-click full snapshot or restore. The sealed script asks its own
     /// questions in dialogs; nothing is typed into a terminal.
     func snapshot(_ action: String) {
-        guard !running && !removing && !snapshotting && !helpingSignIn && installed && validContext,
+        guard !running && !removing && !snapshotting && !helpingSignIn && setUp && validContext,
               let script = bundleDirectory?.appendingPathComponent("snapshot.sh"),
               FileManager.default.fileExists(atPath: script.path) else {
             message = "Backup tools are missing from this installer. Please use an updated Bede installer."
@@ -555,21 +557,28 @@ final class InstallerController: ObservableObject {
         let payload = support.appendingPathComponent("bede-operator", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
-            if !FileManager.default.fileExists(atPath: payload.appendingPathComponent("RELEASE").path) {
+            let release = { (folder: URL) in
+                (try? String(contentsOf: folder.appendingPathComponent("RELEASE"), encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            let otherVersion = installed && release(payload) != release(sealed)
+            if otherVersion && setUp {
+                message = "This installer is a different version of Bede and cannot update the Bede on this Mac. Nothing was changed and your records are safe. If your Bede is running, it opens at \(Self.address). If it does not open, open the installer you set it up with and choose Install Bede. Do not delete the Bede folder. If you need help, write to bede@agnusdei.ai."
+                return
+            }
+            if otherVersion || !installed {
                 message = "Preparing the local installation files..."
                 let staging = support.appendingPathComponent("bede-operator.pending", isDirectory: true)
                 if FileManager.default.fileExists(atPath: staging.path) {
                     try FileManager.default.removeItem(at: staging)
                 }
                 try FileManager.default.copyItem(at: sealed, to: staging)
-                try FileManager.default.moveItem(at: staging, to: payload)
-            } else {
-                let currentRelease = (try? String(contentsOf: payload.appendingPathComponent("RELEASE"), encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
-                let sealedRelease = (try? String(contentsOf: sealed.appendingPathComponent("RELEASE"), encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard currentRelease == sealedRelease else {
-                    message = "This installer is a different version of Bede and cannot update the Bede on this Mac. Nothing was changed and your records are safe. Bede still opens at \(Self.address) while Docker is running. Do not delete the Bede folder. If you need help, write to bede@agnusdei.ai."
-                    return
+                if otherVersion {
+                    // A setup that was never finished. Its files are kept beside
+                    // the new ones; start.sh still stops if records exist.
+                    let aside = support.appendingPathComponent("bede-operator.unfinished-\(UUID().uuidString)", isDirectory: true)
+                    try FileManager.default.moveItem(at: payload, to: aside)
                 }
+                try FileManager.default.moveItem(at: staging, to: payload)
             }
         } catch {
             message = "Could not prepare the local installation files. Check available disk space."
@@ -891,7 +900,7 @@ struct InstallerView: View {
     // narrow for one row (a small display, larger text), the same buttons
     // take two rows instead of shrinking their labels.
     @ViewBuilder private var toolButtons: some View {
-        if installer.installed && !installer.running && !installer.removing {
+        if installer.setUp && !installer.running && !installer.removing {
             Button("Back up Bede") { installer.snapshot("backup") }
                 .disabled(installer.snapshotting || installer.helpingSignIn)
             Button("Restore from a backup…") { installer.snapshot("restore") }
@@ -925,7 +934,7 @@ struct InstallerView: View {
                 .disabled(installer.snapshotting || installer.helpingSignIn)
             // Until macOS trusts Bede's certificate the sign-in page cannot
             // open, and the certificate steps are the next thing to do.
-            if !installer.completed || installer.browserTrustReady {
+            if installer.setUp && (!installer.completed || installer.browserTrustReady) {
                 Button("Help me sign in") { installer.helpSignIn() }
                     .disabled(installer.snapshotting || installer.helpingSignIn)
             }

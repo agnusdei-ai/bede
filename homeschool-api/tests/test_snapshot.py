@@ -313,10 +313,40 @@ def test_restore_needs_the_settings_file_and_changes_nothing_without_it(install,
 def test_two_runs_at_once_are_refused(install):
     folder = install[0]
     (folder / "snapshot-lock").mkdir()
-    (folder / "snapshot-lock" / "pid").write_text(str(os.getpid()))
-    result = _run(install, "backup", [])
+    script = install[1] / "snapshot.sh"
+    script.write_text("read -r _\n")
+    other = subprocess.Popen(["bash", str(script)], stdin=subprocess.PIPE)
+    (folder / "snapshot-lock" / "pid").write_text(str(other.pid))
+    try:
+        result = _run(install, "backup", [])
+    finally:
+        other.communicate(b"\n")
     assert result.returncode == 1 and "is running" in result.stdout
     assert (folder / "snapshot-lock").exists()
+
+
+def test_a_leftover_lock_whose_number_another_program_has_now_does_not_block(install):
+    _first_backup(install)
+    (install[0] / "snapshot-lock").mkdir()
+    (install[0] / "snapshot-lock" / "pid").write_text(str(os.getpid()))
+    assert _run(install, "backup", []).returncode == 0
+
+
+@pytest.mark.parametrize("left", [None, ""])
+def test_status_never_opens_a_dialog_when_the_settings_file_is_gone(install, left):
+    """The Mac app asks for it by itself each time its window comes forward."""
+    folder, state, _, bin_dir = install
+    (folder / ".env").unlink()
+    if left is not None:
+        (folder / ".env").write_text(left)
+    for name in ("osascript", "zenity"):
+        (bin_dir / name).write_text(f'#!/bin/bash\necho {name} >> "$FAKE_STATE/dialogs"\n')
+        (bin_dir / name).chmod(0o755)
+    result = _run(install, "status", [], BEDE_NO_DIALOGS="", DISPLAY=":0")
+    assert result.returncode == 1 and result.stdout == ""
+    assert not (state / "dialogs").exists()
+    _run(install, "backup", [], BEDE_NO_DIALOGS="", DISPLAY=":0")  # a person who asks is told
+    assert (state / "dialogs").exists()
 
 
 def test_restore_shows_a_summary_and_brings_everything_back(install):

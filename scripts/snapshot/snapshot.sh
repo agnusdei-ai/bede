@@ -197,7 +197,11 @@ if [[ -z "$folder" ]]; then
     [[ -f "$candidate/.env" ]] && { folder="$(cd "$candidate" && pwd)"; break; }
   done
 fi
-[[ -n "$folder" && -s "$folder/.env" ]] || { info "$t_none"; exit 1; }
+[[ -n "$folder" && -s "$folder/.env" ]] || {
+  # The Mac app asks for the status by itself: that must never open a dialog.
+  [[ "$action" == status ]] || info "$t_none"
+  exit 1
+}
 cd "$folder"
 
 env_value() { sed -n "s/^$1=//p" .env | tail -n 1; }
@@ -255,7 +259,8 @@ lock="$folder/snapshot-lock"
 # One at a time: two runs would delete each other's work.
 if ! mkdir "$lock" 2>/dev/null; then
   holder="$(cat "$lock/pid" 2>/dev/null || true)"
-  if [[ -n "$holder" ]] && kill -0 "$holder" 2>/dev/null; then info "$t_busy"; exit 1; fi
+  # The number of a run that was cut off can belong to another program now.
+  if [[ -n "$holder" ]] && ps -ww -o command= -p "$holder" 2>/dev/null | grep -F snapshot.sh >/dev/null; then info "$t_busy"; exit 1; fi
   rm -rf "$lock"; mkdir "$lock" || { info "$t_busy"; exit 1; }
 fi
 echo $$ > "$lock/pid"

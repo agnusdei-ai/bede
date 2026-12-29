@@ -87,8 +87,10 @@ case "$actual_arch" in x86_64|amd64) actual_arch=amd64 ;; aarch64|arm64) actual_
 [[ -f WIZARD_IMAGE ]] || fail "Wizard reference missing."
 [[ -f compose.yaml && -f Caddyfile ]] || fail "Installation manifest is incomplete."
 stop_check() { progress "Checking this Mac" failed "$1"; fail "$1"; }
-# A backup or restore has this Bede's database in its hands (snapshot.sh).
-if [[ -f snapshot-lock/pid ]] && kill -0 "$(cat snapshot-lock/pid)" 2>/dev/null; then
+# A backup or restore has this Bede's database in its hands (snapshot.sh). A
+# lock left by a power cut can name a number another program has now, so the
+# process must really be snapshot.sh.
+if [[ -s snapshot-lock/pid ]] && ps -ww -o command= -p "$(cat snapshot-lock/pid)" 2>/dev/null | grep -F snapshot.sh >/dev/null; then
   stop_check "A backup or restore is running. Wait for it to finish, then try again."
 fi
 # .env holds the secret that opens the children's records. The database volume

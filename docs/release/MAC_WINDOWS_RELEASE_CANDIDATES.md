@@ -83,9 +83,7 @@ non-destructive cross-version migration has been qualified.
 ## Trusted distribution is separate and manual
 
 1. Finish the scope PRs, separate agent-led content/security reviews,
-   exact-head CI, and merged `main` qualification. Complete counsel review
-   where applicable legal obligations require it; do not treat it as a
-   substitute for agent review. Before advertising the **full five-target
+   exact-head CI, and merged `main` qualification. Before advertising the **full five-target
    matrix**, require device installation and launch evidence for Apple Silicon
    Mac, Intel Mac, Windows x64, Linux AMD64, and Linux ARM64 (including the
    declared DEB/RPM distributions). A physical test on only one machine does

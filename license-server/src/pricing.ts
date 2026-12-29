@@ -112,12 +112,11 @@ export const DEPOSIT_PURCHASE_OPEN = false;
 
 /** Approved offer restrictions that the code does not enforce yet. While a
  * Family plan has any, checkout refuses it and /v1/health fails: an approved
- * limit nothing enforces would sell past it. The standard plan answers with
- * the founding plan's: its price applies after the first 100, so which plan a
- * household pays cannot be known until the first 100 are counted. */
+ * limit nothing enforces would sell past it. The founding plan has them; the
+ * standard plan has none and is sold on its own (decision 74). */
 export function unenforcedRestrictions(plan: Plan): string[] {
   if (restrictionsAssumedEnforced) return [];
-  const r = plan.audience === "family" ? foundingPlan().offer_restrictions : plan.offer_restrictions;
+  const r = plan.offer_restrictions;
   if (!r) return [];
   return [
     ...(r.approved && !r.enforced ? ["first_qualifying_families", "deposit_before"] : []),
@@ -158,7 +157,7 @@ export function foundingPlan(plans: readonly Plan[] = PLANS): Plan {
   return plan;
 }
 
-/** The standard Family plan: every household after the first 100. */
+/** The standard Family plan, the only one checkout can sell today. */
 export function standardPlan(plans: readonly Plan[] = PLANS): Plan {
   const plan = plans.find((p) => p.audience === "family" && p.founding !== true);
   if (!plan) throw new Error("pricing.json has no standard Family plan");

@@ -106,6 +106,19 @@ describe("global email limit", () => {
     expect(limit).toHaveBeenCalledWith({ key: "/v1/trial:203.0.113.9" });
   });
 
+  it("counts a whole IPv6 network together, and shows a family a page", async () => {
+    const limit = vi.fn(async () => ({ success: false }));
+    for (const [path, back] of [["/account/code", "/account/sign-in"], ["/cancel/email-link", "/cancel"]] as const) {
+      const res = await guardRequest(post(path, { "cf-connecting-ip": "2001:db8:1:2::7" }, "email=a%40b.example"), { EMAIL_SEND_LIMITER: { limit } } as unknown as Env);
+      expect(limit).toHaveBeenLastCalledWith({ key: `${path}:2001:db8:1` });
+      expect([res?.status, res?.headers.get("retry-after")]).toEqual([429, "60"]);
+      expect(res?.headers.get("content-type")).toContain("text/html");
+      const html = await res!.text();
+      expect(html).toContain("Please wait a minute");
+      expect(html).toContain(`href="${back}"`);
+    }
+  });
+
   it("is not consulted for routes that send no email", async () => {
     const limit = vi.fn(async () => ({ success: false }));
     expect(await guardRequest(post("/v1/cancel/confirm", { "content-type": "application/json" }), { EMAIL_SEND_LIMITER: { limit } } as unknown as Env)).toBeNull();

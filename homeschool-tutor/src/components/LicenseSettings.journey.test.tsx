@@ -63,6 +63,15 @@ describe('pilot license error and recovery journeys', () => {
     expect(line).toBe(`Trial ends ${central} (${local} local time) (1 day left).`.replace(/\s/g, ' '))
   })
 
+  it("does not call a paid key's end its renewal date", async () => {
+    api.fetchLicenseStatus.mockResolvedValue({
+      ...expired, tier: 'core', expires: '2028-02-08', is_expired: false, days_remaining: 5, problem: null,
+    })
+    await openCard()
+    expect(screen.getByText(/^This key works until 2028-02-08 \(5 days left\)\. .*renewal date is on your membership page\.$/)).toBeTruthy()
+    expect(screen.queryByText(/Renews by/)).toBeNull()
+  })
+
   it('renders a human-readable invalid activation error and preserves the input', async () => {
     api.applyLicenseKey.mockRejectedValue(new Error('That license key is not valid: signature verification failed'))
     await openCard()

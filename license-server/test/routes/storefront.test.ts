@@ -433,9 +433,9 @@ describe("/checkout/family-annual", () => {
   it("the address form and the total page use the founding-price wording, never a first-year price", () => {
     const flat = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     expect(flat(addressFormPage(foundingPlan()))).toContain("Founding families: $1,999 a year, kept while you renew. Prices are before tax.");
-    expect(flat(addressFormPage(standardPlan()))).toContain("After the first 100 families: $2,599 a year. Prices are before tax.");
+    expect(flat(addressFormPage(standardPlan()))).toContain("$2,599 a year for up to six children, before tax.");
     const decision = { status: "taxed", destination: "US-TX", taxCents: 0, totalCents: 0, reasons: [], obligation: "required", blockReason: null } as const;
-    expect(flat(totalPage(standardPlan(), decision, "https://x/"))).toContain("renews at $2,599 a year plus any tax due then.");
+    expect(flat(totalPage(standardPlan(), decision, "https://x/"))).toContain("Your membership renews each year at $2,599 plus tax.");
     for (const page of [addressFormPage(foundingPlan()), addressFormPage(standardPlan()), totalPage(foundingPlan(), decision, "https://x/"), totalPage(standardPlan(), decision, "https://x/")]) {
       expect(page).not.toMatch(/first year|then \$2,599/i);
     }

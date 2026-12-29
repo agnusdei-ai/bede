@@ -19,3 +19,6 @@ export function storefrontUrl(env: Pick<Env, "PUBLIC_BASE_URL">): string {
   while (configured.endsWith("/")) configured = configured.slice(0, -1);
   return configured.length > 0 ? configured : "https://agnusdei.ai";
 }
+
+/** Days lessons continue after a renewal that did not go through (entry 70). */
+export const RECOVERY_DAYS = 7;

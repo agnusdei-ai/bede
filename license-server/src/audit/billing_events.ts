@@ -44,7 +44,13 @@ export type BillingAction =
   | "trial_issued"
   | "cancellation_requested"
   | "renewal_cancelled"
+  /** The family turned renewal back on. */
+  | "renewal_resumed"
   | "cancellation_link_issued"
+  /** An adult signed the first-30-days cancellation. */
+  | "contract_cancelled"
+  /** Bede asked Stripe for the full refund that form promises. */
+  | "refund_requested"
   | "renewal_reviewed"
   /** A refund arrived from the provider. */
   | "refund_received"
@@ -57,6 +63,10 @@ export type BillingAction =
   /** The hourly reconciliation could not sync or check a subscription, so
    * what the customer is entitled to could not be confirmed. */
   | "subscription_check_failed"
+  /** A buyer confirmed they are an adult and the parent or guardian. */
+  | "buyer_confirmed"
+  /** A family ended an overdue membership now. */
+  | "membership_ended"
   /** Checkout worked out tax at a billing address: taxed, an established
    * zero with its reasons, or a sale that blocked and why. */
   | "checkout_tax_decided"
@@ -71,6 +81,8 @@ export type ActorKind =
   | "customer_email_link"
   /** A verified adult in the isolated membership environment. */
   | "sandbox_household_owner"
+  /** The customer, signed in with a one-time code sent to their email. */
+  | "customer_signed_in"
   /** The customer, proving the purchase with the licence key they hold. */
   | "customer_license_key"
   /** Someone who could not authenticate — tier 3. Recorded as such, since

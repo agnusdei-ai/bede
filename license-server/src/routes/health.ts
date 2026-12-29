@@ -49,6 +49,8 @@ export interface HealthReport {
     schema_0010: boolean;
     schema_0011: boolean;
     schema_0012: boolean;
+    schema_0014: boolean;
+    schema_0015: boolean;
     signing_key: boolean;
     email_key: boolean;
     email_sender: boolean;
@@ -68,7 +70,7 @@ export interface HealthReport {
     product_tax_code?: boolean;
     /** While checkout is open, Stripe Tax's settings are active. */
     stripe_tax_active?: boolean;
-    /** While a Family checkout is open, the founding plan's live Stripe price
+    /** While the founding checkout is open, its live Stripe price
      * exists and matches pricing.json: amount, currency, yearly, once a year. */
     founding_price?: boolean;
     /** While checkout is open, no approved offer restriction is unenforced. */
@@ -196,6 +198,8 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
     schema_0010: false,
     schema_0011: false,
     schema_0012: false,
+    schema_0014: false,
+    schema_0015: false,
     signing_key: false,
     email_key: false,
     email_sender: false,
@@ -257,6 +261,20 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
     checks.schema_0012 = false;
   }
   try {
+    await env.DB.prepare("select id from contract_cancellations limit 0").first();
+    checks.schema_0014 = true;
+  } catch {
+    checks.schema_0014 = false;
+  }
+  try {
+    await env.DB.prepare(`select a.household, c.network, c.source, s.digest, f.statement, k.license_key, r.stopped,
+      n.alerted_at, e.finished_at, e.reason, u.state from buyer_accounts a, buyer_codes c, buyer_sessions s, buyer_confirmations f,
+      license_keys k, membership_renewal r, membership_notices n, membership_endings e, unmatched_refunds u limit 0`).first();
+    checks.schema_0015 = true;
+  } catch {
+    checks.schema_0015 = false;
+  }
+  try {
     checks.signing_key =
       typeof env.ED25519_PRIVATE_KEY === "string" &&
       env.ED25519_PRIVATE_KEY.length > 0 &&
@@ -298,13 +316,10 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
   }
 
   let mismatches: string[] = [];
-  // The founding price is checked whenever a Family checkout is open,
-  // whichever plan that is: which price a household pays depends on the
-  // first 100, so both prices have to be right before either is sold.
+  // Only what is sold has to have a Stripe price: the founding price is not
+  // needed while checkout sells the standard plan alone (decision 74).
   const founding = foundingPlan();
-  const checkedPlans = openPlans.some((p) => p.audience === "family") && !openPlans.includes(founding)
-    ? [...openPlans, founding]
-    : openPlans;
+  const checkedPlans = openPlans;
   if (openPlans.length > 0) {
     if (stripeKeyAllowed(env)) {
       const fetchPrices = deps.prices ?? ((keys: string[]) => livePrices(env, keys));

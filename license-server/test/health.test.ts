@@ -211,7 +211,7 @@ describe("the live Stripe price of every open checkout", () => {
     const { status, body } = await report([annual, FOUNDING]);
     expect(status).toBe(200);
     expect(body.checks.stripe_prices).toBe(true);
-    expect(body.checks.founding_price).toBe(true);
+    expect((await report([annual])).status, "the founding price is not needed").toBe(200);
   });
 
   for (const [what, price] of [
@@ -293,10 +293,11 @@ describe("tax setup while checkout is open (mock Stripe answers)", () => {
     return { status: res.status, body: (await res.json()) as { checks: Record<string, boolean>; info: Record<string, unknown> } };
   };
 
-  it("passes with a tax code, active Stripe Tax and the founding price as pricing.json sets it", async () => {
+  it("passes with a tax code and active Stripe Tax, and asks nothing about a founding price it does not sell", async () => {
     const { status, body } = await run({});
     expect(status).toBe(200);
-    expect(body.checks).toMatchObject({ product_tax_code: true, stripe_tax_active: true, founding_price: true });
+    expect(body.checks).toMatchObject({ product_tax_code: true, stripe_tax_active: true });
+    expect(body.checks).not.toHaveProperty("founding_price");
     expect(body.info.product_tax_code).toBe("set");
   });
 
@@ -313,8 +314,8 @@ describe("tax setup while checkout is open (mock Stripe answers)", () => {
     expect((await run({}, { taxSettingsStatus: async () => { throw new Error("down"); } })).status).toBe(503);
   });
 
-  it("checks the founding price whichever Family plan is open: a wrong amount, a wrong cadence or no price fails it", async () => {
-    for (const keys of ["bede_family_annual", "bede_family_founding_annual"]) {
+  it("checks the founding price while the founding plan is open: a wrong amount, a wrong cadence or no price fails it", async () => {
+    for (const keys of ["bede_family_founding_annual"]) {
       for (const founding of [
         { ...FOUNDING, unit_amount: 259_900 },
         { ...FOUNDING, unit_amount: 139_900 },
@@ -342,9 +343,10 @@ describe("tax setup while checkout is open (mock Stripe answers)", () => {
 
   it("fails while an approved offer restriction is unenforced", async () => {
     assumeOfferRestrictionsEnforcedForTests(false);
-    const { status, body } = await run({});
+    const { status, body } = await run({ STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_founding_annual" });
     expect(status).toBe(503);
     expect(body.checks.offer_restrictions_enforced).toBe(false);
+    expect((await run({})).status, "the standard plan has no restriction").toBe(200);
   });
 
   it("reports recorded tax obligations by count and the deposit setting, without failing on them", async () => {

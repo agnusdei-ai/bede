@@ -30,9 +30,10 @@ import { householdFor } from "../household";
  * every figure comes from code (TRIAL_DAYS, the trial's six children) or the
  * pricing reference, and nothing is offered that does not work today.
  *
- * After paying, Stripe returns the family to /?welcome=1, which shows the
- * "check your email" banner. That banner exists only where checkout is open.
- * The license key itself never appears in a browser, only in the inbox.
+ * The standard plan is bought in a buyer session (src/identity/buyer.ts):
+ * email code, address and the parent's confirmation, total, Stripe. Stripe
+ * returns the family to /account?paid=1, which shows the key as soon as the
+ * payment is confirmed (src/routes/account.ts); it is emailed too.
  */
 
 import type { Env } from "../types";
@@ -50,11 +51,14 @@ import {
   unenforcedRestrictions,
   type Plan,
 } from "../pricing";
-import { pendingCheckout } from "../billing/membership";
+import { CONTRACT_DAYS } from "../billing/contract_cancellation";
+import { abandonCheckout, checkoutState, currentSubscription, pendingCheckout } from "../billing/membership";
+import { buyerFor, type Buyer } from "../identity/buyer";
+import { signInPage } from "./account";
 import { stripeClient, stripeKeyAllowed } from "../stripe_client";
 import { livePriceOf, priceMismatches } from "./health";
 import { decideTax, isJurisdiction, productTaxCode, US_JURISDICTIONS, type BillingAddress, type TaxDecision } from "../tax";
-import { newOperationId, record as recordBillingEvent } from "../audit/billing_events";
+import { maskEmail, newOperationId, record as recordBillingEvent } from "../audit/billing_events";
 
 /** agnusdei.ai, where both paths start and whose theme these pages share. */
 export const SITE = "https://agnusdei.ai";
@@ -103,6 +107,14 @@ export function pageHeaders(): Record<string, string> {
   };
 }
 
+/** Too many tries, on a page a family sees. The /v1 routes answer in JSON. */
+export function busyPage(back: string, retryAfter = "60"): Response {
+  return new Response(licensingLayout({ title: "Please wait a minute | Bede", path: "none", body: `
+  <h1>Please wait a minute</h1>
+  <p>Too many tries from this network. Nothing was changed. Wait a minute, then try again.</p>
+  <p><a href="${back}">Back</a></p>` }), { status: 429, headers: { ...pageHeaders(), "cache-control": "no-store", "retry-after": retryAfter } });
+}
+
 /** The checkout this deployment opens for a plan, or null. A plan opens when
  * pricing.json allows checkout, STRIPE_CHECKOUT_LOOKUP_KEYS names its lookup
  * key, and the Stripe key is in this deployment's mode. Otherwise the page
@@ -116,12 +128,10 @@ export function openCheckout(
 }
 
 /** The Family plan /checkout/family-annual sells on this deployment, or null.
- * Which plan a household is sold is NOT decided in code: the founding price
- * belongs to the first 100 qualifying households, and nothing counts them
- * yet (entry 70). So the code chooses nothing. A deployment that opens
- * exactly one Family lookup key gets that plan; one that opens none, or both,
- * gets null. Either way unenforcedRestrictions() keeps checkout refusing
- * until the counting is built and the owner opens it. */
+ * The code chooses nothing: a deployment that opens exactly one Family lookup
+ * key gets that plan; one that opens none, or both, gets null. Only the
+ * standard plan can then be bought: unenforcedRestrictions() still refuses the
+ * founding one, which nothing counts yet (entries 70 and 74). */
 export function familyCheckoutPlan(
   env: Pick<Env, "STRIPE_SECRET_KEY" | "STRIPE_CHECKOUT_LOOKUP_KEYS" | "BEDE_ENVIRONMENT">,
 ): Plan | null {
@@ -356,7 +366,9 @@ const CONTACT = `${SITE}/inquire/?audience=homeschool`;
 const contactButton = `<a class="cta" id="family-inquiry" href="${CONTACT}">Contact us about Bede</a>`;
 
 /** licensing.agnusdei.ai/: families and homeschool co-ops. */
-export function storefrontPage(options: { checkoutAvailable?: boolean; depositAvailable?: boolean; trialsOpen?: boolean } = {}): string {
+export function storefrontPage(options: { checkoutAvailable?: boolean; depositAvailable?: boolean; trialsOpen?: boolean;
+  /** The plan checkout sells here. With one, only its price is shown. */
+  plan?: Plan | null } = {}): string {
   const trials = options.trialsOpen ?? false;
   const canPay = options.checkoutAvailable ?? true;
   // Shown only where a deposit can really be paid: never while
@@ -368,21 +380,22 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
   <section class="lic-card" aria-labelledby="family-heading">
     <h2 id="family-heading">Family Membership</h2>
     <p>One price for the household, for up to six children.</p>
-    <div class="lic-prices">
+    ${options.plan ? `<p class="lic-price-line" id="open-price"><strong class="amount">${dollars(options.plan.amount_cents)} a year</strong></p>${options.plan.founding === true ? "" : `
+    <p id="renewal-line">Renews each year. Full refund in the first ${CONTRACT_DAYS} days.</p>`}` : `<div class="lic-prices">
       <div class="lic-price">
         <p class="lic-price-line">Founding families: <strong class="amount">${founding} a year</strong>, kept while you renew.</p>
       </div>
       <div class="lic-price">
         <p class="lic-price-line">After the first 100: <strong class="amount">${annual} a year</strong>.</p>
       </div>
-    </div>
+    </div>`}
     <p class="fine" id="before-tax">Prices are before tax. Tax is worked out from your billing address, and you see it before you pay.</p>
     ${canDeposit
       ? `<p class="fine" id="deposit-option">You can start with a ${dollars(DEPOSIT_CENTS)} deposit. The ${dollars(BALANCE_CENTS)} balance is due seven days before your onboarding date.</p>`
       : ""}
     ${canPay
       ? `<a class="cta" id="subscribe" href="/checkout/family-annual">Subscribe</a>
-    <p class="fine">Secure checkout by Stripe.</p>`
+    <p class="fine">Secure checkout by Stripe. Already a member? <a href="/account">Go to my membership</a>.</p>`
       : `<p class="fine" id="membership-not-open">Paid membership is not open yet. These are the prices we plan to charge when sign-up opens.</p>`}
   </section>`;
   const afterTrial = canPay
@@ -484,7 +497,7 @@ const REFUSAL_COPY: Record<CheckoutRefusal, { title: string; body: string }> = {
   },
   busy: {
     title: "Too many attempts in a short time",
-    body: "Please wait a minute, then try Subscribe again.",
+    body: "Please wait a minute, then try again.",
   },
   failed: {
     title: "Checkout could not be started",
@@ -492,8 +505,8 @@ const REFUSAL_COPY: Record<CheckoutRefusal, { title: string; body: string }> = {
   },
 };
 
-/** The page itself. Nothing is charged or collected here; it points at the
- * inquiry form, which works whether or not trials or checkout are open. */
+/** The page itself. Nothing is charged or collected here. A passing fault
+ * offers another try; only a closed checkout points at the inquiry form. */
 export function checkoutUnavailablePage(reason: CheckoutRefusal = "unconfigured"): string {
   const copy = REFUSAL_COPY[reason];
   return licensingLayout({
@@ -502,8 +515,8 @@ export function checkoutUnavailablePage(reason: CheckoutRefusal = "unconfigured"
     body: `
   <h1>${copy.title}</h1>
   <p class="lede">Nothing was charged. ${copy.body}</p>
-  <p>Contact us and we will reply by email.</p>
-  ${contactButton}`,
+  ${reason === "unconfigured" ? `<p>Contact us and we will reply by email.</p>
+  ${contactButton}` : `<a class="cta" id="try-again" href="${CHECKOUT_PATH}">Try again</a>`}`,
   });
 }
 
@@ -517,7 +530,7 @@ export function handleStorefront(
   req: Request,
   env: Pick<Env, "STRIPE_SECRET_KEY" | "STRIPE_CHECKOUT_LOOKUP_KEYS" | "BEDE_ENVIRONMENT" | "FAMILY_TRIALS">,
 ): Response {
-  return new Response(storefrontPage({ checkoutAvailable: checkoutAvailable(env), trialsOpen: trialsOpen(env) }), { status: 200, headers: pageHeaders() });
+  return new Response(storefrontPage({ checkoutAvailable: checkoutAvailable(env), plan: familyCheckoutPlan(env), trialsOpen: trialsOpen(env) }), { status: 200, headers: pageHeaders() });
 }
 
 export function handleSchools(): Response {
@@ -621,8 +634,9 @@ function taxRefusal(req: Request, code: keyof typeof TAX_REFUSAL): Response {
       body: `
   <h1>${r.title}</h1>
   <p class="lede">Nothing was charged. ${r.body}</p>
-  <p>Questions? Email <a class="text-link" href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>
-  ${contactButton}`,
+  ${r.status === 409 && code !== "introductory_already_used" ? `<a class="cta" id="change-address" href="${CHECKOUT_PATH}">Change my address</a>` : ""}
+  ${code === "calculation_failed" ? `<a class="cta" href="${CHECKOUT_PATH}">Try again</a>` : ""}
+  <p>Questions? Email <a class="text-link" href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>`,
     }),
     { status: r.status, headers: pageHeaders() },
   );
@@ -630,12 +644,28 @@ function taxRefusal(req: Request, code: keyof typeof TAX_REFUSAL): Response {
 
 const STATE_OPTIONS = US_JURISDICTIONS.map((s) => `<option value="${s}">${s}</option>`).join("");
 
+/** What a buyer confirms, stored with the order as they saw it. */
+export const ADULT_STATEMENT = "I am an adult, and the parent or guardian of the children who will use Bede.";
+
+const escapeText = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+/** The terms a buyer reads beside the box they tick, and again with the total;
+ * kept with the buyer's confirmation. */
+export function termsShown(plan: Plan): readonly string[] {
+  return [
+    `Your membership renews each year at ${dollars(plan.amount_cents)} plus tax. We email you before it renews.`,
+    `Cancel in the first ${CONTRACT_DAYS} days and get a full refund, tax included.`,
+    "Turn off renewal any time and keep Bede for the year you paid for.",
+  ];
+}
+
 /** The billing-address form. Exported so the copy rules are checked against it. */
-export function addressFormPage(plan: Plan, error: string | null = null): string {
+export function addressFormPage(plan: Plan, error: string | null = null, email: string | null = null): string {
   const price = dollars(plan.amount_cents);
   const priceLine = plan.founding === true
     ? `Founding families: ${price} a year, kept while you renew. Prices are before tax.`
-    : `After the first 100 families: ${price} a year. Prices are before tax.`;
+    : `${price} a year for up to six children, before tax.`;
   return licensingLayout({
     title: "Your billing address | Bede",
     path: "none",
@@ -645,8 +675,9 @@ export function addressFormPage(plan: Plan, error: string | null = null): string
   <p>We work out the tax from your billing address. You see the tax and the total before you pay.</p>
   ${error ? `<div class="result on err" role="alert" id="address-error">${error}</div>` : ""}
   <form class="lic-card" id="address-form" method="post" action="/checkout/family-annual">
-    <label for="email">Email address for your license key</label>
-    <input id="email" name="email" type="email" autocomplete="email" required>
+    ${email === null ? `<label for="email">Email address for your license key</label>
+    <input id="email" name="email" type="email" autocomplete="email" required>`
+    : `<p>Your license key goes to <strong id="buyer-email">${escapeText(email)}</strong>.</p>`}
     <label for="line1">Street address</label>
     <input id="line1" name="line1" autocomplete="address-line1" required>
     <label for="line2">Apartment or unit (optional)</label>
@@ -657,6 +688,8 @@ export function addressFormPage(plan: Plan, error: string | null = null): string
     <select id="state" name="state" autocomplete="address-level1" required><option value="">Choose a state</option>${STATE_OPTIONS}</select>
     <label for="postal_code">ZIP code</label>
     <input id="postal_code" name="postal_code" autocomplete="postal-code" inputmode="numeric" required>
+    ${plan.founding === true ? "" : `<ul id="terms">${termsShown(plan).map((line) => `<li>${line}</li>`).join("")}</ul>`}
+    ${email === null ? "" : `<label><input type="checkbox" id="adult" name="adult" value="yes" required> ${ADULT_STATEMENT}</label>`}
     <button class="cta" type="submit">Show my total</button>
   </form>`,
   });
@@ -679,9 +712,10 @@ export function totalPage(plan: Plan, decision: TaxDecision, sessionUrl: string)
     <p>Tax (${decision.destination.slice(3)}): <span id="tax-line">${taxLine}</span></p>
     <p><strong>Total today: <span id="total">${dollars(decision.totalCents)}</span></strong></p>
     ${zeroNote}
-    <p class="fine">${plan.founding === true
-      ? `The membership renews at ${dollars(plan.amount_cents)} a year plus any tax due then, while you keep renewing.`
-      : `The membership renews at ${dollars(plan.amount_cents)} a year plus any tax due then.`}</p>
+    ${plan.founding === true
+      ? `<p class="fine">The membership renews at ${dollars(plan.amount_cents)} a year plus any tax due then, while you keep renewing.</p>`
+      : `<ul>${termsShown(plan).map((line) => `<li>${line}</li>`).join("")}</ul>
+    <p>Your license key comes by email right after you pay. It is also on <a href="/account">your membership page</a>.</p>`}
     <a class="cta" id="pay" href="${sessionUrl}">Continue to secure payment</a>
     <p class="fine">Secure payment by Stripe. Nothing is charged until you pay there.</p>
   </section>`,
@@ -697,9 +731,9 @@ function field(form: FormData, name: string, max = 200): string {
 }
 
 /** The address and email from the form, or the reason they cannot be used. */
-export function parseAddressForm(form: FormData): { email: string; address: BillingAddress } | { error: string } {
+export function parseAddressForm(form: FormData, verifiedEmail?: string): { email: string; address: BillingAddress } | { error: string } {
   // Lowercased once, so the reuse check and the Stripe customer agree.
-  const email = field(form, "email", 320).toLowerCase();
+  const email = verifiedEmail ?? field(form, "email", 320).toLowerCase();
   const state = field(form, "state").toUpperCase();
   const address: BillingAddress = {
     line1: field(form, "line1"),
@@ -714,6 +748,58 @@ export function parseAddressForm(form: FormData): { email: string; address: Bill
   if (!isJurisdiction(state)) return { error: "Please choose a state." };
   if (!POSTAL.test(address.postal_code)) return { error: "Please enter a five-digit ZIP code." };
   return { email, address };
+}
+
+const CHECKOUT_PATH = "/checkout/family-annual";
+const privateHeaders = () => ({ ...pageHeaders(), "cache-control": "private, no-store" });
+const seeOther = (location: string) =>
+  new Response(null, { status: 303, headers: { location, "cache-control": "private, no-store" } });
+
+/** What a buyer who has a membership, or an unfinished checkout, sees instead
+ * of a second one. Null: free to buy. */
+async function alreadyBuying(req: Request, env: Env, buyer: Buyer, plan: Plan, startOver: boolean): Promise<Response | null> {
+  const html = wantsHtml(req);
+  const existing = () => html ? seeOther("/account")
+    : Response.json({ error: "existing_membership_or_checkout" }, { status: 409 });
+  // By household, and by email for a membership bought before this sign-in.
+  if (await currentSubscription(env, buyer.household) || await env.DB.prepare(`select 1 from licenses l
+      join customers c on c.id=l.customer_id where lower(c.email)=? and l.payment_provider='stripe' and l.status='active'
+      and not exists (select 1 from ended_subscriptions e where e.payment_provider='stripe'
+        and e.external_subscription_id=l.external_subscription_id)`).bind(buyer.email).first()) return existing();
+  try {
+    if (startOver) return await abandonCheckout(env, buyer.household) ? seeOther(CHECKOUT_PATH) : existing();
+    const state = await checkoutState(env, buyer.household);
+    if (state.kind === "none") return null;
+    if (state.kind !== "open" || !html) return existing();
+    return new Response(continuePage(plan, state.order.total, state.url), { status: 200, headers: privateHeaders() });
+  } catch {
+    return html ? refusalPage("failed", 503) : Response.json({ error: "settlement_unconfirmed" }, { status: 503 });
+  }
+}
+
+/** Shown to a buyer who left Stripe's page without paying. */
+export function continuePage(plan: Plan, totalCents: number, url: string): string {
+  return licensingLayout({
+    title: "Finish your payment | Bede",
+    path: "none",
+    body: `
+  <h1>Finish your payment</h1>
+  <p class="lede">You have not paid yet. Your total with tax is ${dollars(totalCents)}.</p>
+  <ul>${termsShown(plan).map((line) => `<li>${line}</li>`).join("")}</ul>
+  <a class="cta" id="pay" href="${url}">Continue to secure payment</a>
+  <form method="post" action="${CHECKOUT_PATH}">
+    <input type="hidden" name="start_over" value="yes">
+    <button class="secondary" type="submit">Change my address</button>
+  </form>`,
+  });
+}
+
+/** Kept before Stripe is asked for anything, so no checkout exists without it. */
+async function recordConfirmation(env: Env, buyer: Buyer, plan: Plan, operation: string): Promise<void> {
+  await env.DB.prepare("insert into buyer_confirmations(operation,household,statement,terms,confirmed_at) values (?,?,?,?,?)")
+    .bind(operation, buyer.household, ADULT_STATEMENT, termsShown(plan).join(" "), new Date().toISOString()).run();
+  await recordBillingEvent(env.DB, { action: "buyer_confirmed", actorKind: "customer_signed_in",
+    actorDetail: maskEmail(buyer.email), outcome: "confirmed", operationId: operation });
 }
 
 export async function handleCheckout(
@@ -743,35 +829,62 @@ export async function handleCheckout(
   const taxCode = productTaxCode(env);
   if (taxCode === null) return taxRefusal(req, "tax_not_configured");
 
+  let form = new FormData();
+  if (req.method === "POST") {
+    try {
+      form = await req.formData();
+    } catch {
+      // An unreadable form is an empty one.
+    }
+  }
+  // The standard plan is bought by whoever proved the email address and says
+  // they are the parent (decision 74). The founding plan keeps the household
+  // identity and its independent adult check.
+  let buyer: Buyer | null = null;
+  if (plan.founding !== true) {
+    buyer = await buyerFor(req, env);
+    if (buyer === null) {
+      if (!wantsHtml(req)) return Response.json({ error: "sign_in_required" }, { status: 401 });
+      return signInPage("buy", { status: req.method === "POST" ? 401 : 200, plan });
+    }
+    const already = await alreadyBuying(req, env, buyer, plan, field(form, "start_over") === "yes");
+    if (already) return already;
+  }
+  const email = buyer?.email ?? null;
   if (req.method !== "POST") {
-    return new Response(addressFormPage(plan), { status: 200, headers: pageHeaders() });
+    return new Response(addressFormPage(plan, null, email), { status: 200, headers: privateHeaders() });
   }
 
-  let form: FormData;
-  try {
-    form = await req.formData();
-  } catch {
-    form = new FormData();
-  }
-  const parsed = parseAddressForm(form);
+  const parsed = parseAddressForm(form, buyer?.email);
   if ("error" in parsed) {
     if (!wantsHtml(req)) return Response.json({ error: "address_invalid" }, { status: 400 });
-    return new Response(addressFormPage(plan, parsed.error), { status: 400, headers: pageHeaders() });
+    return new Response(addressFormPage(plan, parsed.error, email), { status: 400, headers: privateHeaders() });
+  }
+  if (buyer && field(form, "adult") !== "yes") {
+    if (!wantsHtml(req)) return Response.json({ error: "adult_confirmation_required" }, { status: 400 });
+    return new Response(addressFormPage(plan, "Please check the box to say you are the parent or guardian.", email),
+      { status: 400, headers: privateHeaders() });
   }
 
   const origin = new URL(req.url).origin;
-  let owner;
-  try {
-    owner = await householdFor(req, env, parsed.email);
-  } catch {
-    return Response.json({ error: "identity_unavailable" }, { status: 503 });
-  }
-  if (owner?.canPurchase !== true) return Response.json({ error: "verification_required" }, { status: 403 });
-  try {
-    if (await pendingCheckout(env, owner.household))
-      return Response.json({ error: "existing_membership_or_checkout" }, { status: 409 });
-  } catch {
-    return Response.json({ error: "settlement_unconfirmed" }, { status: 503 });
+  let owner: { household: string; residenceToken?: string | null; independentReview?: boolean };
+  if (buyer) {
+    owner = { household: buyer.household };
+  } else {
+    let household;
+    try {
+      household = await householdFor(req, env, parsed.email);
+    } catch {
+      return Response.json({ error: "identity_unavailable" }, { status: 503 });
+    }
+    if (household?.canPurchase !== true) return Response.json({ error: "verification_required" }, { status: 403 });
+    owner = household;
+    try {
+      if (await pendingCheckout(env, owner.household))
+        return Response.json({ error: "existing_membership_or_checkout" }, { status: 409 });
+    } catch {
+      return Response.json({ error: "settlement_unconfirmed" }, { status: 503 });
+    }
   }
   if (plan.founding && owner.residenceToken && owner.independentReview !== true) {
     const match = await env.DB.prepare(`select 1 from membership_trials where residence_token=? and household<>?
@@ -802,6 +915,8 @@ export async function handleCheckout(
     decision = await decideTax(env, { amountCents: amount, currency: plan.currency, taxCode, reference: plan.id, address: parsed.address });
     await recordTaxDecision(env, decision, operationId);
     if (decision.status === "blocked") return taxRefusal(req, decision.blockReason ?? "calculation_failed");
+
+    if (buyer) await recordConfirmation(env, buyer, plan, operationId);
 
     const stripe = stripeClient(env);
     // The address is on the customer, and Checkout may not change it, so the
@@ -843,8 +958,11 @@ export async function handleCheckout(
       // family on an older price is still issued (src/sync.ts).
       subscription_data: { metadata: { [PLAN_METADATA_KEY]: plan.id, ...taxMetadata } },
       metadata: { [PLAN_METADATA_KEY]: plan.id, ...taxMetadata },
-      success_url: `${origin}/?welcome=1`,
-      cancel_url: `${origin}/`,
+      // A card settles at once. A bank debit could take days, and the family
+      // would wait that long for a key.
+      ...(buyer ? { allowed_payment_method_types: ["card"] } : {}),
+      success_url: buyer ? `${origin}/account?paid=1` : `${origin}/?welcome=1`,
+      cancel_url: buyer ? `${origin}${CHECKOUT_PATH}` : `${origin}/`,
     });
     if (!session.url) {
       if (wantsHtml(req)) return refusalPage("failed", 502);
@@ -868,6 +986,8 @@ export async function handleCheckout(
       Number(plan.founding === true)).run();
     if (!saved.meta.changes) {
       await stripe.checkout.sessions.expire(session.id);
+      // Pressed twice: the other press has a checkout to continue.
+      if (buyer && wantsHtml(req)) return seeOther(CHECKOUT_PATH);
       return Response.json({ error: "existing_membership_or_checkout" }, { status: 409 });
     }
     sessionUrl = session.url;
@@ -892,7 +1012,7 @@ export async function handleCheckout(
       destination: decision.destination,
     });
   }
-  return new Response(totalPage(plan, decision, sessionUrl), { status: 200, headers: pageHeaders() });
+  return new Response(totalPage(plan, decision, sessionUrl), { status: 200, headers: privateHeaders() });
 }
 
 /** Every tax decision checkout makes goes in the billing ledger: an

@@ -54,6 +54,56 @@ insufficient permissions, an unexpected domain, or an API error returns only
 `credential_or_configuration_unavailable` and a nonzero exit status. No
 production inspection has been run by adding this script.
 
+## Open the $2,599 checkout
+
+The standard family plan is built and ships closed ([`DECISIONS.md`](DECISIONS.md)
+entry 74). A family buys, gets its key, renews, changes a card, pays a failed
+renewal, finds a lost key, cancels and is refunded with no one at Bede
+involved. The founding price and the deposit stay closed whatever is set.
+
+| Page | What a family does there |
+|---|---|
+| `/checkout/family-annual` | Enters an emailed code, checks the adult box, gives a billing address, sees the total with tax, goes to Stripe |
+| `/account` | Sees the key and the paid-through date, changes a card, turns renewal back on, pays an overdue renewal, stops an overdue membership, takes back a payment or renewal that could not be matched, retries a refund that failed |
+| `/cancel` | Cancels for a refund in the first 30 days, or stops renewal after that |
+
+**Do these in order, first on staging with test keys, then live.** Each row is
+one setting.
+
+| # | Where | Set |
+|---|---|---|
+| 1 | D1 | Apply every migration, through `0015_family_checkout.sql`, before the code is deployed |
+| 2 | Stripe, Products | One yearly price at $2,599 with lookup key `bede_family_annual`, tax behavior "exclusive", and the product's tax code |
+| 3 | Stripe, Tax | Active, with a registration in each state where tax must be collected |
+| 4 | Stripe, Customer portal | A configuration with card update and invoice history on, cancellation at the end of the period, no proration, no plan switching (section 1) |
+| 5 | Stripe, Webhooks | The endpoint and every event in section 1's table |
+| 6 | Stripe, Billing, failed payments | Retry for at least 7 days, then cancel the subscription. Stripe's own customer emails may stay off, because Bede sends its own |
+| 7 | Secrets | `STRIPE_SECRET_KEY` (live, with section 1's permissions), `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`, `RESEND_FROM_ADDRESS`, `ED25519_PRIVATE_KEY` |
+| 8 | `vars` | `PUBLIC_BASE_URL`, `OPERATOR_ALERT_EMAIL`, `STRIPE_PRODUCT_TAX_CODE`, `STRIPE_PORTAL_CONFIGURATION` (`bpc_...`) |
+| 9 | `vars` | `TAX_COLLECTION_REQUIRED_STATES` and `TAX_NO_OBLIGATION_STATES`. A state in neither list cannot buy |
+| 10 | `.github/workflows/license-server-deploy.yml` | Its preflight and smoke check refuse a deploy that opens checkout. Change them in the same pull request as step 11 |
+| 11 | `vars` | `STRIPE_CHECKOUT_LOOKUP_KEYS` to exactly `bede_family_annual`. **This opens sales.** With a second family key listed too, nothing is sold |
+
+Then open `GET /v1/health`. It must answer 200, with `stripe_prices`,
+`stripe_tax_active`, `product_tax_code`, `portal_configuration` and
+`schema_0015` all true.
+
+**To close sales,** empty `STRIPE_CHECKOUT_LOOKUP_KEYS` and deploy. No one can
+buy, and every member keeps `/account`, `/cancel`, renewals and keys.
+
+`license-server/test/family_journey.test.ts` walks the whole path against a
+mock Stripe and mail. It has not been run against Stripe itself. Do one
+purchase, one declined renewal and one refund on staging before step 11.
+Staging runs `/account` and `/cancel` too, and sells what its own
+`STRIPE_CHECKOUT_LOOKUP_KEYS` names.
+
+**What still reaches the operator** is one alert each for: a payment that does
+not match its order, a finished checkout whose payment cannot be read back, a
+key email that failed six times, a renewal email that failed 12 times (it is
+still being tried), a refund Stripe could not complete, and a refund the
+cancellation form cannot decide (entry 73). In all but the second and the last
+the family already has a way forward on `/account`.
+
 **Do the sections in order.** The keypair handover (next section) is first
 because everything downstream signs with it, and it is the one step that
 gets more expensive the longer it waits.
@@ -151,8 +201,8 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    own recurring price, so a founding household's renewals stay at $1,999
    without a discount being reapplied (entry 70; that this behaves as
    intended across renewals is subject to engineering verification in Stripe
-   test mode, which has not been run). `GET /v1/health` fails while any
-   Family checkout is open and the founding price is missing, a different
+   test mode, which has not been run). `GET /v1/health` fails while the
+   founding checkout is listed and its price is missing, a different
    amount, or not yearly (`founding_price`). If the account still has the
    `bede_family_first_year` coupon from the earlier introductory model,
    nothing reads it; archive it.
@@ -238,13 +288,15 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    undoes it. A webhook for a subscription that already has a licence acts on
    that licence even if its `bede_plan` tag was removed.
 
-   **Phase 3 integration requirements.** Keep checkout closed. The private
+   **Free trials and the founding plan only.** The private
    `HOUSEHOLDS` binding must resolve the `__Host-bede` session and verify the
    requested email against an adult household. Return stable opaque household
    IDs, activation and purchase authority. For residence review, return a
    keyed token of the normalized, unit-specific residence and an independent
    review decision. Never send an address to the trial endpoint. Without
-   verified identity, trial issuance and checkout fail closed. Map legacy
+   verified identity, trials and the founding checkout fail closed. The
+   standard checkout never uses this binding, and signing in to buy never
+   makes anyone eligible for a trial (entry 74). Map legacy
    households to their existing license IDs before enabling issuance.
    No production identity binding is included in this draft.
 
@@ -275,10 +327,13 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    | `subscriptions.list` (status all) | The same check | Subscriptions: read |
    | `customers.create` | `POST /checkout/family-annual`, only after the tax decision passes | Customers: write |
    | `checkout.sessions.create` | `POST /checkout/family-annual`, and the staging-only test-clock route | Checkout Sessions: write |
-   | `billingPortal.sessions.create` | `POST /v1/billing/portal` | Customer portal: write |
+   | `billingPortal.sessions.create` | `POST /v1/billing/portal` and `/account` | Customer portal: write |
    | `charges.retrieve`, `refunds.retrieve`, `refunds.list` | Verify reversal status and totals | Charges and refunds read |
    | `invoicePayments.list`, `invoices.retrieve`, `paymentIntents.retrieve` | Verify settlement and scope | Invoice and payment read |
    | `checkout.sessions.retrieve`, `checkout.sessions.expire` | Verify orders and close duplicate sessions | Checkout Sessions read and write |
+   | `refunds.create` | The signed first-30-days cancellation, and a payment that matches no order or gave no new year | Charges and refunds: write |
+   | `invoices.finalizeInvoice`, `invoices.voidInvoice` | Ending an unpaid membership, so no bill for it can still be paid. Stripe voids only a finalized bill | Invoices: write |
+   | `invoices.list` (all statuses) | The same form: the first payment and its date | Invoices: read |
    | `subscriptions.cancel` | Stop renewal of the fully refunded current term without proration or invoicing | Subscriptions write |
    | `customers.retrieve` | The staging-only test-clock route | Customers: read (test mode only) |
 
@@ -326,20 +381,20 @@ forward events to a dev Worker: `stripe listen --forward-to localhost:8787/v1/we
 Tax at checkout is in 1.0 under `Freeze exception: checkout tax`
 ([`DECISIONS.md`](DECISIONS.md) entry 69). What the Worker does:
 
-1. `GET /checkout/family-annual` shows a billing-address form (email, street,
-   city, state, ZIP). Addresses in the 50 states and D.C. only.
+1. `GET /checkout/family-annual` asks for an emailed code, then shows a
+   billing-address form (street, city, state, ZIP) with the adult box. Addresses in the 50 states and D.C. only.
 2. `POST /checkout/family-annual` checks the live price and the product tax
    code, then asks Stripe Tax (`tax.calculations.create`) what is owed on one
    year of the plan at that address. It decides from Stripe's answer
    (`src/tax.ts`) and writes the decision to the billing ledger
    (`checkout_tax_decided`, with destination, Stripe's taxability reasons,
    the recorded obligation and the tax in cents).
-3. **Which plan the route sells is not decided.** The founding price belongs
-   to the first 100 qualifying households and nothing counts them yet, so
-   the code chooses nothing: the route sells the one Family plan a deployment
+3. **The route sells the standard plan** (entry 74), once its key is listed.
+   The founding price belongs to the first 100 qualifying households and
+   nothing counts them yet, so it stays closed. The route sells the one Family plan a deployment
    opens in `STRIPE_CHECKOUT_LOOKUP_KEYS`, and answers `checkout_not_configured`
-   when none or both are open. Either way the restriction gate below refuses
-   it. For the founding plan the code still applies the eligibility check
+   when none or both are open. The restriction gate below refuses the
+   founding plan. For the founding plan the code still applies the eligibility check
    written for the earlier once-only discount (`introductory_already_used`:
    an email, compared in lower case, with a non-trial licence here or a
    Stripe customer with any subscription in any status). That check
@@ -405,19 +460,17 @@ yet enforced** by the code:
 
 - how founding places are counted, and what qualifies a household;
 - how the limit and the deadline are enforced;
-- the deadline's exact boundary (entry 70 leaves it to the owner);
-- which plan a storefront checkout sells, since that depends on the count.
+- the deadline's exact boundary (entry 70 leaves it to the owner).
 
 No Stripe setting enforces either restriction: the founding price is an
 ordinary recurring price, with no redemption limit or deadline.
 
-**The code keeps checkout closed while enforcement is missing.** While
+**The code keeps the founding price closed while enforcement is missing.** While
 `pricing.json` has an approved restriction with `enforced: false`, or
-`eligibility_rules_decided: false` (below), checkout refuses **both Family
-plans** (the standard price applies after the first 100, so it cannot be
-sold before they are counted either)
-(`offer_restrictions_not_enforced`) and `GET /v1/health` fails
-(`offer_restrictions_enforced`), whatever the settings say. This gate stops
+`eligibility_rules_decided: false` (below), checkout refuses the **founding
+plan** (`offer_restrictions_not_enforced`) and `GET /v1/health` fails
+(`offer_restrictions_enforced`) if its key is listed. The standard plan
+carries no such restriction (entry 74). This gate stops
 the offer opening; it does not itself enforce the first-100 limit or the
 deadline. The deposit path stays closed too.
 
@@ -558,6 +611,8 @@ following the same in-repo small-service precedent as
    | `0011_membership.sql` | Household eligibility, purchase orders, renewal recovery and scoped review records. Requires a verified identity service before enabling new trials or sales. |
    | `0012_checkout_release.sql` | Preserve pending orders until Stripe confirms an expired, unpaid session. Apply after 0011. |
    | `0013_founding_reservations.sql` | Founding capacity and replay protection ledger. No checkout or Stripe handler uses it yet; applying it does not open sales. |
+   | `0014_contract_cancellations.sql` | `contract_cancellations`: the signed first-30-days cancellation, one per license, and its one refund. Apply before deploying the code. |
+   | `0015_family_checkout.sql` | Buyer sign-in codes and sessions, what a buyer confirmed, every key a license has had, renewal state, member notices, ended memberships and refunds of payments that bought nothing. Additive. Apply before deploying the code. |
    | `0010_sync_from_stripe.sql` | `ended_subscriptions` (subscriptions Stripe reported cancelled, never issued again) and `key_resends` (the family resend cooldown). The `fulfilments` table from 0008 is kept with its rows, unused: the licence now follows the subscription's state in Stripe |
 
    ```bash

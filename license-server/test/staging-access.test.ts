@@ -13,7 +13,7 @@ it("isolates test invitations, browser sessions and hosts without opening checko
   const DB = createTestD1();
   await DB.prepare(sql).run();
   const env = { DB, PUBLIC_BASE_URL: origin, BEDE_ENVIRONMENT: "staging",
-    STRIPE_SECRET_KEY: "rk_test_fixture", STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_annual" } as Env;
+    STRIPE_SECRET_KEY: "rk_test_fixture", STRIPE_CHECKOUT_LOOKUP_KEYS: "" } as Env;
   const token = randomBytes(32).toString("hex");
   const digest = createHash("sha256").update(token).digest("hex");
   await DB.prepare("insert into sandbox_access values (?, 'invite', 'family', null, unixepoch()+600)").bind(digest).run();
@@ -40,6 +40,16 @@ it("isolates test invitations, browser sessions and hosts without opening checko
   }), env)).status).toBe(303);
   expect((await visit()).status).toBe(403);
   expect((await staging.fetch(new Request(origin + "/checkout/family-annual"), env)).status).toBe(503);
+  expect((await staging.fetch(new Request(origin + "/account"), env)).status).toBe(503);
+  // Its own setting opens the family checkout, so the journey can be tried
+  // with test keys. Nothing else opens with it.
+  const selling = { ...env, STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_annual",
+    STRIPE_PRODUCT_TAX_CODE: "txcd_10202001", STRIPE_WEBHOOK_SECRET: "whsec_fixture" };
+  const offer = await staging.fetch(new Request(origin + "/checkout/family-annual", { headers: { accept: "text/html" } }), selling);
+  expect(offer.status).toBe(200);
+  expect(await offer.text()).toContain("Email me a code");
+  for (const path of ["/v1/trial", "/checkout/family-deposit", "/checkout/success", "/account/x/y"])
+    expect((await staging.fetch(new Request(origin + path), selling)).status, path).toBe(404);
   expect((await staging.fetch(new Request(origin + "/operator/comp"), env)).status).toBe(404);
   for (const change of [{ STRIPE_SECRET_KEY: "sk_test_full" }, { STRIPE_SECRET_KEY: "sk_live_blocked" }, { BEDE_ENVIRONMENT: "production" }])
     expect((await staging.fetch(new Request(origin + "/membership/sign-in"), { ...env, ...change })).status).toBe(404);

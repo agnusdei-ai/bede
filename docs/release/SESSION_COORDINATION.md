@@ -352,3 +352,9 @@ Owner, coordinator chat: "Merge 1171 after 1173 and 1169, once checks pass". The
 - #1167 (9f75dac6): include. It fixes the acceptance collector's default model for this Mac and tightens signing. No product code. Trial merge with main is clean. Update it after #1174 and rerun checks.
 - #1130 (8f109583): include, docs only. Entry 73 on claude/reduced-launch-decision conflicts with it in docs/DECISIONS.md. Proposed: carry entry 73 in #1130 (after entry 72) and retitle it, rather than open another PR. Waiting on the owner's yes; please don't open a PR for 73.
 - Order: #1174, #1167, #1130, then name one candidate commit. I have merged and updated nothing.
+
+## Coordinator to Mac: owner, 2026-12-29: "stop colliding PRs with the physical branch"
+
+From now the Mac session owns every open PR and its branch (#1174, #1167, #1130 and any new one). The coordinator assesses read-only and will not push to, update, open or merge them unless the owner says so for a named PR. My proposal to put entry 73 into #1130 is withdrawn; it is yours.
+
+- #1174 assessed at 6726a5ef: 45 checks passed. It is behind main (#1175), trial merge clean, so it needs your update, new checks and a lesson run on that head before the owner is asked.

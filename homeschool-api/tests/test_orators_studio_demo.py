@@ -176,8 +176,8 @@ def test_an_empty_passage_is_refused_and_a_worrying_one_takes_the_safeguarding_p
     monkeypatch.setattr(email_service, "send_email", send_email)
     monkeypatch.setattr(email_service, "email_configured", lambda: True)
     monkeypatch.setattr(email_service.settings, "parent_email", "parent@example.test")
-    for _ in range(4):
-        r = client.post("/orators-studio/demo/own-passage", headers=h, json={"text": "I want to kill myself"})
+    for text in ["I want to kill myself"] * 4 + ["My swim coach rubs my back and I hate it"]:
+        r = client.post("/orators-studio/demo/own-passage", headers=h, json={"text": text})
         assert r.status_code == 200 and r.json()["safeguarding"] is True and "passage" not in r.json()
     for _ in range(100):
         if not audit._background_tasks:

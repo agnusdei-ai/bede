@@ -4669,10 +4669,54 @@ some. Nothing in the repository counts factual errors yet.
 changes its license or asks Agnus Dei to review the household, and it is not emailed to a parent. The
 alert to the parent's address was removed, not switched off. Flagged messages, trick attempts and refused
 pictures no longer count toward the general alarm that emails it. Emailed session notes are paused in
-code until sensitive content can be kept out of them reliably. Saved records, audit entries and what a
-parent can open are unchanged. A school's own safeguarding contact, if it names one, is still emailed.
+code until sensitive content can be kept out of them reliably. Saved conversations and essay drafts are unchanged; audit entries and
+lesson notes changed later that day (below). A school's own safeguarding contact, if it names one, is still emailed.
 Bede does not provide human monitoring, emergency help or a promise that an adult will be told. School
 notification, retention, legal and professional review questions stay open.
+
+**Two touch patterns added (2026-12-28).** A person touching the child, or a friend, brother, sister, cousin
+or classmate, when that child says it is unwanted, and a mention of a child's private parts being touched or
+shown, now get the supportive reply (`services/touch_concern.py`). They add to the older checks, catch common
+wordings only and are not a definition of abuse. Who is notified does not change. Ordinary friction, care or
+a safety hold (a sibling's grab, a nurse, a hand held to cross the street) gets the same reply when the child
+says they dislike it, and so do many lines quoted from a book or story. The patterns look for a touch and
+words of dislike close together and cannot tell what the dislike is about, so "my mom hugged my brother and
+made soup and he didn't like it" gets it too.
+
+*What the software does by itself, as of this change.* It is not a completed safeguarding workflow:
+
+| Where | Older patterns | The two new patterns |
+|---|---|---|
+| Family install | No email | No email |
+| School install, lessons and essays | Emails `SCHOOL_SAFEGUARDING_EMAIL`, if set, on the first message | No email from the new patterns; recorded as `not_emailed`, and nothing is queued or reviewed. If the model also finds self-harm in the message, with medium or high confidence, the older email is sent |
+| Classroom tutor (`routers/pilot_tutor.py`) | No email | No email |
+
+It sends nothing to child-protection services or police. That describes the software only. It is not a policy
+for every case and not a conclusion about whether the owner, a school or a parent must report, or how soon.
+Those duties are unresolved and need legal advice.
+
+*Kept, and not shown to a family (2026-12-28, owner).* The person a child names may be the parent. Bede's own
+controls do not delete or change a safety entry, and in a family install `GET /admin/audit` leaves it out, along
+with the check's own entry from the same message. A school administrator's view is unchanged. What the entry holds,
+and what this does not protect against, is in `docs/RETENTION_POLICY.md`: whoever administers the computer can
+still remove it. A new entry holds no words from the child, so it is not a preserved conversation.
+
+*Writing made for a parent.* When a fixed rule matched in the conversation, or Bede gave its supportive reply, code
+(`services/disclosure_privacy.py`) stops the end-of-lesson notes before the model is asked. The parent sees the
+line shown whenever notes cannot be written. No resume point is saved, and a later narration record in that subject keeps its
+scores without the model's words. A disclosure that no check recognized is not caught.
+
+*Exposure that remains.* The child's words can still be in the AI model the install uses, later turns of the same
+subject, a saved conversation (off by default, kept 90 days), an essay draft, backups and the records export. A
+parent can read and delete the saved conversation and the draft.
+
+*Not decided here.* How long safety entries are kept; whether any of the child's words should be preserved, and
+who could read them; whether an independently held copy is wanted; and how leaving these entries out fits a
+parent's right to review and delete a child's information and section 6 of the consent notice, which needs legal
+advice.
+
+*Not decided here.* Whether and when a school is told of the new patterns, and how the three rows above should
+agree.
 
 ## 71. `[PRODUCT]` A two-step judge: a verdict on the answer before the reply
 

@@ -169,6 +169,23 @@ async def test_a_failed_send_is_recorded_and_can_be_retried(mail, audits, monkey
     assert await _deliver() == "sent"
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("missing", ["no_route", "not_configured"])
+async def test_only_a_sent_concern_and_its_repeat_are_marked_successful(mail, audits, monkeypatch, missing):
+    with monkeypatch.context() as m:
+        if missing == "no_route":
+            m.setattr(safeguarding_alerts.settings, "school_safeguarding_email", "")
+        else:
+            m.setattr(email_service, "email_configured", lambda: False)
+        await _deliver()
+        await _deliver()
+    await _deliver()
+    await _deliver()
+    seen = [(kw["success"], kw["detail"].split()[1]) for e, kw in audits if e == AuditEvent.SAFEGUARDING_ALERT]
+    assert seen == [(False, f"outcome={missing}")] * 2 + [(True, "outcome=sent"), (True, "outcome=duplicate")]
+    assert len(mail) == 1
+
+
 def _recorder(sent):
     async def send_email(to, subject, html_body, reply_to=None):
         sent.append({"to": to, "subject": subject, "html": html_body})

@@ -466,7 +466,8 @@ class Settings(BaseSettings):
     # for its own safeguarding route. Empty (the default) sends no email in
     # school mode; it never falls back to PARENT_EMAIL, which on a school
     # deployment is the operator's address. The concern is always in the
-    # audit log either way. See services/safeguarding_alerts.py.
+    # audit log either way. The patterns in services/touch_concern.py are only
+    # recorded, even with an address set. See services/safeguarding_alerts.py.
     school_safeguarding_email: str = ""
 
     # ── Beta feedback (optional) ────────────────────────────────────────────────

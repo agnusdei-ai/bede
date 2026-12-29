@@ -243,6 +243,23 @@ export function getApiMessages(msgs: DisplayMessage[], from = 0): ChatMessage[] 
 }
 
 /**
+ * What a summary is written from: no faith subjects, and no message Bede has
+ * not answered. A lost reply (an error card, or a session that ended first)
+ * may have been the safety check's, and the server knows a match by it.
+ */
+export function getSummaryMessages(msgs: DisplayMessage[]): ChatMessage[] {
+  const said = msgs.filter((m) => !m.private && m.id !== 'streaming-response')
+  return getApiMessages(said.filter((m, i) => {
+    if (m.role !== 'user') return true
+    for (const next of said.slice(i + 1)) {
+      if (next.role === 'user') return false
+      if (next.role === 'assistant' && next.tool !== 'error') return true
+    }
+    return false
+  }))
+}
+
+/**
  * Where nextSubject() goes. A subject Bede named (the child asked for it)
  * wins when it is in today's plan and is neither the current subject nor
  * already done. Otherwise the next subject in order that is not done yet,

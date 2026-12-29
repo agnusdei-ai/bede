@@ -155,6 +155,82 @@ class MacWindowsCandidateContract(unittest.TestCase):
                 self.assertEqual(evidence["pilot_go"], "HOLD")
                 self.assertFalse(evidence["prior_qualification_carries_to_this_sha"])
 
+    def test_mac_signing_selects_and_verifies_the_expected_team(self):
+        workflow = (ROOT / ".github/workflows/macos-trusted-distribution.yml").read_text()
+        preflight = next(line.strip() for line in workflow.splitlines()
+                         if line.strip().startswith('[[ "$APPLE_TEAM_ID" =~'))
+        for team in ("TEAMID1234", "short", "teamid1234", "TEAMID123!", ""):
+            with self.subTest(team=team):
+                result = subprocess.run(
+                    ["bash", "-c", preflight], env={**os.environ, "APPLE_TEAM_ID": team},
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode == 0, team == "TEAMID1234")
+
+        # Exercise the actual workflow shell block without a signing key or an Apple service.
+        signing = workflow.split('          identity="$(security find-identity', 1)[1]
+        signing = '          identity="$(security find-identity' + signing.split(
+            '          hdiutil create', 1)[0]
+        script = "set -euo pipefail\n" + textwrap.dedent(signing)
+        expected_team = "TEAMID1234"
+        wrong_team = "WRONG12345"
+        expected_hash = "A" * 40
+        wrong_hash = "B" * 40
+        expected = f'  1) {expected_hash} "Developer ID Application: Bede ({expected_team})"'
+        wrong = f'  2) {wrong_hash} "Developer ID Application: Another Team ({wrong_team})"'
+        duplicate = f'  3) {wrong_hash} "Developer ID Application: Bede Renewal ({expected_team})"'
+        installer = expected.replace("Developer ID Application", "Developer ID Installer")
+        malformed = expected.replace(expected_hash, "Z" * 40)
+
+        for scenario, identities, signed_team, verify_exit, result_expected, should_sign in (
+            ("expected only", expected, expected_team, "0", True, True),
+            ("wrong team first", wrong + "\n" + expected, expected_team, "0", True, True),
+            ("wrong team only", wrong, expected_team, "0", False, False),
+            ("multiple expected identities", expected + "\n" + duplicate, expected_team, "0", False, False),
+            ("installer certificate", installer, expected_team, "0", False, False),
+            ("malformed fingerprint", malformed, expected_team, "0", False, False),
+            ("missing identity", "", expected_team, "0", False, False),
+            ("post-sign team mismatch", expected, wrong_team, "0", False, True),
+            ("missing signed team", expected, "", "0", False, True),
+            ("signature verification failed", expected, expected_team, "1", False, True),
+        ):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                keychain = root / "bede-release.keychain-db"
+                app = root / "Bede Installer.app"
+                sign_log = root / "sign-log"
+                security = root / "security"
+                security.write_text(
+                    '#!/bin/bash\nset -eu\n'
+                    '[[ "$*" == "find-identity -v -p codesigning $keychain" ]]\n'
+                    'printf "%s\\n" "$MOCK_IDENTITIES"\n'
+                )
+                codesign = root / "codesign"
+                codesign.write_text(
+                    '#!/bin/bash\nset -eu\ncase "$1" in\n'
+                    '  --force) printf "%s\\0" "$@" > "$SIGN_LOG" ;;\n'
+                    '  --verify) exit "$MOCK_VERIFY_EXIT" ;;\n'
+                    '  --display) printf "TeamIdentifier=%s\\n" "$MOCK_SIGNED_TEAM" >&2 ;;\n'
+                    '  *) exit 90 ;;\nesac\n'
+                )
+                security.chmod(0o700)
+                codesign.chmod(0o700)
+                result = subprocess.run(
+                    ["bash", "-c", script], capture_output=True, text=True,
+                    env={**os.environ, "PATH": temp + os.pathsep + os.environ["PATH"],
+                         "APPLE_TEAM_ID": expected_team, "keychain": str(keychain),
+                         "app": str(app), "MOCK_IDENTITIES": identities,
+                         "MOCK_SIGNED_TEAM": signed_team, "MOCK_VERIFY_EXIT": verify_exit,
+                         "SIGN_LOG": str(sign_log)},
+                )
+                self.assertEqual(result.returncode == 0, result_expected, result.stderr)
+                self.assertEqual(sign_log.exists(), should_sign)
+                if should_sign:
+                    args = sign_log.read_bytes().decode().split("\0")[:-1]
+                    self.assertEqual(args[args.index("--sign") + 1], expected_hash)
+                    self.assertEqual(args[args.index("--keychain") + 1], str(keychain))
+                    self.assertEqual(args[-1], str(app))
+
     def test_distribution_signing_is_manual_and_fail_closed(self):
         mac = (ROOT / ".github/workflows/macos-trusted-distribution.yml").read_text()
         windows = (ROOT / ".github/workflows/windows-trusted-distribution.yml").read_text()

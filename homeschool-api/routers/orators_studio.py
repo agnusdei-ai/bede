@@ -279,7 +279,8 @@ class OwnFile(BaseModel):
 
 
 async def _safeguarding_hit(text: str, auth: dict, config: SessionConfig, request: Request,
-                            picture: Optional[str] = None, dedupe: Optional[str] = None) -> dict:
+                            picture: Optional[str] = None, dedupe: Optional[str] = None,
+                            hold: bool = False) -> dict:
     from services import ai_service, safeguarding_alerts
 
     excerpt = f"[picture: {picture}]" if picture else "(in an Orator's Studio passage)"
@@ -289,16 +290,18 @@ async def _safeguarding_hit(text: str, auth: dict, config: SessionConfig, reques
     run_in_background(safeguarding_alerts.deliver(
         role=auth.get("role"), student_name=config.student_name, display_name=config.display_name,
         trigger_excerpt=excerpt, dedupe_source=dedupe if dedupe is not None else text, picture=picture,
-        audit=audit_from_request(request),
+        audit=audit_from_request(request), hold=hold,
     ))
     return {"safeguarding": True, "message": ai_service.safeguarding_response(_locale(auth))}
 
 
 async def _own_passage(body: OwnPassage, auth: dict, config: SessionConfig, request: Request) -> dict:
-    from services import ai_service
+    from services import ai_service, touch_concern
 
     if ai_service.check_safeguarding(body.text):
         return await _safeguarding_hit(body.text, auth, config, request)
+    if touch_concern.concern(body.text):
+        return await _safeguarding_hit(body.text, auth, config, request, hold=True)
     p = studio.own_passage(body.text, _locale(auth), faith=body.prayer_or_scripture)
     if p is None:
         raise HTTPException(status_code=422, detail={"code": "empty"})

@@ -53,8 +53,9 @@ from services.ai_service import (
     stream_tutor_response,
 )
 from services import (content_screen, file_safety, local_model_residency, moderation_fallback, pilot_authz,
-                      safeguarding_alerts, turn_replay)
+                      safeguarding_alerts, touch_concern, turn_replay)
 from services.adversarial_detection import build_signals
+from services.danger_phrases import may_be_about_the_child
 from services.document_extraction import extract_narration_text, UnsupportedNarrationFileError
 from services.email_service import build_summary_email_html, email_configured, send_email
 from services.adapters import router as adapter_router
@@ -381,7 +382,8 @@ async def chat(
     )
 
     async def _trigger_safeguarding(trigger_excerpt: str, source: str = "pattern",
-                                    picture: str | None = None, dedupe_source: str | None = None) -> None:
+                                    picture: str | None = None, dedupe_source: str | None = None,
+                                    hold: bool = False) -> None:
         await log_event(
             AuditEvent.SAFEGUARDING,
             role=auth.get("role"),
@@ -403,6 +405,7 @@ async def chat(
             dedupe_source=dedupe_source if dedupe_source is not None else req.child_message,
             picture=picture,
             audit=audit_from_request(request),
+            hold=hold,
         ))
 
     async def event_generator():
@@ -450,6 +453,11 @@ async def chat(
             log.warning("Moderation classifier raised at the router level (%s) — message not "
                         "checked; the turn will not reach the tutor", type(exc).__name__)
             moderation = moderation_unavailable("error")
+        # Two more touch patterns (services/touch_concern.py). They add to what the
+        # checks decide and never replace a crisis the classifier found, so they are
+        # used below only where that path was not taken. No one is emailed. The
+        # record says only "pattern", like the older ones.
+        touch = touch_concern.concern(req.child_message)
         if is_unchecked(moderation):
             # Normalized to the known reasons, so the audit detail never
             # carries anything a damaged result happened to contain.
@@ -457,7 +465,8 @@ async def chat(
                 moderation.get("reason", "error") if isinstance(moderation, dict) else "error"
             )["reason"]
             streak = moderation_fallback.note_unavailable(moderation_owner, req.child_message)
-            await log_event(
+            # Not awaited: a stuck database must not hold up the reply below.
+            log_event_nowait(
                 AuditEvent.MODERATION_UNAVAILABLE,
                 role=auth.get("role"),
                 student_name=req.session_config.student_name,
@@ -475,6 +484,11 @@ async def chat(
                 detail=f"cause=moderation_{reason} subject={req.current_subject.value}",
                 **audit_from_request(request),
             )
+            if touch:
+                await _trigger_safeguarding(req.child_message[:80], hold=True)
+                yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
+                yield json.dumps({'type': 'done'})
+                return
             yield json.dumps({
                 'type': 'text',
                 'content': moderation_fallback.fallback_response(auth.get("locale", "en"), streak),
@@ -493,6 +507,9 @@ async def chat(
                     f"categories={','.join(c for c in moderation['categories'] if c in AUDIT_CATEGORIES)} "
                     f"confidence={moderation['confidence']} blocked={moderation['should_block']}"
                 ),
+                # The turns that get the supportive reply below.
+                restricted=bool(touch) or (moderation["should_block"] and (
+                    "self_harm" in moderation["categories"] or may_be_about_the_child(req.child_message))),
                 **audit_from_request(request),
             )
         if moderation["should_block"]:
@@ -501,8 +518,17 @@ async def chat(
                 # the same kind of signal, not a different kind of response.
                 await _trigger_safeguarding(req.child_message[:80], source="moderation")
                 yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
+            elif touch:
+                await _trigger_safeguarding(req.child_message[:80], hold=True)
+                yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
             else:
                 yield json.dumps({'type': 'text', 'content': blocked_response(req.child_message, auth.get("locale", "en"))})
+            yield json.dumps({'type': 'done'})
+            return
+
+        if touch:
+            await _trigger_safeguarding(req.child_message[:80], hold=True)
+            yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
             yield json.dumps({'type': 'done'})
             return
 

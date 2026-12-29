@@ -264,6 +264,119 @@ class SessionLicenceCheck(unittest.TestCase):
         self.assertIn("verified=no", self.run_check(key, pub(other)).stdout)
 
 
+class SessionCandidateSource(unittest.TestCase):
+    """Private source is read only from the requested Git commit, or via gh."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.repo = self.dir / "repo"
+        self.repo.mkdir()
+        self.bin = self.dir / "bin"
+        self.bin.mkdir()
+        self.out = self.dir / "source-cache.py"
+        self.calls = self.dir / "calls"
+        self.path = "homeschool-api/core/licensing.py"
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(
+            ["git", "-C", str(self.repo), *args],
+            check=True, text=True, capture_output=True,
+        ).stdout.strip()
+
+    def gh(self, body: str) -> None:
+        script = self.bin / "gh"
+        script.write_text("#!/bin/sh\n" + body + "\n")
+        script.chmod(0o755)
+
+    def fetch(self, sha: str) -> subprocess.CompletedProcess:
+        return lib(
+            'sess_candidate_source "$SHA" "$SOURCE" "$OUT" "$CHECKOUT"',
+            SHA=sha, SOURCE=self.path, OUT=str(self.out), CHECKOUT=str(self.repo),
+            CALLS=str(self.calls), PATH=f"{self.bin}:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
+        )
+
+    def test_reads_the_exact_commit_not_the_worktree_new_head_or_stale_cache(self):
+        self.git("init", "-q")
+        self.git("config", "user.name", "Test")
+        self.git("config", "user.email", "test@example.invalid")
+        file = self.repo / self.path
+        file.parent.mkdir(parents=True)
+        file.write_text("requested commit\n")
+        self.git("add", self.path)
+        self.git("commit", "-qm", "candidate")
+        sha = self.git("rev-parse", "HEAD")
+        file.write_text("different head\n")
+        self.git("commit", "-qam", "newer")
+        file.write_text("working tree\n")
+        self.out.write_text("stale cache\n")
+        self.gh('touch "$CALLS"; exit 1')
+        got = self.fetch(sha)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertEqual(self.out.read_text(), "requested commit\n")
+        self.assertEqual(self.out.stat().st_mode & 0o077, 0)
+        self.assertEqual((got.stdout, got.stderr), ("", ""))
+        self.assertFalse(self.calls.exists())
+
+    def test_missing_local_object_uses_authenticated_exact_sha_request(self):
+        sha = "ab" * 20
+        self.out.write_text("stale cache\n")
+        self.gh('printf "%s\\n" "$@" > "$CALLS"; printf "exact source\\n"')
+        got = self.fetch(sha)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertEqual(self.calls.read_text().splitlines(), [
+            "api", "--method", "GET", "-H", "Accept: application/vnd.github.raw+json",
+            f"repos/agnusdei-ai/bede/contents/{self.path}?ref={sha}",
+        ])
+        self.assertEqual(self.out.read_text(), "exact source\n")
+        self.assertEqual((got.stdout, got.stderr), ("", ""))
+        self.assertEqual(self.out.stat().st_mode & 0o077, 0)
+
+    def test_fetch_failure_does_not_trust_a_stale_cache_or_print_auth_error(self):
+        self.out.write_text("stale cache\n")
+        self.gh('touch "$CALLS"; echo partial; echo "secret-auth-error" >&2; exit 1')
+        got = self.fetch("a" * 40)
+        self.assertNotEqual(got.returncode, 0)
+        self.assertTrue(self.calls.exists())
+        self.assertEqual((got.stdout, got.stderr), ("", ""))
+        self.assertEqual(self.out.read_text(), "stale cache\n")
+        self.assertEqual(list(self.dir.glob("source-cache.py.tmp.*")), [])
+        self.calls.unlink()
+        self.assertNotEqual(self.fetch("main").returncode, 0)
+        self.assertFalse(self.calls.exists())
+
+
+class SessionDefaultModel(unittest.TestCase):
+    def test_matches_shipping_installer_tier_boundaries(self):
+        # Extract the installer's side-effect-free tier table; compare every
+        # boundary for both Mac architectures, including rounding of RAM.
+        installer = (ROOT / "packaging" / "unix" / "install.sh").read_text()
+        pure = installer.split("# region local-model-tiers", 1)[1].split("# endregion local-model-tiers", 1)[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            region = Path(tmp) / "pure.sh"
+            region.write_text(pure)
+            for apple in ("0", "1"):
+                for gib in (8, 15, 15.49, 15.5, 16, 23, 23.49, 23.5, 24, 48):
+                    with self.subTest(apple=apple, gib=gib):
+                        got = lib(
+                            'source "$PURE"; ram=$(( (BYTES + 536870912) / 1073741824 )); '
+                            'if [ "$APPLE" = 1 ]; then tier="$(apple_silicon_tier "$ram")"; '
+                            'else tier="$(hardware_tier "" "$ram")"; fi; '
+                            'ollama_model_for_tier "$tier"; sess_default_model "$APPLE" "$BYTES"',
+                            PURE=str(region), APPLE=apple, BYTES=str(int(gib * 1073741824)),
+                        )
+                        self.assertEqual(got.returncode, 0, got.stderr)
+                        shipping, collector = got.stdout.splitlines()
+                        self.assertEqual(collector, shipping)
+        self.assertEqual(lib("sess_default_model 1 51539607552").stdout.strip(), "gpt-oss:20b")
+
+    def test_invalid_hardware_information_fails_closed(self):
+        for script in ("sess_default_model 2 51539607552", "sess_default_model 1 0",
+                       "sess_default_model 1 garbage"):
+            self.assertNotEqual(lib(script).returncode, 0)
+
+
 class SessionRecord(unittest.TestCase):
     """results.tsv is append-only: a retest adds an attempt, never erases one."""
 
@@ -351,8 +464,9 @@ class SessionPreflightRuns(unittest.TestCase):
             t = Path(tmp); bin_ = t / "bin"; bin_.mkdir(); home = t / "home"; home.mkdir()
             stubs = {
                 "uname": 'if [ "$1" = -s ]; then echo Darwin; else /usr/bin/uname "$@"; fi',
-                "sw_vers": "echo 15.1", "sysctl": "echo 25769803776",
+                "sw_vers": "echo 15.1", "sysctl": 'if [ "$2" = hw.optional.arm64 ]; then echo 1; else echo 25769803776; fi',
                 "defaults": "exit 1", "docker": "exit 1", "hdiutil": "exit 1", "curl": "exit 7",
+                "gh": "exit 1",
             }
             for name, body in stubs.items():
                 (bin_ / name).write_text("#!/bin/sh\n" + body + "\n"); (bin_ / name).chmod(0o755)

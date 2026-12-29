@@ -29,7 +29,7 @@ trouble and (where configured) email `PARENT_EMAIL`:
 
 | Signal | Where it comes from | Real-time alert? |
 |---|---|---|
-| A child expresses distress/danger, or sends a picture flagged as possibly showing self-harm or sexual content | `check_safeguarding()` / `content_screen`, `AuditEvent.SAFEGUARDING` | No — a family is never emailed about it; audit log only. In school mode `SCHOOL_SAFEGUARDING_EMAIL` is, if set (`services/safeguarding_alerts.py`) |
+| A child expresses distress/danger, or sends a picture flagged as possibly showing self-harm or sexual content | `check_safeguarding()` / `content_screen`, `AuditEvent.SAFEGUARDING` | No — a family is never emailed about it; audit log only. In school mode `SCHOOL_SAFEGUARDING_EMAIL` is, if set (`services/safeguarding_alerts.py`), except for the two patterns in `services/touch_concern.py`, which are recorded and not emailed |
 | Repeated failed logins, JWT fingerprint mismatches, access-denied hits, or a blocked exfiltration attempt from one address | `core/audit.py`'s anomaly watch, `AuditEvent.ANOMALY_ALERT` — see `docs/SECURITY.md`'s E009 entry for exact thresholds | Yes, if `PARENT_EMAIL` is set (`send_security_alert`) |
 | Rate limiting kicking in | `RateLimitMiddleware`, `AuditEvent.RATE_LIMITED` | No — audit log only |
 | A blocked endpoint or response containing key material | `ExfiltrationGuard`, `AuditEvent.SUSPICIOUS_REQUEST` | Yes — this alone crosses the anomaly threshold on its own |
@@ -47,7 +47,8 @@ curl -H "Authorization: Bearer <your parent access_token>" \
 Every entry is decrypted server-side and returned as plain JSON (`ts`,
 `event`, `ip`, `ua`, `success`, `role`, `student`, `detail`) — see
 `core/audit.py`'s `read_audit_log` for exactly which fields are ever
-exposed this way (never raw key material).
+exposed this way (never raw key material). In a family install, protected
+safety entries are left out ([RETENTION_POLICY.md](RETENTION_POLICY.md)).
 
 **If you get a "Bede is having trouble responding" email:** this is the
 one row in the table above that isn't about security — nobody's

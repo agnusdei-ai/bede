@@ -1,3 +1,4 @@
+import { ApiRequestError } from '../utils/requestFailure'
 import { MAX_TRANSCRIBE_UPLOAD_BYTES, VOICE_EVENTS_SILENCE_MS, parseSSEStream, withRequestDeadline } from './api'
 
 const BASE = '/api'
@@ -41,16 +42,17 @@ export async function verifyVoice(
   form.append('student_name', studentName)
   form.append('audio', wavBlob, 'verification.wav')
 
-  const res = await fetch(`${BASE}/voice/verify`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    body: form,
-  })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}))
-    throw new Error(err.detail || 'Verification failed')
-  }
-  return res.json()
+  // A minute: the first check after a restart also loads the voice model.
+  return withRequestDeadline(async (signal) => {
+    const res = await fetch(`${BASE}/voice/verify`, {
+      signal,
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    })
+    if (!res.ok) throw new ApiRequestError(res.status, 'Verification failed')
+    return res.json()
+  }, undefined, 60_000)
 }
 
 export async function parentOverrideVoice(

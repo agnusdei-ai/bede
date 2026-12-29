@@ -277,9 +277,10 @@ Bede uses **three separate layers**, and it matters which one you tell your chil
 | **Voice passphrase** | Each child, for their own profile | The actual identity check — after entering the PIN, the child says *"I am ready to learn today!"* and Bede matches their voice against their enrolled profile. This is what personalizes their session, not the PIN. |
 
 The PIN alone does **not** grant access to a specific child's lesson plan or history:
-voice verification does. If voice check fails, the only way through is the parent
-password (never a hidden bypass), so a child can't skip their own verification
-without you present.
+voice verification does. If the voice check fails, there is no hidden bypass:
+sign in as parent, then in **Setup** enroll the child's voice, or turn voice
+verification off for that child and save. On an older install that still has a
+parent password, you can also type it on the voice screen to approve one session.
 
 **Emailing session notes is paused.** At the end of a session Bede writes notes
 on what your child worked on, and you can read them on the summary screen.

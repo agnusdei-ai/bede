@@ -4,6 +4,9 @@ import { useTranslation, Trans } from 'react-i18next'
 import { Globe, Lock, User, Star, Mic } from 'lucide-react'
 import { login, educatorPasskeyLogin, fetchEducatorPilotMode, fetchAvailableLocales, fetchStudentConfig, type AvailableLocale, type LoginResult, type MfaMethod } from '../services/api'
 import { unlockSpeechForSession } from '../hooks/useTextToSpeech'
+// The shared instance, not useTranslation()'s: the hook hands out a copy whose
+// language is fixed at that render.
+import i18n from '../i18n'
 import { useSessionStore } from '../store/sessionStore'
 import VoiceVerification from '../components/VoiceVerification'
 import ParentMfaVerification from '../components/ParentMfaVerification'
@@ -13,6 +16,7 @@ import { fetchAdultStatus, type AdultStatus } from '../services/adultAuth'
 import { AgnusDeiLogo, AgnusDeiMark, TrademarkNotice, TrademarkSup } from '../components/BedeMark'
 import { Fleuron, IlluminatedInitial, IlluminatedPage } from '../components/IlluminatedPage'
 import type { VerifyResult } from '../services/voiceApi'
+import { ApiRequestError } from '../utils/requestFailure'
 import { safeReturnTo } from '../utils/safeRedirect'
 import { detectPasskeyReadiness, passkeyGuidance, type PasskeyReadiness } from '../services/webauthn'
 import { LOGOUT_NOTICE_KEYS, takeLogoutNotice, type LogoutReason } from '../utils/logoutNotice'
@@ -20,7 +24,7 @@ import { LOGOUT_NOTICE_KEYS, takeLogoutNotice, type LogoutReason } from '../util
 type Phase = 'login' | 'voice-verify' | 'parent-mfa' | 'account-recovery'
 
 export default function Login() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const [role, setRole] = useState<'parent' | 'child' | 'educator'>('parent')
   const [educatorUsername, setEducatorUsername] = useState('')
   const [educatorMode, setEducatorMode] = useState(false)
@@ -48,7 +52,10 @@ export default function Login() {
   // an immersive experience from the very first screen, not just once
   // inside the tutoring session.
   const [availableLocales, setAvailableLocales] = useState<AvailableLocale[]>([])
-  const [selectedLocale, setSelectedLocale] = useState<string>('en')
+  // Read from i18n, never kept beside it: the language the page is showing is
+  // the language that gets sent, on first load, after a sign-out, and after
+  // the toggle.
+  const selectedLocale = i18n.resolvedLanguage ?? 'en'
 
   const checkAccessMode = () => {
     setModeCheck('checking')
@@ -60,7 +67,15 @@ export default function Login() {
       .catch(() => setModeCheck('unavailable'))
   }
   useEffect(() => {
-    fetchAvailableLocales().then(setAvailableLocales).catch(() => setAvailableLocales([]))
+    fetchAvailableLocales()
+      .then((locales) => {
+        setAvailableLocales(locales)
+        // The server signs in anything it does not offer as English, so the
+        // page must not stay in a language the lesson will not be in.
+        const shown = i18n.resolvedLanguage
+        if (shown !== 'en' && !locales.some((l) => l.code === shown)) void i18n.changeLanguage('en')
+      })
+      .catch(() => setAvailableLocales([]))
     checkAccessMode()
   }, [])
 
@@ -89,8 +104,7 @@ export default function Login() {
   const setUpFirst = role === 'parent' && !adult?.enrolled && adult?.password === false
 
   const chooseLocale = (code: string) => {
-    setSelectedLocale(code)
-    i18n.changeLanguage(code)
+    void i18n.changeLanguage(code)
   }
 
   const navigate = useNavigate()
@@ -111,7 +125,10 @@ export default function Login() {
   // Resolved once, here, so no call site can accidentally reintroduce a
   // raw decodeURIComponent(returnTo). Both roles' fallbacks are applied
   // at the call sites below, which know which one they want.
-  const parentTarget = safeReturnTo(returnTo, '/setup')
+  // Once this page has told a parent to finish something in Setup, a parent
+  // sign-in goes there, even on a tablet link that points at a lesson.
+  const [parentNeedsSetup, setParentNeedsSetup] = useState(false)
+  const parentTarget = parentNeedsSetup ? '/setup' : safeReturnTo(returnTo, '/setup')
   const childTarget = safeReturnTo(returnTo, '/session')
 
   // Extract student name from the returnTo URL if present. Read off the
@@ -126,8 +143,7 @@ export default function Login() {
     }
   })()
 
-  const { setAuth, sessionConfig } = useSessionStore()
-  const knownStudentName = (sessionConfig?.student_name ?? studentFromUrl) || studentName
+  const { setAuth } = useSessionStore()
 
   // The learner a child is signing in as: the tablet link's ?student= when
   // there is one, otherwise the name typed on the child tab. Sent with the
@@ -176,19 +192,32 @@ export default function Login() {
 
       const token = result.accessToken
 
+      // The PIN was right, but the voice check and the lesson both need to
+      // know which child this is.
+      if (!signInName) {
+        setError(t('login.nameNeeded'))
+        return
+      }
+
       // Child: check if voice verification is required for this student
-      if (signInName) {
-        try {
-          const config = await fetchStudentConfig(token, signInName)
-          if (config.voice_required === false) {
-            // Mute student or accessibility mode — skip voice check entirely
-            setAuth(token, 'child')
-            navigate(childDestination)
-            return
-          }
-        } catch {
-          // Config not found — proceed with voice check as default
+      try {
+        const config = await fetchStudentConfig(token, signInName)
+        if (config.voice_required === false) {
+          // Mute student or accessibility mode — skip voice check entirely
+          setAuth(token, 'child', selectedLocale)
+          navigate(childDestination)
+          return
         }
+      } catch (err) {
+        if (err instanceof ApiRequestError && err.status === 403) {
+          // No parent has assigned this device to a learner. The voice check
+          // would be refused for the same reason, so stop here and say so.
+          setParentNeedsSetup(true)
+          setError(t('voiceCheck.deviceNotSetUp'))
+          return
+        }
+        // Anything else: the voice check is the default, and it explains and
+        // offers a way out of its own failures.
       }
 
       setPendingToken(token)
@@ -207,6 +236,15 @@ export default function Login() {
   const handleVoiceVerified = (_result: VerifyResult) => {
     setAuth(pendingToken, 'child', selectedLocale)
     navigate(childDestination)
+  }
+
+  // Back to the sign-in form. The PIN has to be typed again.
+  const leaveVoiceCheck = (nextRole: 'parent' | 'child') => {
+    setPendingToken('')
+    setCredential('')
+    setRole(nextRole)
+    if (nextRole === 'parent') setParentNeedsSetup(true)
+    setPhase('login')
   }
 
   const handleMfaVerified = (result: LoginResult) => {
@@ -232,23 +270,13 @@ export default function Login() {
     return (
       <div className="min-h-screen bg-gradient-to-br from-parchment-100 via-parchment-50 to-gold-100">
         <VoiceVerification
-          studentName={knownStudentName || 'Student'}
+          studentName={signInName}
           token={pendingToken}
+          passwordClosed={adult?.password === false}
           onVerified={handleVoiceVerified}
+          onBack={() => leaveVoiceCheck('child')}
+          onParentSignIn={() => leaveVoiceCheck('parent')}
         />
-        {!knownStudentName && (
-          <div className="fixed bottom-6 left-0 right-0 text-center">
-            <div className="inline-block bg-white/90 rounded-xl border border-navy-200 px-4 py-3 shadow">
-              <p className="text-xs text-gray-500 mb-2">{t('login.voiceNamePrompt')}</p>
-              <input
-                value={studentName}
-                onChange={(e) => setStudentName(e.target.value)}
-                placeholder={t('login.voiceNamePlaceholder')}
-                className="text-sm border border-navy-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-navy-400"
-              />
-            </div>
-          </div>
-        )}
       </div>
     )
   }

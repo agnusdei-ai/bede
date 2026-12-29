@@ -18,96 +18,211 @@ on:
         options:
           - arm64
           - amd64
-permissions:
-  actions: read
-  contents: read
+      publish:
+        description: Also publish the signed installer for families (Apple silicon only)
+        required: true
+        default: false
+        type: boolean
+      version:
+        description: Version to publish, such as 1.0.0. Must match the version inside the app
+        required: false
+        type: string
+# Order: check the build, scan what it downloads, then ask the owner to approve
+# signing, then ask again before anything is published. Apple credentials reach
+# one step only, and no job that holds them runs code from outside GitHub.
+concurrency:
+  group: mac-trusted-distribution
+  cancel-in-progress: false
+permissions: {}
+env:
+  SOURCE_SHA: ${{ inputs.source_sha }}
+  SOURCE_ARCH: ${{ inputs.architecture }}
+  SOURCE_RUN: ${{ inputs.source_run_id }}
+  PUBLISH: ${{ inputs.publish }}
+  VERSION: ${{ inputs.version }}
 jobs:
-  developer-id-distribution:
-    name: Developer ID sign and notarize Mac candidate
+  verify:
+    name: Check the build came only from its source
     if: github.ref == 'refs/heads/main'
-    runs-on: ${{ inputs.architecture == 'amd64' && 'macos-15-intel' || 'macos-15' }}
-    environment: mac-trusted-distribution
-    timeout-minutes: 90
-    env:
-      APPLE_P12_B64: ${{ secrets.BEDE_APPLE_DEVELOPER_ID_P12_BASE64 }}
-      APPLE_P12_PASSWORD: ${{ secrets.BEDE_APPLE_DEVELOPER_ID_P12_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.BEDE_APPLE_TEAM_ID }}
-      APPLE_KEY_ID: ${{ secrets.BEDE_APPLE_NOTARY_KEY_ID }}
-      APPLE_ISSUER_ID: ${{ secrets.BEDE_APPLE_NOTARY_ISSUER_ID }}
-      APPLE_NOTARY_KEY: ${{ secrets.BEDE_APPLE_NOTARY_PRIVATE_KEY }}
-      SOURCE_SHA: ${{ inputs.source_sha }}
-      SOURCE_ARCH: ${{ inputs.architecture }}
-      SOURCE_RUN: ${{ inputs.source_run_id }}
-      GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      artifact_id: ${{ steps.fetch.outputs.artifact_id }}
+      artifact_sha256: ${{ steps.fetch.outputs.artifact_sha256 }}
+      images: ${{ steps.payload.outputs.images }}
     steps:
-      - name: Verify trusted distribution prerequisites
+      - name: Check what was asked for
         shell: bash
         run: |
           set -euo pipefail
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Source SHA must be a full commit hash"; exit 1; }
           [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]] || { echo "::error::Source run must be numeric"; exit 1; }
+          if [[ "$PUBLISH" == true ]]; then
+            [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Publishing needs a version such as 1.0.0"; exit 1; }
+            [[ "$SOURCE_ARCH" == arm64 ]] || { echo "::error::Only the Apple silicon installer is published"; exit 1; }
+          fi
+      - name: Require a successful main branch build and fetch its exact file
+        id: fetch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" > "$RUNNER_TEMP/source-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN/artifacts?per_page=100" > "$RUNNER_TEMP/artifacts.json"
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          temp = Path(os.environ['RUNNER_TEMP'])
+          run = json.loads((temp / 'source-run.json').read_text())
+          expected = {
+              'head_sha': os.environ['SOURCE_SHA'], 'head_branch': 'main',
+              'status': 'completed', 'conclusion': 'success',
+              'path': '.github/workflows/build-bede-operator.yml',
+          }
+          for key, value in expected.items():
+              if run[key] != value:
+                  raise SystemExit(f'::error::Source run {key} is not {value}')
+          if run['event'] not in ('push', 'workflow_dispatch'):
+              raise SystemExit('::error::The source run must not come from a pull request')
+          if run['head_repository']['full_name'] != os.environ['GITHUB_REPOSITORY']:
+              raise SystemExit('::error::The source run came from another repository')
+          name = f"bede-mac-engineering-unnotarized-{os.environ['SOURCE_ARCH']}-{os.environ['SOURCE_SHA']}"
+          match = [a for a in json.loads((temp / 'artifacts.json').read_text())['artifacts'] if a['name'] == name]
+          if len(match) != 1 or match[0]['expired'] or not re.fullmatch(r'sha256:[0-9a-f]{64}', match[0]['digest'] or ''):
+              raise SystemExit('::error::Expected one unexpired build with a recorded digest')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print(f"artifact_id={int(match[0]['id'])}", file=out)
+              print(f"artifact_sha256={match[0]['digest'][7:]}", file=out)
+          PY
+      - name: Release tools from main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: tools
+          persist-credentials: false
+      - name: Exact source of the build
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.source_sha }}
+          path: source
+          persist-credentials: false
+      - name: Rebuild the installation files and compare them with the app
+        id: payload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.fetch.outputs.artifact_id }}
+          ARTIFACT_SHA256: ${{ steps.fetch.outputs.artifact_sha256 }}
+        run: |
+          set -euo pipefail
+          test "$(git -C source rev-parse HEAD)" = "$SOURCE_SHA"
+          bash tools/scripts/release/fetch_mac_build.sh "$RUNNER_TEMP/build"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          awk '/^pyyaml==/{on=1} on{print} on&&!/\\$/{exit}' tools/homeschool-api/requirements.lock.txt > "$RUNNER_TEMP/yaml.txt"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes --no-deps --only-binary :all: -r "$RUNNER_TEMP/yaml.txt"
+          RELEASE_SHA="$SOURCE_SHA" RELEASE_ARCH="$SOURCE_ARCH" "$RUNNER_TEMP/venv/bin/python" source/packaging/build_operator_bundle.py
+          app="$RUNNER_TEMP/build/Bede Installer.app"
+          python3 tools/scripts/release/verify_mac_payload.py --app "$app" --rebuilt source/dist/bede-operator \
+            --source source --sha "$SOURCE_SHA" --arch "$SOURCE_ARCH"
+          if [[ "$PUBLISH" == true ]]; then
+            shown="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
+            [[ "$shown" == "$VERSION" ]] || { echo "::error::The app says version $shown, not $VERSION"; exit 1; }
+          fi
+          { echo 'images<<END_OF_IMAGES'; cat "$app/Contents/Resources/bede-operator/IMAGE_DIGESTS"; echo END_OF_IMAGES; } >> "$GITHUB_OUTPUT"
+
+  scan:
+    name: Scan everything the installer downloads for malware
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install the scanner and today's definitions
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y clamav
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+      - name: Scan the seven images
+        env:
+          IMAGES: ${{ needs.verify.outputs.images }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$IMAGES" > "$RUNNER_TEMP/IMAGE_DIGESTS"
+          bash scripts/release/scan_images.sh "$RUNNER_TEMP/IMAGE_DIGESTS" "$SOURCE_ARCH"
+
+  developer-id-distribution:
+    name: Developer ID sign and notarize Mac candidate
+    needs: [verify, scan]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ inputs.architecture == 'amd64' && 'macos-15-intel' || 'macos-15' }}
+    environment: mac-trusted-distribution
+    timeout-minutes: 90
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      dmg_sha256: ${{ steps.sign.outputs.dmg_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Fetch the build that was checked, and no other
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.verify.outputs.artifact_id }}
+          ARTIFACT_SHA256: ${{ needs.verify.outputs.artifact_sha256 }}
+        run: |
+          set -euo pipefail
           case "$SOURCE_ARCH" in arm64) test "$(uname -m)" = arm64 ;; amd64) test "$(uname -m)" = x86_64 ;; *) exit 1 ;; esac
+          bash scripts/release/fetch_mac_build.sh "$RUNNER_TEMP/signed"
+      - name: Sign, notarize and assess
+        id: sign
+        shell: bash
+        env:
+          APPLE_P12_B64: ${{ secrets.BEDE_APPLE_DEVELOPER_ID_P12_BASE64 }}
+          APPLE_P12_PASSWORD: ${{ secrets.BEDE_APPLE_DEVELOPER_ID_P12_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.BEDE_APPLE_TEAM_ID }}
+          APPLE_KEY_ID: ${{ secrets.BEDE_APPLE_NOTARY_KEY_ID }}
+          APPLE_ISSUER_ID: ${{ secrets.BEDE_APPLE_NOTARY_ISSUER_ID }}
+          APPLE_NOTARY_KEY: ${{ secrets.BEDE_APPLE_NOTARY_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
           for field in APPLE_P12_B64 APPLE_P12_PASSWORD APPLE_TEAM_ID APPLE_KEY_ID APPLE_ISSUER_ID APPLE_NOTARY_KEY; do
             [[ -n "${!field}" ]] || { echo "::error::Missing required Apple Developer ID or notarization secret: $field"; exit 1; }
           done
           [[ "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]] || { echo "::error::Invalid Apple Developer Team ID"; exit 1; }
-      - name: Require a successful main branch source workflow, not a PR build
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl -fsS -H "Authorization: Bearer $GITHUB_API_TOKEN" -H 'Accept: application/vnd.github+json' \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" > "$RUNNER_TEMP/source-run.json"
-          python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-          run = json.loads((Path(os.environ['RUNNER_TEMP']) / 'source-run.json').read_text())
-          assert run['head_sha'] == os.environ['SOURCE_SHA']
-          assert run['head_branch'] == 'main'
-          assert run['status'] == 'completed' and run['conclusion'] == 'success'
-          assert run['name'] == 'Bede Standard and Offline operator bundles'
-          print('Exact successful main branch source run verified')
-          PY
-
-      - name: Download exact engineering build
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v7
-        with:
-          run-id: ${{ inputs.source_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          name: bede-mac-engineering-unnotarized-${{ inputs.architecture }}-${{ inputs.source_sha }}
-          path: ${{ runner.temp }}/candidate
-      - name: Verify checksum, re-sign, notarize and assess
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/candidate"
-          shasum -a 256 -c "Bede-Engineering-Mac-${SOURCE_ARCH}.dmg.sha256"
-          test -s NOT_FOR_DISTRIBUTION.txt
-          mkdir -p "$RUNNER_TEMP/mounted" "$RUNNER_TEMP/signed"
-          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/mounted" "Bede-Engineering-Mac-${SOURCE_ARCH}.dmg"
-          ditto "$RUNNER_TEMP/mounted/Bede Installer.app" "$RUNNER_TEMP/signed/Bede Installer.app"
-          hdiutil detach "$RUNNER_TEMP/mounted"
           app="$RUNNER_TEMP/signed/Bede Installer.app"
-          test "$(cat "$app/Contents/Resources/bede-operator/RELEASE")" = "$SOURCE_SHA"
-          test "$(cat "$app/Contents/Resources/bede-operator/ARCH")" = "$SOURCE_ARCH"
-          case "$SOURCE_ARCH" in arm64) actual_arch=arm64 ;; amd64) actual_arch=x86_64 ;; esac
-          lipo -archs "$app/Contents/MacOS/BedeInstaller" | grep -qw "$actual_arch"
-          python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-          root = Path(os.environ['RUNNER_TEMP']) / 'signed/Bede Installer.app/Contents/Resources/bede-operator'
-          p = json.loads((root / 'RELEASE_PROVENANCE.json').read_text())
-          assert p['source_sha'] == os.environ['SOURCE_SHA']
-          assert p['architecture'] == os.environ['SOURCE_ARCH']
-          assert p['pilot_go'] == 'HOLD'
-          PY
-
-          printf '%s' "$APPLE_P12_B64" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          dmg="$RUNNER_TEMP/Bede-Trusted-Mac-${SOURCE_ARCH}.dmg"
           keychain="$RUNNER_TEMP/bede-release.keychain-db"
-          security create-keychain -p "$RUNNER_TEMP" "$keychain"
-          security unlock-keychain -p "$RUNNER_TEMP" "$keychain"
-          security import "$RUNNER_TEMP/developer-id.p12" -k "$keychain" -P "$APPLE_P12_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$RUNNER_TEMP" "$keychain"
+          private="$(mktemp -d)"
+          trap 'security delete-keychain "$keychain" >/dev/null 2>&1 || true; rm -rf -- "$private"' EXIT
+          umask 077
+          keychain_password="$(uuidgen)$(uuidgen)"
+          printf '%s' "$APPLE_P12_B64" | base64 --decode > "$private/developer-id.p12"
+          printf '%s' "$APPLE_NOTARY_KEY" > "$private/AuthKey.p8"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$private/developer-id.p12" -k "$keychain" -P "$APPLE_P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
           security list-keychains -d user -s "$keychain"
+          # Apple scans for malware. Only its "Accepted" answer counts.
+          notarize() {
+            xcrun notarytool submit "$1" --key "$private/AuthKey.p8" --key-id "$APPLE_KEY_ID" --issuer "$APPLE_ISSUER_ID" \
+              --wait --timeout 40m --output-format json > "$private/answer.json" || true
+            python3 -c 'import json,sys; a=json.load(open(sys.argv[1])); print("Apple:", a.get("status"), a.get("id")); sys.exit(a.get("status") != "Accepted")' "$private/answer.json" \
+              || { echo "::error::Apple did not accept this file"; return 1; }
+          }
           # Select exactly one valid Developer ID Application certificate for the expected team.
           # Pass its fingerprint to codesign, not an ambiguous certificate name.
           identity="$(security find-identity -v -p codesigning "$keychain" | awk -v team="$APPLE_TEAM_ID" '
@@ -121,14 +236,27 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           signed_team="$(codesign --display --verbose=4 "$app" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
           [[ "$signed_team" == "$APPLE_TEAM_ID" ]] || { echo "::error::Signed application does not match the configured Apple Developer Team ID"; exit 1; }
-          hdiutil create -volname "Bede Installer" -srcfolder "$RUNNER_TEMP/signed/Bede Installer.app" -ov -format UDZO "$RUNNER_TEMP/Bede-Trusted-Mac-${SOURCE_ARCH}.dmg"
-          printf '%s' "$APPLE_NOTARY_KEY" > "$RUNNER_TEMP/AuthKey.p8"
-          chmod 600 "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/developer-id.p12"
-          xcrun notarytool submit "$RUNNER_TEMP/Bede-Trusted-Mac-${SOURCE_ARCH}.dmg" --key "$RUNNER_TEMP/AuthKey.p8" --key-id "$APPLE_KEY_ID" --issuer "$APPLE_ISSUER_ID" --wait
-          xcrun stapler staple "$RUNNER_TEMP/Bede-Trusted-Mac-${SOURCE_ARCH}.dmg"
-          xcrun stapler validate "$RUNNER_TEMP/Bede-Trusted-Mac-${SOURCE_ARCH}.dmg"
-          spctl --assess --type execute --verbose=2 "$RUNNER_TEMP/signed/Bede Installer.app"
-          (cd "$RUNNER_TEMP" && shasum -a 256 "Bede-Trusted-Mac-${SOURCE_ARCH}.dmg" > "Bede-Trusted-Mac-${SOURCE_ARCH}.dmg.sha256")
+          # Apple's approval is attached to the app itself, so a Mac can check it offline.
+          ditto -c -k --keepParent "$app" "$private/app.zip"
+          notarize "$private/app.zip"
+          xcrun stapler staple "$app"
+          hdiutil create -volname "Bede Installer" -srcfolder "$app" -ov -format UDZO "$dmg"
+          codesign --timestamp --keychain "$keychain" --sign "$identity" "$dmg"
+          notarize "$dmg"
+          xcrun stapler staple "$dmg"
+          xcrun stapler validate "$dmg"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
+          # Check the app inside the finished file, which is what a family opens.
+          mounted="$(mktemp -d)"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mounted" "$dmg"
+          final="$mounted/Bede Installer.app"
+          codesign --verify --deep --strict "$final"
+          xcrun stapler validate "$final"
+          spctl --assess --type execute --verbose=2 "$final"
+          test "$(cat "$final/Contents/Resources/bede-operator/RELEASE")" = "$SOURCE_SHA"
+          hdiutil detach "$mounted"
+          (cd "$RUNNER_TEMP" && shasum -a 256 "${dmg##*/}" > "${dmg##*/}.sha256")
+          echo "dmg_sha256=$(cut -d' ' -f1 "$dmg.sha256")" >> "$GITHUB_OUTPUT"
       - name: Upload trusted build only after Apple verification
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -138,3 +266,42 @@ jobs:
             ${{ runner.temp }}/Bede-Trusted-Mac-${{ inputs.architecture }}.dmg.sha256
           if-no-files-found: error
           retention-days: 30
+
+  publish:
+    name: Publish the signed installer for families
+    needs: developer-id-distribution
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    # The same protected environment, so the owner approves publishing separately.
+    environment: mac-trusted-distribution
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Fetch the signed installer
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v7
+        with:
+          name: bede-trusted-mac-${{ inputs.architecture }}-${{ inputs.source_sha }}
+          path: signed
+      - name: Publish it once, at the address that never changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNED_SHA256: ${{ needs.developer-id-distribution.outputs.dmg_sha256 }}
+        run: |
+          set -euo pipefail
+          file=Bede-Installer-Mac.dmg
+          mv signed/Bede-Trusted-Mac-arm64.dmg "$file"
+          echo "$SIGNED_SHA256  $file" > "$file.sha256"
+          sha256sum -c "$file.sha256"
+          # A published version is never replaced: a fix gets a new number.
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > published.txt
+          gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' >> published.txt
+          if grep -qxF "v$VERSION" published.txt; then echo "::error::Version $VERSION is already published"; exit 1; fi
+          printf '%s\n' "Bede $VERSION for Mac (Apple silicon), for homeschool families." "" \
+            "Open Bede-Installer-Mac.dmg to install or update Bede." "" "SHA-256: $SIGNED_SHA256" > notes.md
+          gh release create "v$VERSION" "$file" "$file.sha256" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
+            --title "Bede $VERSION" --notes-file notes.md --latest
+          curl -fsSL --retry 5 --retry-all-errors -o check.dmg \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/$file"
+          echo "$SIGNED_SHA256  check.dmg" | sha256sum -c -

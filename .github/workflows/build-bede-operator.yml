@@ -85,6 +85,7 @@ jobs:
           python -m py_compile scripts/setup_wizard/wizard.py
           python packaging/tests/test_lan_wizard.py
           python packaging/tests/test_mac_windows_release_parity.py
+          python packaging/tests/test_mac_signing.py
           python packaging/tests/test_linux_native_release.py
       - name: Build versioned application and setup images
         run: |

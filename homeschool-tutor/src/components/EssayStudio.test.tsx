@@ -206,6 +206,29 @@ describe('finishing an essay that may hold a disclosure', () => {
     expect((await screen.findByTestId('essay-finished-safeguarding')).textContent).toBe('Please talk to a grown-up you trust.')
   })
 
+  it('drops an ordinary redirect, and keeps an earlier supportive reply behind one', async () => {
+    const ask = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: en.essayStudio.ask })) })
+    const redirect = () => json({ safeguarding: true, redirect: true, message: 'Let us stay on our lesson.' })
+    onCoach = redirect
+    await open()
+    await ask()
+    expect((await screen.findByTestId('essay-safeguarding')).textContent).toBe('Let us stay on our lesson.')
+    await finish()
+    await screen.findAllByText(en.essayStudio.completed)
+    expect(screen.queryByText('Let us stay on our lesson.')).toBeNull()
+    cleanup()
+
+    onCoach = () => json({ safeguarding: true, message: 'Please talk to a grown-up you trust.' })
+    await open()
+    await ask()
+    await screen.findByText('Please talk to a grown-up you trust.')
+    onCoach = redirect
+    await ask()
+    await screen.findByText('Let us stay on our lesson.')
+    await finish()
+    expect((await screen.findByTestId('essay-finished-safeguarding')).textContent).toBe('Please talk to a grown-up you trust.')
+  })
+
   it('shows nothing extra for an ordinary essay', async () => {
     await open()
     await finish()

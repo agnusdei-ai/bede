@@ -109,6 +109,39 @@ describe('a wrong PIN on a tablet link', () => {
   })
 })
 
+describe('a sign-in refused before the lesson on a tablet link', () => {
+  const again = async () => {
+    server['/api/pod/configs/Sample%20Learner'] = () => json(200, { voice_required: false })
+    await signIn()
+    await waitFor(() => expect(where()).toBe('/session?student=Sample Learner'))
+    expect(logins().map((b) => b.student_name)).toEqual(['Sample Learner', 'Sample Learner'])
+  }
+
+  it('keeps the name when it is refused before the voice check', async () => {
+    server['/api/pod/configs/Sample%20Learner'] = () => json(401, { detail: 'Token expired' })
+    show(LINK)
+    await signIn()
+    await screen.findByText('Your sign-in ran out of time. Type your PIN again.')
+    expect(where()).toBe(LINK)
+    expect(screen.queryByRole('button', { name: 'Start recording' })).toBeNull()
+    expect(useSessionStore.getState().token).toBeNull()
+    await again()
+  })
+
+  it('keeps the name when it is refused during the voice check', async () => {
+    server['/api/pod/configs/Sample%20Learner'] = () => json(200, { voice_required: true })
+    show(LINK)
+    await signIn()
+    await screen.findByRole('button', { name: 'Start recording' })
+    // The voice check's own request, answered by the server.
+    server['/api/voice/verify'] = () => json(401, { detail: 'Token expired' })
+    await act(async () => { await window.fetch('/api/voice/verify', { method: 'POST' }) })
+    expect(where()).toBe(LINK)
+    fireEvent.click(screen.getByRole('button', { name: 'Back to sign-in' }))
+    await again()
+  })
+})
+
 describe('no name typed', () => {
   it('asks for the name instead of checking the voice of nobody', async () => {
     show()

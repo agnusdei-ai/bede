@@ -24,6 +24,11 @@ export default function PodDashboard() {
   const [deleteTarget, setDeleteTarget] = useState<string | null>(
     podStudents.find((s) => s.student_name === requestedDelete)?.student_name ?? null,
   )
+  // Asked once: forget the request, or coming back to this page (or
+  // refreshing it) would open a confirmation the parent already canceled.
+  useEffect(() => {
+    if (requestedDelete) navigate('/pod', { replace: true, state: null })
+  }, [requestedDelete, navigate])
   const [capacity, setCapacity] = useState<RosterCapacity | null>(null)
 
   useEffect(() => {

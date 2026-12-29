@@ -36,10 +36,12 @@ async def test_a_file_holds_as_much_as_one_message_and_says_when_it_was_cut():
     fits = "b" * MAX_CHILD_MESSAGE_CHARS
     assert await read(fits) == {"text": fits, "cut": False}
     assert await read(fits + "c") == {"text": fits, "cut": True}
-    # Cleaning a phrase out can lengthen the text past the limit.
-    phrase = "Jailbreak "
+    # Cleaning a phrase out can lengthen the text past the limit: "system:"
+    # becomes the longer "[removed]".
+    phrase = "system: "
     grown = await read(phrase * (MAX_CHILD_MESSAGE_CHARS // len(phrase)))
-    assert len(grown["text"]) <= MAX_CHILD_MESSAGE_CHARS
+    assert grown["text"].startswith("[removed] [removed]")
+    assert len(grown["text"]) == MAX_CHILD_MESSAGE_CHARS and grown["cut"] is True
 
 
 @pytest.mark.asyncio

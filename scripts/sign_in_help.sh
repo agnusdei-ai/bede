@@ -30,6 +30,7 @@ case "$language" in
     nothing="No se cambió nada."
     no_engine="Docker Desktop, el programa en el que funciona Bede, no está funcionando. Ábralo, espere a que inicie e inténtelo de nuevo."
     not_running="Bede no inició. Reinicie la computadora e inténtelo de nuevo."
+    too_old="Bede está funcionando, pero esta versión es demasiado antigua para esta ayuda. Actualice Bede e inténtelo de nuevo."
     opening="Abriendo la página de acceso en su navegador. Funciona una sola vez, durante 30 minutos."
     set_up="El acceso ya está configurado."
     not_installed="Bede todavía no está configurado en esta computadora. Termine primero la instalación."
@@ -40,6 +41,7 @@ case "$language" in
     nothing="Nothing was changed."
     no_engine="Docker Desktop, the program Bede runs on, is not running. Open it, wait until it has started, then try again."
     not_running="Bede did not start. Restart your computer and try again."
+    too_old="Bede is running, but this version is too old for this help. Update Bede, then try again."
     opening="Opening the sign-in page in your browser. It works once, for 30 minutes."
     set_up="Sign-in is already set up."
     not_installed="Bede is not set up on this computer yet. Finish installing it first."
@@ -118,11 +120,20 @@ link_command() {
   fi
 }
 
+# Bede is running, but its version came out before the sign-in page did.
+# Waiting or restarting cannot help, so say so and stop.
+stop_if_too_old() {
+  "${compose[@]}" exec -T api sh -c 'test -f scripts/adult_enrol_link.py || exit 3' >/dev/null 2>&1 </dev/null
+  if [ $? -eq 3 ]; then say "$too_old"; exit 1; fi
+}
+
 if ! out="$(link_command)"; then
+  stop_if_too_old
   # Bede was not running: start it, then try once more.
   "${compose[@]}" "${up[@]}" >/dev/null 2>&1
   waited=0
   until out="$(link_command)"; do
+    stop_if_too_old
     if [ "$waited" -ge "$engine_wait" ]; then say "$not_running"; exit 1; fi
     sleep 3; waited=$((waited + 3))
   done

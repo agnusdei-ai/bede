@@ -216,6 +216,12 @@ export default function Login() {
           setError(t('voiceCheck.deviceNotSetUp'))
           return
         }
+        if (err instanceof ApiRequestError && err.status === 401) {
+          // The sign-in ran out, so the voice check would be refused too.
+          setCredential('')
+          setError(t('login.signInAgain'))
+          return
+        }
         // Anything else: the voice check is the default, and it explains and
         // offers a way out of its own failures.
       }

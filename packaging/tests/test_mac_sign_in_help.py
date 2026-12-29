@@ -42,7 +42,8 @@ def _install(base: Path, where: str, env: str = "BEDE_PASSWORDLESS_SETUP=true\n"
     return folder
 
 
-def _run(tmp_path, helper, *args, answer="", enrolled=False, down=False):
+def _run(tmp_path, helper, *args, answer="", enrolled=False, down=False, too_old=False, broken=False, code=0,
+         language="en_US.UTF-8"):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     calls, opened, up = tmp_path / "calls", tmp_path / "opened", tmp_path / "up"
@@ -52,7 +53,9 @@ def _run(tmp_path, helper, *args, answer="", enrolled=False, down=False):
         "docker": f"""echo "$PWD|$*" >> "{calls}"
 case "$*" in
   info*) exit 0 ;;
-  *" up -d"*) touch "{up}"; exit 0 ;;
+  *"adult_enrol_link.py || exit 3"*) [ -f "{up}" ] || exit 1; exit {3 if too_old else 0} ;;
+  *" up -d"*) {'exit 1' if broken else f'touch "{up}"; exit 0'} ;;
+  {'*adult_enrol_link*' if too_old or broken else 'unused'}) exit 1 ;;
   *--if-needed) [ -f "{up}" ] || exit 1; {'exit 0' if enrolled else f'echo "{LINK}"'} ;;
   *adult_enrol_link) [ -f "{up}" ] || exit 1; echo "{LINK}" ;;
   *) exit 1 ;;
@@ -64,9 +67,10 @@ esac""",
         (bin_dir / name).write_text(f"#!/bin/sh\n{script}\n")
         (bin_dir / name).chmod(0o755)
     done = subprocess.run(["bash", str(helper), *map(str, args)], input=answer, text=True,
-                          capture_output=True, check=True, timeout=30,
-                          env={"PATH": f"{bin_dir}{os.pathsep}/usr/bin:/bin", "BEDE_NO_DIALOGS": "1",
-                               "LANG": "en_US.UTF-8"})
+                          capture_output=True, timeout=30,
+                          env={"PATH": f"{bin_dir}{os.pathsep}/usr/bin:/bin", "BEDE_NO_DIALOGS": "1", "BEDE_ENGINE_WAIT": "6",
+                               "LANG": language})
+    assert done.returncode == code, done.stderr
     assert "ticket=" not in done.stdout + done.stderr, "the one-time link must never be printed"
     return (calls.read_text() if calls.exists() else "",
             opened.read_text().split() if opened.exists() else [], done.stdout)
@@ -126,6 +130,27 @@ def test_first_time_opens_nothing_when_it_should_not(tmp_path, env, enrolled):
     folder = _install(tmp_path, "Homeschool/local", env)
     _, opened, said = _run(tmp_path, HELPER, "--first-time", folder, enrolled=enrolled)
     assert opened == [] and said == ""
+
+
+@pytest.mark.parametrize("down", [False, True])
+@pytest.mark.parametrize("language,words", [
+    ("en_US.UTF-8", "this version is too old for this help. Update Bede"),
+    ("es_MX.UTF-8", "esta versión es demasiado antigua para esta ayuda. Actualice Bede"),
+])
+def test_an_older_bede_is_told_to_update_without_a_wait(tmp_path, down, language, words):
+    folder = _install(tmp_path, "Homeschool/local")
+    calls, opened, said = _run(tmp_path, HELPER, folder, answer="yes\n", down=down, too_old=True, code=1,
+                               language=language)
+    assert opened == [] and words in said
+    assert "Restart" not in said and "Reinicie" not in said
+    # One try, or two when Bede first had to be started; never the 3 minutes.
+    assert calls.count("-m scripts.adult_enrol_link") == (2 if down else 1)
+
+
+def test_a_bede_that_never_starts_still_says_to_restart(tmp_path):
+    folder = _install(tmp_path, "Homeschool/local")
+    _, opened, said = _run(tmp_path, HELPER, folder, answer="yes\n", down=True, broken=True, code=1)
+    assert opened == [] and "Restart your computer" in said
 
 
 def test_the_app_offers_the_first_page_only_once_macos_trusts_bede():

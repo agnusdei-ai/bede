@@ -197,7 +197,16 @@ def test_a_text_file_and_a_pdf_are_read_without_a_model(client, monkeypatch):
     h = _session(client, "6")
     txt = client.post("/orators-studio/demo/own-passage/file", headers=h,
                       json={"kind": "txt", "content_base64": _b64(b"Under the greenwood tree\nWho loves to lie with me")})
-    assert txt.json() == {"text": "Under the greenwood tree\nWho loves to lie with me"}
+    assert txt.json() == {"text": "Under the greenwood tree\nWho loves to lie with me", "cut": False}
+    # A longer file says that only its first part was kept: over the studio's
+    # own length, over the file reader's, and over the number of lines.
+    for raw in (b"a" * 4001, b"word " * 2000, b"line\n" * 81):
+        long = client.post("/orators-studio/demo/own-passage/file", headers=h,
+                           json={"kind": "txt", "content_base64": _b64(raw)}).json()
+        assert long["cut"] is True and 0 < len(long["text"]) <= studio.MAX_PARENT_TEXT
+    fits = client.post("/orators-studio/demo/own-passage/file", headers=h,
+                       json={"kind": "txt", "content_base64": _b64(b"line\n\n" * 80)})
+    assert fits.json()["cut"] is False
     pdf = client.post("/orators-studio/demo/own-passage/file", headers=h,
                       json={"kind": "pdf", "content_base64": _b64(_build_minimal_pdf("Fair is foul"))})
     assert pdf.status_code == 200 and "Fair is foul" in pdf.json()["text"]
@@ -246,7 +255,7 @@ def test_a_photo_is_rebuilt_checked_and_read_and_counts_against_the_demo_quota(c
 
     async def read(client_, picture):
         seen["read"] = picture
-        return "Where the bee sucks, there suck I"
+        return "Where the bee sucks, there suck I", True
 
     claims = []
     real_claim = demo_session.claim_message
@@ -261,7 +270,7 @@ def test_a_photo_is_rebuilt_checked_and_read_and_counts_against_the_demo_quota(c
     h = _session(client, "6")
     original = _png()
     r = client.post("/orators-studio/demo/own-passage/file", headers=h, json={"kind": "image", "content_base64": original})
-    assert r.json() == {"text": "Where the bee sucks, there suck I"}
+    assert r.json() == {"text": "Where the bee sucks, there suck I", "cut": True}
     # What was checked and read is the rebuilt picture, and the same one.
     assert seen["screened"] == seen["read"] and base64.b64decode(seen["read"]).startswith(b"\x89PNG")
     assert len(claims) == 2   # the content check and the reading

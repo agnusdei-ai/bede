@@ -159,6 +159,8 @@ export default function EssayStudio({
   const [notice, setNotice] = useState<string | null>(null)
   const [conflictCopy, setConflictCopy] = useState<string | null>(null)
   const [safeguardingMessage, setSafeguardingMessage] = useState<string | null>(null)
+  // The last supportive reply coaching gave; the finished view keeps it.
+  const supportiveRef = useRef<string | null>(null)
   const [view, setView] = useState<View>('draft')
   const [unreadCoaching, setUnreadCoaching] = useState(false)
   const [announcement, setAnnouncement] = useState('')
@@ -486,6 +488,7 @@ export default function EssayStudio({
       const res = await requestEssayCoaching(token, studentName, draftId, versionRef.current)
       if (!mountedRef.current) return
       if (res.safeguarding) {
+        if (!res.redirect) supportiveRef.current = res.message
         setSafeguardingMessage(res.message)
         return
       }
@@ -531,8 +534,9 @@ export default function EssayStudio({
       if (!saved) { setNotice((n) => n ?? t('essayStudio.saveFirst')); return }
       const { safeguarding, message, ...d } = await completeEssayDraft(token, studentName, draftId)
       if (!mountedRef.current) return
-      // A message coaching already gave stays when this reply carries none.
-      if (safeguarding && message) setSafeguardingMessage(message)
+      // A supportive reply coaching already gave stays when this one carries
+      // none; an ordinary "back to the lesson" redirect does not.
+      setSafeguardingMessage(safeguarding && message ? message : supportiveRef.current)
       clearTimer()
       clearSafetyCopy(copyKey)
       applyDraft(d)

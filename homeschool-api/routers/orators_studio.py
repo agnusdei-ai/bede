@@ -311,7 +311,7 @@ async def _own_passage(body: OwnPassage, auth: dict, config: SessionConfig, requ
 async def _own_file(body: OwnFile, auth: dict, config: SessionConfig, request: Request, charge=None) -> dict:
     from routers.tutor import _screen_lesson_picture
     from services import ai_service, file_safety
-    from services.document_extraction import UnsupportedNarrationFileError, extract_narration_text
+    from services.document_extraction import UnsupportedNarrationFileError, read_narration_file
 
     try:
         raw = base64.b64decode(body.content_base64, validate=True)
@@ -330,10 +330,11 @@ async def _own_file(body: OwnFile, auth: dict, config: SessionConfig, request: R
         raise HTTPException(status_code=503, detail={"code": "busy"}) from None
     if picture is None:
         try:
-            text = await asyncio.to_thread(extract_narration_text, f"passage.{body.kind}", body.content_base64)
+            text, cut = await asyncio.to_thread(read_narration_file, f"passage.{body.kind}", body.content_base64)
         except UnsupportedNarrationFileError:
             raise HTTPException(status_code=400, detail={"code": "no_text"}) from None
-        text = studio.clean_text(text)
+        text, trimmed = studio.clean_and_cut(text)
+        cut = cut or trimmed
     else:
         if charge is not None:
             await charge()   # the content check
@@ -345,13 +346,13 @@ async def _own_file(body: OwnFile, auth: dict, config: SessionConfig, request: R
         if charge is not None:
             await charge()   # the reading
         try:
-            text = await studio.read_page_text(ai_service._client, picture)
+            text, cut = await studio.read_page_text(ai_service._client, picture)
         except Exception as exc:  # never log the picture or its words
             log.warning("orator's studio page reading failed: %s", type(exc).__name__)
             raise HTTPException(status_code=503, detail={"code": "not_read"}) from None
     if not text:
         raise HTTPException(status_code=400, detail={"code": "no_text"})
-    return {"text": text}
+    return {"text": text, "cut": cut}
 
 
 @router.post("/{student_name}/own-passage")

@@ -271,7 +271,7 @@ Bede uses **three separate layers**, and it matters which one you tell your chil
 
 | Credential | Who knows it | What it does |
 |---|---|---|
-| **Parent sign-in** | You only — never the child | Full administrative access: configure students, view progress reports and transcripts, approve a session if voice check fails. There is no password to invent: after setup a page opens where you choose a PIN and set up your fingerprint, face or authenticator app. If you cannot sign in, go to the computer that runs Bede, on Windows open the Start menu and choose **Help me sign in to Bede**; on a Mac or Linux computer, open the Bede folder and double-click **bede-sign-in-help**. (An older install may still use a parent password.) |
+| **Parent sign-in** | You only — never the child | Full administrative access: configure students, view progress reports and transcripts, approve a session if voice check fails. There is no password to invent: after setup a page opens where you choose a PIN and set up your fingerprint, face or authenticator app. If you cannot sign in, go to the computer that runs Bede, on Windows open the Start menu and choose **Help me sign in to Bede**; on a Mac open **Bede Installer** and choose **Help me sign in**; on Linux open the app menu and choose **Help me sign in to Bede**. If Bede was set up from a folder, open that folder and double-click **bede-sign-in-help**. (An older install may still use a parent password.) |
 | **Child PIN** | Every child in the household (it's shared, not per-child) | Gets to the "child" login screen — a low-stakes shared secret, like a house key. Must be 6+ digits and not an easily-guessable pattern — no sequential run (`123456`), repeated block (`111111`, `123123`), or palindrome (`669966`); repeated digits are otherwise fine. Both installers offer you a freshly generated PIN if you'd rather not think one up, and neither prints a fixed example, because a PIN printed in Bede's own instructions would be public. The app refuses to start in production mode with a weak one, or with any PIN published in this repository. |
 | **A child's own PIN** *(optional)* | That one child | Signs that child in as themselves. Once a child has their own PIN, the shared child PIN no longer opens their lessons or records, from any tablet. Same strength rules as the shared PIN. Set it in **Setup** (see §5, "Give a child their own PIN"). |
 | **Voice passphrase** | Each child, for their own profile | The actual identity check — after entering the PIN, the child says *"I am ready to learn today!"* and Bede matches their voice against their enrolled profile. This is what personalizes their session, not the PIN. |
@@ -1161,9 +1161,9 @@ break every hour for every child, but it will not tell you that your
    `docs/CONSTITUTION.md`).
 4. Toggle **voice required** off only for a student who can't do voice verification
    (e.g. a very young or non-verbal child). This makes their login PIN-only.
-5. If your deployment offers a language other than English at login (`LOCALE`
-   set in `.env`: see `docs/LOCALIZATION.md`), a **Sex** field appears for
-   each student: Male or Female. This isn't optional once the toggle is
+5. If you chose **English and Spanish (Español)** when you set up Bede (the
+   question "Which languages will your family use with Bede?"), a **Sex** field
+   appears for each student: Male or Female. This isn't optional once the toggle is
    enabled: Spanish, Italian, and Polish all require it to address your
    child correctly (the difference between "bienvenido" and "bienvenida,"
    for instance), and any student could be logged into in that language on
@@ -1250,8 +1250,8 @@ when the lesson actually moves on: otherwise Bede will keep resuming from the
 same place.
 
 **The language choice lives on the login screen, not on a student's profile.**
-Once you've set `LOCALE` (step 5 above), everyone who logs in. You or any of
-your children: sees an English/Español toggle right on the login screen
+Once you've chosen English and Spanish during family setup (step 5 above), everyone
+who logs in, you or any of your children, sees an English/Español toggle right on the login screen
 itself, chosen fresh every time. It isn't tied to which child is logging in:
 the same child can be in English one day and Spanish the next, and a
 bilingual household doesn't need separate profiles for each language.

@@ -200,7 +200,7 @@ export default function OratorsStudio({ token, transport, onClose, onSpeak }: {
     setOwnBusy(true); setOwnNote(t('oratorsStudio.ownReading'))
     try {
       const read = await transportRef.current.readFile(kind, await fileBase64(file))
-      if (read.text) { setOwnText(read.text); setOwnNote(t('oratorsStudio.ownReadDone')) } else setOwnNote(read.message ?? t('oratorsStudio.ownFileFailed'))
+      if (read.text) { setOwnText(read.text); setOwnNote(t(read.cut ? 'oratorsStudio.ownReadCut' : 'oratorsStudio.ownReadDone')) } else setOwnNote(read.message ?? t('oratorsStudio.ownFileFailed'))
     } catch {
       setOwnNote(t('oratorsStudio.ownFileFailed'))
     } finally {

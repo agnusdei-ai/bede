@@ -961,7 +961,9 @@ export interface HouseholdConsent {
   notice_hash: string
   notice_version: string
   notice_text: string
-  students: { student_name: string; consented: boolean; stale: boolean }[]
+  /** paused/withdrawn: a parent stopped collection for this child, so the
+   *  server refuses any save that includes them. */
+  students: { student_name: string; consented: boolean; stale: boolean; paused?: boolean; withdrawn?: boolean }[]
 }
 
 export interface ConsentGrantResult {

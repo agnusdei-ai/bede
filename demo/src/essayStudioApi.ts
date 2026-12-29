@@ -152,7 +152,8 @@ export interface EssaySaveResult {
 
 export type EssayCoachResult =
   | { coaching: EssayCoaching; safeguarding?: undefined }
-  | { safeguarding: true; message: string; coaching?: undefined }
+  // `redirect`: the ordinary "back to the lesson" line, not a supportive reply.
+  | { safeguarding: true; message: string; redirect?: true; coaching?: undefined }
 
 /** The finished essay, with the same supportive message coaching gives when
  *  the writing may hold a disclosure. Only this one reply carries it. */

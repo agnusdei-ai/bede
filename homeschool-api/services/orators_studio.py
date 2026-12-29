@@ -335,8 +335,9 @@ def own_passage(text: object, locale: str = "en", faith: bool = False) -> Option
 READ_TIMEOUT_SECONDS = 45
 
 
-async def read_page_text(client, png_b64: str) -> str:
-    """The words on a photographed page, copied out as plain text for the
+async def read_page_text(client, png_b64: str) -> tuple[str, bool]:
+    """The words on a photographed page, and whether any were left out for
+    length (`clean_and_cut`), copied out as plain text for the
     student to check before practicing. Only ever called with a picture that
     has already been checked, scanned, rebuilt and through the content check
     (routers/orators_studio.py). Nothing is logged: the picture and its words
@@ -356,7 +357,8 @@ async def read_page_text(client, png_b64: str) -> str:
                 {"type": "text", "text": "The page."},
             ]}],
         ), timeout=READ_TIMEOUT_SECONDS)
-    return clean_text(_text_of(response))
+    text, cut = clean_and_cut(_text_of(response))
+    return text, cut or getattr(response, "stop_reason", None) == "max_tokens"
 
 
 def library(config: SessionConfig, locale: str = "en") -> list[StudioPassage]:
@@ -410,10 +412,17 @@ def clean_title(value: object) -> str:
 
 
 def clean_text(value: object) -> str:
-    raw = str(value or "")[: MAX_PARENT_TEXT * 2]
+    return clean_and_cut(value)[0]
+
+
+def clean_and_cut(value: object) -> tuple[str, bool]:
+    """The cleaned text, and whether any words were left out for length."""
+    whole = str(value or "").strip()
+    raw = whole[: MAX_PARENT_TEXT * 2]
     lines = [clean_line(line) for line in raw.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
-    out = "\n".join(line for line in lines if line)[:MAX_PARENT_TEXT]
-    return "\n".join(out.split("\n")[:MAX_PARENT_LINES]).strip()
+    kept = "\n".join(line for line in lines if line)
+    out = "\n".join(kept[:MAX_PARENT_TEXT].split("\n")[:MAX_PARENT_LINES]).strip()
+    return out, len(out) < len(kept) or len(raw) < len(whole)
 
 
 _NAME_WORD = re.compile(r"^[A-ZÀ-Þ][A-Za-zÀ-ÿ'’.-]*$")

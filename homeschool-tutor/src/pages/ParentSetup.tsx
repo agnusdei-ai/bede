@@ -361,6 +361,13 @@ const formFromConfig = (c: SessionConfig): StudentForm => {
   }
 }
 
+/** What the parent can change on a card, to compare with how it was saved. */
+const formKey = ({ saved_as: _saved, expandedContext: _open, showEnrollment: _enroll, ...form }: StudentForm): string =>
+  JSON.stringify(form)
+const BLANK_FORM = formKey(blankStudent())
+const formKeysOf = (configs: SessionConfig[]): Record<string, string> =>
+  Object.fromEntries(configs.map((c) => [c.student_name, formKey(formFromConfig(c))]))
+
 const withoutVersions = (configs: (SessionConfig & { config_version?: string })[]): SessionConfig[] =>
   configs.map(({ config_version: _version, ...config }) => config)
 
@@ -377,6 +384,8 @@ export default function ParentSetup() {
   // Names the server already holds a config for. A child's own PIN can only
   // be set for a saved student (the PIN route 404s otherwise).
   const [savedNames, setSavedNames] = useState<string[]>([])
+  // Each saved child's card as last loaded or saved: what "changed" means here.
+  const [savedForms, setSavedForms] = useState<Record<string, string>>({})
   const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null)
   const [statusError, setStatusError] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -418,6 +427,7 @@ export default function ParentSetup() {
     listPodConfigs(token)
       .then((configs) => {
         setSavedNames(configs.map((c) => c.student_name))
+        setSavedForms(formKeysOf(configs))
         setConfigVersions(configVersionsOf(configs))
         // Fills the Pod and Progress pages without a save. Skipped if the
         // parent signed out (or in again) while the request was in flight.
@@ -475,24 +485,52 @@ export default function ParentSetup() {
   // — see docs/LOCALIZATION.md. An English-only deployment never asks.
   const requireSex = !!systemStatus?.locale && systemStatus.locale !== 'en'
 
+  const isChanged = (s: StudentForm) => formKey(s) !== (s.saved_as ? savedForms[s.saved_as] : BLANK_FORM)
+  const leaveTo = (to: string, state?: { deleteStudent: string | null }) => {
+    if (students.some(isChanged) && !window.confirm(t('parentSetup.unsavedChanges'))) return
+    navigate(to, { state })
+  }
+
+  // The server refuses a whole save that includes a child whose collection is
+  // paused, or whose consent was withdrawn. So a paused child is never sent,
+  // and a withdrawn one only when the parent changed that card (or it is the
+  // only one left) and agrees to the notice again. Nobody is resumed here.
+  const statusOf = (s: StudentForm) => consent?.students.find((c) => c.student_name === s.student_name.trim())
+  const notPaused = students.filter((s) => !statusOf(s)?.paused)
+  const wanted = notPaused.filter((s) => !statusOf(s)?.withdrawn || isChanged(s))
+  const toSave = wanted.length > 0 ? wanted : notPaused
+  const leftOut = new Set(students.filter((s) => !toSave.includes(s)).map((s) => s.student_name.trim()))
+  const namesOf = (list: StudentForm[]) => list.map((s) => s.student_name.trim()).join(', ')
+  // A child left out of the save does not make the parent agree again to
+  // save the others.
+  const askedAbout = consent?.students.filter((c) => !leftOut.has(c.student_name)) ?? []
+  const consentForSave = consent && leftOut.size > 0
+    ? { ...consent, students: askedAbout, needs_consent: askedAbout.some((c) => !c.consented || c.stale) }
+    : consent
+
   // Household status covers saved students only; a new child (or the first
   // child) needs an explicit notice acknowledgement unless install-covered.
-  const consentOutstanding = !!consent && tickRequiredToSave(consent, students.map((s) => s.student_name))
+  const consentOutstanding = !!consent && tickRequiredToSave(consentForSave, toSave.map((s) => s.student_name))
   const canSave =
     hitlConsent &&
     !!consent &&
     (!consentOutstanding || consentTick) &&
     students.length > 0 &&
-    students.every((s) =>
+    toSave.every((s) =>
       s.student_name.trim() && s.grade.trim() && s.selected_subjects.length > 0 &&
       (!requireSex || s.sex)
     )
 
   const handleSavePod = async () => {
     if (!canSave || !token) return
+    if (toSave.length === 0) {
+      setSaveError(t('parentSetup.onlyPaused', { names: namesOf(students) }))
+      return
+    }
+    const pausedEdits = students.filter((s) => statusOf(s)?.paused && isChanged(s))
     setSaving(true)
     setSaveError('')
-    const configs: SessionConfig[] = students.map((s) => ({
+    const configs: SessionConfig[] = toSave.map((s) => ({
       student_name: s.student_name.trim(),
       preferred_name: s.preferred_name.trim() || undefined,
       name_pronunciation: s.name_pronunciation.trim() || undefined,
@@ -579,7 +617,18 @@ export default function ParentSetup() {
       const inThisSave = new Set(configs.map((c) => c.student_name))
       setPodStudents([...configs, ...podStudents.filter((s) => !inThisSave.has(s.student_name))])
       setSavedNames((prev) => [...new Set([...prev, ...inThisSave])])
-      setStudents((prev) => prev.map((s, i) => ({ ...s, saved_as: configs[i]?.student_name ?? s.saved_as })))
+      setSavedForms((prev) => ({
+        ...prev, ...Object.fromEntries(toSave.map((s, k) => [configs[k].student_name, formKey(s)])),
+      }))
+      setStudents((prev) => prev.map((s, i) => {
+        const k = toSave.indexOf(students[i])
+        return k < 0 ? s : { ...s, saved_as: configs[k].student_name }
+      }))
+      if (pausedEdits.length > 0) {
+        // Stay here: those changes exist only on this page.
+        setSaveError(t('parentSetup.pausedNotSaved', { names: namesOf(pausedEdits) }))
+        return
+      }
       if (isFirstEverPod && feedbackEnabled) {
         // Hold off on navigating — BetaIntakeModal's onDone finishes this
         // exact navigation once the one-time prompt is skipped or sent.
@@ -616,6 +665,7 @@ export default function ParentSetup() {
       const configs = await listPodConfigs(token)
       setStudents(configs.length ? configs.map(formFromConfig) : [blankStudent()])
       setSavedNames(configs.map((c) => c.student_name))
+      setSavedForms(formKeysOf(configs))
       setConfigVersions(configVersionsOf(configs))
       if (useSessionStore.getState().token === token) setPodStudents(withoutVersions(configs))
       setChangedElsewhere(null)
@@ -628,7 +678,8 @@ export default function ParentSetup() {
 
   // Single-student shortcut: start session directly
   const proceedAfterSave = (configs: SessionConfig[]) => {
-    if (configs.length === 1) {
+    // students, not configs: a sibling left out of the save is still here.
+    if (students.length === 1) {
       setSessionConfig(configs[0])
       startSession()
       navigate('/session')
@@ -654,10 +705,10 @@ export default function ParentSetup() {
           </div>
           {savedNames.length > 0 && (
             <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
-              <button type="button" onClick={() => navigate('/pod')} className={HEADER_LINK}>
+              <button type="button" onClick={() => leaveTo('/pod')} className={HEADER_LINK}>
                 <Users size={14} /> {t('parentSetup.podDashboard')}
               </button>
-              <button type="button" onClick={() => navigate('/progress')} className={HEADER_LINK}>
+              <button type="button" onClick={() => leaveTo('/progress')} className={HEADER_LINK}>
                 <BarChart2 size={14} /> {t('podDashboard.viewProgress')}
               </button>
             </div>
@@ -776,7 +827,7 @@ export default function ParentSetup() {
               onToggleSubject={(id) => toggleSubject(i, id)}
               onEnrolled={() => listVoiceProfiles(token!).then(setEnrolledProfiles).catch(() => {})}
               onRemove={() => removeStudent(i)}
-              onDeleteData={() => navigate('/pod', { state: { deleteStudent: student.saved_as } })}
+              onDeleteData={() => leaveTo('/pod', { deleteStudent: student.saved_as })}
               token={token}
               saved={savedNames.includes(student.student_name.trim())}
             />

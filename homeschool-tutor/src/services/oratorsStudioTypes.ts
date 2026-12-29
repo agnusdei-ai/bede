@@ -89,8 +89,6 @@ export type OwnFileKind = 'txt' | 'pdf' | 'image'
 /** A file's words for the student to check, or a refusal to show them. */
 export interface OwnFileResult {
   text?: string
-  /** The file held more than a passage can; `text` is its first part. */
-  cut?: boolean
   refused?: boolean
   safeguarding?: boolean
   message?: string

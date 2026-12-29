@@ -268,16 +268,6 @@ describe('OratorsStudio', () => {
     expect(screen.getByText(en.oratorsStudio.ownReadDone)).toBeTruthy()
   })
 
-  it('says when only the first part of a long file is in the box', async () => {
-    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => String(url).endsWith('/own-passage/file')
-      ? json({ text: 'Fair is foul', cut: true }) : route(url, init))
-    render(<OratorsStudio token="t" transport={householdOratorTransport('t', 'Ada')} onClose={() => {}} />)
-    fireEvent.click(await screen.findByRole('button', { name: en.oratorsStudio.ownOpen }))
-    fireEvent.change(screen.getByTestId('orator-own-file'), { target: { files: [new File(['long'], 'play.txt', { type: 'text/plain' })] } })
-    expect(await screen.findByText(en.oratorsStudio.ownReadCut)).toBeTruthy()
-    expect(screen.queryByText(en.oratorsStudio.ownReadDone)).toBeNull()
-  })
-
   it('sends "prayer or Scripture" with the student\'s own passage when ticked', async () => {
     render(<OratorsStudio token="t" transport={householdOratorTransport('t', 'Ada')} onClose={() => {}} />)
     fireEvent.click(await screen.findByRole('button', { name: en.oratorsStudio.ownOpen }))

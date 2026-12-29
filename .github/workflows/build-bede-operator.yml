@@ -85,6 +85,7 @@ jobs:
           python -m py_compile scripts/setup_wizard/wizard.py
           python packaging/tests/test_lan_wizard.py
           python packaging/tests/test_mac_windows_release_parity.py
+          python packaging/tests/test_mac_signing.py
           python packaging/tests/test_linux_native_release.py
       - name: Build versioned application and setup images
         run: |
@@ -114,8 +115,10 @@ jobs:
           : > image-digests.txt
           for component in api ui trust voice wizard; do
             image="ghcr.io/agnusdei-ai/bede-${component}:sha-${SOURCE_SHA}-${{ matrix.arch }}"
-            docker push "$image"
-            digest="$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}')"
+            # The digest of what was just sent. Asking the registry by tag
+            # afterward would trust anyone able to move the tag.
+            docker push "$image" | tee push.txt
+            digest="$(sed -nE 's/^.*: digest: (sha256:[0-9a-f]{64}) size: [0-9]+$/\1/p' push.txt)"
             [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
             printf '%s %s\n' "$image" "$digest" >> image-digests.txt
           done

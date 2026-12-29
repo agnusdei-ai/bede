@@ -45,7 +45,8 @@ def estimate_cost_usd(
 ) -> float:
     """Best-effort USD estimate for one call's worth of usage — an
     approximation for the in-app dashboard, not a bill."""
-    pricing = _PRICING_PER_MILLION.get(model, _DEFAULT_PRICING)
+    # "#judge" and the like label a call's purpose, not a different model.
+    pricing = _PRICING_PER_MILLION.get(model.split("#")[0], _DEFAULT_PRICING)
     return (
         input_tokens * pricing["input"]
         + output_tokens * pricing["output"]

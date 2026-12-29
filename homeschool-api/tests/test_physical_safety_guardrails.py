@@ -7,7 +7,9 @@ previously governed Bede's OWN suggestions in ordinary hands-on tutoring
 (Nature Study, Science, Mathematics) being safe by design.
 """
 from models.schemas import GradeStage, SessionConfig
-from services.ai_service import _build_static_prompt, _physical_safety_guardrails
+from services.ai_service import (
+    SAFEGUARDING_RESPONSE, _build_static_prompt, _child_safety_boundaries, _physical_safety_guardrails,
+)
 
 
 def _config(grade: str = "3", grade_stage: GradeStage = GradeStage.core_mastery) -> SessionConfig:
@@ -40,13 +42,20 @@ def test_lists_self_directed_bodily_risk_categories_not_just_object_risk():
         assert risk in text
 
 
+def test_the_model_gives_the_same_supportive_words_and_sends_no_child_to_a_parent():
+    stop = _child_safety_boundaries()
+    assert f'Say only: "{SAFEGUARDING_RESPONSE}"' in stop
+    assert "Do not send the child to a parent" in stop
+    assert "find a parent" not in stop + _physical_safety_guardrails()
+
+
 def test_self_directed_bodily_risk_routes_to_the_safeguarding_stop_not_a_swap():
     # The other follow-up gap: a request targeting the child's own body
     # must never just get a "safer alternative" swap-and-continue — it has
     # to hit the same full stop-and-escalate as the safeguarding rule.
     text = _physical_safety_guardrails()
     assert "never a \"safer alternative\" situation" in text
-    assert "Please find a parent or trusted adult right now" in text
+    assert "exact safeguarding response above" in text
     assert "stop the lesson" in text
 
 

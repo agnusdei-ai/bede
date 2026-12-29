@@ -34,6 +34,8 @@ export const PREFETCH_AHEAD = 2
 // wrong one cuts a sentence in two.
 const ABBREVIATIONS = new Set([
   'mr', 'mrs', 'ms', 'dr', 'st', 'jr', 'sr', 'mt', 'ft', 'vs', 'etc', 'fig', 'vol', 'ch', 'no', 'pp',
+  'fr', 'rev', 'prof', 'capt', 'gen', 'col', 'lt', 'sgt', 'gov', 'sen', 'pres',
+  'sra', 'srta', 'dra', 'profa', 'gral', 'ud', 'uds',
   'e.g', 'i.e', 'a.m', 'p.m', 'u.s', 'b.c', 'a.d',
 ])
 

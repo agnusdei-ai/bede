@@ -1,4 +1,4 @@
-"""Who is told about a possible safety concern, once, and what happened
+"""A school's own contact is told of a possible concern once; a family never is
 (services/safeguarding_alerts.py).
 
 Every case uses mocked safety responses and a mocked mail transport. No real
@@ -18,6 +18,7 @@ from tests.test_content_screen import SCREEN_MARK, ScreenClient, refuse
 from tests.test_practice_coach import PNG, JPEG, b64
 
 pytestmark = pytest.mark.real_content_screen
+SCHOOL = "safeguarding@school.test"
 
 
 @pytest.fixture
@@ -32,7 +33,7 @@ def mail(monkeypatch):
     monkeypatch.setattr(email_service, "email_configured", lambda: True)
     monkeypatch.setattr(email_service, "send_email", send_email)
     monkeypatch.setattr(safeguarding_alerts.settings, "parent_email", "parent@example.test")
-    monkeypatch.setattr(safeguarding_alerts.settings, "school_safeguarding_email", "")
+    monkeypatch.setattr(safeguarding_alerts.settings, "school_safeguarding_email", SCHOOL)
     monkeypatch.setattr(safeguarding_alerts.settings, "bede_location_id", "")
     return sent
 
@@ -54,7 +55,7 @@ def _outcomes(audits):
     return [kw["detail"] for event, kw in audits if event == AuditEvent.SAFEGUARDING_ALERT]
 
 
-async def _deliver(role="parent", student="Sam", source="picture-a", picture="self-harm"):
+async def _deliver(role="educator", student="Sam", source="picture-a", picture="self-harm"):
     return await safeguarding_alerts.deliver(
         role=role, student_name=student, trigger_excerpt=f"[picture: {picture}]",
         dedupe_source=source, picture=picture,
@@ -64,25 +65,25 @@ async def _deliver(role="parent", student="Sam", source="picture-a", picture="se
 # ── Routing ──────────────────────────────────────────────────────────────────
 
 @pytest.mark.asyncio
-async def test_a_family_session_goes_to_the_parent(mail, audits):
-    assert await _deliver(role="child") == "sent"
-    assert [m["to"] for m in mail] == ["parent@example.test"]
-    assert _outcomes(audits) == ["route=parent outcome=sent kind=picture"]
+@pytest.mark.parametrize("role", ["child", "parent", "demo_code", None])
+@pytest.mark.parametrize("picture", [None, "self-harm"])
+async def test_a_family_session_emails_no_one_and_records_no_delivery(mail, audits, role, picture):
+    assert await _deliver(role=role, picture=picture) == "family"
+    assert mail == [] and audits == []
 
 
 @pytest.mark.asyncio
-async def test_a_teacher_led_session_goes_to_the_schools_route_never_the_parent(mail, audits, monkeypatch):
-    monkeypatch.setattr(safeguarding_alerts.settings, "school_safeguarding_email", "safeguarding@school.test")
-    assert await _deliver(role="educator") == "sent"
-    assert [m["to"] for m in mail] == ["safeguarding@school.test"]
+async def test_a_teacher_led_session_goes_to_the_schools_route_never_the_parent(mail, audits):
+    assert await _deliver() == "sent"
+    assert [m["to"] for m in mail] == [SCHOOL]
     assert _outcomes(audits) == ["route=school outcome=sent kind=picture"]
 
 
 @pytest.mark.asyncio
-async def test_school_mode_with_no_school_route_sends_nothing(mail, audits):
-    """PARENT_EMAIL is set, and must still not be used: on a school
-    deployment it is the operator's address, not the school's route."""
-    assert await _deliver(role="educator") == "no_route"
+async def test_school_mode_with_no_school_route_sends_nothing(mail, audits, monkeypatch):
+    """PARENT_EMAIL is set, and must still not be used."""
+    monkeypatch.setattr(safeguarding_alerts.settings, "school_safeguarding_email", "")
+    assert await _deliver() == "no_route"
     assert mail == []
     assert _outcomes(audits) == ["route=school outcome=no_route kind=picture"]
 
@@ -90,9 +91,8 @@ async def test_school_mode_with_no_school_route_sends_nothing(mail, audits):
 @pytest.mark.asyncio
 async def test_a_campus_licensed_deployment_is_school_mode_for_every_role(mail, audits, monkeypatch):
     monkeypatch.setattr(safeguarding_alerts.settings, "bede_location_id", "sample-campus-1")
-    assert safeguarding_alerts.route_for("child")[0] == "school"
-    assert await _deliver(role="child") == "no_route"
-    assert mail == []
+    assert await _deliver(role="child") == "sent"
+    assert [m["to"] for m in mail] == [SCHOOL]
 
 
 # ── Duplicates ───────────────────────────────────────────────────────────────
@@ -102,29 +102,26 @@ async def test_a_retried_concern_is_emailed_once(mail, audits):
     assert await _deliver(source="the-same-picture") == "sent"
     assert await _deliver(source="the-same-picture") == "duplicate"
     assert len(mail) == 1
-    assert _outcomes(audits) == ["route=parent outcome=sent kind=picture",
-                                 "route=parent outcome=duplicate kind=picture"]
+    assert _outcomes(audits) == ["route=school outcome=sent kind=picture",
+                                 "route=school outcome=duplicate kind=picture"]
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("role,recipient", [("child", "parent@example.test"), ("educator", "safeguarding@school.test")])
 @pytest.mark.parametrize("picture", [None, "sexual content"])
-async def test_changed_display_name_does_not_change_identity_or_retry_routing(mail, audits, monkeypatch, role, recipient, picture):
-    monkeypatch.setattr(safeguarding_alerts.settings, "school_safeguarding_email", "safeguarding@school.test")
-    args = dict(role=role, student_name="stable-handle", trigger_excerpt="concern",
+async def test_changed_display_name_does_not_change_identity_or_retry_routing(mail, audits, picture):
+    args = dict(role="educator", student_name="stable-handle", trigger_excerpt="concern",
                 dedupe_source="same-concern", picture=picture)
     assert await safeguarding_alerts.deliver(**args, display_name="First") == "sent"
     assert await safeguarding_alerts.deliver(**args, display_name="Second") == "duplicate"
-    assert len(mail) == 1 and mail[0]["to"] == recipient
+    assert len(mail) == 1 and mail[0]["to"] == SCHOOL
     assert "First" in mail[0]["html"] and "stable-handle" not in mail[0]["html"]
     assert "First" not in mail[0]["subject"] and "stable-handle" not in mail[0]["subject"]
     entries = [(event, kw) for event, kw in audits if event == AuditEvent.SAFEGUARDING_ALERT]
     assert [kw["student_name"] for _, kw in entries] == ["stable-handle", "stable-handle"]
-    route = "parent" if role == "child" else "school"
     kind = "picture" if picture else "message"
     assert [kw["detail"] for _, kw in entries] == [
-        f"route={route} outcome=sent kind={kind}",
-        f"route={route} outcome=duplicate kind={kind}",
+        f"route=school outcome=sent kind={kind}",
+        f"route=school outcome=duplicate kind={kind}",
     ]
 
 
@@ -166,7 +163,7 @@ async def test_a_failed_send_is_recorded_and_can_be_retried(mail, audits, monkey
     monkeypatch.setattr(email_service, "send_email", fails)
     assert await _deliver() == "failed"
     [(event, kw)] = [(e, kw) for e, kw in audits if e == AuditEvent.SAFEGUARDING_ALERT]
-    assert kw["success"] is False and kw["detail"] == "route=parent outcome=failed kind=picture"
+    assert kw["success"] is False and kw["detail"] == "route=school outcome=failed kind=picture"
     # the failure is not remembered as sent, so a retry tries again
     monkeypatch.setattr(email_service, "send_email", mail_ok := _recorder(mail))
     assert await _deliver() == "sent"
@@ -184,7 +181,7 @@ async def test_a_send_that_raises_never_breaks_the_turn(mail, audits, monkeypatc
     async def boom(*a, **k):
         raise RuntimeError("transport down")
 
-    monkeypatch.setattr(email_service, "send_distress_alert", boom)
+    monkeypatch.setattr(email_service, "send_school_concern", boom)
     assert await _deliver() == "failed"
 
 
@@ -196,10 +193,8 @@ async def test_mail_not_configured_is_its_own_outcome(mail, audits, monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_the_audit_never_carries_the_address(mail, audits, monkeypatch):
-    monkeypatch.setattr(safeguarding_alerts.settings, "school_safeguarding_email", "safeguarding@school.test")
-    await _deliver(role="educator")
-    await _deliver(role="child", source="other")
+async def test_the_audit_never_carries_the_address(mail, audits):
+    await _deliver()
     assert "@" not in json.dumps([kw for _, kw in audits])
 
 
@@ -209,7 +204,7 @@ async def test_the_audit_never_carries_the_address(mail, audits, monkeypatch):
 async def test_the_email_is_a_possible_concern_and_carries_no_image(mail, audits):
     picture = b64(PNG)
     await safeguarding_alerts.deliver(
-        role="child", student_name="Sam", trigger_excerpt="[picture: sexual content]",
+        role="educator", student_name="Sam", trigger_excerpt="[picture: sexual content]",
         dedupe_source=picture, picture="sexual content",
     )
     [message] = mail
@@ -235,7 +230,7 @@ def _turn(image):
     )
 
 
-async def _chat(monkeypatch, image, verdict, role="parent"):
+async def _chat(monkeypatch, image, verdict, role="parent", campus=True):
     import asyncio
     import services.ai_service as ai_service
 
@@ -246,6 +241,7 @@ async def _chat(monkeypatch, image, verdict, role="parent"):
         yield json.dumps({"type": "text", "content": "Nice."})
         yield json.dumps({"type": "done"})
 
+    monkeypatch.setattr(safeguarding_alerts.settings, "bede_location_id", "sample-campus-1" if campus else "")
     tasks = []
     real_create = asyncio.create_task
 
@@ -266,14 +262,14 @@ async def _chat(monkeypatch, image, verdict, role="parent"):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("category", ["self_harm", "sexual_content"])
-async def test_a_retried_crisis_turn_emails_the_parent_once(monkeypatch, mail, audits, category):
+async def test_a_retried_crisis_turn_emails_the_school_once(monkeypatch, mail, audits, category):
     image = b64(JPEG)
     first = await _chat(monkeypatch, image, refuse(category))
     second = await _chat(monkeypatch, image, refuse(category))
     assert first[0]["content"] == second[0]["content"] == tutor_router.safeguarding_response("en")
-    assert [m["to"] for m in mail] == ["parent@example.test"]
-    assert _outcomes(audits) == ["route=parent outcome=sent kind=picture",
-                                 "route=parent outcome=duplicate kind=picture"]
+    assert [m["to"] for m in mail] == [SCHOOL]
+    assert _outcomes(audits) == ["route=school outcome=sent kind=picture",
+                                 "route=school outcome=duplicate kind=picture"]
 
 
 @pytest.mark.asyncio
@@ -285,11 +281,11 @@ async def test_off_topic_or_other_unsafe_pictures_raise_no_safeguarding_email(mo
 
 
 @pytest.mark.asyncio
-async def test_a_crisis_picture_on_a_campus_deployment_follows_the_school_route(monkeypatch, mail, audits):
-    monkeypatch.setattr(safeguarding_alerts.settings, "bede_location_id", "sample-campus-1")
-    monkeypatch.setattr(safeguarding_alerts.settings, "school_safeguarding_email", "safeguarding@school.test")
-    await _chat(monkeypatch, b64(PNG), refuse("self_harm"))
-    assert [m["to"] for m in mail] == ["safeguarding@school.test"]
+@pytest.mark.parametrize("category", ["self_harm", "sexual_content"])
+async def test_a_familys_crisis_picture_is_answered_and_emails_no_one(monkeypatch, mail, audits, category):
+    chunks = await _chat(monkeypatch, b64(PNG), refuse(category), campus=False)
+    assert chunks[0]["content"] == tutor_router.safeguarding_response("en")
+    assert mail == [] and _outcomes(audits) == []
 
 
 def test_the_screen_mark_is_still_the_rules_opening():

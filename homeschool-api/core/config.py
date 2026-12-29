@@ -288,6 +288,14 @@ class Settings(BaseSettings):
     # never waits behind other children's replies (services/local_model_slots.py).
     # 0 = no queue, the server's own arrival order, as before.
     local_model_slots: int = Field(default=1, ge=0, le=64)
+    # How long a private note on a child's work may keep giving up its turn to
+    # children who are waiting (services/local_model_slots.py). After that it
+    # is finished first. 0 = never gives up its turn.
+    local_model_step_aside_seconds: int = Field(default=120, ge=0, le=900)
+    # Keep the local model loaded while a child holds a lesson seat, so a snack
+    # break does not mean a cold start (services/local_model_residency.py).
+    # Off: the model server's own rule, 5 minutes for Ollama.
+    local_model_stays_for_lessons: bool = True
     # Most children in a lesson at once (services/lesson_seats.py); the next
     # child is asked to wait a few minutes. 0 = no limit. Four, from the
     # measurement on the Mac mini (M4 Pro, 48 GB, gpt-oss:20b, 2026-12-19): with
@@ -429,17 +437,29 @@ class Settings(BaseSettings):
     # PRODUCTION=true — see reject_mail_endpoint_outside_loopback below.
     resend_api_base_url: str = ""
 
-    # ── Distress alert (optional) ─────────────────────────────────────────────
-    # Unlike the post-session email above, a distress signal is child-
-    # initiated — there's no parent present in the moment to type an address
-    # in, so it has to be configured ahead of time. Reuses the same Resend
-    # setup (RESEND_API_KEY/RESEND_FROM_ADDRESS above); leave PARENT_EMAIL
-    # unset to disable this specific alert (the safeguarding event is still
-    # always written to the encrypted audit log either way — see
-    # core/audit.py's AuditEvent.SAFEGUARDING). Also doubles as the
-    # security-alert address for core/audit.py's anomaly watch (AuditEvent.
-    # ANOMALY_ALERT) — see docs/SECURITY.md.
+    # ── The parent's own address (optional) ───────────────────────────────────
+    # Where this install sends its security alerts (core/audit.py's anomaly
+    # watch), its backend-failure and flagged-file alerts, and an adult's
+    # sign-in link. Reuses the Resend setup above; unset sends none of them.
+    # It is never used for a child who may be telling Bede about harm: a family
+    # gets no safeguarding email (services/safeguarding_alerts.py).
     parent_email: str = ""
+    # Added to the crisis reply a child sees. The defaults are United States
+    # services and say so, because an install does not know what country it is
+    # in. Checked 2026-12-28 on 988lifeline.org, childhelphotline.org and
+    # childwelfare.gov (Spanish: press 2, or text AYUDA). An install elsewhere
+    # sets its own; empty adds nothing.
+    child_helpline: str = (
+        "In the United States, you can call or text 988, or call Childhelp at 1-800-422-4453, at any time. "
+        "If you are in danger right now, call 911.")
+    # The Spanish is Mexican (docs/LOCALIZATION.md) and is read in both
+    # countries, so it names both. Línea de la Vida: free, all day, every day,
+    # checked 2026-12-28 on gob.mx/conasama and gob.mx/salud; DIF Nacional
+    # gives 911 for a child in danger (gob.mx/difnacional).
+    child_helpline_es: str = (
+        "En México puedes llamar gratis a la Línea de la Vida, al 800 911 2000. En Estados Unidos puedes llamar "
+        "al 988 y marcar 2, mandar la palabra AYUDA al 988, o llamar a Childhelp al 1-800-422-4453. Todas "
+        "contestan a cualquier hora. En los dos países, si estás en peligro ahora mismo, llama al 911.")
     # Where a possible safety concern goes in SCHOOL MODE: a teacher-led
     # session (the educator role) or any session on a campus-licensed
     # deployment (BEDE_LOCATION_ID set). The school designates this address
@@ -837,6 +857,9 @@ class Settings(BaseSettings):
     #: answers area_switched_off). Music for K-8 is not behind it.
     #: Code-checked practice rounds record either way.
     new_evidence_engines_enabled: bool = True
+    # One direct verdict on a child's answer before the reply, where code has
+    # none (services/answer_judge.py). It costs one more model call a turn.
+    answer_judge_enabled: bool = True
 
     # Curriculum Intelligence (services/curriculum/). Off by default; the
     # installers write CURRICULUM_ENGINE_ENABLED=true only on an explicit
@@ -1333,7 +1356,7 @@ class Settings(BaseSettings):
     def reject_mail_endpoint_outside_loopback(self) -> "Settings":
         """RESEND_API_BASE_URL exists so a sample qualification run can
         capture a real outbound email on a loopback sink. It must never be a
-        way to redirect a family's mail (a distress alert, an invitation) to
+        way to redirect a family's mail (a security alert, an invitation) to
         another host, and it must never be live in production at all."""
         url = self.resend_api_base_url.strip()
         if not url:

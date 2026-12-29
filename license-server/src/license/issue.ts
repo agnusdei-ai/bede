@@ -71,6 +71,11 @@ export const NOMINAL_PAID_EXPIRY_YEARS = 5;
 export const TRIAL_DAYS = 30;
 export const TRIAL_MS = TRIAL_DAYS * 86_400_000;
 
+/** Whether this deployment starts new trials. Closed unless FAMILY_TRIALS says
+ * "enabled". Closing it never touches a trial that has already been issued. */
+export const trialsOpen = (env: { readonly FAMILY_TRIALS?: string }): boolean =>
+  (env.FAMILY_TRIALS ?? "").trim() === "enabled";
+
 export function isUtcInstant(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) &&
     Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;

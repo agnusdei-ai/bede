@@ -12,8 +12,20 @@ from services import ai_service
 
 pytestmark = pytest.mark.asyncio
 
-ASKED = "There are 3 baskets with 4 apples each. How many apples are there?"
+ASKED = "What is 3 x 4?"
 HINT = ("offer_socratic_hint", '{"hint_question": "What if there were no baskets?"}')
+
+
+@pytest.fixture(autouse=True)
+def _judge(monkeypatch, _no_answer_judge):
+    """The model's verdict agrees where code finds the answer right."""
+    check = ai_service.answer_check.check  # the real one, whatever a test puts in its place
+
+    async def judge(history, said, name):
+        found = check(history[-1].content, said)
+        return "right" if found is not None and found.correct else None
+
+    monkeypatch.setattr(ai_service, "_judge_answer", judge)
 
 
 def _events(text="", tools=()):
@@ -59,18 +71,11 @@ async def _turn(monkeypatch, said, *, text="", tools=(), asked=ASKED):
     return chunks, shown, [c["tool"] for c in chunks if c["type"] == "tool"], sent
 
 
-async def test_a_right_explained_answer_is_acknowledged_and_celebrated_never_hinted(monkeypatch):
+async def test_an_explained_answer_is_left_to_the_model(monkeypatch):
     chunks, shown, tools, sent = await _turn(monkeypatch, "It's 12! I added 4 and 4 and 4.", tools=[HINT])
-    assert chunks[0]["content"].startswith("Yes, 12 is right.") and chunks[0]["verified"]
-    assert tools == ["celebrate_discovery"]
-    assert "no baskets" not in shown
-    assert "12 is correct" in sent["messages"][-1]["content"]
-
-
-async def test_the_models_own_celebration_is_not_doubled(monkeypatch):
-    card = ("celebrate_discovery", '{"specific_insight": "you added equal groups", "encouragement": "Well done!"}')
-    _, _, tools, _ = await _turn(monkeypatch, "12, because 4 and 4 and 4 is 12", tools=[card])
-    assert tools == ["celebrate_discovery"]
+    assert not any(c.get("verified") for c in chunks) and "is right" not in shown
+    assert tools == ["offer_socratic_hint"]
+    assert "judge it first" in sent["messages"][-1]["content"]
 
 
 async def test_a_right_answer_with_no_reason_is_acknowledged_then_asked_why(monkeypatch):
@@ -83,7 +88,7 @@ async def test_a_wrong_answer_keeps_its_hint_and_cannot_be_celebrated(monkeypatc
     card = ("celebrate_discovery", '{"specific_insight": "you counted", "encouragement": "Yes!"}')
     chunks, shown, tools, sent = await _turn(monkeypatch, "16", tools=[card, HINT], asked="What is 3 x 4?")
     assert tools == ["offer_socratic_hint"] and "is right" not in shown
-    assert not any(c.get("verified") for c in chunks)
+    assert chunks[0]["verified"] and chunks[0]["content"].strip() in discovery_feedback._LINES["en"]["wrong"]
     assert "16 is not correct" in sent["messages"][-1]["content"]
 
 
@@ -188,8 +193,16 @@ async def _living_books_turn(monkeypatch, said, tools=(INVENTED,)):
     return shown, [c["tool"] for c in chunks if c["type"] == "tool"], sent
 
 
-@pytest.mark.parametrize("said", ["G", "g.", "um", "Hmm...", "?", "uh m"])
-async def test_a_stray_letter_or_sound_is_never_celebrated(monkeypatch, said):
+@pytest.mark.parametrize("said", ["G", "g."])
+async def test_a_single_letter_is_never_celebrated_and_the_model_judges_it(monkeypatch, said):
+    shown, tools, sent = await _living_books_turn(monkeypatch, said)
+    assert "celebrate_discovery" not in tools and "Toothless surprises" not in shown
+    assert discovery_feedback.SINGLE_LETTER in sent["messages"][-1]["content"]
+    assert discovery_feedback.line("support", "en") in shown
+
+
+@pytest.mark.parametrize("said", ["um", "Hmm...", "?", "uh m"])
+async def test_a_stray_sound_is_never_celebrated(monkeypatch, said):
     shown, tools, sent = await _living_books_turn(monkeypatch, said)
     assert "celebrate_discovery" not in tools
     assert "Toothless surprises" not in shown and "great spot" not in shown
@@ -198,7 +211,7 @@ async def test_a_stray_letter_or_sound_is_never_celebrated(monkeypatch, said):
     assert discovery_feedback.line("support", "en") in shown
 
 
-@pytest.mark.parametrize("said", ["He flew", "no", "7", "Toothless"])
+@pytest.mark.parametrize("said", ["He flew", "no", "Toothless"])
 async def test_a_real_short_answer_can_still_be_celebrated(monkeypatch, said):
     shown, tools, sent = await _living_books_turn(monkeypatch, said)
     assert tools == ["celebrate_discovery"]
@@ -290,19 +303,19 @@ async def test_a_celebration_after_a_quiet_stretch_is_shown(monkeypatch):
     assert discovery_feedback.CELEBRATED_RECENTLY not in sent["messages"][-1]["content"]
 
 
-async def test_a_checked_math_celebration_is_never_held_back(monkeypatch):
-    # The app checked this answer itself, so its celebration stands even
-    # straight after another one.
-    history = [ChatMessage(role="assistant", content="✨ Yes! " + ASKED)]
+async def test_a_bare_number_is_never_given_a_method_by_a_card(monkeypatch):
+    history = [ChatMessage(role="assistant", content="✨ Lovely."), ChatMessage(role="user", content="12"),
+               ChatMessage(role="assistant", content=ASKED)]
     card = ("celebrate_discovery", '{"specific_insight": "you added equal groups"}')
-    shown, tools, _ = await _turn_after(monkeypatch, history, "It's 12! I added 4 and 4 and 4.",
+    shown, tools, _ = await _turn_after(monkeypatch, history, "12",
                                         tools=[card], subject=Subject.mathematics)
-    assert tools == ["celebrate_discovery"]
-    assert "You added equal groups." in shown
+    # Only a number was said, so no card may claim how it was reached.
+    assert tools == [] and "added equal groups" not in shown
+    assert discovery_feedback.line("why", "en") in shown
 
 
-# The 1.0 journey: grade 3, "3 groups of 4", then "5 groups of 6".
-GROUPS = "What is 3 groups of 4?"
+# The 1.0 journey: grade 3, "3 x 4", then "5 x 6".
+GROUPS = "What is 3 x 4?"
 BOASTFUL = ("celebrate_discovery", '{"specific_insight": "You made equal groups.", "encouragement": "Yes!"}')
 
 
@@ -344,7 +357,8 @@ async def test_a_wrong_answer_with_a_wordless_model_turn_still_gets_a_reply(monk
         config=config, subject=Subject.mathematics, history=[ChatMessage(role="assistant", content=GROUPS)],
         child_message="7")]
     # Something to try again from, never "I can't help with that one".
-    assert "".join(c.get("content", "") for c in chunks) == discovery_feedback.line("support", "en")
+    assert chunks[0]["content"].strip() in discovery_feedback._LINES["en"]["wrong"]
+    assert "".join(c.get("content", "") for c in chunks[1:]) == discovery_feedback.line("support", "en")
 
 
 async def test_a_partial_count_is_not_called_wrong_as_its_first_number(monkeypatch):
@@ -354,22 +368,21 @@ async def test_a_partial_count_is_not_called_wrong_as_its_first_number(monkeypat
     assert not any(c.get("verified") for c in chunks)
 
 
-async def test_repeating_the_question_is_not_praised_as_explaining(monkeypatch):
-    _, shown, tools, _ = await _turn(monkeypatch, "3 groups of 4 is 12", asked=GROUPS)
-    assert tools == [] and discovery_feedback.line("celebrate", "en") not in shown
-    assert discovery_feedback.line("why", "en") in shown
+async def test_a_stated_sum_is_left_to_the_model(monkeypatch):
+    chunks, shown, tools, _ = await _turn(monkeypatch, "3 x 4 is 12", asked=GROUPS)
+    assert tools == [] and not any(c.get("verified") for c in chunks)
 
 
 async def test_assisted_work_after_a_hint_question_is_left_to_the_model(monkeypatch):
     # The hint asks a smaller question, so the first problem's answer is not assumed.
-    chunks, shown, _, sent = await _turn(monkeypatch, "12", text="Nicely worked. What is 5 groups of 6?",
+    chunks, shown, _, sent = await _turn(monkeypatch, "12", text="Nicely worked. What is 5 x 6?",
                                          asked="Can you count the dots in your three circles?")
     assert not any(c.get("verified") for c in chunks)
     assert "judge it first" in sent["messages"][-1]["content"]
 
 
 async def test_the_next_problem_after_the_apps_own_praise_is_still_checked(monkeypatch):
-    asked = "Yes, 12 is right. Now, what is 5 groups of 6?"
+    asked = "Yes, 12 is right. Now, what is 5 x 6?"
     chunks, shown, tools, _ = await _turn(monkeypatch, "30", tools=[HINT], asked=asked)
     assert chunks[0]["content"].startswith("Yes, 30 is right.") and tools == []
     _, shown, tools, _ = await _turn(monkeypatch, "11", tools=[BOASTFUL], asked=asked)
@@ -407,7 +420,7 @@ async def test_a_reply_that_is_no_answer_keeps_the_earlier_instruction(monkeypat
                ChatMessage(role="assistant", content="What is 14 + 9?")]
     turn = ai_service._tutor_turn(history)
     assert turn.startswith("Round to the nearest ten.")
-    assert ai_service.answer_check.check("What is 14 + 9?", "20", turn=turn) is None
+    assert ai_service.answer_check.check(turn, "20") is None
 
 
 @pytest.mark.parametrize("said", ["23", "um, it's 23.", "veintitrés no, 23", "twelve"])

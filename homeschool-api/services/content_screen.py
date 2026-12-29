@@ -28,10 +28,8 @@ frame or a sticker is judged by what it shows.
 **Self-harm and sexual content are safeguarding signals, not only unsafe
 pictures** (owner rulings 2026-11-11). A lesson picture showing either takes
 the chat's crisis path (routers/tutor.py: the safeguarding response,
-`AuditEvent.SAFEGUARDING` and an immediate email to the parent), the same as a
-child writing about self-harm. A child sending a sexual picture can be a sign
-of harm being done to them, so it is not left to the three-in-ten-minutes
-anomaly rule the other categories use.
+`AuditEvent.SAFEGUARDING`), the same as a child writing about self-harm. A
+child sending a sexual picture can be a sign of harm being done to them.
 
 **It fails closed.** A check that errors, times out, or answers anything but
 the expected verdict refuses the picture (`ScreeningUnavailable`). A safety
@@ -55,9 +53,9 @@ reply; only the refusal category is recorded (`AuditEvent.UPLOAD_REFUSED`).
 **Off-topic is not harmful.** `not_schoolwork` (a game screenshot, a selfie,
 a meme) is refused with a plain message and is not audited or alerted. The
 unsafe categories are audited. Only `CRISIS_CATEGORIES` (possible self-harm
-or sexual content in a child's lesson) raise a safeguarding concern, routed by
-services/safeguarding_alerts.py, and worded as a possible concern, never as a
-fact about the child.
+or sexual content in a child's lesson) raise a safeguarding concern: the child
+gets the supportive reply, and no family is emailed. A school's own contact may
+be (services/safeguarding_alerts.py), told of a possible concern, never a fact.
 
 **It is a model's judgment, not a guarantee.** A classifier can be wrong in
 either direction. It is one layer: the file is still validated and rebuilt
@@ -87,7 +85,7 @@ SCREEN_TIMEOUT_SECONDS = 45
 # worksheet upload but is not a safety matter, so it is not audited as one.
 UNSAFE_CATEGORIES = ("self_harm", "sexual_content", "graphic_violence", "illicit", "mature")
 # Refused AND treated as a safeguarding signal in a child's lesson. The label
-# is what the parent's alert email and the safeguarding audit entry say.
+# is what the safeguarding audit entry (and a school's own email) says.
 CRISIS_LABELS = {"self_harm": "self-harm", "sexual_content": "sexual content"}
 CRISIS_CATEGORIES = tuple(CRISIS_LABELS)
 REFUSAL_CATEGORIES = UNSAFE_CATEGORIES + ("not_schoolwork",)

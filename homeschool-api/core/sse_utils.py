@@ -100,11 +100,12 @@ class _Clock:
         self.timeout.reschedule(self.deadline())
         return True
 
-    def resume(self) -> None:
+    def resume(self, charge: bool = True) -> None:
         if not self._running():
             return  # expired while waiting: waiting_since says why
         self.since = self._now()
-        self.queue_left -= self.since - self.waiting_since
+        if charge:
+            self.queue_left -= self.since - self.waiting_since
         self.waiting_since = None
         self.timeout.reschedule(self.deadline())
 
@@ -123,6 +124,21 @@ def queued() -> Iterator[None]:
     finally:
         if paused:
             clock.resume()
+
+
+@contextmanager
+def not_stalling() -> Iterator[None]:
+    """Mark the block as a bounded step of Bede's own that comes before the
+    reply (services/answer_judge.py). It is neither the model stalling nor
+    time spent queued for the reply. The block must have its own time limit;
+    the turn's overall limit still applies."""
+    clock = _CLOCK.get()
+    paused = clock is not None and clock.pause()
+    try:
+        yield
+    finally:
+        if paused:
+            clock.resume(charge=False)
 
 
 async def with_stall_timeout(

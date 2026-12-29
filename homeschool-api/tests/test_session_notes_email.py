@@ -49,7 +49,8 @@ async def test_off_refuses_before_any_summary_is_written(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_on_sends_as_before(monkeypatch):
+async def test_on_sends_as_before_once_the_pause_is_lifted(monkeypatch):
+    monkeypatch.setattr(tutor, "SESSION_NOTES_EMAIL_PAUSED", False)
     monkeypatch.setattr(settings, "session_notes_email_enabled", True)
     with (
         patch.object(tutor, "generate_session_summary", AsyncMock(return_value="notes")),
@@ -69,6 +70,8 @@ async def test_on_sends_as_before(monkeypatch):
 async def test_the_summary_screen_is_told_whether_to_offer_the_form(monkeypatch, enabled, configured, expected):
     monkeypatch.setattr(settings, "session_notes_email_enabled", enabled)
     monkeypatch.setattr(tutor, "email_configured", lambda: configured)
+    assert await tutor.email_summary_enabled(auth={"role": "parent"}) == {"enabled": False}  # paused
+    monkeypatch.setattr(tutor, "SESSION_NOTES_EMAIL_PAUSED", False)
     assert await tutor.email_summary_enabled(auth={"role": "parent"}) == {"enabled": expected}
 
 

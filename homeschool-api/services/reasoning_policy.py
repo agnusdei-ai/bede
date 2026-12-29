@@ -51,27 +51,47 @@ _YES = _any_of(r"yes|yeah|yep|sure|s[ií]|claro")
 _FILLER = r"u+m+|u+h+|h+m+|m+|e+r+m*|e+h+|a+h+|o+h+"
 
 
-# A question that offers lettered choices: "A) ...", "(b) ...", "c. ...".
-_LETTERED_CHOICES = re.compile(r"(?:^|\s|\()[A-Da-d][).:](?=\s)")
+def _words(said: str) -> list[str]:
+    return [w for w in (part.strip("'") for part in re.split(r"[^\w']+", (said or "").lower())) if w]
 
 
-def is_not_an_answer(said: str, asked: Optional[str] = None) -> bool:
-    """True when the message holds nothing that could answer a question: a
-    single stray letter, a filler sound, or punctuation alone. A single letter
-    still answers a question that offered lettered choices. Owner report
-    2026-12-24: the demo celebrated "G" as a remembered story moment."""
+def is_single_letter(said: str) -> bool:
+    """One letter, or one comparison or operation sign, and nothing else but
+    filler sounds. Code can't tell whether that answers Bede's question ("a",
+    "I", "B", "<"), so it is never decided here: the model is told both cases,
+    and nothing is celebrated. Owner report 2026-12-24: the demo celebrated
+    "G" as a remembered story moment."""
+    if re.fullmatch(r"\s*[<>=+\-−×÷]\s*", said or ""):
+        return True
+    words = _words(said)
+    real = [w for w in words if not re.fullmatch(_FILLER, w)] or words
+    return len(real) == 1 and len(real[0]) == 1 and real[0].isalpha()
+
+
+def is_not_an_answer(said: str) -> bool:
+    """True when the message holds nothing that could answer any question: a
+    filler sound or punctuation alone."""
     text = (said or "").strip()
     if not text or text in ("[START]", "[CONTINUE]") or any(ch.isdigit() for ch in text):
         return False
-    if re.fullmatch(r"[A-Za-z][.)!]?", text) and _LETTERED_CHOICES.search(asked or ""):
+    if is_single_letter(text):
         return False
-    words = [w for w in re.split(r"[^\w']+", text.lower()) if w]
-    real = [w for w in words if not re.fullmatch(_FILLER, w)]
+    real = [w for w in _words(text) if not re.fullmatch(_FILLER, w)]
     return sum(len(w) for w in real) < 2
 
 
+def may_hold_an_answer(said: str) -> bool:
+    """False only for what plainly holds no answer: an opener, a filler sound,
+    a greeting, moving about or a plain acknowledgment."""
+    if (said or "").strip() in ("[START]", "[CONTINUE]") or is_not_an_answer(said):
+        return False
+    return choose(said, None).reason not in ("greeting", "navigation", "acknowledgment")
+
+
+# Only when it is the last thing asked: "Ready? Is 8 even?" asks a real question.
 _ASKS_IF_READY = re.compile(
-    r"\b(ready|shall we|do you want to (?:begin|start)|list[oa]|empezamos|comenzamos)\b[^.?!]*\?", re.IGNORECASE)
+    r"\b(ready|shall we|do you want to (?:begin|start)|list[oa]|empezamos|comenzamos)\b[^.?!:]*\?\W*$",
+    re.IGNORECASE)
 
 
 def choose(
@@ -95,7 +115,7 @@ def choose(
         return Choice(MEDIUM, "drawing")
     if needs_help:
         return Choice(MEDIUM, "support")
-    if is_not_an_answer(said, last_tutor_message):
+    if is_not_an_answer(said):
         return Choice(LOW, "no_answer")
     if _GREETING.fullmatch(said):
         return Choice(LOW, "greeting")

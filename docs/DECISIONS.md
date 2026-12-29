@@ -4708,3 +4708,49 @@ of those changes has been measured on the local model.
 **What it costs.** One more model call on most turns, so a later first word.
 The campus tutor receives no earlier turns, so its judge sees no question and
 the app says no line there.
+
+## 73. `[COMMERCIAL]` Reduced 1.0 launch: software first, family checkout closed, schools arranged directly
+
+**Status:** closed
+
+**Decided (2026-12-28, owner).** Release Bede 1.0 as software, with December 31, 2026 as the
+target, only if the required acceptance passes. This approves scope. It does not approve a release,
+a website edit, billing activation or any deployment. Each still needs its own approval.
+
+**Approved scope.**
+
+- Public trials and family checkout stay closed at this release.
+- Schools stay arranged directly, with the owner's approval on each order.
+- The independent-verification gate stays as it is until the owner explicitly replaces it.
+- The first commercial task is to settle the smallest appropriate enrollment and consent flow, and
+  the remaining payment, tax, installment, cancellation, refund and access requirements. It is not
+  automatically to connect Socure or any other provider.
+
+**Excluded from 1.0.** School-sales automation, a new identity platform, and replacing independent
+verification with control of an email address. A software release with checkout closed is not
+described as a complete commercial launch.
+
+**Two payment schedules, kept apart.** The founding deposit in entry 70 ($999, then $1,000) is one.
+An annual membership paid in two installments is a separate proposal. Its amounts, dates,
+cancellation and refund terms are not decided, and the founding schedule does not supply them.
+
+**Provider prices, as published and read 2026-12-28. Not a selection or a quote.**
+
+| Provider | Document and selfie check | Advertised allowance |
+|---|---|---|
+| Socure Launch | $0.80 each | $1,000 in credits each month, which Socure says covers up to 1,250 of these checks |
+| Stripe Identity | $1.50 each | First 50 checks free |
+
+Whether this business qualifies, and the terms that would apply, are unconfirmed. Building and
+running an integration, and legal review, are not in these figures.
+
+**Who carries it.** The release coordinator session for the software release, and the Mac session for
+the Mac checks and for proposing the commercial flow. The owner approves each action.
+
+**Evidence that completes it.** For the release: an acceptance report on one exact commit with every
+required check settled (`docs/release/ACCEPTANCE_TESTING.md`), then the owner's release approval. For
+family checkout: approved terms and working evidence for every item in the first commercial task.
+
+**Reopen only if** new evidence invalidates an assumption, the approved scope cannot be implemented,
+cost exceeds an approved limit, or a material safety or legal requirement changes. Bring back only
+the part that changed.

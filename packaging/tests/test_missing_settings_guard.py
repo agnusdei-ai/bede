@@ -29,7 +29,7 @@ exit 0
 
 
 def _start(tmp_path, volumes="", env_file=None, no_answer=False, context="homeschool", campus="", lock=None,
-           compose="services: {}", system="Darwin", undo=None):
+           compose="services: {}", system="Darwin", undo=None, check=None):
     folder, state, bin_dir = tmp_path / "bede-operator", tmp_path / "state", tmp_path / "bin"
     for made in (folder, state, bin_dir):
         made.mkdir()
@@ -39,6 +39,8 @@ def _start(tmp_path, volumes="", env_file=None, no_answer=False, context="homesc
         (folder / name).write_text(text)
     if env_file is not None:
         (folder / ".env").write_text(env_file)
+    if check is not None:
+        (folder / "snapshot.sh").write_text(f'echo "$*" >> "$S/calls"\n{check}\n')
     if undo is not None:
         (folder / "snapshot-undo").write_text(undo)
     if lock:
@@ -105,6 +107,23 @@ def test_an_unfinished_restore_is_settled_before_bede_starts(tmp_path, undo):
     result, wizard, calls = _start(tmp_path, "bede_homeschool_local_pgdata\n", "A=1\n", undo=undo)
     assert not wizard and result.returncode and "A restore did not finish" in result.stdout
     assert "Choose Restore from a backup" in result.stdout and "up -d" not in calls
+
+
+# The check itself is tested with the real script in homeschool-api/tests/test_records_check.py.
+@pytest.mark.parametrize("check, said", [
+    ("echo 'A restore did not finish. Choose Restore.'; exit 1", "A restore did not finish. Choose Restore."),
+    ("exit 1", "could not check its records, so it did not start"), ("kill -9 $$", "could not check its records")])
+def test_the_records_are_asked_before_bede_starts_and_a_refusal_is_always_said(tmp_path, check, said):
+    result, _, calls = _start(tmp_path, env_file="A=1\n", check=check)
+    shown = next(l for l in result.stdout.splitlines() if "|failed|" in l)
+    assert result.returncode and said in shown and "up -d" not in calls and "check " in calls
+
+
+@pytest.mark.parametrize("context, campus, system, asked", [
+    ("homeschool", "", "Darwin", True), ("homeschool", "", "Linux", False), ("campus", "north-1", "Darwin", False)])
+def test_records_that_are_all_right_let_bede_start(tmp_path, context, campus, system, asked):
+    _, _, calls = _start(tmp_path, env_file="A=1\n", check="exit 0", context=context, campus=campus, system=system)
+    assert "up -d" in calls and ("check " in calls) is asked
 
 
 @pytest.mark.parametrize("env_file", ["A=1", "A=1\nBACKUPS_RECORDED=true\n"])

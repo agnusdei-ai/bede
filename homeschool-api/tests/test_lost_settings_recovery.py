@@ -185,7 +185,10 @@ def test_replacing_keeps_a_complete_copy_first_and_brings_the_backup_back(instal
     assert "Bede has been restored" in result.stdout and "cannot be restored by itself" in result.stdout
     assert ORIGINAL in _database(state) and "-- SETUP" in _database(state), "sign-in stays set up"
     assert (folder / ".env").read_text() == SETTINGS and (state / "role").read_text() == ROLE
-    assert [d.name for d in (state / "databases").iterdir()] == ["bede"]
+    # The records that were here stay too, and the parent knows what that costs.
+    kept, = (state / "databases").glob("bede_kept_*")
+    assert kept.read_text() == records and "take up 9 MB" in result.stdout and "Bede does not delete them" in result.stdout
+    assert {d.name for d in (state / "databases").iterdir()} == {"bede", kept.name}
     assert not (folder / "snapshot-undo").exists() and not (folder / "snapshot-interrupted").exists()
     calls = (state / "calls").read_text()
     assert calls.index(" seal ") < calls.index("CREATE DATABASE") < calls.index(" down ")
@@ -248,7 +251,7 @@ def test_without_a_complete_copy_it_stops(install, step):
 
 STEPS_WHEN_REPLACING = ["pg_dump", " seal ", "rolpassword", "CREATE DATABASE", "single-transaction", " down ",
                         "RENAME TO bede_before", "RENAME TO bede$", r"psql.* -f /tmp/role.sql", "run --rm -T migrate",
-                        "kit_state import", r"up -d --no-build --pull never$", "exec -T api python"]
+                        "kit_state import", r"up -d --no-build --pull never api$", "exec -T api python"]
 
 
 @pytest.mark.parametrize("step", STEPS_WHEN_REPLACING)
@@ -305,10 +308,12 @@ def test_cut_off_around_the_last_step_is_either_done_or_not_done(install, fits, 
         # Bede had answered on the new records: the next try only finishes.
         said = _run(install, "restore", []).stdout
         assert "put your records back" not in said and (folder / ".env").read_text() == SETTINGS
-        assert ORIGINAL in _database(state) and [d.name for d in (state / "databases").iterdir()] == ["bede"]
+        assert ORIGINAL in _database(state)
+        assert (state / "databases" / next(d.name for d in (state / "databases").iterdir() if d.name != "bede")).read_text() == records
     else:
         assert (folder / ".env").read_text() == SETTINGS
-        assert "did not finish" not in _run(install, "status", []).stdout
+        said = _run(install, "status", []).stdout
+        assert "did not finish" not in said and ("one step from done" in said) is not fits
         kept = _database(state)
         assert _run(install, "backup", []).returncode == 0
         _run(install, "restore", [])

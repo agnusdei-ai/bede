@@ -3,75 +3,161 @@ family's own, and is what Bede says about them true?
 
 Every stage of each way through snapshot.sh's restore, with the settings file
 missing, cut short, equal to the backup's or belonging to other records, and the
-undo record intact, empty and gone. The stand-in docker (test_snapshot.py)
-refuses a wrong password and a missing database. Cases run side by side, so a
-failure lists every case that broke rather than the first.
+undo record intact, empty and gone. After each cut, Bede is also started on a
+copy of the case the way a parent would, with Install (the real start.sh) and
+with the sign-in help: it may refuse, saying why, but never open on the wrong
+records. The stand-in docker (test_snapshot.py) refuses a wrong password and a
+missing database. Cases run side by side, so a failure lists every case that
+broke rather than the first.
+
+This file replaces the records. The other test_restore_cut_off_*.py use its
+checks, and are apart so that they can run at the same time.
 """
+import os
 import re
+import shutil
+import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
-from test_lost_settings_recovery import NEWER, OTHERS, SETTINGS, _lose
-from test_snapshot import ORIGINAL, ROLE, _run, make_install, pytestmark, scram  # noqa: F401
+from test_lost_settings_recovery import SETTINGS, _lose
+from test_snapshot import ORIGINAL, ROLE, ROOT, _run, make_install, pytestmark  # noqa: F401
 
 ENVS = {"missing": None, "cut short": "COMPOSE_PROFILES=local-db\nPOSTGRES_PASS", "the backup's": SETTINGS,
         "others'": SETTINGS.replace("original", "a third")}
 UNDO = ("intact", "empty", "gone")
 # Commands the power goes out just before; a number is the nth sync, which is
 # when something was just made durable (the undo record, the settings file).
-REPLACE = [r" stop ", "pg_dump", " seal ", "rolpassword", 1, 2, "CREATE DATABASE", "single-transaction", " down ",
-           "RENAME TO bede_before", "RENAME TO bede$", r"psql.* -f /tmp/role.sql", "run --rm -T migrate", "kit_state import",
-           r"up -d --no-build --pull never$", "exec -T api python", 3, 4, 5, 6, "RENAME TO bede_old", 7, 8, "DROP DATABASE IF EXISTS bede_old"]
-FITS = ["settings_fit", r"up -d --no-build --pull never$", "exec -T api python", 1, 2]
-PASSWORD = ["rolpassword", 1, 2, r"psql.* -f /tmp/role.sql", r"up -d --no-build --pull never$", "exec -T api python", 3, 4, 5, 6, 7]
+SWAP = ["single-transaction", " down ", "RENAME TO bede_before", "RENAME TO bede$", r"psql.* -f /tmp/role.sql",
+        "run --rm -T migrate", "kit_state import", r"up -d --no-build --pull never api$", "exec -T api python"]
+REPLACE = [r" stop ", "pg_dump", " seal ", "rolpassword", 1, 2, "CREATE DATABASE", *SWAP, 3, 4, 5, 6, 7,
+           "RENAME TO bede_kept", 8, "DROP DATABASE IF EXISTS bede_old", r"up -d --no-build --pull never$", "restart caddy"]
+KEEPS = r"^bede_(before|incoming|old)_"
 
 
-def _cases():
-    for env in ENVS:
+def ready_to_start(install):
+    """What the Mac app's folder has besides the settings, for start.sh and the sign-in help."""
+    folder, _, _, bin_dir = install
+    for name in ("snapshot.sh", "bede_snapshot.py"):
+        shutil.copy(ROOT / "scripts/snapshot" / name, folder)
+    shutil.copy(ROOT / "packaging/bundle/start.sh", folder)
+    for name, text in {"ARCH": "arm64", "WIZARD_IMAGE": "wizard", "IMAGE_DIGESTS": "", "images.tar": "x", "Caddyfile": "",
+                       "model-readiness.sh": "bede_model_readiness() { return 0; }\nbede_model_message() { echo ready; }\n"}.items():
+        (folder / name).write_text(text)
+    for name in ("curl", "open"):
+        (bin_dir / name).write_text("#!/bin/bash\nexit 0\n")
+        (bin_dir / name).chmod(0o755)
+
+
+def start_normally(install, how):
+    """Press Install, or ask for help signing in. Returns what the parent sees."""
+    folder, state, _, bin_dir = install
+    (state / "failed-once").unlink(missing_ok=True)
+    (state / "syncs").unlink(missing_ok=True)
+    env = {"PATH": f"{bin_dir}{os.pathsep}/usr/bin:/bin", "HOME": str(state), "LANG": "en_US.UTF-8", "BEDE_NO_DIALOGS": "1",
+           "FAKE_STATE": str(state), "FAKE_API": str(ROOT / "homeschool-api"), "BEDE_ENGINE_WAIT": "0"}
+    command = ["/bin/bash", "./start.sh"] if how == "Install" else ["/bin/bash", str(ROOT / "scripts/sign_in_help.sh"), str(folder)]
+    ran = subprocess.run(command, cwd=folder, env=env, input="y\n", capture_output=True, text=True, timeout=120)
+    if how == "Install":  # the Mac app shows only these lines
+        shown = [line.split("|", 3)[3] for line in ran.stdout.splitlines() if line.startswith("BEDE_PROGRESS|")]
+        return ran.returncode, shown[-1]
+    return ran.returncode, ran.stdout.split("[Yes/No] ")[-1].strip()
+
+
+def never_opens_on_the_wrong_records(install, right, needs_restore=False):
+    """`right` says whether a database's text is one Bede may open on."""
+    base = install[1].parent
+    for how in ("Install", "sign-in help"):
+        copy = base.parent / f"{base.name}-{how}".replace(" ", "-")
+        shutil.copytree(base, copy)
+        its = tuple(copy / part.relative_to(base) for part in install)
+        folder, state, _, _ = its
+        code, said = start_normally(its, how)
+        names = {d.name for d in (state / "databases").iterdir()}
+        opened = "caddy" in (state / "running").read_text().split()
+        aside = [n for n in names if n.startswith("bede_before_")]
+        assert not (state / "open-on-the-wrong-records").exists(), f"{how}: {said}"
+        assert not (opened and aside), f"{how}: opened with records set aside: {said}"
+        if aside or (folder / "snapshot-undo").exists():
+            assert code and re.search(r"restore did not finish|one step from done|settings file is", said), f"{how}: {code} {said}"
+            assert "Choose Restore from a backup" in said
+        elif opened:
+            assert right((state / "databases/bede").read_text()), f"{how}: {said}"
+        assert not needs_restore or code
+        shutil.rmtree(copy)
+
+
+def secrets_are_private(install, kit):
+    """Whatever the cut left on disk that can hold a secret is only the owner's to read."""
+    folder, _, _, _ = install
+    work = folder / "snapshot-work"
+    if work.exists():
+        assert work.stat().st_mode & 0o777 == 0o700
+        loose = [p for p in work.glob("*") if p.is_file() and p.suffix in (".env", ".json", ".sql", "") and p.stat().st_mode & 0o077]
+        assert not loose, loose
+    for held in [*folder.glob(".env.new"), *folder.glob(".env.kept-*"), *folder.glob(".env.replaced-*"), *folder.glob("snapshot-undo")]:
+        assert held.stat().st_mode & 0o077 == 0, held
+    no_secret_in_the_log(folder, kit)
+
+
+def no_secret_in_the_log(folder, kit):
+    log = (folder / "snapshot.log").read_text() if (folder / "snapshot.log").exists() else ""
+    for secret in (kit, "abc123", "original", "SCRAM-SHA-256$", "a third", "changed since", "a child's record"):
+        assert secret not in log, secret
+
+
+def _cases(envs):
+    for env in envs:
         for undo in UNDO:
-            yield from (("replace", env, undo, cut) for cut in REPLACE)
-            # With the backup's own settings in place there is nothing lost: that
-            # is an ordinary restore, below.
-            if env != "the backup's":
-                yield from (("password", env, undo, cut) for cut in PASSWORD)
-                if undo == "intact":  # nothing is changed that would need one
-                    yield from (("fits", env, undo, cut) for cut in FITS)
+            # A whole settings file is kept too, which is one step more.
+            whole = [9] if env in ("the backup's", "others'") else []
+            yield from ((env, undo, cut) for cut in REPLACE + whole)
 
 
-def _check(tmp_path, way, env, undo, cut):
-    tmp_path.mkdir(parents=True)
-    install = make_install(tmp_path)
+def cut(value):
+    return {"FAKE_CUT_SYNC": str(value)} if isinstance(value, int) else {"FAKE_CUT": value}
+
+
+def _check(tmp_path, env, undo, at):
+    install = make_install(tmp_path / "case")
     folder, state, _, _ = install
     (folder / "compose.yaml").write_text("x: ${MASTER_SECRET:?needed}\n")
-    password = "changed since" if way == "password" else "abc123"
-    kit, backup, records = _lose(install, fits=way != "replace", left=ENVS[env], password=password)
+    kit, backup, records = _lose(install, fits=False, left=ENVS[env])
+    ready_to_start(install)
     held = state / "databases"
-    own = NEWER if way != "replace" else OTHERS
 
-    extra = {"FAKE_CUT_SYNC": str(cut)} if isinstance(cut, int) else {"FAKE_CUT": cut}
-    first = _run(install, "restore", [str(backup), kit, "y"], **extra)
+    def own_records_are_here():
+        assert records in [d.read_text() for d in held.iterdir()], "the family's own records are gone"
+
+    first = _run(install, "restore", [str(backup), kit, "y"], **cut(at))
     assert first.returncode == -9, "never got to this stage"
+    own_records_are_here()
+    secrets_are_private(install, kit)
     record = folder / "snapshot-undo"
     if undo != "intact":
         if not record.exists():
             return "same as intact"
         record.write_text("") if undo == "empty" else record.unlink()
     names = {d.name for d in held.iterdir()}
+    aside = any(n.startswith("bede_before_") for n in names)
     # The backup may stay in use only if Bede had answered on it: then the undo
     # record says so, or the family's own database is no longer set aside.
     answered = record.exists() and "stage=answered\n" in record.read_text()
-    may_keep_backup = way == "replace" and (answered or not any(n.startswith("bede_before_") for n in names)
-                                            and ORIGINAL in (held / "bede").read_text())
+    may_keep_backup = answered or not aside and ORIGINAL in (held / "bede").read_text()
+    never_opens_on_the_wrong_records(install, lambda text: text == records or not aside and ORIGINAL in text)
 
     status = _run(install, "status", []).stdout
     assert "records are" not in status and "No records were lost" not in status
-    if any(n.startswith("bede_before_") for n in names) and undo != "gone" and not answered:
-        assert "A restore did not finish" in status, status
-        assert _run(install, "backup", []).returncode == 1
+    if aside:
+        assert re.search("one step from done" if answered else "A restore did not finish|could not ask its records", status), status
+        if undo != "gone" and not answered:
+            assert _run(install, "backup", []).returncode == 1
 
     second = _run(install, "restore", [])  # canceled when it asks for the backup
     assert second.returncode == 0, second.stdout + second.stderr
+    assert not (folder / "snapshot-work").exists() and not (folder / "snapshot-lock").exists()
+    own_records_are_here()
     names = {d.name for d in held.iterdir()}
-    assert not [n for n in names if re.match("bede_(before|incoming|old)_", n)], names
+    assert not [n for n in names if re.match(KEEPS, n)], names
     now = (held / "bede").read_text()
     if may_keep_backup:
         assert ORIGINAL in now and "put your records back" not in second.stdout
@@ -80,38 +166,46 @@ def _check(tmp_path, way, env, undo, cut):
         assert now == records, second.stdout
         assert not record.exists()
         if undo == "intact":
-            finished = way == "password" and (folder / ".env").exists() and (folder / ".env").read_text() == SETTINGS
-            assert (state / "role").read_text() == (ROLE if finished else scram(password))
-    # Work that somebody could have done on what was swapped in is not dropped.
-    if "bede" in names and any(n.startswith("bede_kept_") for n in names):
-        assert "that work is kept separately" in second.stdout
+            assert (state / "role").read_text() == ROLE
+        # Work that somebody could have done on what was swapped in is not dropped.
+        if any(n.startswith("bede_kept_") for n in names):
+            assert "that work is kept separately" in second.stdout
 
-    third = _run(install, "restore", [str(backup), kit, "y"])
+    # What was swapped in and is kept opens with this backup's settings, so Bede
+    # asks about it first.
+    asked = ["n"] if any(n.startswith("bede_kept_") and "SECRET original" in (held / n).read_text() for n in names) else []
+    third = _run(install, "restore", [str(backup), kit, *asked, "y"])
     assert third.returncode == 0, third.stdout + third.stderr
     now = (held / "bede").read_text()
-    if "No records were lost" in third.stdout:
-        assert own in now, "said nothing was lost, and it was"
-    else:
-        assert "Bede has been restored" in third.stdout and ORIGINAL in now, third.stdout
-    if way != "replace" and "No records were lost" not in third.stdout:
-        assert "Restoring REPLACES" in third.stdout, "replaced without being told"
+    assert ORIGINAL in now and "Bede has been restored" in third.stdout, third.stdout
+    own_records_are_here()
     assert (folder / ".env").read_text() == SETTINGS and (state / "role").read_text() == ROLE
     assert not record.exists() and not (folder / ".env.new").exists()
-    assert not [d.name for d in held.iterdir() if re.match("bede_(before|incoming|old)_", d.name)]
+    assert not [d.name for d in held.iterdir() if re.match(KEEPS, d.name)]
     assert (state / "running").read_text().split() == ["api", "caddy", "db", "ui"]
+    code, said = start_normally(install, "Install")
+    assert code == 0 and said == "ready", said
     assert _run(install, "backup", []).returncode == 0
+    assert not (state / "open-on-the-wrong-records").exists()
+    no_secret_in_the_log(folder, kit)
+    own_records_are_here()  # a later Restore, Install and Backup leave them
     return "checked"
 
 
-def _all(tmp_path, cases, check):
+def run_all(tmp_path, cases, check):
     def one(numbered):
         number, case = numbered
+        where = tmp_path / str(number)
+        where.mkdir()
+        (where / "case").mkdir()
         try:
-            return case, check(tmp_path / str(number), *case), ""
+            done = case, check(where, *case), ""
         except Exception as exc:
             return case, "broke", f"{type(exc).__name__}: {str(exc)[:1500]}"
         except AssertionError as exc:
             return case, "broke", str(exc)[:1500]
+        shutil.rmtree(where, ignore_errors=True)
+        return done
     with ThreadPoolExecutor(8) as pool:
         done = list(pool.map(one, enumerate(cases)))
     broken = [f"{case}: {why}" for case, how, why in done if how == "broke"]
@@ -119,46 +213,14 @@ def _all(tmp_path, cases, check):
     return [case for case, how, _ in done if how == "checked"]
 
 
-def test_every_stage_with_every_settings_file_and_undo_record(tmp_path):
-    checked = _all(tmp_path, list(_cases()), _check)
+def every_stage(tmp_path, envs):
+    checked = run_all(tmp_path, list(_cases(envs)), _check)
     for undo in UNDO:
-        assert {env for way, env, u, _ in checked if u == undo and way == "replace"} == set(ENVS)
+        assert {env for env, u, _ in checked if u == undo} == set(envs)
 
 
-ORDINARY = [r"single-transaction", 1, 2, "RENAME TO bede_before", "RENAME TO bede$", r"psql.* -f /tmp/role.sql",
-            "kit_state import", "restart caddy", "exec -T api python", "RENAME TO bede_old"]
-
-
-def _ordinary(tmp_path, cut, again):
-    """A restore with good settings, of a backup from another computer."""
-    tmp_path.mkdir(parents=True)
-    install = make_install(tmp_path)
-    folder, state, _, _ = install
-    kit, backup, records = _lose(install, fits=False, left=SETTINGS.replace("original", "another"))
-    held = state / "databases"
-    extra = {"FAKE_CUT_SYNC": str(cut)} if isinstance(cut, int) else {"FAKE_CUT": cut}
-    assert _run(install, "restore", [str(backup), kit, "y"], **extra).returncode == -9
-    swapped = {d.name for d in held.iterdir()} != {"bede"}
-    safety = next(folder.glob("before-restore-*"), None)
-    if not safety:
-        assert not swapped and (held / "bede").read_text() == records
-        return "same"
-    chosen = {"the same backup": backup, "the copy kept before": safety}[again]
-    result = _run(install, "restore", [str(chosen), kit, "y"])
-    assert result.returncode == 0, result.stdout + result.stderr
-    now = (held / "bede").read_text()
-    if again == "the copy kept before":
-        assert OTHERS in now and "another" in (folder / ".env").read_text(), result.stdout
-    else:
-        assert ORIGINAL in now and "REPLACES" in result.stdout, result.stdout
-        assert "No records were lost" not in result.stdout
-    assert not [d.name for d in held.iterdir() if re.match("bede_(before|incoming|old)_", d.name)]
-    assert _run(install, "backup", []).returncode == 0
-    return "checked" if swapped else "same"
-
-
-def test_an_ordinary_restore_cut_off_at_any_stage_has_a_way_forward(tmp_path):
-    _all(tmp_path, [(cut, again) for cut in ORDINARY for again in ("the same backup", "the copy kept before")], _ordinary)
+def test_every_stage_with_no_whole_settings_file(tmp_path):
+    every_stage(tmp_path, ("missing", "cut short"))
 
 
 def test_two_records_set_aside_put_the_oldest_back_even_when_cut_off_again(tmp_path):

@@ -607,8 +607,11 @@ dropped only once `/health` answers. Any failure swaps back; `snapshot-interrupt
 marks a swap that never finished.
 
 **Settings file (`.env`) lost, damaged, or not the one these records were made
-with (Mac homeschool only; `snapshot.sh`, not `BedeControl.ps1`).** Restore tries
-the backup's `.env` with the live records first: `scripts.settings_fit` tests its
+with (Mac homeschool only; `snapshot.sh`, not `BedeControl.ps1`).** Restore first
+tries the settings the containers were made with (`scripts.found_settings`: one
+whole Bede of this version only, and it says so when a setting may be missing or
+older) and any earlier settings file in the folder, then the backup's `.env`,
+each with the live records: `scripts.settings_fit` tests its
 `MASTER_SECRET` on the database's own key and learner records, read as the local
 database owner. `fits` keeps the live records and saves only `.env`, last;
 `password` does the same after resetting the database's password. `other` or
@@ -620,8 +623,16 @@ Never generate a secret here.
 is put back by the next run, `answered` (Bede answered on the new data) is
 finished by it. A database named `bede_before_*` is always the family's own,
 whatever that file says, so nothing may report success while one exists; what was
-swapped in goes to `bede_kept_*`, never dropped by a later run.
-`tests/test_restore_cut_off_matrix.py` cuts every stage.
+swapped in goes to `bede_kept_*`, never dropped by a later run, unless the record
+is whole: until a restore is finished only `api` and `db` run, never `caddy`, so
+nobody has used it. `snapshot.sh check` asks the database before `start.sh` and
+the sign-in help start anything; a new way to start Bede must ask too. `.env` is
+not touched until Bede has answered. A replacement without a copy that restores by
+itself keeps the old database as `bede_kept_ID`, with `.env.kept-ID` when its
+settings are known; Restore offers it back, and nothing else may delete it.
+Everything else that holds a secret lives in `snapshot-work` (mode 700, removed at
+the end and by the next run), and `keep_log` takes every known value out of
+`snapshot.log`. `tests/test_restore_cut_off_*.py` cut every stage.
 
 A finished backup is noted in the database (`kit_state backed_up`,
 `core/backup_state.py`), which is all `GET /backup-status` and Parent Setup's

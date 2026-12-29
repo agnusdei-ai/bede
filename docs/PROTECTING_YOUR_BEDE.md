@@ -79,10 +79,13 @@ Bede keeps its settings in one file. Without it Bede cannot start, but your
 records are still on the Mac. Do not delete anything.
 
 1. Open the Bede Installer app and choose **Restore from a backup…**
-2. Pick your **newest** backup and type your Recovery Kit (or the restore code,
+   Bede first looks for its settings on the Mac itself. If it finds settings that
+   open your records, it puts them back and starts, and you need no backup. If it
+   says that some settings may be missing or older, check the ones it names.
+2. If it asks for a backup, pick your **newest** one and type your Recovery Kit (or the restore code,
    for an older backup).
 
-Bede first tests that backup's settings with the records on the Mac.
+Bede tests that backup's settings with the records on the Mac.
 
 - **They belong together:** Bede starts again with the records on the Mac,
   including work done after the backup. If you changed a setting after the
@@ -90,10 +93,11 @@ Bede first tests that backup's settings with the records on the Mac.
   different one.
 - **They do not:** Bede changes nothing and asks you. Choose **Cancel** if you
   have a newer backup to try. If you choose **OK**, the records are replaced by
-  the backup's, and work done after its date is lost. Bede first keeps a copy of
-  what was there and checks that it opens; if it cannot, it stops. That copy
-  cannot be restored by itself, because its settings file is lost. Do not delete
-  it; if you need it, write to bede@agnusdei.ai.
+  the backup's, and work done after its date is no longer in Bede. The records
+  that were there stay on the Mac (see "Records kept on the Mac" below). Bede
+  also keeps a file with a copy of them and checks that it opens; if it cannot,
+  it stops. That file cannot be restored by itself, because its settings file is
+  lost. Do not delete it.
 - **There are no children's records on the Mac:** Bede says so, and there is
   nothing to lose.
 - **Bede cannot tell:** it stops and changes nothing.
@@ -101,8 +105,27 @@ Bede first tests that backup's settings with the records on the Mac.
 If Bede is cut off part way, choose **Restore from a backup…** again. It puts
 the records back the way they were before it starts.
 
-Without a backup and its Kit, Bede cannot do this. Do not delete anything, and
-write to bede@agnusdei.ai. On Linux and Windows, write to us too.
+If the settings are not on the Mac and you have no backup and Kit that open,
+Bede cannot do this. Do not delete anything, and write to bede@agnusdei.ai. On
+Linux and Windows, write to us too.
+
+## Records kept on the Mac after a restore
+
+Sometimes a restore cannot make a copy that opens by itself: the settings file
+was lost, or you chose to go on without a copy. Then the records that were there
+stay on the Mac, and Bede tells you how much space they take. It is about as much
+as your records take now, once for each such restore.
+
+- **To go back to them,** choose **Restore from a backup…** Bede asks you first.
+  If their settings were lost, pick a backup whose settings open them, and Bede
+  asks then.
+- **Bede never deletes them for you,** in a later restore, backup or install, or
+  with **Remove**. They go away only when you go back to them. To delete them,
+  write to bede@agnusdei.ai.
+
+If a restore is cut off, Bede stays closed until you choose **Restore from a
+backup…**, so nobody works in the wrong records. If Bede cannot ask its records
+whether that happened, it says so and does not start.
 
 This has been tested only with a stand-in for Docker. It has not yet been tried
 on a real Mac.
@@ -164,26 +187,41 @@ más nuevo. Si tiene preguntas, escriba a bede@agnusdei.ai.
 
 **Si en una Mac Bede dice que su archivo de ajustes falta o está dañado**, no
 borre nada: sus registros siguen en la Mac. Abra la aplicación Bede Installer,
-elija **Restore from a backup…** (restaurar), escoja su copia **más reciente** y
-escriba su Kit. Bede prueba primero los ajustes de esa copia con los registros de
-la Mac.
+elija **Restore from a backup…** (restaurar). Bede busca primero sus ajustes en la
+propia Mac: si encuentra unos que abren sus registros, los vuelve a poner y
+arranca, sin necesidad de una copia. Si dice que algunos ajustes pueden faltar o
+ser anteriores, revise los que menciona. Si le pide una copia, escoja la **más
+reciente** y escriba su Kit. Bede prueba los ajustes de esa copia con los
+registros de la Mac.
 
 - **Si corresponden**, Bede vuelve a funcionar con los registros de la Mac,
   incluido el trabajo hecho después de la copia. Si cambió algún ajuste después,
   cámbielo otra vez.
 - **Si no corresponden**, Bede no cambia nada y le pregunta. Elija **Cancel**
   (cancelar) si tiene una copia más reciente. Si elige **OK**, los registros se
-  reemplazan por los de la copia y se pierde el trabajo posterior a su fecha.
-  Antes Bede guarda una copia de lo que había y comprueba que se abre; si no
-  puede, se detiene. Esa copia no se puede restaurar por sí sola, porque falta su
-  archivo de ajustes. No la borre; si la necesita, escriba a bede@agnusdei.ai.
+  reemplazan por los de la copia y el trabajo posterior a su fecha ya no está en
+  Bede. Los registros que había siguen en la Mac (vea abajo). Bede también guarda
+  un archivo con una copia de ellos y comprueba que se abre; si no puede, se
+  detiene. Ese archivo no se puede restaurar por sí solo, porque faltan sus
+  ajustes. No lo borre.
 - **Si no hay registros de niños en la Mac**, Bede lo dice: no hay nada que perder.
 - **Si Bede no puede saberlo**, se detiene y no cambia nada.
 
-Si se interrumpe, elija **Restore from a backup…** otra vez. Sin una copia y su
-Kit, Bede no puede hacer esto: escriba a bede@agnusdei.ai. En Linux y Windows,
-escríbanos también. Esto solo se ha probado con un sustituto de Docker; todavía
+Si se interrumpe, elija **Restore from a backup…** otra vez. Si los ajustes no
+están en la Mac y no tiene una copia y un Kit que abran, Bede no puede hacer esto:
+no borre nada y escriba a bede@agnusdei.ai. En Linux y Windows, escríbanos también. Esto solo se ha probado con un sustituto de Docker; todavía
 no se ha probado en una Mac real.
+
+**Registros que siguen en la Mac después de restaurar.** Si se perdió el archivo de
+ajustes, o si usted decidió seguir sin una copia, los registros que había siguen
+en la Mac y Bede le dice cuánto espacio ocupan: más o menos lo mismo que sus
+registros actuales, por cada restauración así. Para volver a ellos, elija
+**Restore from a backup…** y Bede se lo preguntará primero; si se perdieron sus
+ajustes, escoja una copia cuyos ajustes los abran. Bede nunca los borra por usted,
+ni con **Remove** (quitar): solo desaparecen cuando vuelve a ellos. Un niño que
+usted borre después seguirá en ellos. Para borrarlos, escriba a bede@agnusdei.ai.
+Si una restauración se interrumpe, Bede sigue cerrado hasta que elija **Restore
+from a backup…**; así nadie trabaja en los registros equivocados.
 
 **Aviso en la configuración para padres.** Bede avisa a los adultos si la última
 copia completa tiene más de 14 días, si no tiene registro de ninguna, o si usted
@@ -199,4 +237,5 @@ instale las actualizaciones del sistema.
 
 Deleting a child removes them from this computer, not from backup files made
 before. Restoring one of those brings the child back. Delete the older backup
-files, or delete the child again after restoring.
+files, or delete the child again after restoring. The same is true of records
+kept on the Mac after a restore: a child you delete later is still in them.

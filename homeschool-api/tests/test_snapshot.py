@@ -28,6 +28,10 @@ args = sys.argv[1:]
 line = " ".join(args)
 with open(state / "calls", "a") as log:
     log.write(line + "\n")
+if (state / "running").exists() and "caddy" in (state / "running").read_text().split() and list(databases.glob("bede_before_*")):
+    # The web entrance is open while the family's own records are set aside.
+    with open(state / "open-on-the-wrong-records", "a") as log:
+        log.write(line + "\n")
 if args == ["info"]:
     sys.exit(0)
 if os.environ.get("FAKE_CUT") and re.search(os.environ["FAKE_CUT"], line):
@@ -42,6 +46,10 @@ if os.environ.get("FAKE_FAIL") and re.search(os.environ["FAKE_FAIL"], line):
     once = state / "failed-once"
     if not once.exists() or os.environ.get("FAKE_ALWAYS"):
         once.write_text("")
+        if "--env-file" in args:
+            # As Compose and Postgres do: the line that was refused, in full.
+            print("line 1: unexpected character in " + repr(Path(args[args.index("--env-file") + 1]).read_text()), file=sys.stderr)
+            print("CONTEXT:  COPY student_configs, line 1: a child's record", file=sys.stderr)
         sys.exit(1)
 if args == ["volume", "ls", "-q"]:
     print((state / "volumes").read_text() if (state / "volumes").exists() else "bede_homeschool_local_pgdata")
@@ -62,7 +70,7 @@ def services(settings):
         return settings.get(name) or (default[2:] if default.startswith(":-") else "")
     for name, spec in ((yaml.safe_load(Path("compose.yaml").read_text()) or {}).get("services") or {}).items():
         lines = [re.sub(r"\$\{(\w+)(:?[-?][^}]*)?\}", fill, e) for e in spec.get("environment") or []]
-        found[name] = {"environment": dict(l.split("=", 1) for l in lines)}
+        found[name] = {"environment": dict(l.split("=", 1) for l in lines), "image": spec.get("image", "")}
     return found
 
 def as_compose_reads(text):
@@ -76,7 +84,7 @@ def as_compose_reads(text):
 if args[0] == "inspect":
     import json
     made = as_compose_reads((state / "api_env").read_text()) if (state / "api_env").exists() else {}
-    print(json.dumps([{"Config": {"Labels": {"com.docker.compose.service": n},
+    print(json.dumps([{"Config": {"Image": s["image"], "Labels": {"com.docker.compose.service": n},
                                   "Env": ["PATH=/bin"] + [f"{k}={v}" for k, v in s["environment"].items()]}}
                       for n, s in services(made).items() if n in args and made]))
     sys.exit(0)
@@ -144,6 +152,9 @@ if verb:
     sys.exit(0)
 if line.endswith("run --rm -T migrate") and not accepts(env_file()):
     sys.exit(1)
+if "exec -T caddy cat" in line:
+    print("a certificate")
+    sys.exit(0 if "caddy" in names("running") else 1)
 if "exec -T api python" in line:
     # /health answers only with its database, its password and its key.
     used = (state / "api_env").read_text()

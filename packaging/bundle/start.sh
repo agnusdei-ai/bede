@@ -121,7 +121,7 @@ if [[ -n "$settings" ]]; then
   if grep -qxF "${COMPOSE_PROJECT_NAME}_pgdata" <<< "$volumes"; then
     lost="Bede's settings file is $settings, but this computer still has Bede records. Your records were not changed. Setup stopped because new settings could not open them. Do not delete anything."
     if $family_mac; then
-      lost="$lost Choose Restore from a backup to bring Bede back. If you have no backup, write to bede@agnusdei.ai."
+      lost="$lost Choose Restore from a backup to bring Bede back. It looks for the settings on this computer first, so you may not need the backup. If you need help, write to bede@agnusdei.ai."
     else
       lost="$lost Keep your backups and your Recovery Kit, and write to bede@agnusdei.ai for help."
     fi

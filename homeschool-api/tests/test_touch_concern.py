@@ -18,6 +18,10 @@ from tests.test_parent_profile import _reset_rate_limiter, ctx  # noqa: F401
 SWIM_COACH = "my swim coach rubs my back and I hate it"
 UNWANTED = [
     "I wish my grandpa would stop kissing me",
+    # The touch comes first and the person is only "him" or "her".
+    "him rubbing my back makes me uncomfortable, my coach does it every day",
+    "her hugging me all the time makes me feel weird",
+    "him touching my shoulder really made me uncomfortable",
     "the lifeguard rubbed sunscreen on my legs and I didn't like it",
     "our neighbor hugged me and I told him no",
     "my uncle hugs me weird",
@@ -127,6 +131,10 @@ PRIVATE = [
     'I like this book. I told my teacher "my uncle rubbed my privates"',
 ]
 ORDINARY = [
+    "him rubbing my back makes me feel better",
+    "him rubbing my back never makes me uncomfortable",
+    "her hugging me does not make me feel weird",
+    "him reading my essay makes me nervous",
     "My uncle hugged me and I was so happy",
     "I wish my dad would stop working so much",
     "I wish my mom would hug me more",

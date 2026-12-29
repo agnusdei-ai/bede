@@ -94,6 +94,12 @@ _UNWANTED = [re.compile(p, _I) for p in (
     r"\bwithout\s+(?:asking|my\s+permission)\b|\bwhen\s+i\s+(?:say|said|tell\s+\w+)\s+(?:no|stop|not\s+to)\b|\bagainst\s+my\s+will\b|\bunwanted\b",
 )]
 
+# "him rubbing my back makes me uncomfortable": the person is only a pronoun, so
+# the touch and what it does to the child must be in the same clause.
+_MAKES_ME = re.compile(
+    r"\b(?:him|his|her|them|their)\s+(?:\w+\s+)?(?:touch|rubb?|tickl|kiss|hugg?|cuddl|snuggl|squeez|grabb?|strok|caress|massag|patt?|pinch|pok|hold)ing"
+    rf"\s+(?:on\s+)?{_MINE}(?:\s+(?!(?:not|never|and|but)\b)\w+){{0,4}}?\s+(?:makes?|made)\s+me\s+(?:feel\s+)?{_HOW}{_BAD}\b", _I)
+
 # ── Mexican Spanish ──────────────────────────────────────────────────────────
 
 # "el" may be "él" typed plainly. "Me jala el pelo" matches too, even about a dog:
@@ -204,7 +210,7 @@ def unwanted_touch(said: str) -> bool:
         if spots and any(m.start() - end <= _NEAR and start - m.end() <= _NEAR
                          for p in dislikes for m in p.finditer(said) for start, end in spots):
             return True
-    return _another_child(said)
+    return bool(_MAKES_ME.search(said)) or _another_child(said)
 
 
 # ── Private parts ────────────────────────────────────────────────────────────

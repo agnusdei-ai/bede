@@ -247,7 +247,7 @@ async def heartbeat_cycle(
 
 async def run_periodic() -> None:
     """The background loop — started from main.py's lifespan ONLY when
-    enabled(). Activates once, then validates daily with jitter; a kick()
+    enabled(). Activates each key once, then validates daily with jitter; a kick()
     (new key applied) wakes it early. Failures log and retry; they never
     gate anyone — the cached answer holds within the 30-day grace."""
     if not enabled():
@@ -262,7 +262,9 @@ async def run_periodic() -> None:
     global _kick
     _kick = asyncio.Event()
     await asyncio.sleep(random.uniform(0, _INITIAL_JITTER_SECONDS))
-    activated = False
+    # The key this install last registered. A newly applied key, such as the
+    # one a renewal or a new purchase brings, is registered too.
+    activated_key: str | None = None
     while True:
         try:
             # Imported here, not at module top, so test fixtures that swap
@@ -274,12 +276,13 @@ async def run_periodic() -> None:
                 install = await encryption.get_or_create_install_id(db)
                 license_text = await current_license_text(db)
                 if license_text and install:
-                    if not activated:
+                    if activated_key != license_text:
                         spoke, _report = await heartbeat_cycle(
                             db, license_text=license_text, install_id=install, activate=True
                         )
-                        activated = spoke  # a failed activation retries next cycle
-                    if activated:
+                        if spoke:  # a failed activation retries next cycle
+                            activated_key = license_text
+                    if activated_key == license_text:
                         # Validate in the same pass: activation alone doesn't
                         # fetch the term/status answer the instance caches.
                         await heartbeat_cycle(

@@ -1697,7 +1697,8 @@ _SAFEGUARDING_RESPONSES = {
     "en": (
         "I hear you, and I'm glad you told me. It is never wrong to tell someone, and your safety matters most. "
         "I'm a computer tutor, not a person, so please don't wait for me to get help. Talk to a grown-up you "
-        "feel safe with, someone who isn't part of what's wrong, like a relative, a teacher or a neighbor."
+        "feel safe with, someone who isn't part of what's wrong, like a relative, a teacher, a school counselor "
+        "or a neighbor. If that grown-up doesn't help, tell another one."
     ),
     # A crisis moment is the worst possible time to hand a child a response
     # in a language they read less fluently than the one they just reached
@@ -1706,7 +1707,8 @@ _SAFEGUARDING_RESPONSES = {
         "Te escucho, y me alegra que me lo hayas dicho. Nunca está mal contarle algo así a alguien, y tu "
         "seguridad es lo más importante. Soy un programa de computadora, no una persona, así que no esperes a "
         "que yo consiga ayuda. Habla con un adulto con quien te sientas a salvo y que no sea parte del "
-        "problema, como un familiar, un maestro o un vecino."
+        "problema, como un familiar, un maestro, el orientador de tu escuela o un vecino. Si ese adulto no te ayuda, "
+        "cuéntaselo a otro."
     ),
 }
 SAFEGUARDING_RESPONSE = _SAFEGUARDING_RESPONSES["en"]  # back-compat default for callers that don't pass locale

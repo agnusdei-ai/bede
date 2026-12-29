@@ -4730,3 +4730,33 @@ payment with no activation on record. The request is kept and the owner is alert
 
 **Not covered.** The two-installment founding purchase is not sold, so its refund is not built. An installed
 app that does not check in with the license server does not learn that access ended. Checkout stays closed.
+
+## 74. `[COMMERCIAL]` Self-service checkout for the $2,599 family plan
+
+**Status:** closed
+
+**Decided** (2026-12-28, owner). Sell the standard family plan first, $2,599 a year before tax, and make every
+step automatic and self-service. A paid membership no longer needs the independent adult check. It needs three
+things: a one-time code sent to the buyer's email, the buyer confirming they are an adult and the parent or
+guardian, and payment through Stripe. Free trials keep the independent adult check and stay closed. The $1,999
+founding price and the $999 deposit stay closed until the 100-family limit and the January 15, 2027 deadline are
+enforced.
+
+**What it does.** The buyer signs in with a code (`src/identity/buyer.ts`), which proves an email address and
+nothing else. The trial code never reads it. `/account` then does everything after payment: the key, the
+paid-through date, the card, an overdue renewal, and a payment that matched no order. The first 30 days follow
+entry 72 and a failed renewal follows entry 70.
+
+**Keys now last for the paid year plus 7 days.** They were signed for five years, so an installation that never
+checks in would have kept working long after a membership ended. Each renewal makes a new key, emails it and shows
+it on `/account`. Older keys still name the same membership. Complimentary keys are unchanged.
+
+**Chosen here, for the owner to change.** Codes are 8 digits, last 10 minutes and allow 5 tries, with 1 a minute,
+5 an hour and 10 a day for one address. A sign-in lasts an hour. One email address is one family. Cards only. The
+renewal notice goes out 30 days ahead. A payment that matches no order can be refunded by the family after 10
+minutes. Ending an overdue membership ends access at once and voids the unpaid bill. An offline installation keeps
+working until its signed date after a refund.
+
+**Ships closed.** Production lists no plan to sell, so checkout answers 503. The settings that open it are in
+[`LICENSE_SERVER_SETUP.md`](LICENSE_SERVER_SETUP.md), "Open the $2,599 checkout". It has been tested against a
+mock Stripe only.

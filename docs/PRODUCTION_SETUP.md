@@ -593,6 +593,11 @@ server never needs outbound network access to prove it's licensed, and it
 never reports back to us. (The optional license-server check-in below is
 the one exception, and only when you turn it on.)
 
+**A family membership key lasts for the year you paid for, plus 7 days.** Each
+renewal brings a new key by email, and it is always on your membership page.
+Paste it into the License card once a year. If you turn on the check-in below,
+you do not need to paste it.
+
 **Getting one:** if you purchased Bede or started a trial, you were given a
 license key. The setup wizards (terminal and browser) prompt for it at
 install time. After that, you never edit a file again: renewals and
@@ -632,9 +637,7 @@ it never blocks or fails a request, and a check-in that can't reach the
 server is logged and retried. What the check-in changes:
 
 - **Renewals apply themselves.** The server tracks your paid term, so a
-  renewal extends the license without pasting a new key; the signed
-  certificate's own expiry becomes a long-dated backstop rather than the
-  operative date.
+  renewal extends the license without pasting a new key.
 - **Revocation takes effect.** A refund or cancellation is reported back
   on a daily check-in, and the instance returns to the gated mode above
   — bounded by the grace window below, not by the certificate's printed

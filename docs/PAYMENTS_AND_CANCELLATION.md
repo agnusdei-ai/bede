@@ -113,7 +113,7 @@ an outcome.
 | Tier | Route | Authenticates by | Confirms an outcome |
 | --- | --- | --- | --- |
 | 1 — account | `POST /v1/cancel/email-link`, then `/state` + `/confirm` | A one-time link emailed to the address of record, stored hashed, spent on use, one hour | Yes |
-| 2 — licence key | `POST /v1/cancel/state` + `/confirm` | The key the family already holds, in their own email and in Parent Setup | Yes |
+| 2 — licence key | `POST /v1/cancel/state` + `/confirm` | The key the family already holds, in their own email and on their membership page (`/account`) | Yes |
 | 3 — recorded request | `POST /v1/cancel/request` | Nothing | No, and says so |
 
 **Tier 1 has no password and the server must never grow one**, so "sign in to
@@ -333,7 +333,7 @@ paid for is never cut off, and no refresh failure silently grants indefinite
 access. A mandatory heartbeat is one mechanism for that, not the requirement
 itself, and it must never be what stops a charge.
 
-Five of the six parts already exist:
+All six parts exist:
 
 - Signed paid licences carry an explicit paid-access expiry — `licensing.py`.
 - Confirmed renewal extends it — `extendLicenseForRenewal`, from the
@@ -345,14 +345,14 @@ Five of the six parts already exist:
   `_periodic_license_refresh`, daily.
 - Already-valid access survives an outage — `SERVER_GRACE_DAYS`, 30 days.
 
-The sixth is the gap: refresh is **opt-in**. `license_heartbeat.enabled()`
-requires `LICENSE_SERVER_URL`, unset by default and documented as a permanent
-opt-out, and a paid payload carries a nominal `expires` five years out. So on
-a default install the signed expiry is the only boundary, and it is far beyond
-the paid one. Closing it means **the paid-access expiry in the signed payload
-becomes the real paid-through date**, so the boundary is enforced by the
-payload itself and refresh only ever extends it. That is a payload change and
-belongs with the exact-duration work in §7.
+- The signed expiry follows the paid one (entry 74). Refresh is **opt-in**:
+  `license_heartbeat.enabled()` requires `LICENSE_SERVER_URL`, unset by
+  default. So on a default install the signed expiry is the only boundary. A
+  paid key is now signed to the paid-through date plus 7 days, not five years
+  out, and each renewal makes, emails and shows a new one.
+
+What remains: an install that never checks in keeps working after a refund
+until that signed date.
 
 ## 6. Notices
 
@@ -366,9 +366,9 @@ belongs with the exact-duration work in §7.
 | Fee change | 7–30 days before, with cancellation information |
 | Other material change | Retainable change notice, with cancellation information |
 
-Only the first exists. One cron runs (`0 14 * * *`) and it drives the day-2
-trial notice alone; that notice is **not** an annual renewal reminder and
-must never be counted as one. Whether a longer-trial expiry-reminder
+The first, the terms before payment and the renewal notice exist. The renewal
+notice goes out 30 days ahead (`src/notices.ts`, entry 74). The daily trial
+notice is **not** an annual renewal reminder and must never be counted as one. Whether a longer-trial expiry-reminder
 requirement applies to a 30-day term is for counsel to confirm; the seven-day
 term was below it, and the 30-day term's notice goes out a week before expiry
 either way.

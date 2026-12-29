@@ -23,6 +23,7 @@ from models.schemas import AgenticLoopStats, DeviceInfo, UsageSummary
 from services.adapters import router as adapter_router
 from services.adapters.openai_compatible_adapter import local_model_report
 from services import lesson_seats
+from services.safeguarding_alerts import school_mode
 from services.voice_auth import list_profiles
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -37,7 +38,9 @@ async def view_audit_log(
 ):
     """View recent audit log entries (parent only, inline display, max 200 records)."""
     safe_limit = min(limit, 200)
-    entries = await read_audit_log(db, safe_limit)
+    # A family's own view leaves protected entries out (core/audit.py). A
+    # school's administrator keeps the view they had.
+    entries = await read_audit_log(db, safe_limit, include_protected=school_mode(None))
     await log_event(
         AuditEvent.ADMIN_VIEW_AUDIT,
         role="parent",
@@ -45,6 +48,18 @@ async def view_audit_log(
         **audit_from_request(request),
     )
     return {"entries": entries, "count": len(entries)}
+
+
+@router.api_route("/audit", methods=["DELETE", "PATCH", "POST", "PUT"])
+@router.api_route("/audit/{entry_id}", methods=["DELETE", "PATCH", "POST", "PUT"])
+async def refuse_audit_change(request: Request, _: dict = Depends(require_parent)):
+    """Audit entries cannot be changed or deleted here. The attempt is recorded
+    by its method only: not the path, the body or which entry was asked for."""
+    await log_event(
+        AuditEvent.AUDIT_CHANGE_DENIED, role="parent", success=False,
+        detail=f"request={request.method.lower()}", **audit_from_request(request),
+    )
+    raise HTTPException(status_code=403, detail="Audit entries cannot be changed or deleted.")
 
 
 def _license_status_payload() -> dict | None:

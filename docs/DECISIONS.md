@@ -4695,14 +4695,24 @@ It sends nothing to child-protection services or police. That describes the soft
 for every case and not a conclusion about whether the owner, a school or a parent must report, or how soon.
 Those duties are unresolved and need legal advice.
 
-*Exposure that remains.* A parent who confirms their password can read the audit log through the API: the
-child's name, the time and that a safeguarding pattern matched. The concern is not hidden from a parent. The
-child's words are not in that entry but can be elsewhere: the AI model the install uses, later turns of the same
+*Kept, and not shown to a family (2026-12-28, owner).* The person a child names may be the parent. Bede's own
+controls do not delete or change a safety entry, and in a family install `GET /admin/audit` leaves it out, along
+with the check's own entry from the same message. A school administrator's view is unchanged. What the entry holds,
+and what this does not protect against, is in `docs/RETENTION_POLICY.md`: whoever administers the computer can
+still remove it. It holds no words from the child, so it is not a preserved conversation.
+
+*Writing made for a parent.* When a fixed rule matched in the conversation, or Bede gave its supportive reply, code
+(`services/disclosure_privacy.py`) stops the end-of-lesson notes before the model is asked. The parent sees the
+line shown whenever notes cannot be written. No resume point is saved, and a later narration record in that subject keeps its
+scores without the model's words. A disclosure that no check recognized is not caught.
+
+*Exposure that remains.* The child's words can still be in the AI model the install uses, later turns of the same
 subject, a saved conversation (off by default, kept 90 days), an essay draft, backups and the records export. A
-later narration record or learner profile could paraphrase them. **When a lesson run under a parent's sign-in
-ends, the app writes session notes from the conversation and shows them to that parent without being asked.**
-In test lessons on 2026-12-28 the notes sometimes said the child had made a disclosure. The same call can save
-a one-line resume point that is read into the next lesson. This predates the change and is not decided here.
+parent can read and delete the saved conversation and the draft.
+
+*Not decided here.* How long safety entries are kept; whether any of the child's words should be preserved, and
+who could read them; whether an independently held copy is wanted; and how leaving these entries out fits a
+parent's right to review a child's information, which needs legal advice.
 
 *Not decided here.* Whether and when a school is told of the new patterns, and how the three rows above should
 agree.

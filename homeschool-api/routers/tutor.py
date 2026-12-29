@@ -55,6 +55,7 @@ from services.ai_service import (
 from services import (content_screen, file_safety, local_model_residency, moderation_fallback, pilot_authz,
                       safeguarding_alerts, touch_concern, turn_replay)
 from services.adversarial_detection import build_signals
+from services.danger_phrases import may_be_about_the_child
 from services.document_extraction import extract_narration_text, UnsupportedNarrationFileError
 from services.email_service import build_summary_email_html, email_configured, send_email
 from services.adapters import router as adapter_router
@@ -455,7 +456,7 @@ async def chat(
         # Two more touch patterns (services/touch_concern.py). They add to what the
         # checks decide and never replace a crisis the classifier found, so they are
         # used below only where that path was not taken. No one is emailed. The
-        # record says only "pattern", like the older ones: a parent can read it.
+        # record says only "pattern", like the older ones.
         touch = touch_concern.concern(req.child_message)
         if is_unchecked(moderation):
             # Normalized to the known reasons, so the audit detail never
@@ -505,6 +506,9 @@ async def chat(
                     f"categories={','.join(c for c in moderation['categories'] if c in AUDIT_CATEGORIES)} "
                     f"confidence={moderation['confidence']} blocked={moderation['should_block']}"
                 ),
+                # The turns that get the supportive reply below.
+                restricted=bool(touch) or (moderation["should_block"] and (
+                    "self_harm" in moderation["categories"] or may_be_about_the_child(req.child_message))),
                 **audit_from_request(request),
             )
         if moderation["should_block"]:

@@ -47,7 +47,8 @@ curl -H "Authorization: Bearer <your parent access_token>" \
 Every entry is decrypted server-side and returned as plain JSON (`ts`,
 `event`, `ip`, `ua`, `success`, `role`, `student`, `detail`) — see
 `core/audit.py`'s `read_audit_log` for exactly which fields are ever
-exposed this way (never raw key material).
+exposed this way (never raw key material). In a family install, protected
+safety entries are left out ([RETENTION_POLICY.md](RETENTION_POLICY.md)).
 
 **If you get a "Bede is having trouble responding" email:** this is the
 one row in the table above that isn't about security — nobody's

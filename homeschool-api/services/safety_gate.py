@@ -99,20 +99,23 @@ async def check(
     if result.get("status") != "skipped":
         moderation_fallback.note_classified(owner, text)
     categories = tuple(result.get("categories") or ())
+    held = touch_concern.concern(text)
     if result["flagged"]:
         await log_event(
             AuditEvent.MODERATION_FLAGGED, role=role, student_name=student_name, success=True,
             detail=(f"categories={','.join(categories)} confidence={result['confidence']} "
                     f"blocked={result['should_block']} surface={surface}"),
+            restricted=bool(held) or (result["should_block"] and (
+                "self_harm" in categories or may_be_about_the_child(text))),
             **audit,
         )
     if result["should_block"]:
         if "self_harm" in categories:
             return Gate(SAFEGUARDING, categories=categories)
-        if held := touch_concern.concern(text):
+        if held:
             return Gate(SAFEGUARDING, categories=categories, by_regex=True, held=held)
         return Gate(BLOCKED, categories=categories, about_the_child=may_be_about_the_child(text))
-    if held := touch_concern.concern(text):
+    if held:
         return Gate(SAFEGUARDING, categories=categories, by_regex=True, held=held)
     return Gate(CLEAR, categories=categories)
 

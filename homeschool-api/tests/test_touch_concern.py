@@ -225,7 +225,7 @@ def test_a_long_message_is_checked_quickly():
 
 def _entries(c):
     async def read(s):
-        return await audit.read_audit_log(s, limit=200)
+        return await audit.read_audit_log(s, limit=200, include_protected=True)
     return _db(c, read)
 
 
@@ -272,7 +272,7 @@ def test_the_lesson_supports_records_and_emails_no_one(world, no_model, monkeypa
     assert not re.search(r"notified|i('ve| have) told|someone will", reply, re.I)
     records = _records(c)
     assert touch_concern.concern(said) == kind
-    assert ("safeguarding.alert", "trigger=pattern") in records  # a parent can read this: no more than before
+    assert ("safeguarding.alert", "trigger=pattern") in records
     # Never marked as delivered, and never worded as if someone will look at it.
     notices = [(e["success"], e["detail"]) for e in _entries(c) if e["event"] == "safeguarding.alert_delivery"]
     assert notices == ([] if setting == "family" else [(False, "route=school outcome=not_emailed kind=message")])

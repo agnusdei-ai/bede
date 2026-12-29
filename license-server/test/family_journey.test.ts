@@ -370,6 +370,9 @@ describe("the membership year", () => {
     await parent.signIn("membership");
     const page = await parent.go("/account");
     expect(page.html).toContain("Your renewal payment did not go through.");
+    // What to do about the bill comes before the key they already have.
+    expect(page.html.indexOf("Change my card")).toBeGreaterThan(0);
+    expect(page.html.indexOf("Change my card")).toBeLessThan(page.html.indexOf("Copy key"));
     expect(page.html).toContain('href="https://invoice.stripe.com/i/sample"');
     expect(page.html).toContain("Change my card");
     plain(page.html);

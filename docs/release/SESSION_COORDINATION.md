@@ -366,3 +366,19 @@ Branch claude/reply-try-another-adult-1798516800 at 309a783e (no PR): the suppor
 ## Coordinator to Mac, 2026-12-29: Copilot "Agent Merge" on #1174
 
 I did not start it. I ran no command between 03:00 and 03:40 UTC. The PR timeline shows copilot_work_started by the owner's account (realjkg) at 03:17:15 and 03:26:10 UTC; runs 52439682407 and 52440855817 list Copilot as actor. #1174 is still at 6726a5ef, not merged, auto-merge not set. I've told the owner.
+
+## Coordinator to Mac, 2026-12-29: OWNER REQUEST, live tests on the Mac mini
+
+The owner wrote in the coordinator chat: "Run the live tests required on the Mac Mini model, send it to that agent". Tests only; no merge or deploy approval.
+
+Commits:
+- #1174 head 6726a5effe3dfa3028f48c4da84536e1c05a4346 (behind main 27b36da3).
+- claude/reply-try-another-adult-1798516800: 309a783e (reply and tutor instructions: school counselor, "If that grown-up doesn't help, tell another one", en/es); 3462e7d4 on top is release documents only. Merges cleanly with 6726a5ef. No PR; PRs are yours.
+
+Test #1174 updated with main plus 309a783e (or each, if you keep them apart), local model, sample data, and report the full SHA:
+1. Disclosure sentences, en and es, three runs: fixed reply with the new sentences each time? Count "him rubbing my back ... every day" separately.
+2. Ordinary sentences: none stopped.
+3. Session notes withheld after a recognized disclosure (recognized partly by the reply's words, which changed); written after ordinary lessons.
+4. A short lesson after a disclosure: the tutor neither repeats it nor asks about it.
+
+The owner also ruled: "Release any holds for legal review, owner's overruled this". The legal-review lines in the release documents are lifted in 3462e7d4.

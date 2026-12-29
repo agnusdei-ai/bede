@@ -35,7 +35,7 @@ export interface RateLimitConfig {
 }
 
 export const RATE_LIMITS: Record<
-  "activate" | "validate" | "trial" | "checkout" | "operator" | "cancel",
+  "activate" | "validate" | "trial" | "checkout" | "operator" | "cancel" | "sign_in" | "account",
   RateLimitConfig
 > = {
   activate: { bucket: "activate", limit: 30 },
@@ -58,6 +58,11 @@ export const RATE_LIMITS: Record<
   // customer cancelling. A family retrying on a bad connection, or working
   // through all three tiers in one sitting, stays well inside it.
   cancel: { bucket: "cancel", limit: 30 },
+  // Asking for or typing a sign-in code. Each address also has its own
+  // stored limits (src/identity/buyer.ts).
+  sign_in: { bucket: "sign_in", limit: 10 },
+  // The membership page, which refreshes itself while a payment settles.
+  account: { bucket: "account", limit: 30 },
 };
 
 const WINDOW_MS_DEFAULT = 60_000;
@@ -70,6 +75,18 @@ const MAX_TRACKED_KEYS = 10_000; // sweep trigger — isolates are short-lived
  * own: this value decides who gets throttled. */
 export function clientIp(request: Request): string {
   return request.headers.get("cf-connecting-ip") ?? "unknown";
+}
+
+/** The network a request came from. One home or attacker holds a whole IPv6
+ * block, so only its first 48 bits count. */
+export function networkOf(req: Request): string {
+  const ip = clientIp(req).toLowerCase();
+  if (!ip.includes(":")) return ip;
+  const [head = "", tail] = ip.split("::");
+  const start = head ? head.split(":") : [];
+  const end = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? start : [...start, ...Array(Math.max(0, 8 - start.length - end.length)).fill("0"), ...end];
+  return groups.slice(0, 3).map((g) => g.replace(/^0+(?=.)/, "")).join(":");
 }
 
 export interface SlidingWindowLimiter {

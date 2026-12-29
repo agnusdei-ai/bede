@@ -507,14 +507,19 @@ describe("an already-cancelled renewal", () => {
 });
 
 describe("a dead subscription is not shown a button that will do nothing", () => {
-  it("answers 503 for a status that cannot be cancelled", async () => {
+  it("offers no cancel screen for a status that cannot be cancelled", async () => {
     const e = env();
     await seedPaidLicence(e);
-    for (const status of ["canceled", "unpaid", "incomplete_expired", "paused"]) {
+    for (const status of ["canceled", "past_due", "unpaid", "incomplete_expired", "paused"]) {
       const res = await handleCancelState(post({ license_key: KEY }), e, limiter, {
         provider: workingProvider(snapshot({ status })),
       });
-      expect(res.status).toBe(503);
+      // An overdue one has a bill to pay or end, and says so.
+      const overdue = status === "past_due" || status === "unpaid";
+      const ended = status === "canceled" || status === "incomplete_expired";
+      expect(res.status).toBe(overdue || ended ? 409 : 503);
+      if (ended) expect(await res.json()).toMatchObject({ error: "membership_ended" });
+      if (overdue) expect(await res.json()).toMatchObject({ error: "renewal_overdue" });
     }
   });
 });
@@ -541,7 +546,7 @@ describe("the routes are actually reachable", () => {
       ["/v1/cancel/request", "handleCancelRequest"],
     ]) {
       expect(code).toContain(`case "${path}":`);
-      expect(code).toContain(`${handler}(request, env, globalLimiter)`);
+      expect(code).toContain(`${handler}(request, env, globalLimiter`);
     }
   });
 

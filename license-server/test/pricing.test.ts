@@ -74,13 +74,13 @@ describe("src/pricing.json", () => {
       enforced: false,
       eligibility_rules_decided: false,
     });
-    expect(foundingPlan().offer_restrictions!.open.join(" ")).toMatch(/which plan a storefront checkout sells/);
   });
 
-  it("refuses both Family plans while the founding restrictions are unenforced: which one a household pays depends on the first 100", () => {
+  it("refuses the founding plan while its restrictions are unenforced, and holds the standard plan to none (decision 74)", () => {
     const codes = ["first_qualifying_families", "deposit_before", "founding_eligibility"];
     expect(unenforcedRestrictions(foundingPlan())).toEqual(codes);
-    expect(unenforcedRestrictions(standardPlan())).toEqual(codes);
+    expect(unenforcedRestrictions(standardPlan())).toEqual([]);
+    expect(standardPlan().offer_restrictions ?? null).toBeNull();
   });
 
   it("refuses at load a price list whose deposit and balance do not add up to the founding price", () => {

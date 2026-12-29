@@ -7,6 +7,7 @@
  * re-delivers the stored key), never silently swallowed.
  */
 
+import { dollars } from "../pricing";
 import type { Env } from "../types";
 import { TRIAL_DAYS } from "../license/issue";
 import { DOWNLOAD_URL, SUPPORT_EMAIL } from "../onboarding";
@@ -86,6 +87,10 @@ export function membershipSignInCode(code: string) {
 export function licenseDeliveryEmail(input: {
   planName: string;
   licenseKey: string;
+  /** Where a paid membership is canceled. */
+  cancelUrl?: string;
+  /** The membership page. Absent for a complimentary license. */
+  accountUrl?: string;
 }): { subject: string; html: string } {
   return {
     subject: `Your Bede license: ${input.planName}`,
@@ -94,12 +99,62 @@ export function licenseDeliveryEmail(input: {
         "<p>Thank you for choosing Bede.</p>",
         `<p>Your ${escapeHtml(input.planName)} is active.</p>`,
         ...activationSteps(input.licenseKey, "Your license key:"),
-        "<p>Keep this email, since it holds your key. If you lose it, write to us and we will send it again.</p>",
+        input.accountUrl
+          ? `<p>Your key, bills and renewal are on your membership page. You sign in with this email address: <a href="${escapeHtml(input.accountUrl)}">${escapeHtml(input.accountUrl)}</a></p>`
+          : "<p>Keep this email, since it holds your key. If you lose it, write to us and we will send it again.</p>",
+        input.cancelUrl
+          ? `<p>To cancel a paid membership: <a href="${escapeHtml(input.cancelUrl)}">${escapeHtml(input.cancelUrl)}</a></p>`
+          : "",
         "<p>The Bede team</p>",
       ],
       `Your ${input.planName} is active. Your key and download link are inside.`,
     ),
   };
+}
+
+/** The buyer's sign-in code (src/identity/buyer.ts). */
+export function buyerSignInCode(code: string): { subject: string; html: string } {
+  return {
+    subject: "Your Bede sign-in code",
+    html: branded([
+      "<p>Type this code on the Bede page that asked for it. It works once, for 10 minutes.</p>",
+      emailKeyBlock("Your code:", escapeHtml(code)),
+      "<p>Didn't ask for it? Ignore this email. We will never ask you for this code.</p>",
+    ], "Your code works for 10 minutes."),
+  };
+}
+
+/** What a member is told without asking (src/notices.ts). `dateIso` is the
+ * renewal date, the last day of lessons, or the new paid-through date. */
+export function membershipNotice(input: {
+  kind: "renewal_coming" | "payment_failed" | "renewed"; accountUrl: string; dateIso: string; licenseKey: string;
+  /** What a renewal costs before tax. Null when this server did not sell it. */
+  renewalCents?: number | null;
+}): { subject: string; html: string } {
+  const date = escapeHtml(formatInstantCentral(input.dateIso));
+  const button = (label: string) => emailButton(escapeHtml(input.accountUrl), label);
+  if (input.kind === "renewal_coming") {
+    return { subject: "Your Bede membership renews soon", html: branded([
+      `<p>Your Bede membership renews on <strong>${date}</strong>. We will charge the card on file ${input.renewalCents ? `<strong>${dollars(input.renewalCents)} plus tax</strong> ` : ""}for another year.</p>`,
+      "<p>You can change your card or turn off renewal on your membership page.</p>",
+      button("Go to my membership"), "<p>The Bede team</p>",
+    ], "You can change your card or turn off renewal.") };
+  }
+  if (input.kind === "payment_failed") {
+    return { subject: "Your Bede renewal payment did not go through", html: branded([
+      "<p>We could not charge your card for another year of Bede.</p>",
+      `<p>Lessons keep working until <strong>${date}</strong>. After that, you can still view and export your family's records.</p>`,
+      "<p>You can pay with this card or another one on your membership page. You can also end your membership there.</p>",
+      button("Fix my payment"), "<p>The Bede team</p>",
+    ], "Lessons keep working for a few more days.") };
+  }
+  return { subject: "Your Bede membership is renewed", html: branded([
+    `<p>Thank you. You have paid for Bede until <strong>${date}</strong>.</p>`,
+    "<p>Here is your new license key. In Bede, open Parent Setup, find License, paste the key, and press Apply. Your old key will stop working soon.</p>",
+    emailKeyBlock("Your new license key:", escapeHtml(input.licenseKey)),
+    "<p>Your lessons and records stay as they are.</p>",
+    button("Go to my membership"), "<p>The Bede team</p>",
+  ], "Your new license key is inside.") };
 }
 
 /** The trial template — deliberately its own email (the spec's delivery
@@ -287,6 +342,8 @@ export function cancellationConfirmedEmail(input: {
   readonly reference: string;
   readonly storefrontUrl: string;
 }): { subject: string; html: string } {
+  const accountUrl = `${input.storefrontUrl}/account`;
+  const confirmed = `<p><strong>Cancellation confirmed:</strong> ${escapeHtml(formatInstantCentral(input.confirmedAtIso))}</p>`;
   if (input.trialAccessUntilIso) {
     const until = input.trialAccessUntilIso;
     return {
@@ -294,31 +351,75 @@ export function cancellationConfirmedEmail(input: {
       html: branded([
         "<p>Your Bede trial will not convert to a paid subscription.</p>",
         `<p>You can continue using your trial until <strong>${escapeHtml(formatInstantUtc(until))}</strong> (${escapeHtml(until)}).</p>`,
-        "<p>Cancelling does not restart or extend the trial.</p>",
-        `<p><strong>Cancellation confirmed:</strong> ${escapeHtml(input.confirmedAtIso)}</p>`,
+        "<p>Canceling does not restart or extend the trial.</p>",
+        confirmed,
         `<p><strong>Reference:</strong> ${escapeHtml(input.reference)}</p>`,
-        `<p>Your account: <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a></p>`,
+        emailButton(escapeHtml(accountUrl), "Go to my membership"),
         "<p>The Bede team</p>",
       ], "Your trial will not convert to a paid subscription."),
     };
   }
+  const ends = input.paidAccessEndsAtIso;
+  const over = ends !== null && Date.parse(ends) <= Date.parse(input.confirmedAtIso);
   return {
-    subject: "Your Bede renewal is cancelled",
+    subject: "Your Bede renewal is canceled",
     html: branded([
       "<p>Your subscription will not renew.</p>",
-      `<p><strong>Cancellation confirmed:</strong> ${escapeHtml(input.confirmedAtIso)}</p>`,
-      input.paidAccessEndsAtIso === null
-        ? ""
-        : `<p><strong>Paid access ends:</strong> ${escapeHtml(input.paidAccessEndsAtIso)}</p>`,
+      confirmed,
+      ends === null ? "" : `<p><strong>${over ? "Paid access ended" : "Paid access ends"}:</strong> ${escapeHtml(formatInstantCentral(ends))}</p>`,
       `<p><strong>Reference:</strong> ${escapeHtml(input.reference)}</p>`,
-      input.paidAccessEndsAtIso === null
+      ends === null
         ? "<p>You can keep using the plan you have already paid for.</p>"
-        : "<p>You can keep using your paid plan until the access-end date above.</p>",
+        : over
+          ? "<p>Your paid year has ended, so lessons have stopped. We did not charge you for another year. You can still view and export your family's records.</p>"
+          : "<p>You can keep using Bede until then. Changed your mind? Before then, you can turn renewal back on from your membership page.</p>",
       // The disclaimer, not a promise. Present so nobody assumes the inverse.
-      "<p>Cancelling renewal does not automatically refund your current payment.</p>",
-      `<p>Your account: <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a></p>`,
+      // Nothing was paid for a year that has not begun.
+      over ? "" : "<p>Canceling renewal does not automatically refund your current payment.</p>",
+      emailButton(escapeHtml(accountUrl), "Go to my membership"),
       "<p>The Bede team</p>",
     ], "Your subscription will not renew."),
+  };
+}
+
+/** For a family to read: Central time, as the trial's end is shown. */
+export function formatInstantCentral(iso: string): string {
+  return new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", dateStyle: "long", timeStyle: "short" }) + " Central time";
+}
+
+export function formatMoney(minorUnits: number, currency: string): string {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() }).format(minorUnits / 100);
+}
+
+export function cancellationLinkEmail(link: string): { subject: string; html: string } {
+  return {
+    subject: "Your Bede cancellation link",
+    html: branded([
+      "<p>Use this link to cancel Bede. Opening it changes nothing.</p>",
+      emailButton(escapeHtml(link), "Continue"),
+      "<p>It works once, for one hour. Didn't ask for it? Ignore this email.</p>",
+    ], "Opening this link changes nothing."),
+  };
+}
+
+/** The family's copy of the 30-day cancellation they signed (decision 73). */
+export function contractCancelledEmail(input: {
+  statement: string; signedName: string; signedAtIso: string; amount: number; currency: string;
+  refunded: boolean; reference: string;
+}): { subject: string; html: string } {
+  const money = escapeHtml(formatMoney(input.amount, input.currency));
+  return {
+    subject: "Your Bede contract is canceled",
+    html: branded([
+      input.refunded
+        ? `<p>Your <strong>${money}</strong> refund is complete. It may take your bank a few days to show it.</p>`
+        : `<p>Your <strong>${money}</strong> refund has started. It is not complete yet. Stripe, our payment company, is processing it.</p>`,
+      `<p>We will not charge you again. ${input.refunded ? "Lessons have stopped. You can still view and export your family's records in Bede." : "Lessons keep working until your refund is complete."} Your family's lesson records stay on your computer.</p>`,
+      `<p><strong>You signed:</strong> ${escapeHtml(input.statement)}</p>`,
+      `<p>${escapeHtml(input.signedName)}, ${escapeHtml(formatInstantCentral(input.signedAtIso))}</p>`,
+      `<p><strong>Reference:</strong> ${escapeHtml(input.reference)}</p>`,
+      "<p>The Bede team</p>",
+    ], "Your contract is canceled."),
   };
 }
 

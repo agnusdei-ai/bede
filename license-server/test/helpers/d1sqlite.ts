@@ -31,10 +31,13 @@ export function createTestD1(): D1Database {
   }
 
   return {
+    // One transaction, as D1's is: any failure undoes the whole batch.
+    batch: async (statements: Array<{ exec(): unknown }>) => sqlite.transaction(() => statements.map((s) => s.exec()))(),
     prepare: (sql: string) => {
       const stmt = sqlite.prepare(sql);
       // D1 lets a statement run bound or unbound; code under test does both.
       const methods = (params: unknown[]) => ({
+        exec: () => ({ meta: { changes: stmt.reader ? 0 : stmt.run(...(params as never[])).changes } }),
         run: () => {
           const info = stmt.run(...(params as never[]));
           return { meta: { changes: info.changes } };

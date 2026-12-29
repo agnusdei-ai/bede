@@ -4752,3 +4752,96 @@ of those changes has been measured on the local model.
 **What it costs.** One more model call on most turns, so a later first word.
 The campus tutor receives no earlier turns, so its judge sees no question and
 the app says no line there.
+
+---
+
+## 72. `[PRODUCT]` One Mac mini is the qualification machine for 1.0; other hardware is not benchmarked
+
+**Status:** closed
+
+**Decided (2026-12-22, owner).** Benchmarking hardware is not part of release
+readiness. The qualification machine for 1.0 is one Mac mini: model Mac16,11
+(2024), Apple M4 Pro, 48 GB memory, 1 TB storage, macOS 26.7.1. The owner's
+ruling is that it is enough to qualify hardware under 64 GB. Measuring other
+machines may follow the pilots.
+
+- **No longer required for release or a pilot:** measuring the 32 GB classroom
+  and 64 GB campus Mac mini configurations, and publishing a capacity figure
+  for each.
+- **Outside this ruling:** the 64 GB / 4 TB campus configuration is not under
+  64 GB, so this machine does not qualify it.
+- **Not changed:** security, disk encryption, backup and a tested restore stay
+  required (`docs/MAC_MINI_BUNDLES.md`), as do the 1.0 acceptance checks on
+  this machine (`docs/release/MAC_ACCEPTANCE_1.0.md`). Only measured capacity
+  is quoted.
+- `core.mac_bundle_qualification` stays as an optional tool. No code changes.
+
+This extends the 2026-12-14 ruling in `docs/release/RELEASE_RECORD_1.0.md` ("No
+32 GB measurement hold and no new hardware requirement") to every
+configuration and to the pilots.
+
+---
+
+## 73. `[COMMERCIAL]` Canceling the contract in the first 30 days
+
+**Status:** closed
+
+**Decided** (2026-12-28, owner). A family leaves within its first 30 days with a self-service form, not
+an email to us. The adult types their name, confirms "My family will not be enrolling in Bede", and
+presses **Cancel my contract**. The contract is canceled, the payment is refunded in full, and no later
+installment is owed. An optional question asks what we should know or improve.
+
+**What it does (`license-server/src/billing/contract_cancellation.ts`).** The family proves the purchase
+with a one-time emailed link or its license key. Opening a link or a page changes nothing. The signed form
+is recorded first, then renewal is stopped and read back, then one full refund is requested. A second press
+reopens the same record. The page and email say "started" until Stripe confirms the refund, and access
+continues until then. The 15-minute job finishes anything interrupted and alerts the owner when a person is
+needed. The 30 days are entry 70's. After them, only renewal can be canceled.
+
+**With no activation on record,** the 30 days count from the payment, which is when the key was sent. An
+installation that never checks in looks the same as one never used. After a renewal they are always over.
+
+**Left to the owner.** A dispute, an earlier refund, or more than one paid invoice within the 30 days. The
+request is kept and the owner is alerted; nothing is refunded.
+
+**Not covered.** The two-installment founding purchase is not sold, so its refund is not built. An installed
+app that does not check in with the license server does not learn that access ended. Checkout stays closed.
+
+## 74. `[COMMERCIAL]` Self-service checkout for the $2,599 family plan
+
+**Status:** closed
+
+**Decided** (2026-12-28, owner). Sell the standard family plan first, $2,599 a year before tax, and make every
+step automatic and self-service. A paid membership no longer needs the independent adult check. It needs three
+things: a one-time code sent to the buyer's email, the buyer confirming they are an adult and the parent or
+guardian, and payment through Stripe. Free trials keep the independent adult check and stay closed. The $1,999
+founding price and the $999 deposit stay closed until the 100-family limit and the January 15, 2027 deadline are
+enforced.
+
+**What it does.** The buyer signs in with a code (`src/identity/buyer.ts`), which proves an email address and
+nothing else. The trial code never reads it. `/account` then does everything after payment: the key, the
+paid-through date, the card, an overdue renewal, and a payment that matched no order. The first 30 days follow
+entry 73 and a failed renewal follows entry 70.
+
+**Keys now last for the paid year plus 7 days.** They were signed for five years, so an installation that never
+checks in would have kept working long after a membership ended. Each renewal makes a new key, emails it and shows
+it on `/account`. Older keys still name the same membership. Complimentary keys are unchanged.
+
+**Chosen here, for the owner to change.** Codes are 8 digits, last 10 minutes and allow 5 tries, with 1 a minute,
+5 an hour and 10 a day for one address from one network, and 20 an hour and 60 a day from all networks, so a
+stranger on one network cannot lock a family out. A stranger with many networks still could for a while; the
+license key and `/cancel` keep working. One network can have codes sent 30 times an hour and 100 times a day to
+all addresses together, so a school sharing one network could reach that. A sign-in lasts an hour. One email address is one family. Cards only. The
+renewal notice goes out 30 days ahead. A payment that matches no order can be refunded by the family after 10
+minutes. Ending an overdue membership ends access at once and voids the unpaid bill. Stripe starts the new year about an
+hour before it charges; turning off renewal in that hour ends the membership then, with no charge. A family can turn renewal back on from `/account` until the paid year
+ends. If Stripe cannot be reached after a family asks to end a membership, the request is kept and finished
+within minutes of Stripe answering. The 7 days after a failed renewal are kept even if Stripe gives up sooner. A renewal paid
+partly or fully from account credit counts as paid. A renewal payment that does not match gives no year: the
+family can refund it, which ends the membership. If the membership has already ended, it is refunded without
+asking. A disputed payment is left to the bank. Member emails are retried until they are no longer true. An offline installation keeps
+working until its signed date after a refund.
+
+**Ships closed.** Production lists no plan to sell, so checkout answers 503. The settings that open it are in
+[`LICENSE_SERVER_SETUP.md`](LICENSE_SERVER_SETUP.md), "Open the $2,599 checkout". It has been tested against a
+mock Stripe only.

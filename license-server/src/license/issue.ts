@@ -3,14 +3,17 @@
  * subscription's state in Stripe; a trial by src/routes/trial.ts. Same wire format as scripts/issue_license.py mints, new custody:
  * the key is minted HERE, from the Worker's ED25519_PRIVATE_KEY secret.
  *
- * Validity model (design §6.3): the SIGNED expiry is a nominal +5-year
- * floor — a dead-man's switch so an unreachable server can never be worse
- * than today's offline behavior. The row's valid_until — term end, extended
- * from Stripe's current period end — is the live truth the family's
- * instance heartbeats for. Nobody ever re-pastes a key to renew.
+ * Validity model (decision 74): a paid key is signed for the term it paid for
+ * plus RECOVERY_DAYS, because most families run with no connection to this
+ * server and the signed date is then the only thing that ends a lapsed
+ * membership. A renewal mints a new key for the same license
+ * (src/license/renew.ts); an installation that checks in here follows
+ * valid_until and never needs it. A complimentary license keeps the nominal
+ * five years.
  */
 
 import type { EntitlementConfig } from "./entitlements";
+import { RECOVERY_DAYS } from "../config";
 import { buildLicensePayload, signLicenseKey } from "./sign";
 
 /** Log replica — Workers' console is fine for operators, but tests need to
@@ -46,8 +49,7 @@ export function utcDate(offsetDays = 0): string {
   return now.toISOString().slice(0, 10);
 }
 
-/** The nominal signed expiry floor for PAID licenses: +5 years (design §6.3
- * — "long nominal signed expiry"). */
+/** The nominal signed expiry of a complimentary license. */
 export const NOMINAL_PAID_EXPIRY_YEARS = 5;
 
 /** The trial's baked-in signed expiry: **30 days**. Owner ruling of
@@ -127,13 +129,19 @@ export async function mintTrialLicenseKey(input: {
   );
 }
 
+/** The last day a key for this term works: paid-through plus RECOVERY_DAYS. */
+export const signedExpiry = (validUntil: string): string =>
+  new Date(Date.parse(validUntil) + RECOVERY_DAYS * 86_400_000).toISOString().slice(0, 10);
+
 /** Mint the signed license key string for a new paid license. Pure aside
  * from signing — every field is decided before this runs. */
 export async function mintPaidLicenseKey(input: {
   privateKeyPem: string;
   licenseId: string;
   customerEmail: string;
-  entitlement: EntitlementConfig;
+  entitlement: Pick<EntitlementConfig, "tier" | "seats">;
+  /** The paid-through instant. Absent for a complimentary license. */
+  validUntil?: string;
   /** BEDE_ENVIRONMENT: staging refuses production's key. */
   environment?: string;
 }): Promise<string> {
@@ -146,10 +154,9 @@ export async function mintPaidLicenseKey(input: {
       tier: input.entitlement.tier,
       seats: input.entitlement.seats,
       issued,
-      // The +5y nominal floor — renewal extends valid_until, never the
-      // signed payload; a family offline past 5 un-renewed years (or an
-      // unreachable server for 5 years) hits today's expiry behavior.
-      expires: plusYearsIso(issued, NOMINAL_PAID_EXPIRY_YEARS),
+      expires: input.validUntil === undefined
+        ? plusYearsIso(issued, NOMINAL_PAID_EXPIRY_YEARS)
+        : signedExpiry(input.validUntil),
     }),
     input.environment,
   );

@@ -516,10 +516,11 @@ async def test_run_periodic_activates_once_then_validates_and_kicks(
     """The full loop, scheduled fast: first exchange is ACTIVATE, the next
     is VALIDATE (same install_id both times — re-activating an install
     must be idempotent server-side, so the client only activates once),
-    and a kick() (new key pasted) cuts the daily wait short."""
+    a kick() cuts the daily wait short, and a different key applied later is
+    activated in its turn."""
     answer = (200, {"status": "active", "valid_until": "2027-10-09T00:00:00Z",
                     "activations_used": 1, "max_activations": 2})
-    fake = _FakeServer([answer, answer, answer])
+    fake = _FakeServer([answer] * 5)
     monkeypatch.setattr(license_heartbeat, "_post_json", fake)
     # run_periodic imports AsyncSessionLocal from core.database inside the
     # loop body, so demo_db's patch is picked up as-is.
@@ -549,6 +550,19 @@ async def test_run_periodic_activates_once_then_validates_and_kicks(
                 break
         assert len(fake.requests) >= 3
         assert [p for p, _ in fake.requests][2] == "/v1/validate"  # already activated
+
+        # A renewal's new key is a key this install has not registered.
+        new_key = _sign(keypair, expires=date.today() + timedelta(days=665))
+        async with demo_db() as db:
+            (await db.get(LicenseConfig, "license")).license_text = new_key
+            await db.commit()
+        license_heartbeat.kick()
+        for _ in range(200):
+            await asyncio.sleep(0.05)
+            if len(fake.requests) >= 5:
+                break
+        assert [(p, b["license_key"]) for p, b in fake.requests[3:]] == [
+            ("/v1/activate", new_key), ("/v1/validate", new_key)]
     finally:
         task.cancel()
         try:

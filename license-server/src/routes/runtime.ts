@@ -36,7 +36,8 @@
  * merely polling.
  */
 
-import { recoveryEnd } from "../billing/membership";
+import { accessEnd, recoveryEnd } from "../billing/membership";
+import { LICENSE_FOR_KEY } from "../license/lookup";
 import type { Env } from "../types";
 import type { RateLimitConfig, SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
@@ -76,24 +77,26 @@ export async function parseHeartbeatBody(req: Request): Promise<ActivationBody |
   return { license_key, install_id };
 }
 
-/** Look up the license row by the EXACT key string — the row's
- * `license_key` column stores the signed string verbatim (minted here, so
+/** Look up the license row by the EXACT key string, current or replaced at a
+ * renewal — the column stores the signed string verbatim (minted here, so
  * the string is simultaneously the bearer credential and the lookup key). */
 async function licenseForKey(db: D1Database, licenseKey: string): Promise<LicenseRow | null> {
   const row = await db
     .prepare(
-      `select l.id, l.tier, l.status, l.valid_until, l.max_activations, r.due
+      `select l.id, l.tier, l.status, l.valid_until, l.max_activations, r.due, n.stopped
        from licenses l left join membership_recovery r on r.subscription=l.external_subscription_id
-         and l.payment_provider='stripe' where l.license_key=?`,
+         and l.payment_provider='stripe'
+         left join membership_renewal n on n.subscription=l.external_subscription_id
+         and l.payment_provider='stripe' where l.id=${LICENSE_FOR_KEY}`,
     )
-    .bind(licenseKey)
-    .first<LicenseRow & { due: number | null }>();
+    .bind(licenseKey, licenseKey)
+    .first<LicenseRow & { due: number | null; stopped: number | null }>();
   if (!row) return null;
   const end = recoveryEnd(row);
   if (end !== null) {
     return { ...row, valid_until: new Date(end).toISOString(), status: Date.now() < end ? "active" : "revoked" };
   }
-  return row;
+  return { ...row, valid_until: accessEnd(row) };
 }
 
 async function activationsUsed(db: D1Database, licenseId: string): Promise<number> {

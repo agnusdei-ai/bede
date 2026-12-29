@@ -1,5 +1,5 @@
 {
-  "_about": "Every Bede price, in one place. The storefront, checkout, the licence issued from a subscription, /v1/health and the tests read this file. Amounts are in cents and before tax (docs/DECISIONS.md entries 69 and 70). A plan's lookup_key is the Stripe price lookup key checkout and /v1/health use; checkout is whether the plan can ever be bought on the storefront (a deployment also has to open it in STRIPE_CHECKOUT_LOOKUP_KEYS). children is the household cap signed into the licence. There are two yearly Family plans and no monthly one. family_founding_annual is the founding price, kept while a founding household renews continuously, through its own recurring Stripe price (entry 70; no coupon). family_annual is the price for every other household. deposit is the optional founding deposit: its amount plus balance_cents must equal the founding plan's amount_cents, and the deposit purchase path stays closed until its mechanics are decided. offer_restrictions on the founding plan are approved and not enforced; while they are not, neither Family plan can be sold, because which one a household pays depends on counting the first 100.",
+  "_about": "Every Bede price, in one place. The storefront, checkout, the licence issued from a subscription, /v1/health and the tests read this file. Amounts are in cents and before tax (docs/DECISIONS.md entries 69 and 70). A plan's lookup_key is the Stripe price lookup key checkout and /v1/health use; checkout is whether the plan can ever be bought on the storefront (a deployment also has to open it in STRIPE_CHECKOUT_LOOKUP_KEYS). children is the household cap signed into the licence. There are two yearly Family plans and no monthly one. family_founding_annual is the founding price, kept while a founding household renews continuously, through its own recurring Stripe price (entry 70; no coupon). family_annual is the price for every other household. deposit is the optional founding deposit: its amount plus balance_cents must equal the founding plan's amount_cents, and the deposit purchase path stays closed until its mechanics are decided. offer_restrictions on the founding plan are approved and not enforced; while they are not, the founding plan and its deposit cannot be sold. The standard plan has no restriction and is sold on its own (entry 74).",
   "plans": [
     {
       "id": "family_founding_annual",
@@ -29,7 +29,6 @@
           "how founding places are counted and what qualifies a household",
           "how the limit and the deadline are enforced",
           "the deadline's exact boundary (before January 15, 2027, Central time; entry 70 leaves the boundary to the owner)",
-          "which plan a storefront checkout sells, since that depends on counting the first 100",
           "who has already had the founding price (trials and complimentary licences; entry 70 reserves a place by deposit)"
         ],
         "eligibility_rules_decided": false

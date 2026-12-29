@@ -19,9 +19,10 @@ M6 Mac mini with 32 GB / 1 TB for smaller teaching groups and an M5 Pro
 Mac mini with 64 GB / 4 TB for campus-managed deployments.
 
 These hardware specifications alone do NOT establish how many simultaneous
-Bede tutors the device can run. The exact local macOS model runtime,
-safety-moderation behavior, latency, background load, and recovery must
-pass measured, target-device checks before a campus capacity is promised.
+Bede tutors the device can run. The qualification machine for 1.0 is one 48 GB Mac mini,
+and benchmarking other machines is not a release or pilot requirement
+([DECISIONS.md](DECISIONS.md) entry 72). No campus capacity is promised
+without a measurement.
 The existing signed seat license remains authoritative; a separate
 purchase never enables unlimited seats by itself.
 
@@ -579,8 +580,8 @@ rather than provisioned at another location.
 
 See [Campus Location Pricing](CAMPUS_LOCATION_PRICING.md) and
 [Mac mini Bundles](MAC_MINI_BUNDLES.md) for operator commands,
-separately invoiced hardware, service boundaries, and the required
-capacity/security qualification. Stripe checkout for this SKU is not
+separately invoiced hardware, service boundaries, the security requirements
+and what may be said about capacity. Stripe checkout for this SKU is not
 yet integrated.
 
 ## Licensing
@@ -592,6 +593,11 @@ default there is no phone-home: with no license server configured, your
 server never needs outbound network access to prove it's licensed, and it
 never reports back to us. (The optional license-server check-in below is
 the one exception, and only when you turn it on.)
+
+**A family membership key lasts for the year you paid for, plus 7 days.** Each
+renewal brings a new key by email, and it is always on your membership page.
+Paste it into the License card once a year. If you turn on the check-in below,
+you do not need to paste it.
 
 **Getting one:** if you purchased Bede or started a trial, you were given a
 license key. The setup wizards (terminal and browser) prompt for it at
@@ -632,9 +638,7 @@ it never blocks or fails a request, and a check-in that can't reach the
 server is logged and retried. What the check-in changes:
 
 - **Renewals apply themselves.** The server tracks your paid term, so a
-  renewal extends the license without pasting a new key; the signed
-  certificate's own expiry becomes a long-dated backstop rather than the
-  operative date.
+  renewal extends the license without pasting a new key.
 - **Revocation takes effect.** A refund or cancellation is reported back
   on a daily check-in, and the instance returns to the gated mode above
   — bounded by the grace window below, not by the certificate's printed

@@ -123,10 +123,9 @@ describe("founding deposit evidence contract", () => {
     expect(snapshot.charge.created).toBeLessThan(cutoffSeconds);
   });
 
-  it("keeps both family offers and the deposit route closed", () => {
+  it("keeps the founding offer and the deposit route closed", () => {
     expect(DEPOSIT_PURCHASE_OPEN).toBe(false);
-    for (const plan of [foundingPlan(), standardPlan()])
-      expect(unenforcedRestrictions(plan)).toContain("first_qualifying_families");
+    expect(unenforcedRestrictions(foundingPlan())).toContain("first_qualifying_families");
   });
 
   const cases: Array<[string, (f: Fixture) => void, string]> = [

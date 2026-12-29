@@ -19,6 +19,7 @@
  * that will do nothing.
  */
 
+import { PLAN_METADATA_KEY, planById } from "../pricing";
 import type Stripe from "stripe";
 import { stripeClient, stripeKeyAllowed } from "../stripe_client";
 import type { Env } from "../types";
@@ -46,6 +47,9 @@ export interface SubscriptionSnapshot {
   readonly interval: string | null;
   readonly amount_minor_units: number | null;
   readonly currency: string | null;
+  /** renewalBill(). While it is "unpaid", current_period_end is the end of
+   * the time paid for, not of the year still to be charged. */
+  readonly renewal?: "paid" | "unpaid" | null;
 }
 
 export interface InvoiceSnapshot {
@@ -203,22 +207,38 @@ export function renewalStopped(sub: Stripe.Subscription): boolean {
     typeof sub.cancel_at === "number" && sub.cancel_at === end;
 }
 
+/** The bill for the period that has just begun. Stripe moves the period first,
+ * holds a draft for about an hour, then charges it. Null: the latest bill is
+ * not a renewal for the current period. */
+export function renewalBill(sub: Stripe.Subscription): "paid" | "unpaid" | null {
+  const invoice = sub.latest_invoice;
+  const start = sub.items?.data?.[0]?.current_period_start;
+  if (!invoice || typeof invoice === "string" || invoice.billing_reason !== "subscription_cycle" ||
+      !start || invoice.lines?.data[0]?.period.start !== start) return null;
+  if (invoice.status === "paid") return "paid";
+  return ["draft", "open", "uncollectible"].includes(invoice.status ?? "") ? "unpaid" : null;
+}
+
 function toSnapshot(sub: Stripe.Subscription): SubscriptionSnapshot {
   const item = sub.items?.data?.[0];
   const price = item?.price;
+  const renewal = renewalBill(sub);
   return {
+    renewal,
     id: sub.id,
     status: sub.status,
     cancel_at_period_end: renewalStopped(sub),
     // Stripe moved the period boundary onto the subscription ITEM; read the
     // item first and fall back to the subscription, so this keeps working
     // across that change rather than silently reading undefined.
-    current_period_end:
+    current_period_end: (renewal === "unpaid" ? item?.current_period_start : undefined) ??
       (item as { current_period_end?: number } | undefined)?.current_period_end ??
       (sub as unknown as { current_period_end?: number }).current_period_end ??
       null,
     trial_end: sub.trial_end ?? null,
-    plan_nickname: price?.nickname ?? null,
+    // The plan Bede sold, by the name on the price list. A price in Stripe has
+    // no nickname unless someone types one, and that must not block canceling.
+    plan_nickname: planById(sub.metadata?.[PLAN_METADATA_KEY])?.label ?? price?.nickname ?? null,
     interval: price?.recurring?.interval ?? null,
     amount_minor_units: price?.unit_amount ?? null,
     currency: price?.currency ?? null,
@@ -232,7 +252,7 @@ export function stripeProvider(env: Pick<Env, "STRIPE_SECRET_KEY" | "BEDE_ENVIRO
   return {
     async read(subscriptionId) {
       const sub = await stripe.subscriptions
-        .retrieve(subscriptionId, { expand: ["items.data.price"] })
+        .retrieve(subscriptionId, { expand: ["items.data.price", "latest_invoice"] })
         .catch(() => null);
       if (sub === null) return null;
       // Only invoices the customer could still be charged for: a paid one is
@@ -240,9 +260,13 @@ export function stripeProvider(env: Pick<Env, "STRIPE_SECRET_KEY" | "BEDE_ENVIRO
       const invoices = await stripe.invoices
         .list({ subscription: subscriptionId, status: "open", limit: 10 })
         .catch(() => null);
+      const subscription = toSnapshot(sub);
+      // Turning off renewal voids an unpaid renewal bill, so it is not one the
+      // customer has to look into.
+      const renewing = subscription.renewal === "unpaid" ? (sub.latest_invoice as Stripe.Invoice).id : null;
       return {
-        subscription: toSnapshot(sub),
-        openInvoices: (invoices?.data ?? []).map((inv) => ({
+        subscription,
+        openInvoices: (invoices?.data ?? []).filter((inv) => inv.id !== renewing).map((inv) => ({
           amount_minor_units: inv.amount_due ?? 0,
           currency: inv.currency ?? "usd",
           created: inv.created,
@@ -252,7 +276,7 @@ export function stripeProvider(env: Pick<Env, "STRIPE_SECRET_KEY" | "BEDE_ENVIRO
     },
     async cancelAtPeriodEnd(subscriptionId) {
       const updated = await stripe.subscriptions
-        .update(subscriptionId, { cancel_at_period_end: true })
+        .update(subscriptionId, { cancel_at_period_end: true, expand: ["latest_invoice"] })
         .catch(() => null);
       return updated === null ? null : toSnapshot(updated);
     },

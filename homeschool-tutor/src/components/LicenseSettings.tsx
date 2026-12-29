@@ -146,7 +146,10 @@ export default function LicenseSettings({ token }: { token: string }) {
                   : status.expires
                   ? status.is_expired
                     ? `Expired ${ends}.`
-                    : `${status.expires_at ? 'Trial ends' : 'Renews by'} ${ends} (${days === 1 ? '1 day' : `${days} days`} left).`
+                    // A paid key outlasts the paid year, so its date is not when the card is charged.
+                    : status.expires_at
+                    ? `Trial ends ${ends} (${days === 1 ? '1 day' : `${days} days`} left).`
+                    : `This key works until ${ends} (${days === 1 ? '1 day' : `${days} days`} left). If you have a yearly membership, its renewal date is on your membership page.`
                   : 'Does not expire.'}
               </p>
             </div>

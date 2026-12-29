@@ -16,6 +16,7 @@ import type { Env } from "../types";
 import type { SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
 import { storefrontUrl } from "../config";
+import { LICENSE_FOR_KEY } from "../license/lookup";
 import { resendStoredKey } from "../delivery";
 import { stripeClient, stripeKeyAllowed } from "../stripe_client";
 
@@ -62,7 +63,7 @@ export function portalConfiguration(env: Pick<Env, "STRIPE_PORTAL_CONFIGURATION"
   return value;
 }
 
-async function createPortalSession(env: Env, customerId: string, returnUrl: string): Promise<{ url: string | null }> {
+export async function createPortalSession(env: Env, customerId: string, returnUrl: string): Promise<{ url: string | null }> {
   const configuration = portalConfiguration(env);
   const session = await stripeClient(env).billingPortal.sessions.create({
     customer: customerId,
@@ -87,11 +88,11 @@ export async function handleBillingPortal(
 
   const row = await env.DB
     .prepare(
-      `select external_customer_id from licenses
-       where license_key = ? and payment_provider = 'stripe'
+      `select l.external_customer_id from licenses l
+       where l.id = ${LICENSE_FOR_KEY} and payment_provider = 'stripe'
          and external_customer_id is not null and external_customer_id != ''`,
     )
-    .bind(licenseKey)
+    .bind(licenseKey, licenseKey)
     .first<{ external_customer_id: string }>();
   if (row === null) return unidentified();
   if (!stripeKeyAllowed(env) && deps.createSession === undefined) {

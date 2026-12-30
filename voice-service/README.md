@@ -56,7 +56,7 @@ a non-commercial voice, so it was not commercially clean.
 - Words espeak-ng reads wrong are corrected from `lexicon.json` (per
   language, per whole word, only in what is spoken; see
   docs/VOICE_SETUP.md, "The pronunciation harness"). A request may also
-  carry `"names": [{"name": "Mateo", "say": "mah-TAY-oh"}]` (at most four;
+  carry `"names": [{"name": "Johnny", "say": "JAH-nee"}]` (at most four;
   a malformed one is left out): that name is said that way in that line only.
   The lexicon was found with `scripts/voice/pronunciation_audit.py`, which
   compares espeak-ng with the CMU Pronouncing Dictionary. That dictionary is

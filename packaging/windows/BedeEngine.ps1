@@ -179,7 +179,10 @@ function Start-BedeEngine {
     $keeper = Join-Path $BedeEngineHome 'BedeEngine.ps1'
     Copy-Item -LiteralPath (Join-Path $BedeEngineFolder 'BedeEngine.ps1') -Destination $keeper -Force
     $line = '-NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $keeper + '" -EngineAction Run'
-    Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'BedeEngine' -Value ('powershell.exe ' + $line)
+    $signIn = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+    # Missing on a new account. -Force would empty an existing one.
+    if (-not (Test-Path $signIn)) { New-Item -Path $signIn | Out-Null }
+    Set-ItemProperty -Path $signIn -Name 'BedeEngine' -Value ('powershell.exe ' + $line)
     Start-Process -FilePath 'powershell.exe' -ArgumentList $line -WindowStyle Hidden
     return 'ready'
 }

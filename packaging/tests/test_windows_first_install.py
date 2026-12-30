@@ -311,6 +311,9 @@ $answer = @{ status = $said; shown = @($script:shown); closed = $script:closed; 
             self.fail("the window never finished: " + repr(self.calls()[-20:]))
         answer = self.state / "answer"
         self.assertTrue(answer.exists(), run.stdout + run.stderr)
+        log = self.local / "Bede/logs/bede-window.log"
+        if log.exists() and "Something went wrong" in answer.read_text(encoding="utf-8"):
+            print(log.read_text(encoding="utf-8", errors="replace")[-1500:], file=sys.stderr)
         return json.loads(answer.read_text(encoding="utf-8"))
 
     def wording(self, name, language="en"):

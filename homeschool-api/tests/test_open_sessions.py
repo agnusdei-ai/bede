@@ -843,6 +843,8 @@ def _way_back_ships_too(texts):
 def test_nothing_shipped_can_close_the_gate_without_the_way_to_reopen_it():
     root = API.parent
     files = [p for folder in _SHIPPED for p in (root / folder).rglob("*")] + [p for p in root.iterdir()]
+    # Not shipped: the plan GitHub's test job writes here names changed files, not commands.
+    files = [p for p in files if p.name != "qa-plan.json"]
     texts = {}
     for path in files:
         if path.is_file() and path.suffix != ".md" and path != API / "scripts/signin_gate.py" \

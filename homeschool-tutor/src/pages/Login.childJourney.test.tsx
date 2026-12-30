@@ -16,7 +16,7 @@ const LINK = '/?returnTo=%2Fsession%3Fstudent%3DSample%2520Learner'
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 
 let server: Record<string, () => Response>
-let sent: { path: string; body: any }[]
+let sent: { path: string; body: any; auth: string | null }[]
 
 function Where() {
   const { pathname, search } = useLocation()
@@ -59,7 +59,7 @@ beforeEach(() => {
     '/api/pod/configs/Sample%20Learner': () => json(200, { student_name: 'Sample Learner', voice_required: false }),
   }
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    sent.push({ path: url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined })
+    sent.push({ path: url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined, auth: new Headers(init?.headers).get('Authorization') })
     return server[url]?.() ?? json(404, { detail: 'Not Found' })
   }))
 })
@@ -182,7 +182,9 @@ describe('leaving the voice check', () => {
 })
 
 describe('a sign-in that never reaches the lesson', () => {
-  const ended = () => sent.filter((r) => r.path === '/api/auth/logout').length
+  // Its own token: an earlier test's sign-out can still arrive on a busy computer.
+  const ended = () => sent.filter((r) => r.path === '/api/auth/logout' && r.auth === 'Bearer never-used').length
+  beforeEach(() => { server['/api/auth/login'] = () => json(200, { access_token: 'never-used', role: 'child' }) })
 
   it('is ended on the server when the tablet is not set up', async () => {
     server['/api/pod/configs/Sample%20Learner'] = () => json(403, { detail: 'not assigned' })
@@ -192,8 +194,6 @@ describe('a sign-in that never reaches the lesson', () => {
   })
 
   it('is not ended when the lesson opens', async () => {
-    await new Promise((r) => setTimeout(r, 200))  // earlier tests' sign-outs
-    sent = []
     show(LINK)
     await signIn()
     await waitFor(() => expect(where()).toContain('/session'))

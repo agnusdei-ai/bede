@@ -257,6 +257,30 @@ def test_cut_off_before_bede_was_opened_the_newer_work_comes_back(install, cut, 
     assert not (folder / "snapshot-interrupted").exists() and not list(folder.glob(".env.before-*"))
 
 
+@pytest.mark.parametrize("cut", BEFORE_OPENING)
+def test_back_up_pressed_after_a_cut_off_restore_changes_nothing(install, cut):
+    """The settings file from before is the only thing that opens the older
+    records until the restore is put right, so Back up must leave it alone."""
+    folder, state, _, _ = install
+    kit, backup = _on_linux(install, False)
+    settings, records = (folder / ".env").read_text(), _database(state)
+    _run(install, "restore", [str(backup), kit, "y"], FAKE_CUT=cut)
+
+    def kept():
+        databases = {p.name: p.read_text() for p in (state / "databases").iterdir()}
+        files = {p.name: p.read_text() for p in folder.glob(".env*")}
+        return databases, files, sorted(p.name for p in backup.parent.glob("*.bedesnapshot"))
+
+    before = kept()
+    assert [text for name, text in before[1].items() if name.startswith(".env.before-")] == [settings]
+    for _ in range(2):
+        pressed = _run(install, "backup", [])
+        assert pressed.returncode == 1 and "did not finish" in pressed.stdout, pressed.stdout
+        assert kept() == before
+    assert "put your records back" in _run(install, "restore", []).stdout
+    assert _database(state) == records and (folder / ".env").read_text() == settings
+
+
 def test_an_older_code_does_not_lock_a_cut_off_restore(install, tmp_path):
     from test_snapshot import _legacy_backup
     _, state, _, bin_dir = install

@@ -43,6 +43,9 @@ jobs:
       PARENT_PASSWORD: ci-only-parent-password-not-for-use
       CHILD_PIN: "402917"  # CI only: the API refuses a PIN that is not 6 digits
       LICENSE_KEY: ci-only-license-never-used
+      # After a restore the API image runs one command, and its settings refuse
+      # to load without an AI provider. Nothing listens here and nothing is asked.
+      LOCAL_LLM_BASE_URL: http://127.0.0.1:9/v1
       BEDE_BACKUP_PASSPHRASE: ci-test-backup-passphrase-for-disposable-data-only
       # The dump runs as the read-only bede_backup role (docker-compose.yml's
       # `backup` service); the migrator creates it from this password.

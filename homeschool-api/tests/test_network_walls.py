@@ -359,7 +359,16 @@ def passed_through(monkeypatch):
     return seen
 
 
-def test_locuto_still_gets_a_draft_from_behind_the_walls(monkeypatch, tmp_path, passed_through):
+def _as_compose_sets_it(monkeypatch, proxy):
+    """The API's way out: clients that read the environment find it there."""
+    for name in ("HTTP_PROXY", "http_proxy"):
+        monkeypatch.setenv(name, proxy)
+    for name in ("NO_PROXY", "no_proxy"):  # this stand-in answers at localhost
+        monkeypatch.setenv(name, "voice")
+
+
+@pytest.mark.parametrize("everything_stays_here", [True, False])
+def test_locuto_still_gets_a_draft_from_behind_the_walls(monkeypatch, tmp_path, passed_through, everything_stays_here):
     """The whole way, with nothing for a family to open: Locuto's side of the
     socket, Bede's listener, the gate, and the family's own model."""
     import time
@@ -372,7 +381,9 @@ def test_locuto_still_gets_a_draft_from_behind_the_walls(monkeypatch, tmp_path, 
                      "message": {"role": "assistant", "content": "See you at six."}}]}})
 
     async def scenario(port, proxy):
+        _as_compose_sets_it(monkeypatch, proxy)
         for name, value in {"bede_egress_proxy": proxy, "local_llm_model": "m", "locuto_ipc_enabled": True,
+                            "bede_offline_installation": everything_stays_here,
                             "local_llm_base_url": f"http://localhost:{port}/v1"}.items():
             monkeypatch.setattr(settings, name, value)
         path = tmp_path / "locuto" / "s"
@@ -411,11 +422,7 @@ def test_a_tool_server_the_parent_names_works_with_nothing_else_to_open(monkeypa
         return {"jsonrpc": "2.0", "id": body.get("id"), "result": result}
 
     async def scenario(port, proxy):
-        # The API's client takes the way out from HTTP_PROXY, as compose sets it.
-        monkeypatch.setenv("HTTP_PROXY", proxy)
-        monkeypatch.setenv("http_proxy", proxy)
-        for name in ("NO_PROXY", "no_proxy"):
-            monkeypatch.setenv(name, "voice")
+        _as_compose_sets_it(monkeypatch, proxy)
         tools, clients = await mcp_client.load_external_tools(SimpleNamespace(
             mcp_external_enabled=True, mcp_external_timeout_seconds=5.0,
             mcp_external_servers=json.dumps([{"name": "books", "url": f"http://localhost:{port}/mcp"}])))

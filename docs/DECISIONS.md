@@ -4864,6 +4864,10 @@ or more.
 program, so launchd listens on the chosen private address and hands connections to Bede on loopback. Publishing on
 every address would have been simpler and was not done.
 
+**The engine hides a home device's address from Bede** on a Mac and on Windows, so Bede's own "home devices only"
+check cannot tell devices apart there. What keeps others out is the one private address and, on Windows, the
+firewall rule.
+
 **A Bede already on Docker Desktop stays there.** Its records are inside Docker Desktop, so the new engine is
 never started in front of them, and Docker Desktop must not be uninstalled until they are moved. Moving them
 automatically is not built.

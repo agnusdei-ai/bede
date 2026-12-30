@@ -17,9 +17,10 @@ context (POST /api/create). Ollama itself fetches nothing, so it can run
 with no internet access at all. A one-token answer proves the model loads
 before this computer's record of the installed release changes.
 
-Run it in the Bede api image, which already has the signature library:
+Run it as the `egress` service: the api image, which has the signature
+library, on the one network that can reach Ollama or a release server:
 
-  docker compose run --rm --no-deps -v /Volumes/BEDE:/release:ro api \\
+  docker compose run --rm --no-deps -v /Volumes/BEDE:/release:ro egress \\
       python scripts/model_update.py --from-dir /release
 
 See docs/LOCAL_MODEL_UPDATES.md.

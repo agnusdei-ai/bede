@@ -4860,3 +4860,22 @@ the supportive reply. Family and school installs are unchanged.
 
 Records written before this stay in the demo's Postgres database until a
 separate decision; nothing deletes them.
+
+---
+
+## 77. `[DESIGN]` Only one part of Bede can reach the internet
+
+**Status:** closed
+
+**Decided** 2026-12-30 by the owner: harden the containers "so it avoids any non local internet threats and
+vulnerabilities". An installed Bede's containers have no route to the internet, except one small gate that passes
+connections only to the services that family set up. Bede also answers only devices on the home network.
+
+**Chosen here, for the owner to change.** The gate (`homeschool-api/core/egress_gate.py`) uses the API's own image
+rather than a third-party proxy. It is never given a key. A family's own VPN addresses (100.64.0.0/10) count as home.
+Only the API and the database jobs can find the database.
+
+**Limits.** A hosted database needs its network opened (`BEDE_DATABASE_INTERNAL=false`, written by setup and by
+`make start`), and on that install the API can reach the internet through it. A device that arrives by a public IPv6
+address looks local to Caddy, because Docker hides it. A child's tablet still fetches picture-study images from
+Wikimedia itself. The public demo runs elsewhere and is unchanged.

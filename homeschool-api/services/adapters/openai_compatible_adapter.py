@@ -886,6 +886,8 @@ class OpenAICompatibleClient:
             client_kwargs["http_client"] = httpx.AsyncClient(
                 follow_redirects=False,
                 trust_env=False,
+                # Only Bede's own gate, never a proxy from the environment.
+                proxy=settings.bede_egress_proxy or None,
                 # Match the SDK's long inference timeout; the default httpx
                 # 5-second read timeout would break normal local generation.
                 timeout=httpx.Timeout(600.0, connect=5.0),

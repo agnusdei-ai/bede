@@ -702,8 +702,9 @@ def test_an_existing_local_install_is_switched_once_and_kept(tmp_path):
 
 
 @pytest.mark.parametrize("content", [
-    # A managed database.
-    "DATABASE_URL=postgresql+asyncpg://user:pw@neon.example/db?ssl=require\n",
+    # A managed database that already has its way out.
+    "DATABASE_URL=postgresql+asyncpg://user:pw@neon.example/db?ssl=require\n"
+    "BEDE_DATABASE_INTERNAL=false\n",
     # Local, but a hand-edited URL the script does not recognize.
     "COMPOSE_PROFILES=local-db\nPOSTGRES_PASSWORD=pw\n"
     "DATABASE_URL=postgresql+asyncpg://someone:else@db:5432/bede\n",
@@ -713,6 +714,21 @@ def test_anything_but_the_standard_local_shape_is_left_alone(tmp_path, content):
     env.write_text(content)
     _run_switch(env)
     assert env.read_text() == content
+
+
+@pytest.mark.parametrize("ending", ["\n", ""])
+def test_a_hosted_database_gets_its_way_out_once(tmp_path, ending):
+    """The database network has no route to the internet unless .env says the
+    database is out there; an install from before that rule must keep working
+    after an update."""
+    content = "DATABASE_URL=postgresql+asyncpg://user:p%40w@ep-x.neon.tech:5432/db?ssl=require" + ending
+    env = tmp_path / ".env"
+    env.write_text(content)
+    _run_switch(env)
+    expected = content.rstrip("\n") + "\nBEDE_DATABASE_INTERNAL=false\n"
+    assert env.read_text() == expected
+    _run_switch(env)
+    assert env.read_text() == expected
 
 
 @pytest.mark.parametrize("database_url", [

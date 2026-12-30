@@ -329,7 +329,8 @@ class StackBackend(Backend):
         if not self.ids["api"] or not self.ids["caddy"]:
             raise SystemExit("the compose stack is not running")
         net = json.loads(sh("docker", "inspect", self.ids["caddy"], check=True))[0]["NetworkSettings"]["Networks"]
-        name, info = next(iter(net.items()))
+        # The network tablets come in on (docker-compose.yml's `edge`).
+        name, info = next((n, i) for n, i in net.items() if n.endswith("_edge"))
         self.caddy_ip = info["IPAddress"]
         nw = json.loads(sh("docker", "network", "inspect", name, check=True))[0]
         bridge = "br-" + nw["Id"][:12]

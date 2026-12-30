@@ -176,9 +176,11 @@ async def ensure_context(base_url: str, model: str, *,
         if key in _READY:
             return _READY[key]
         own = http is None
-        # A local server: never through a proxy, never follow a redirect.
+        from core.config import settings
+        # A local server: through no proxy but Bede's own gate, and no redirect.
         client = http or httpx.AsyncClient(
             timeout=httpx.Timeout(60.0, connect=5.0), trust_env=False, follow_redirects=False,
+            proxy=settings.bede_egress_proxy or None,
         )
         try:
             name = await _ensure(client, root, model)

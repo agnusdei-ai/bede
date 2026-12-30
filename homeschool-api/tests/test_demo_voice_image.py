@@ -89,7 +89,11 @@ def test_the_demo_image_runs_the_product_api_unchanged():
     # with the same flags.
     cmd = cmd[cmd.index("--") + 1:] if "--" in cmd else cmd
     start = START.read_text()
-    assert f"exec {' '.join(cmd)}" in start, "the demo's uvicorn flags differ from the product image's"
+    # One difference on purpose: the demo keeps no access log, since it stores
+    # nothing about a visitor (docs/DECISIONS.md).
+    exec_line = next(x for x in start.splitlines() if x.startswith("exec uvicorn"))
+    assert exec_line.replace("--no-access-log ", "") == f"exec {' '.join(cmd)}", \
+        "the demo's uvicorn flags differ from the product image's"
     assert 'CMD ["/opt/demo/start.sh"]' in final
 
 

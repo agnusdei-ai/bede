@@ -315,9 +315,10 @@ class _Answers:
     """A stand-in server that answers each path with JSON and keeps the bodies."""
 
     def __init__(self, by_path):
-        self.by_path, self.bodies = by_path, []
+        self.by_path, self.bodies, self.arrived = by_path, [], 0
 
     async def handle(self, reader, writer):
+        self.arrived += 1
         head = (await reader.readuntil(b"\r\n\r\n")).decode()
         size = re.search(r"content-length: (\d+)", head, re.I)
         body = await reader.readexactly(int(size[1])) if size else b""
@@ -332,13 +333,14 @@ class _Answers:
         writer.close()
 
 
-def _behind_the_gate(answers, env_for, scenario):
+def _behind_the_gate(answers, env_for, scenario, passed):
     async def main():
         server = await asyncio.start_server(answers.handle, "127.0.0.1", 0)
         port = server.sockets[0].getsockname()[1]
         gate = await eg.serve(env_for(port), "127.0.0.1", 0)
         try:
             await asyncio.wait_for(scenario(port, f"http://127.0.0.1:{gate.sockets[0].getsockname()[1]}"), 20)
+            assert answers.arrived == len(passed) > 0, "something went around the gate"
         finally:
             server.close()
             gate.close()
@@ -393,8 +395,8 @@ def test_locuto_still_gets_a_draft_from_behind_the_walls(monkeypatch, tmp_path, 
         finally:
             listener.cancel()
             await asyncio.gather(listener, return_exceptions=True)
-        assert port in passed_through and len(model.bodies) == 1
-    _behind_the_gate(model, lambda port: {"LOCAL_LLM_BASE_URL": f"http://localhost:{port}/v1"}, scenario)
+        assert len(model.bodies) == 1
+    _behind_the_gate(model, lambda port: {"LOCAL_LLM_BASE_URL": f"http://localhost:{port}/v1"}, scenario, passed_through)
 
 
 def test_a_tool_server_the_parent_names_works_with_nothing_else_to_open(monkeypatch, passed_through):
@@ -419,10 +421,10 @@ def test_a_tool_server_the_parent_names_works_with_nothing_else_to_open(monkeypa
             mcp_external_servers=json.dumps([{"name": "books", "url": f"http://localhost:{port}/mcp"}])))
         for client in clients.values():
             await client.aclose()
-        assert len(tools) == 1 and passed_through and set(passed_through) == {port}
+        assert len(tools) == 1
     _behind_the_gate(_Answers({"/mcp": answer}), lambda port: {
         "MCP_EXTERNAL_ENABLED": "true",
-        "MCP_EXTERNAL_SERVERS": json.dumps([{"name": "books", "url": f"http://localhost:{port}/mcp"}])}, scenario)
+        "MCP_EXTERNAL_SERVERS": json.dumps([{"name": "books", "url": f"http://localhost:{port}/mcp"}])}, scenario, passed_through)
 
 
 def test_the_offline_boundary_lets_the_api_reach_the_gate():

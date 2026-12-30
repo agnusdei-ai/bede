@@ -4876,6 +4876,11 @@ separate decision; nothing deletes them.
 vulnerabilities". An installed Bede's containers have no route to the internet, except one small gate that passes
 connections only to the services that family set up. Bede also answers only devices on the home network.
 
+**A family configures nothing (owner, 2026-12-30).** What the gate opens follows from what the family already set up,
+so there is no firewall, port or allow list for a parent to fill in. Bede stays an open ecosystem: Locuto's listener
+and a tool server the parent names work from behind the walls with nothing else to open
+(`homeschool-api/tests/test_network_walls.py`). Both stay off until turned on, as before (entry 60 for Locuto).
+
 **Chosen here, for the owner to change.** The gate (`homeschool-api/core/egress_gate.py`) uses the API's own image
 rather than a third-party proxy. It is never given a key. A family's own VPN addresses (100.64.0.0/10) count as home.
 Only the API and the database jobs can find the database.

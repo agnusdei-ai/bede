@@ -311,6 +311,120 @@ def test_the_local_model_clients_use_the_gate(monkeypatch):
     _run(scenario)
 
 
+class _Answers:
+    """A stand-in server that answers each path with JSON and keeps the bodies."""
+
+    def __init__(self, by_path):
+        self.by_path, self.bodies = by_path, []
+
+    async def handle(self, reader, writer):
+        head = (await reader.readuntil(b"\r\n\r\n")).decode()
+        size = re.search(r"content-length: (\d+)", head, re.I)
+        body = await reader.readexactly(int(size[1])) if size else b""
+        answer = self.by_path.get(head.split(" ")[1])
+        if answer is not None:
+            self.bodies.append(json.loads(body))
+            answer = answer(self.bodies[-1]) if callable(answer) else answer
+        data = json.dumps(answer or {}).encode()
+        status = "200 OK" if answer is not None else "404 Not Found"
+        writer.write(f"HTTP/1.1 {status}\r\nContent-Type: application/json\r\n"
+                     f"Content-Length: {len(data)}\r\nConnection: close\r\n\r\n".encode() + data)
+        writer.close()
+
+
+def _behind_the_gate(answers, env_for, scenario):
+    async def main():
+        server = await asyncio.start_server(answers.handle, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        gate = await eg.serve(env_for(port), "127.0.0.1", 0)
+        try:
+            await asyncio.wait_for(scenario(port, f"http://127.0.0.1:{gate.sockets[0].getsockname()[1]}"), 20)
+        finally:
+            server.close()
+            gate.close()
+    asyncio.run(main())
+
+
+@pytest.fixture
+def passed_through(monkeypatch):
+    """Every connection the gate itself made."""
+    seen, real = [], eg.Gate.connect
+
+    async def counting(self, host, port):
+        seen.append(port)
+        return await real(self, host, port)
+    monkeypatch.setattr(eg.Gate, "connect", counting)
+    return seen
+
+
+def test_locuto_still_gets_a_draft_from_behind_the_walls(monkeypatch, tmp_path, passed_through):
+    """The whole way, with nothing for a family to open: Locuto's side of the
+    socket, Bede's listener, the gate, and the family's own model."""
+    import time
+    from core.config import settings
+    from services.locuto_ipc import server as ipc
+    from services.locuto_ipc.protocol import MsgType, Outcome
+    model = _Answers({"/v1/chat/completions": {
+        "id": "x", "object": "chat.completion", "created": 1, "model": "m",
+        "choices": [{"index": 0, "finish_reason": "stop",
+                     "message": {"role": "assistant", "content": "See you at six."}}]}})
+
+    async def scenario(port, proxy):
+        for name, value in {"bede_egress_proxy": proxy, "local_llm_model": "m", "locuto_ipc_enabled": True,
+                            "local_llm_base_url": f"http://localhost:{port}/v1"}.items():
+            monkeypatch.setattr(settings, name, value)
+        path = tmp_path / "locuto" / "s"
+        listener = asyncio.create_task(ipc.serve(str(path)))
+        try:
+            while not path.exists():
+                await asyncio.sleep(0.01)
+            reader, writer = await asyncio.open_unix_connection(str(path))
+            await ipc._write_frame(writer, MsgType.HELLO, {"client": "locuto", "version": 1})
+            assert (await ipc._read_frame(reader))[1] == MsgType.HELLO_ACK
+            await ipc._write_frame(writer, MsgType.REQUEST, {
+                "request_id": b"r" * 16, "capability": "PrepareUserReviewableSendDraft",
+                "input": {"conversation": 1, "instruction": "Say yes to dinner", "max_words": 20,
+                          "excerpt": [{"role": "peer", "text": "Dinner at six?"}]},
+                "expiry": int(time.time()) + 30, "max_response_bytes": 4096})
+            _, kind, body = await ipc._read_frame(reader)
+            assert kind == MsgType.RESPONSE
+            assert body["outcome"] == Outcome.SUCCEEDED and body["output"] == {"draft": "See you at six."}
+            writer.close()
+        finally:
+            listener.cancel()
+            await asyncio.gather(listener, return_exceptions=True)
+        assert port in passed_through and len(model.bodies) == 1
+    _behind_the_gate(model, lambda port: {"LOCAL_LLM_BASE_URL": f"http://localhost:{port}/v1"}, scenario)
+
+
+def test_a_tool_server_the_parent_names_works_with_nothing_else_to_open(monkeypatch, passed_through):
+    from types import SimpleNamespace
+    from services import mcp_client
+
+    def answer(body):
+        result = {"initialize": {"protocolVersion": "2025-06-18", "capabilities": {},
+                                 "serverInfo": {"name": "books", "version": "1"}},
+                  "tools/list": {"tools": [{"name": "find", "description": "Find a book",
+                                            "inputSchema": {"type": "object"}}]}}.get(body.get("method"), {})
+        return {"jsonrpc": "2.0", "id": body.get("id"), "result": result}
+
+    async def scenario(port, proxy):
+        # The API's client takes the way out from HTTP_PROXY, as compose sets it.
+        monkeypatch.setenv("HTTP_PROXY", proxy)
+        monkeypatch.setenv("http_proxy", proxy)
+        for name in ("NO_PROXY", "no_proxy"):
+            monkeypatch.setenv(name, "voice")
+        tools, clients = await mcp_client.load_external_tools(SimpleNamespace(
+            mcp_external_enabled=True, mcp_external_timeout_seconds=5.0,
+            mcp_external_servers=json.dumps([{"name": "books", "url": f"http://localhost:{port}/mcp"}])))
+        for client in clients.values():
+            await client.aclose()
+        assert len(tools) == 1 and passed_through and set(passed_through) == {port}
+    _behind_the_gate(_Answers({"/mcp": answer}), lambda port: {
+        "MCP_EXTERNAL_ENABLED": "true",
+        "MCP_EXTERNAL_SERVERS": json.dumps([{"name": "books", "url": f"http://localhost:{port}/mcp"}])}, scenario)
+
+
 def test_the_offline_boundary_lets_the_api_reach_the_gate():
     from types import SimpleNamespace
     from core.offline_boundary import allowed_hosts

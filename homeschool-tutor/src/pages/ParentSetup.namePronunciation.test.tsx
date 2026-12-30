@@ -37,7 +37,7 @@ vi.mock('../services/voiceApi', () => ({ listVoiceProfiles: vi.fn().mockResolved
 
 import ParentSetup from './ParentSetup'
 
-const base = { student_name: 'Susan', grade: '3', grade_stage: '3-5', subjects: ['language_arts'] }
+const base = { student_name: 'Johnny', grade: '3', grade_stage: '3-5', subjects: ['language_arts'] }
 
 beforeEach(() => {
   i18n.changeLanguage('en')
@@ -60,18 +60,18 @@ describe('ParentSetup: how to say this name', () => {
   })
 
   it('round-trips: a saved respelling loads back, and the one typed is what gets saved', async () => {
-    m.listPodConfigs.mockResolvedValue([{ ...base, name_pronunciation: 'SOO-zun' }])
+    m.listPodConfigs.mockResolvedValue([{ ...base, name_pronunciation: 'JAH-nee' }])
     render(<MemoryRouter><ParentSetup /></MemoryRouter>)
     const field = await screen.findByLabelText(en.parentSetup.namePronunciation) as HTMLInputElement
-    expect(field.value).toBe('SOO-zun')
-    fireEvent.change(field, { target: { value: '  SOO-zun-oh ' } })
+    expect(field.value).toBe('JAH-nee')
+    fireEvent.change(field, { target: { value: '  JAH-nee-oh ' } })
     const boxes = screen.getAllByRole('checkbox')
     fireEvent.click(boxes[boxes.length - 1]) // the existing parent acknowledgement
     const save = screen.getByRole('button', { name: /begin|open/i }) as HTMLButtonElement
     await waitFor(() => expect(save.disabled).toBe(false))
     fireEvent.click(save)
     await waitFor(() => expect(m.savePodConfigs).toHaveBeenCalled())
-    expect(m.savePodConfigs.mock.calls[0][1][0].name_pronunciation).toBe('SOO-zun-oh')
+    expect(m.savePodConfigs.mock.calls[0][1][0].name_pronunciation).toBe('JAH-nee-oh')
   })
 
   it('an empty field saves nothing, so a plan without one is unchanged', async () => {
@@ -91,15 +91,15 @@ describe('ParentSetup: how to say this name', () => {
 
 describe('speakRequestBody: what each spoken line carries', () => {
   it('sends the name Bede uses and the respelling, and nothing else about the learner', () => {
-    const body = speakRequestBody('Good morning, Susan!', {
-      student_name: 'susan_1', preferred_name: 'Susan', name_pronunciation: 'SOO-zun',
+    const body = speakRequestBody('Good morning, Johnny!', {
+      student_name: 'johnny_1', preferred_name: 'Johnny', name_pronunciation: 'JAH-nee',
     })
-    expect(body).toEqual({ text: 'Good morning, Susan!', name: 'Susan', name_pronunciation: 'SOO-zun' })
+    expect(body).toEqual({ text: 'Good morning, Johnny!', name: 'Johnny', name_pronunciation: 'JAH-nee' })
   })
 
   it('sends the text alone when no respelling is set, or there is no learner', () => {
-    expect(speakRequestBody('Hello.', { student_name: 'Susan' })).toEqual({ text: 'Hello.' })
-    expect(speakRequestBody('Hello.', { student_name: 'Susan', name_pronunciation: '  ' })).toEqual({ text: 'Hello.' })
+    expect(speakRequestBody('Hello.', { student_name: 'Johnny' })).toEqual({ text: 'Hello.' })
+    expect(speakRequestBody('Hello.', { student_name: 'Johnny', name_pronunciation: '  ' })).toEqual({ text: 'Hello.' })
     expect(speakRequestBody('Hello.', null)).toEqual({ text: 'Hello.' })
   })
 })

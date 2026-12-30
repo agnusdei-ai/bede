@@ -35,7 +35,7 @@ export interface SessionConfig {
   // Optional display name (a corrected spelling or nickname). Never a key:
   // student_name stays the stable handle. See utils/displayName.ts.
   preferred_name?: string
-  // How Bede's voice says the name, as a plain respelling ("SOO-zun").
+  // How Bede's voice says the name, as a plain respelling ("JAH-nee").
   // Voice only; never a prompt. See models/schemas.py's clean_name_pronunciation.
   name_pronunciation?: string
   // How long Bede thinks before each reply (models/schemas.py's reply_depth):

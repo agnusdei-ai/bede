@@ -254,7 +254,7 @@ export function stripSpokenMarkers(text: string): string {
 }
 
 /** The /tutor/speak body for one piece. When the learner's plan says how the
- *  voice should say their name (`name_pronunciation`, "SOO-zun"), the name
+ *  voice should say their name (`name_pronunciation`, "JAH-nee"), the name
  *  Bede calls them and that respelling go with the line, so the local voice
  *  says it the family's way. Nothing else about the learner is sent. */
 export function speakRequestBody(

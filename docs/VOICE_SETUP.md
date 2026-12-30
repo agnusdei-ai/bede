@@ -585,7 +585,7 @@ Mexican names the Spanish voice misreads).
 
 **A learner's own name.** A parent can write how a name sounds in Parent
 Setup, next to the preferred name ("How to say this name", for example
-`SOO-zun`, with a hyphen between syllables and the stressed one in
+`JAH-nee`, with a hyphen between syllables and the stressed one in
 capitals; in Spanish, `ma-TE-o`). The app sends that name and its respelling
 with each line Bede's voice speaks, and the voice says the name that way in
 that line only; it keeps nothing. The respelling wins over the lexicon. It is

@@ -476,7 +476,7 @@ None of this changes anything when Bede uses an online AI service.
 
 Write the name the way it sounds, with a hyphen between syllables and the loud syllable in capitals:
 
-- Susan: `SOO-zun`
+- Johnny: `JAH-nee`
 - Sofía: `soh-FEE-uh`
 - Ximena: `hee-MAY-nah`
 

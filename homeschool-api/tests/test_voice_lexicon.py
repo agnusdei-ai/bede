@@ -184,9 +184,9 @@ def test_the_built_synthesizer_feeds_kokoro_the_lexicon_reading_and_the_text_is_
 # ── 3. Learners' names ─────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("typed,kept", [
-    ("SOO-zun", "SOO-zun"),
+    ("JAH-nee", "JAH-nee"),
     ("  mah--TAY - oh ", "mah-TAY oh"),
-    ("<SOO>-zun{}!?", "SOO-zun"),
+    ("<JAH>-nee{}!?", "JAH-nee"),
     ("ma-TE-o", "ma-TE-o"),
     ("Mary GRACE", "Mary GRACE"),
     ("123", ""),
@@ -195,7 +195,7 @@ def test_the_built_synthesizer_feeds_kokoro_the_lexicon_reading_and_the_text_is_
 ])
 def test_a_respelling_is_cleaned_never_rejected(typed, kept):
     assert clean_name_pronunciation(typed) == kept
-    config = SessionConfig(student_name="Susan", grade="3", grade_stage="3-5", subjects=["mathematics"],
+    config = SessionConfig(student_name="Johnny", grade="3", grade_stage="3-5", subjects=["mathematics"],
                            name_pronunciation=typed)
     assert config.name_pronunciation == kept
 
@@ -203,16 +203,16 @@ def test_a_respelling_is_cleaned_never_rejected(typed, kept):
 def test_the_speak_request_cleans_both_and_defaults_to_nothing():
     plain = SpeakRequest(text="Hello.")
     assert (plain.name, plain.name_pronunciation) == ("", "")
-    req = SpeakRequest(text="Hello.", name="  Susan<script> ", name_pronunciation="SOO-zun!!")
-    assert (req.name, req.name_pronunciation) == ("Susanscript", "SOO-zun")
+    req = SpeakRequest(text="Hello.", name="  Johnny<script> ", name_pronunciation="JAH-nee!!")
+    assert (req.name, req.name_pronunciation) == ("Johnnyscript", "JAH-nee")
 
 
 def test_the_voice_drops_a_malformed_name_and_keeps_at_most_four():
-    good = {"name": "Susan", "say": "SOO-zun"}
-    assert mod.clean_names([good]) == [("Susan", "SOO-zun")]
-    assert mod.clean_names("Susan") == []
-    assert mod.clean_names([{"name": "Susan", "say": "<x>"}, {"name": 3, "say": "a"}, "x"]) == []
-    assert mod.clean_names([{"name": "Susan", "say": "a" * 61}]) == []
+    good = {"name": "Johnny", "say": "JAH-nee"}
+    assert mod.clean_names([good]) == [("Johnny", "JAH-nee")]
+    assert mod.clean_names("Johnny") == []
+    assert mod.clean_names([{"name": "Johnny", "say": "<x>"}, {"name": 3, "say": "a"}, "x"]) == []
+    assert mod.clean_names([{"name": "Johnny", "say": "a" * 61}]) == []
     assert len(mod.clean_names([good] * 9)) == mod.MAX_NAMES
 
 

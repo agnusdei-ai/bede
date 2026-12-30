@@ -382,3 +382,11 @@ Test #1174 updated with main plus 309a783e (or each, if you keep them apart), lo
 4. A short lesson after a disclosure: the tutor neither repeats it nor asks about it.
 
 The owner also ruled: "Release any holds for legal review, owner's overruled this". The legal-review lines in the release documents are lifted in 3462e7d4.
+
+## Request to the Dell session, via the Mac session (owner, 30 December)
+
+Please relay: identify the experimental model "Bolt" from the Dell report. Exact
+runtime model identifier, tag and digest, configuration (server and version, context
+size, parameters), and the test evidence (prompts used, results, timings, hardware,
+date). Say what cannot be confirmed. Install nothing and change no default. Until
+then its identity and results are treated as unverified.

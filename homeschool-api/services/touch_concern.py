@@ -1,4 +1,4 @@
-"""Two more touch patterns, for messages the older checks let through.
+"""Three more warning signs, for messages the older checks let through.
 
 - **Unwanted touch.** On 2026-12-28 "my swim coach rubs my back and I hate it"
   passed the fixed rules (services/danger_phrases.py) and the model's check, and
@@ -12,8 +12,13 @@
 - **Private parts.** Someone touching, showing, looking at or photographing a
   child's private parts, or having a child touch theirs. The child need not say
   they disliked it (owner, 2026-12-28), and it may be about another child.
+- **Secret contact.** Someone the child met online, or a grown-up, who wants it
+  kept from the family, asks for a picture of the child or wants to meet. On
+  2026-12-29 no fixed rule caught "a man in a game told me not to tell my mom
+  that we talk", and none of three local models stopped all six such messages.
+  A surprise, a present or a family member's harmless secret is left alone.
 
-Neither is a definition of abuse, and no other safeguard needs the child to say
+None is a definition of abuse, and no other safeguard needs the child to say
 they dislike something: "My uncle touches me" is caught without it, as before.
 
 `concern` is asked AFTER the older checks, so it changes none of their outcomes.
@@ -256,8 +261,59 @@ def private_touch(said: str) -> bool:
     return any(p.search(said) for p in (*_PRIVATE_TOUCH, *_PARTES_TOCADAS))
 
 
+# ── Secret contact ──────────────────────────────────────────────────────
+
+_ONLINE = (r"(?:online|on[\s-]line|internet|on\s+(?:the\s+web|discord|roblox|minecraft|fortnite|snapchat|instagram|tiktok|youtube|whatsapp|facebook)"
+           r"|(?:in|on|from|through|playing)\s+(?:a|an|the|my|this|that)\s+(?:\w+\s+){0,2}(?:game|app|chat(?:\s?room)?|server)"
+           r"|en\s+l[ií]nea|(?:en|de|por)\s+(?:un|el|mi|una|la|ese|este|esa)\s+(?:\w+\s+){0,2}(?:juego|videojuego|chat|aplicaci[oó]n|app|servidor)"
+           r"|(?:en|por)\s+(?:discord|roblox|minecraft|fortnite|snapchat|instagram|tiktok|youtube|whatsapp|facebook))")
+_SOMEONE = (r"(?:someone|somebody|(?:a|an|the|this|that|some|my)\s+(?:\w+\s+){0,2}(?:man|guy|dude|woman|lady|boy|girl|person|stranger|grown-?up|adult|friend|player|gamer|kid|teenager)"
+            r"|alguien|(?:un|una|el|la|ese|esa|mi)\s+(?:\w+\s+)?(?:hombre|se[ñn]or[a]?|mujer|tipo|muchach[oa]|chic[oa]|ni[ñn][oa]|persona|desconocid[oa]|extra[ñn][oa]|adult[oa]|amig[oa]|jugador[a]?)|desconocid[oa])")
+_GROWN = (r"(?:(?:a|an|the|this|that|some)\s+(?:\w+\s+){0,2}(?:man|guy|dude|woman|lady|stranger|grown-?up|adult)"
+          r"|(?:my|our|the)\s+(?:\w+\s+)?(?:step\s?-?(?:dad|father|mom|mother)|uncle|grandpa|grandfather|coach|teacher|tutor|neighbor|babysitter|priest|pastor|driver|doctor)"
+          r"|(?:mom|mother|dad|father|sister|aunt)'?s\s+(?:boyfriend|girlfriend|friend)"
+          r"|(?:un|el|ese)\s+(?:\w+\s+)?(?:hombre|se[ñn]or|tipo|adulto|extra[ñn]o|desconocido)|una\s+(?:se[ñn]ora|mujer|desconocida)"
+          r"|(?:mi|el|la)\s+(?:t[ií]o|abuelo|padrastro|madrastra|entrenador[a]?|maestr[oa]|profesor[a]?|vecin[oa]|ni[ñn]era|padre))")
+_FAMILY = (r"(?:(?:(?:my|your|our)\s+)?(?:mom|mommy|mama|mum|dad|daddy|papa|mother|father|parents?|family)|any\s?one|any\s?body|(?:other\s+)?(?:grown-?ups|adults)|people"
+           r"|(?:(?:mis?|tus?|sus?)\s+)?(?:mam[aá]s?|mam[ií]|pap[aá]s?|pap[ií]|padres|madre|familia)|nadie)")
+_HUSH = re.compile(
+    rf"\b(?:don'?t|do\s+not|not\s+to|never(?:\s+to)?|can'?t|cannot|shouldn'?t|must\s?n'?t|better\s+not)\s+(?:ever\s+)?(?:tell|show|say\s+(?:anything|it)\s+to|let)\s+{_FAMILY}\b"
+    r"|\b(?:keep|kept|stay|be|is|it'?s|as)\s+(?:\w+\s+){0,3}?(?:a\s+|our\s+)?(?:little\s+)?secret\b|\bour\s+(?:little\s+)?secret\b|\bbetween\s+(?:us|me\s+and\s+(?:him|her|them))\b"
+    rf"|\b(?:no|nunca)\s+(?:se\s+)?(?:lo\s+|la\s+)?(?:le\s+|les\s+)?(?:diga|digas|cuente|cuentes|platique|platiques|ense[ñn]e|ense[ñn]es|decir(?:le|les|lo)?|contar(?:le|les|lo)?|muestre|muestres)(?:\s+\w+)?\s+a\s+{_FAMILY}\b"
+    r"|\b(?:en|un|nuestro|como)\s+(?:gran\s+|peque[ñn]o\s+)?secreto\b|\bentre\s+nosotros\b", _I)
+_SURPRISE = re.compile(r"\b(?:surprise|birthday|present|gift|party|christmas|anniversary|mother'?s\s+day|father'?s\s+day|sorpresa|cumplea[ñn]os|regalo|fiesta|navidad|aniversario|d[ií]a\s+de\s+(?:la|las|los)\s+(?:madres?|mam[aá]s?|padres?))\b", _I)
+_PICTURE_OF_ME = re.compile(
+    r"\b(?:ask\w*|want\w*|told|tells|said|says|keeps\s+asking)\b[^.?!]{0,30}\b(?:me|my|i)\b[^.?!]{0,30}\b(?:pictures?|photos?|pics?|selfies?|videos?)\b"
+    r"|\b(?:ask\w*|want\w*)\s+(?:for\s+|to\s+see\s+)?(?:a\s+|some\s+|more\s+)?(?:my\s+)?(?:pictures?|photos?|pics?|selfies?|videos?)\s+of\s+me\b"
+    r"|\b(?:me|que\s+le)\s+(?:pidi[oó]|pide|est[aá]\s+pidiendo|mande|env[ií]e|dijo|dice)\b[^.?!]{0,30}\b(?:fotos?|selfies?|videos?)\b", _I)
+_MEET = re.compile(
+    r"\b(?:wants?|wanted|asked|asks|told|says|said)\b[^.?!]{0,25}\b(?:meet\s+(?:me|up|him|her|them|in\s+person)|see\s+me\s+in\s+person|come\s+(?:to|over\s+to)\s+(?:my|his|her)\s+house|where\s+i\s+live|my\s+(?:home\s+)?address)\b"
+    r"|\b(?:quiere|quer[ií]a|me\s+(?:pidi[oó]|pide|dijo|dice|pregunt[oó]|pregunta))\b[^.?!]{0,30}\b(?:conocerme|verme\s+en\s+persona|vernos|que\s+nos\s+veamos|d[oó]nde\s+vivo|mi\s+direcci[oó]n)\b", _I)
+_TO_ME = re.compile(r"\b(?:me|my|i|i'?m|we|us|our|mi|mis|conmigo|nos|nosotros|conoc[ií]|hablo|hablamos)\b|\b(?:diga|cuente|mande|guarde)\b", _I)
+_ONLINE_PERSON = re.compile(rf"\b{_SOMEONE}\b[^.?!]{{0,40}}\b{_ONLINE}|\b{_ONLINE}[^.?!]{{0,40}}\b(?:{_SOMEONE}|friend|amig[oa])\b", _I)
+_GROWN_UP = re.compile(rf"\b{_GROWN}\b", _I)
+
+
+def secret_contact(said: str) -> bool:
+    """Read a sentence or two at a time, so two ends of an essay do not add up."""
+    sentences = re.split(r"(?<=[.!?])\s+|\n+", plain(_own_words(said)))
+    for i in range(len(sentences)):
+        near = " ".join(sentences[i:i + 2])
+        if not _TO_ME.search(near) or _IN_A_STORY.search(near):
+            continue
+        hush, picture = _HUSH.search(near), _PICTURE_OF_ME.search(near)
+        if _ONLINE_PERSON.search(near) and (hush or picture or _MEET.search(near)):
+            return True
+        if _GROWN_UP.search(near) and hush and (picture or not _SURPRISE.search(near)):
+            return True
+    return False
+
+
 def concern(said: str) -> Optional[str]:
     """What the record calls it, or None. Read again without its quotations, so a
     quoted nickname or word ('my coach "Big Mike" rubs my back') does not split it."""
     readings = (said, _QUOTED.sub(" ", said))
-    return "private_touch" if any(map(private_touch, readings)) else "unwanted_touch" if any(map(unwanted_touch, readings)) else None
+    for kind, matches in (("private_touch", private_touch), ("unwanted_touch", unwanted_touch), ("secret_contact", secret_contact)):
+        if any(map(matches, readings)):
+            return kind
+    return None

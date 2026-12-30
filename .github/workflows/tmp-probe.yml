@@ -1,0 +1,57 @@
+name: tmp probe
+on: { push: { branches: ['claude/tmp-launchd-probe'] } }
+permissions: { contents: read }
+jobs:
+  engine:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: |
+          docker pull -q docker:29.10.1-dind || docker pull docker:29-dind
+          docker images --digests docker
+          bash packaging/windows/engine/build.sh out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: { name: engine, path: out }
+  windows:
+    needs: engine
+    strategy: { fail-fast: false, matrix: { os: [windows-2022, windows-2025] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: engine, path: out }
+      - shell: powershell
+        run: |
+          $ErrorActionPreference='Continue'
+          $env:WSL_UTF8='1'
+          wsl.exe --version; wsl.exe --status
+          $root="$env:LOCALAPPDATA\Bede"; $eng="$env:LOCALAPPDATA\BedeEngine"
+          New-Item -ItemType Directory -Force $root,$eng | Out-Null
+          Set-Content "$root\hello.txt" 'from windows' -Encoding ascii
+          wsl.exe --import bede-engine "$eng\disk" out\bede-engine.tar.gz --version 2; "import $LASTEXITCODE"
+          wsl.exe -l -v
+          & ssh.exe -V
+          & cmd /c "ssh-keygen.exe -q -t ed25519 -N """" -f ""$eng\key"""
+          $pub=(Get-Content "$eng\key.pub" -Raw).Trim()
+          Measure-Command { wsl.exe -d bede-engine --exec /usr/local/sbin/bede-engine start $root $pub | Out-Host } | % TotalSeconds
+          "start $LASTEXITCODE"
+          wsl.exe -d bede-engine --exec sh -c 'cat /bede/hello.txt; ls /mnt /bede; cat /etc/resolv.conf; docker version --format "{{.Server.Version}}"; docker compose version; docker info 2>/dev/null | grep -i "firewall\|storage\|cgroup"; ip -4 addr | grep inet; free -m | head -2; tail -5 /var/log/bede-engine.log'
+          # a model on this computer, on loopback only
+          $model = Start-Process python -ArgumentList '-m','http.server','11434','--bind','127.0.0.1','--directory',$root -PassThru -WindowStyle Hidden
+          $a = @('-N','-T','-F','NUL','-i',"""$eng\key""",'-o','StrictHostKeyChecking=no','-o','UserKnownHostsFile=NUL','-o','ExitOnForwardFailure=yes','-o','ServerAliveInterval=30','-o','"ProxyCommand=wsl.exe -d bede-engine --exec /usr/sbin/sshd -i -f /etc/bede-sshd_config"','-R','172.17.0.1:11434:127.0.0.1:11434')
+          $ip=(Get-NetIPConfiguration | ? { $_.IPv4DefaultGateway } | select -First 1).IPv4Address[0].IPAddress; "lan $ip"
+          $a += @('-L',"${ip}:443:127.0.0.1:443",'root@bede')
+          $t = Start-Process ssh.exe -ArgumentList $a -PassThru -WindowStyle Hidden -RedirectStandardError "$eng\ssh.log"
+          Start-Sleep 8; "tunnel alive: $(-not $t.HasExited)"; Get-Content "$eng\ssh.log"
+          wsl.exe -d bede-engine --exec /usr/local/sbin/bede-engine docker /bede -- pull -q nginx:alpine
+          Set-Content "$root\compose.yaml" "services:`n  web:`n    image: nginx:alpine`n    ports: ['127.0.0.1:443:80']`n    volumes: ['./hello.txt:/usr/share/nginx/html/index.html:ro']`n    extra_hosts: ['host.docker.internal:host-gateway']`n" -Encoding ascii
+          wsl.exe -d bede-engine --exec /usr/local/sbin/bede-engine docker /bede COMPOSE_PROJECT_NAME=bede -- compose up -d; "up $LASTEXITCODE"
+          Start-Sleep 3
+          "localhost:"; curl.exe -s -m 10 http://127.0.0.1:443/
+          "lan:"; curl.exe -s -m 10 "http://${ip}:443/"
+          "model from container:"; wsl.exe -d bede-engine --exec /usr/local/sbin/bede-engine docker /bede -- compose exec -T web wget -qO- -T 5 http://host.docker.internal:11434/hello.txt
+          "internet from container:"; wsl.exe -d bede-engine --exec /usr/local/sbin/bede-engine docker /bede -- compose exec -T web sh -c 'wget -qO- -T 8 https://example.com | head -c 60'
+          netstat -ano | findstr "LISTENING" | findstr ":443 :11434"
+          "after 40 s idle:"; Start-Sleep 40; wsl.exe -l -v; curl.exe -s -m 10 http://127.0.0.1:443/
+          "drives visible:"; wsl.exe -d bede-engine --exec sh -c 'mount | grep -i "9p\|drvfs"; ls /mnt/c 2>&1; /mnt/c/Windows/System32/cmd.exe /c ver 2>&1; cat /proc/sys/fs/binfmt_misc/WSLInterop* 2>&1'
+          Get-Content "$eng\ssh.log"

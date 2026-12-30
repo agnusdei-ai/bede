@@ -36,23 +36,23 @@ afterEach(() => {
 })
 
 const config = (extra: Partial<SessionConfig>) => ({
-  student_name: 'mateo_g', grade: '3', grade_stage: '3-5', subjects: ['mathematics'], ...extra,
+  student_name: 'johnny_1', grade: '3', grade_stage: '3-5', subjects: ['mathematics'], ...extra,
 }) as unknown as SessionConfig
 
 describe('useTextToSpeech: the name goes with the line', () => {
   it('sends the name and its respelling with each piece', async () => {
-    act(() => { useSessionStore.setState({ sessionConfig: config({ preferred_name: 'Mateo', name_pronunciation: 'mah-TAY-oh' }) }) })
+    act(() => { useSessionStore.setState({ sessionConfig: config({ preferred_name: 'Johnny', name_pronunciation: 'JAH-nee' }) }) })
     const { result } = renderHook(() => useTextToSpeech('tok'))
-    act(() => { result.current.speak('Good morning, Mateo!') })
+    act(() => { result.current.speak('Good morning, Johnny!') })
     await waitFor(() => expect(bodies.length).toBe(1))
-    expect(bodies[0]).toEqual({ text: 'Good morning, Mateo!', name: 'Mateo', name_pronunciation: 'mah-TAY-oh' })
+    expect(bodies[0]).toEqual({ text: 'Good morning, Johnny!', name: 'Johnny', name_pronunciation: 'JAH-nee' })
   })
 
   it('sends the text alone when the plan has no respelling', async () => {
-    act(() => { useSessionStore.setState({ sessionConfig: config({ preferred_name: 'Mateo' }) }) })
+    act(() => { useSessionStore.setState({ sessionConfig: config({ preferred_name: 'Johnny' }) }) })
     const { result } = renderHook(() => useTextToSpeech('tok'))
-    act(() => { result.current.speak('Good morning, Mateo!') })
+    act(() => { result.current.speak('Good morning, Johnny!') })
     await waitFor(() => expect(bodies.length).toBe(1))
-    expect(bodies[0]).toEqual({ text: 'Good morning, Mateo!' })
+    expect(bodies[0]).toEqual({ text: 'Good morning, Johnny!' })
   })
 })

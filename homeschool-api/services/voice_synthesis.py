@@ -356,7 +356,7 @@ async def synthesize_speech(text: str, locale: str = "en", name: str = "",
     switching to another voice. A failed local line returns here, never
     reaching the cloud branch below.
 
-    `name` and `name_pronunciation` (a respelling a parent typed, "mah-TAY-oh")
+    `name` and `name_pronunciation` (a respelling a parent typed, "JAH-nee")
     go to the local voice only, which says that name that way in this line;
     a cloud voice takes text alone and is given neither."""
     provider = active_provider()

@@ -434,7 +434,7 @@ NAME_PRONUNCIATION_MAX_CHARS = 60
 
 
 def clean_name_pronunciation(value) -> str:
-    """How to say a name, as a plain respelling ("mah-TAY-oh"). Clean, never
+    """How to say a name, as a plain respelling ("JAH-nee"). Clean, never
     reject: only letters, hyphens between syllables, spaces between words and
     an apostrophe are kept; anything else is dropped, runs of hyphens or
     spaces are joined, and anything past the cap is cut."""
@@ -510,7 +510,7 @@ class SessionConfig(BaseModel):
         return self.preferred_name or self.student_name
 
     # How Bede's VOICE should say the learner's name, as a plain respelling an
-    # adult types ("mah-TAY-oh"). Optional, cleaned never rejected. Used only
+    # adult types ("JAH-nee"). Optional, cleaned never rejected. Used only
     # by the voice when it speaks that name (the app sends it with each
     # /tutor/speak line); it never reaches a prompt or anything stored about
     # the child beyond this saved plan. See docs/VOICE_SETUP.md.

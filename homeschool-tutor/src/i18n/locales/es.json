@@ -412,7 +412,7 @@
     "preferredNamePlaceholder": "p. ej. un apodo",
     "preferredNameHint": "Solo si quiere que Bede use otro nombre u otra ortografía. Bede sigue guardando los registros de este niño con el nombre de arriba.",
     "namePronunciation": "Cómo se dice este nombre (opcional)",
-    "namePronunciationPlaceholder": "p. ej. ma-TE-o",
+    "namePronunciationPlaceholder": "p. ej. su-SA-na",
     "namePronunciationHint": "Solo si la voz de Bede dice mal el nombre. Escríbalo como suena, con un guion entre sílabas y la sílaba fuerte en mayúsculas. Bede lo usa solo al decir el nombre en voz alta.",
     "grade": "Grado",
     "gradeChoose": "Elige un grado",
@@ -558,7 +558,7 @@
   "parentGreeting": {
     "title": "¿Cómo quiere que Bede lo llame? (opcional)",
     "hint": "Solo se usa para saludarlo en sus propias pantallas. Bede nunca lo envía a la IA, nunca se lo muestra a su hijo y nunca necesita un apellido ni su nombre legal.",
-    "placeholder": "p. ej. Kristian",
+    "placeholder": "p. ej. Susan",
     "save": "Guardar",
     "clear": "Quitar mi nombre",
     "saved": "Guardado.",

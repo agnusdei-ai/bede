@@ -412,7 +412,7 @@
     "preferredNamePlaceholder": "e.g. a nickname",
     "preferredNameHint": "Only if you want Bede to use a different name or spelling. Bede still saves this child's records under the name above.",
     "namePronunciation": "How to say this name (optional)",
-    "namePronunciationPlaceholder": "e.g. mah-TAY-oh",
+    "namePronunciationPlaceholder": "e.g. JAH-nee",
     "namePronunciationHint": "Only if Bede's voice says the name wrong. Write it the way it sounds, with a hyphen between syllables and the loud one in capitals. Bede uses it only when speaking the name aloud.",
     "grade": "Grade",
     "gradeChoose": "Choose a grade",
@@ -558,7 +558,7 @@
   "parentGreeting": {
     "title": "What should Bede call you? (optional)",
     "hint": "Only used to greet you on your own screens. Bede never sends it to the AI, never shows it to your child, and never needs a surname or your legal name.",
-    "placeholder": "e.g. Kristian",
+    "placeholder": "e.g. Susan",
     "save": "Save",
     "clear": "Remove my name",
     "saved": "Saved.",

@@ -3,10 +3,13 @@ import json
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
 from services.adapters.openai_compatible_adapter import backend_failure_detail
+from core import report_settings
 from core.audit import AuditEvent, audit_from_request, log_event, log_event_nowait
+from core.database import get_db
 from core.config import settings
 from core.env_secret import matches_env_secret
 from core.demo_code_session import (
@@ -16,8 +19,8 @@ from core.deps import require_demo_preview, require_educator, require_parent
 from core.sse_utils import (
     STREAM_STALL_TIMEOUT_SECONDS, QueueWaitTimeout, busy_message, with_stall_timeout,
 )
-from models.schemas import SandboxChatRequest, SandboxDemoChatRequest, SandboxPagesRequest
-from services import content_screen, mcp_client, sandbox_pages
+from models.schemas import ReportLayoutRequest, SandboxChatRequest, SandboxDemoChatRequest, SandboxPagesRequest
+from services import ai_service, content_screen, mcp_client, sandbox_pages, weekly_report
 from services import moderation_fallback, safety_gate
 from services.practice import extract, generate
 from services.ai_service import (
@@ -166,6 +169,34 @@ async def read_uploaded_pages(
     except generate.QuizFailed as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return {"text": text, "pages_read": pages_read}
+
+
+@router.post("/report-settings/propose")
+async def propose_report_layout(
+    req: ReportLayoutRequest,
+    request: Request,
+    auth: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Turn the parent's words into a report layout for them to confirm. Saves
+    nothing: PUT /diagnostic/report-settings does, when they say yes."""
+    await _require_sandbox(req.sandbox_pin)
+    gate = await safety_gate.check(
+        req.request, surface="sandbox_report", owner="parent:sandbox",
+        role="parent", audit=audit_from_request(request),
+    )
+    if gate.outcome != safety_gate.CLEAR:
+        raise HTTPException(status_code=422, detail=safety_gate.adult_message(gate, auth.get("locale", "en")))
+    current = await report_settings.get_sections(db)
+    try:
+        sections = await weekly_report.propose_layout(ai_service._client, req.request, current)
+    except weekly_report.LayoutUnclear:
+        raise HTTPException(status_code=422, detail="Bede did not understand that change. Tick the parts you want instead.") from None
+    except Exception as exc:
+        log.warning("Report layout request failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=502, detail=_failure_message(
+            exc, name_providers=True, locale=auth.get("locale", "en"))) from None
+    return {"sections": sections}
 
 
 @router.post("/chat")

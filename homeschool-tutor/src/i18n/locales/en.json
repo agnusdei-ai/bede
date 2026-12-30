@@ -775,6 +775,38 @@
     "loggedOutBreakInactivity": "Logged out during your break to keep things safe. Sign back in when you're ready.",
     "loggedOutSessionExpired": "Your session ended, so you'll need to sign in again."
   },
+  "weekly": {
+    "title": "This week: {{name}}",
+    "subtitle": "The last {{days}} days, from Bede's records.",
+    "change": "Change what this shows in Ask Bede",
+    "section": {
+      "waiting": "Waiting for you",
+      "done": "What got done",
+      "standout": "One to show you",
+      "held": "Held this week",
+      "not_reached": "Not reached",
+      "coming_up": "Coming up"
+    },
+    "nothingWaiting": "Nothing needs you this week.",
+    "nothingDone": "No finished work was recorded this week.",
+    "quiz_readings_one": "{{count}} quiz reading to check",
+    "quiz_readings_other": "{{count}} quiz readings to check",
+    "practice_sets_one": "{{count}} practice set to approve",
+    "practice_sets_other": "{{count}} practice sets to approve",
+    "essay_readings_one": "{{count}} essay reading to decide",
+    "essay_readings_other": "{{count}} essay readings to decide",
+    "unaided_one": "{{count}} on their own",
+    "unaided_other": "{{count}} on their own",
+    "with_a_hint_one": "{{count}} after a nudge",
+    "with_a_hint_other": "{{count}} after a nudge",
+    "with_help_one": "{{count}} worked through together",
+    "with_help_other": "{{count}} worked through together",
+    "daysHeld_one": "{{subject}}: {{count}} day",
+    "daysHeld_other": "{{subject}}: {{count}} days",
+    "notStarted": "{{subject}} is on the plan and hasn't started yet.",
+    "lastTaught_one": "{{subject}} was last taught {{count}} day ago.",
+    "lastTaught_other": "{{subject}} was last taught {{count}} days ago."
+  },
   "coverage": {
     "title": "What's Been Taught Lately",
     "subtitle": "When each subject on {{name}}'s plan was last actually taught. Anything untouched for {{days}} days or more is listed first.",

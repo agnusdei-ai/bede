@@ -1237,6 +1237,17 @@ class SandboxPagesRequest(BaseModel):
     cloud_consent: bool = False
 
 
+class ReportSectionsRequest(BaseModel):
+    """The weekly report's sections, in order (core/report_settings.py)."""
+    sections: List[str] = Field(..., max_length=12)
+
+
+class ReportLayoutRequest(BaseModel):
+    """A parent's request, in their own words, to rearrange the weekly report."""
+    sandbox_pin: str = Field(..., min_length=1, max_length=100)
+    request: str = Field(..., min_length=1, max_length=600)
+
+
 class SandboxDemoChatRequest(BaseModel):
     """
     Public-demo preview of the sandbox above — same shape minus sandbox_pin,

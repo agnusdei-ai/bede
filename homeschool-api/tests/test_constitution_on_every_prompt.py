@@ -53,6 +53,8 @@ GOVERNED = {
         "Essay Studio coaching: coaching_system_prompt opens with the preamble",
     ("routers/essay_studio.py", "_make_proposal", "es.proposal_system_prompt(d['exercise'], band)"):
         "Essay Studio reading for the parent",
+    ("services/weekly_report.py", "propose_layout", "_constitution_preamble() + _LAYOUT_RULES.format(current=', '.join(current))"):
+        "reads a parent's request to rearrange the weekly report; returns section ids only",
     ("routers/pilot_tutor.py", "local_chunks", "prompt"):
         "campus tutoring turn: campus_tutor_prompt opens with the preamble",
     ("services/practice/teacher_quiz.py", "propose_rubric_scores", "_rubric_rules()"):

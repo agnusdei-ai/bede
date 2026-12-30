@@ -6,6 +6,7 @@ import { streamSandboxChat } from '../services/api'
 import { renderEmphasis } from '../utils/renderEmphasis'
 import { useTextToSpeech } from '../hooks/useTextToSpeech'
 import SandboxPages, { type AttachedPages } from '../components/SandboxPages'
+import ReportLayout from '../components/ReportLayout'
 import type { ChatMessage } from '../types'
 
 // Nothing on this page is persisted anywhere — no sessionStorage, no
@@ -211,6 +212,7 @@ export default function Sandbox({ educatorPlanning = false }: { educatorPlanning
 
       {/* Input */}
       <div className="shrink-0 border-t border-navy-100 bg-white p-3">
+        {!educatorPlanning && token && <ReportLayout token={token} sandboxPin={sandboxPin} />}
         {!educatorPlanning && token && (
           <SandboxPages
             token={token}

@@ -2431,6 +2431,14 @@ way Practice Coach does, reads it as text, and nothing is saved. If your pages
 would go to a cloud AI provider, you tick a box naming it first. **Remove pages
 and start over** clears the pages and the conversation.
 
+**The weekly report.** On each child's **Progress** page you see the last seven
+days: what's waiting for you, what got done, one piece of work to show you, the
+prayer and language sessions held, planned subjects not taught lately, and your
+own notes for what comes next. It's put together from Bede's records; no AI
+writes it, and it has no scores. To change what it shows, open **Ask Bede** and
+choose **Change my weekly report**. Say what you want or tick the parts, then
+press **Save**. One layout applies to all your children.
+
 **Ask Bede runs the same safety check as a lesson.** Each message you send in
 Ask Bede is checked the way your child's are before Bede answers. If the check
 would stop a lesson, Ask Bede tells you so and shows the words your child would

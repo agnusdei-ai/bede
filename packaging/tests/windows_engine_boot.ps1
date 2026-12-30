@@ -19,8 +19,9 @@ function Wait-For([scriptblock]$Probe, [int]$Seconds = 60) {
     for ($i = 0; $i -lt $Seconds; $i++) { if (& $Probe) { return $true }; Start-Sleep 1 }
     return $false
 }
+# Port 443: GitHub's Windows computers already use port 80 for themselves.
 function Get-Page([string]$Address) {
-    return "$(& curl.exe -s --max-time 5 ('http://' + $Address + '/'))"
+    return "$(& curl.exe -s --max-time 5 ('http://' + $Address + ':443/'))"
 }
 
 $install = Join-Path $BedeEngineShared 'A Family''s Bede'
@@ -50,7 +51,7 @@ services:
   web:
     image: caddy:2-alpine
     command: ["caddy", "respond", "--listen", ":80", "bede"]
-    ports: ["${BEDE_LAN_BIND_IP:-0.0.0.0}:80:80"]
+    ports: ["${BEDE_LAN_BIND_IP:-0.0.0.0}:443:80"]
     extra_hosts: ["host.docker.internal:host-gateway"]
     restart: unless-stopped
     volumes: ["kept:/kept", "./:/shared"]
@@ -91,8 +92,8 @@ $ask = { "$((Docker @('compose', 'exec', '-T', 'web', 'wget', '-qO-', '-T', '5',
 Check 'Bede reaches the model on this computer' (Wait-For $ask)
 
 # What the engine cannot do.
-$drives = Invoke-Wsl @('-d', $BedeEngineName, '--exec', 'sh', '-c', 'ls -A /mnt; command -v cmd.exe; mount | grep -cE ''drvfs|9p''')
-Check 'the engine sees one Windows folder and runs no Windows program' ("$($drives.Output)".Trim() -match '^\d+$') $drives.Output
+$drives = Invoke-Wsl @('-d', $BedeEngineName, '--exec', 'sh', '-c', 'ls -d /mnt/?; command -v cmd.exe; ls /bede')
+Check 'the engine sees one Windows folder and runs no Windows program' ((@($drives.Output | Where-Object { $_ -notmatch 'No such file' }) -join '|') -ceq 'A Family''s Bede') $drives.Output
 $open = Invoke-Wsl @('-d', $BedeEngineName, '--exec', 'sh', '-c', 'netstat -ltn | grep -E '':(22|2375|2376) '' || echo none')
 Check 'the engine listens for no commands on any network' ("$($open.Output)" -match 'none') $open.Output
 
@@ -102,7 +103,7 @@ Start-Sleep 45
 Check 'Bede is still up after 45 quiet seconds' ((Get-Page '127.0.0.1') -eq 'bede')
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $app 'BedeEngine.ps1') -EngineAction Stop
 Start-Sleep 5
-Check 'stopping it stops Bede' (-not (Get-Page '127.0.0.1'))
+Check 'stopping it stops Bede' (-not (Get-Page '127.0.0.1') -and -not (Get-Page $lan))
 Check 'it starts again' ((Start-BedeEngine $install 'auto') -eq 'ready')
 $kept = $null
 Wait-For { $script:kept = (Docker @('compose', 'exec', '-T', 'web', 'cat', '/kept/r')).Output; "$script:kept" -match 'record' } | Out-Null

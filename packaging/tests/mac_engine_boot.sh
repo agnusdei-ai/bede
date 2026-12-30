@@ -6,7 +6,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 engine="$root/packaging/bundle/bede-engine.sh"
 [[ "$(uname -s)" == Darwin && ! -e "$HOME/.bede-engine" ]] || { echo "Needs a Mac with no Bede engine on it" >&2; exit 2; }
-trap 'echo "FAILED"; tail -n 60 "$HOME/.bede-engine/engine.log" 2>/dev/null || true' ERR
+trap 'echo "FAILED at line $LINENO"; docker ps -a || true; tail -n 60 "$HOME/.bede-engine/engine.log" 2>/dev/null || true; tail -n 30 "$HOME/.bede-engine/vm/_lima/colima-bede/ha.stderr.log" 2>/dev/null || true' ERR
 ok() { echo "PASS  $*"; }
 source "$engine"
 time bede_engine_start
@@ -24,8 +24,9 @@ services:
   web:
     image: $image
     restart: unless-stopped
-    command: ["caddy", "respond", "--listen", ":443", "bede answers"]
-    ports: ["127.0.0.1:443:443"]
+    # Not :443 inside: Caddy turns on HTTPS by itself there.
+    command: ["caddy", "respond", "--listen", ":8080", "bede answers"]
+    ports: ["127.0.0.1:443:8080"]
     extra_hosts: ["host.docker.internal:host-gateway"]
     volumes: ["pgdata:/records", "$folder:/folder"]
 volumes: {pgdata: {}}
@@ -58,7 +59,7 @@ ok "the sign-in item brings the engine, Bede and its records back, and they stay
 lan="$(ipconfig getifaddr en0)"
 docker compose -f "$folder/compose.yaml" down
 bede_engine_classroom
-sed -i '' "s/127.0.0.1:443:443/$lan:443:443/" "$folder/compose.yaml"
+sed -i '' "s/127.0.0.1:443:8080/$lan:443:8080/" "$folder/compose.yaml"
 docker compose -f "$folder/compose.yaml" up -d
 answers "http://$lan:443/" "bede answers"; ok "classroom access answers on the Mac's network address"
 [[ "$("${web[@]}" cat /records/row)" == kept ]]

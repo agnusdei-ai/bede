@@ -6,8 +6,8 @@
 
 ## Before installation
 
-1. On the **Mac mini**, install and start Docker Desktop. This is the only
-   computer that needs Docker or Bede images. Have the approved Bede license
+1. The **Mac mini** is the only computer that runs Bede. The installer brings
+   its own engine; you don't need Docker Desktop. Have the approved Bede license
    and one configured tutoring inference provider ready. Do not upload keys
    or local .env to a chat, ticket or school inbox.
 2. Connect the Mac mini and the teacher Mac to the same trusted, restricted

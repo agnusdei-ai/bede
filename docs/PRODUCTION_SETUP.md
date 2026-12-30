@@ -78,11 +78,12 @@ parent password, and a child PIN, generates the cryptographic secrets,
 writes `.env`, and starts everything.
 
 **Browser wizard** — no terminal typing at all, for anyone who isn't
-comfortable with the above. Requires [Docker Desktop](https://docker.com/products/docker-desktop)
-already installed and running (that part still needs its own installer —
-this doesn't replace installing Docker itself, just everything after):
+comfortable with the above:
 
-- **macOS**: double-click `setup-gui.command` in the repo folder.
+- **macOS**: run `packaging/unix/install.sh`, which sets up the engine Bede
+  runs on and then opens the wizard (Docker Desktop is not needed; see
+  `docs/UNIX_INSTALLER.md`). After that, `setup-gui.command` in the repo
+  folder opens the wizard again.
 - **Windows**: run the **Bede Setup** installer (`BedeSetup.exe`, see
   `docs/WINDOWS_INSTALLER.md`). There are no batch files; one window does
   everything.

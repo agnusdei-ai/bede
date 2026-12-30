@@ -28,7 +28,7 @@ case "$language" in
     question="Esto permite a la persona adulta a cargo de Bede elegir un PIN y un acceso nuevos. ¿Es usted?"
     yes_button="Sí"; no_button="No"
     nothing="No se cambió nada."
-    no_engine="Docker Desktop, el programa en el que funciona Bede, no está funcionando. Ábralo, espere a que inicie e inténtelo de nuevo."
+    no_engine="El motor en el que funciona Bede no inició. Reinicie esta computadora e inténtelo de nuevo."
     not_running="Bede no inició. Reinicie la computadora e inténtelo de nuevo."
     too_old="Bede está funcionando, pero esta versión es demasiado antigua para esta ayuda. Escriba a bede@agnusdei.ai y le ayudaremos."
     opening="Abriendo la página de acceso en su navegador. Funciona una sola vez, durante 30 minutos."
@@ -39,7 +39,7 @@ case "$language" in
     question="This lets the grown-up in charge of Bede choose a new PIN and sign-in. Is that you?"
     yes_button="Yes"; no_button="No"
     nothing="Nothing was changed."
-    no_engine="Docker Desktop, the program Bede runs on, is not running. Open it, wait until it has started, then try again."
+    no_engine="The engine Bede runs on didn't start. Restart this computer, then try again."
     not_running="Bede did not start. Restart your computer and try again."
     too_old="Bede is running, but this version is too old for this help. Write to bede@agnusdei.ai and we will help."
     opening="Opening the sign-in page in your browser. It works once, for 30 minutes."
@@ -103,8 +103,15 @@ if [ "$first_time" = false ] && ! confirmed; then
 fi
 
 # Start what Bede runs on rather than asking the person to.
+# Point docker at Bede's own engine on a Mac, when this Bede runs on it.
+for engine in "$folder/bede-engine.sh" "$folder/packaging/bundle/bede-engine.sh"; do
+  if [ -f "$engine" ]; then . "$engine"; bede_engine_env "$folder" || true; break; fi
+done
 if ! docker info >/dev/null 2>&1; then
-  [ "$(uname)" = "Darwin" ] && open -a Docker >/dev/null 2>&1
+  if [ "$(uname)" = "Darwin" ]; then
+    # A Bede set up before it had its own engine still runs on Docker Desktop.
+    if [ -f "$folder/.bede-engine" ]; then bede_engine_start; else open -a Docker >/dev/null 2>&1; fi
+  fi
   waited=0
   until docker info >/dev/null 2>&1; do
     if [ "$waited" -ge "$engine_wait" ]; then say "$no_engine"; exit 1; fi

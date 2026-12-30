@@ -4845,3 +4845,23 @@ working until its signed date after a refund.
 **Ships closed.** Production lists no plan to sell, so checkout answers 503. The settings that open it are in
 [`LICENSE_SERVER_SETUP.md`](LICENSE_SERVER_SETUP.md), "Open the $2,599 checkout". It has been tested against a
 mock Stripe only.
+
+## 75. `[PRODUCT]` On a Mac, Bede runs on its own Docker Engine
+
+**Status:** closed
+
+**Decided** (2026-12-29, owner: "remove Docker desktop, as we are using the Docker engine instead. if this requires
+repackaging with the installer, so be it"). Bede's Mac installers no longer use, open or download Docker Desktop.
+They bring Docker Engine themselves, in a small Linux virtual machine that belongs to Bede.
+
+**Chosen here, for the owner to change.** The virtual machine is Colima, with every part pinned by SHA-256 and
+downloaded once (about 500 MB) rather than packed into the installer. It can see only Bede's folder. It starts
+when the Mac's owner signs in, as Docker Desktop did. It takes up to 6 GB of memory, or 8 GB on a Mac with 24 GB
+or more.
+
+**A Bede already on Docker Desktop stays there.** Its records are inside Docker Desktop, so the new engine is
+never started in front of them, and Docker Desktop must not be uninstalled until they are moved. Moving them
+automatically is not built.
+
+**Not covered.** Windows still uses Docker Desktop. Linux already used Docker Engine. Release 1.0's frozen Mac
+build is unchanged; this applies to the next one, after a run on a real Apple silicon Mac.

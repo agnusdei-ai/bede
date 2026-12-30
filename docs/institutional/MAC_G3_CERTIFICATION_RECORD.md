@@ -21,7 +21,7 @@
 | Host physical Mac model, chip and CPU arch | NOT RECORDED |
 | Host macOS build / FileVault | NOT RECORDED |
 | Host memory, storage and free space | NOT RECORDED |
-| Docker Desktop / Compose / Postgres versions | NOT RECORDED |
+| Docker Engine / Compose / Postgres versions | NOT RECORDED |
 | Host model provider, model digest, runtime and location | NOT RECORDED |
 | Client Mac model, macOS, browser build (if applicable) | NOT RECORDED |
 | Client authenticator / actual WebAuthn UV method | NOT RECORDED |

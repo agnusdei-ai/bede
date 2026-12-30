@@ -64,6 +64,7 @@ It holds no educator or learner information.
 |---|---|
 | Bede is still installed | Remove Bede with the installer's Remove button, then run it again |
 | Some of Bede's containers or records are still in Docker | Same: remove Bede first |
+| The engine Bede runs on is still on this Mac | Same: remove Bede first |
 | Neither Apple silicon nor a T2 chip | macOS can't erase this Mac by destroying keys. Your IT team erases it under NIST SP 800-88 |
 | macOS older than 12 | Update macOS, then run it again |
 | The folder is on this Mac's own disk | Choose a USB drive or network folder |

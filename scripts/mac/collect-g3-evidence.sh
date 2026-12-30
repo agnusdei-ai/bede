@@ -402,7 +402,7 @@ session_main() {
       "$(sysctl -n machdep.cpu.brand_string 2>/dev/null)" "$(uname -m)" "$(sysctl -n hw.memsize 2>/dev/null)"
     printf 'macos=%s (%s)\n' "$(sw_vers -productVersion)" "$(sw_vers -buildVersion)"
     printf 'disk_root=%s\n' "$(df -h / | awk 'NR==2 {print $4" free"}')"
-    printf 'docker_desktop=%s\n' "$(defaults read /Applications/Docker.app/Contents/Info CFBundleShortVersionString 2>/dev/null || echo 'not installed')"
+    printf 'bede_engine=%s\n' "$([ -d "$HOME/.bede-engine/tools" ] && echo yes || echo 'not installed yet')"
     printf 'docker_running=%s\n' "$(docker info >/dev/null 2>&1 && echo yes || echo no)"
     printf 'ollama=%s\n' "$( (command -v ollama >/dev/null 2>&1 && ollama --version 2>/dev/null | tail -n1) || echo 'not installed')"
     printf 'existing_bede_install=%s\n' "$([ -d "$SESS_APP" ] && echo yes || echo no)"
@@ -415,8 +415,7 @@ session_main() {
     printf '  %s\n' $stale
   fi
   [ -d "$SESS_APP" ] && printf 'PREVIOUS INSTALL present at %s: the upgrade step applies.\n' "$SESS_APP" >> "$plan"
-  grep -q 'docker_desktop=not installed' "$SESS_EVIDENCE/host.txt" && block "Docker Desktop is not installed. Installing it is yours to approve and do (docker.com); it is not done here."
-  grep -q 'docker_running=no' "$SESS_EVIDENCE/host.txt" && block "Start Docker Desktop, then run this again."
+  # No engine is needed yet: the Bede installer brings and starts its own.
 
   step "Checking the installer (read-only)"
   if [ -z "$DMG" ] || [ ! -s "$DMG" ]; then
@@ -784,10 +783,16 @@ exec > >(tee -a "$PRIVATE/run.log") 2>&1
 say "Bede G3 evidence run $STAMP. Work folder: $WORK"
 say "Only sample data is used. Nothing here may be pointed at real student records."
 
+# The candidate's own engine (packaging/bundle/bede-engine.sh), started if needed.
+engine_script="$(cd "$(dirname "$0")/../.." && pwd)/packaging/bundle/bede-engine.sh"
+if [ -f "$engine_script" ] && [ "$(uname -s)" = Darwin ]; then
+  bash "$engine_script" start || die "Bede's engine did not start; see ~/.bede-engine/engine.log"
+  . "$engine_script"; _bede_engine_export
+fi
 for cmd in docker curl shasum tar openssl lsof base64 sed grep; do
   command -v "$cmd" >/dev/null 2>&1 || die "missing tool: $cmd"
 done
-docker info >/dev/null 2>&1 || die "start Docker Desktop first"
+docker info >/dev/null 2>&1 || die "the container engine is not running"
 command -v zstd >/dev/null 2>&1 || die "the offline bundle needs zstd: run 'brew install zstd'"
 
 LICENSE_KEY="$(read_license_key "$LICENSE_FILE")"

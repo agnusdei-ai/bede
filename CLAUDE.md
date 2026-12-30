@@ -140,10 +140,21 @@ entirely on that computer — both write a `local-ai.json` marker file
 pre-configure that choice in the browser wizard's provider picker, invisible
 on every other launch path. When that marker points at a locally-installed
 Ollama, `docker-compose.yml`'s `api` service resolves it via
-`host.docker.internal` — automatic under Docker Desktop (Windows/Mac), and
+`host.docker.internal` — automatic on Windows and on a Mac, and
 explicitly mapped via `extra_hosts: host-gateway` for native Linux Docker
 Engine, which doesn't provide that DNS name on its own. See
 `docs/WINDOWS_INSTALLER.md` and `docs/UNIX_INSTALLER.md`.
+
+**On a Mac, Bede runs on its own Docker Engine, never Docker Desktop**
+(`packaging/bundle/bede-engine.sh`, parts pinned in `engine.lock`;
+`docs/DECISIONS.md` entry 75, `docs/UNIX_INSTALLER.md`). It is a Colima virtual
+machine in `~/.bede-engine` that sees only Bede's folder. A script that calls
+`docker` on a Mac must first source that file and call `bede_engine_env
+<folder>`, which acts only when the folder holds `.bede-engine`. A finished
+setup without that file has its records in Docker Desktop and must never be
+pointed at the new engine. The Linux path is unchanged; Windows still uses
+Docker Desktop. `packaging/tests/test_docker_ready.py` runs the scripts with
+stand-ins; `mac-engine.yml` boots the real engine on an Intel Mac.
 
 ## Local Development (without Docker)
 

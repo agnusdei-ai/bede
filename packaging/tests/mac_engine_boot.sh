@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Boot Bede's real engine on a real Mac and check what Bede depends on.
+# Run by .github/workflows/mac-engine.yml on a throwaway machine only: it ends
+# by removing the engine. Refuses if one is already here.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+engine="$root/packaging/bundle/bede-engine.sh"
+[[ "$(uname -s)" == Darwin && ! -e "$HOME/.bede-engine" ]] || { echo "Needs a Mac with no Bede engine on it" >&2; exit 2; }
+trap 'echo "FAILED"; tail -n 60 "$HOME/.bede-engine/engine.log" 2>/dev/null || true' ERR
+ok() { echo "PASS  $*"; }
+source "$engine"
+time bede_engine_start
+[[ "$(docker info --format '{{.OperatingSystem}}')" != *Desktop* ]]
+docker compose version
+ok "the engine downloads, starts and has Compose, without Docker Desktop"
+
+folder="$HOME/Library/Application Support/Bede/check"
+mkdir -p "$folder" "$HOME/outside-bede"
+echo secret > "$HOME/outside-bede/file"
+image=public.ecr.aws/docker/library/caddy:2-alpine
+cat > "$folder/compose.yaml" <<Y
+name: bede_check
+services:
+  web:
+    image: $image
+    restart: unless-stopped
+    command: ["caddy", "respond", "--listen", ":443", "bede answers"]
+    ports: ["127.0.0.1:443:443"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["pgdata:/records", "$folder:/folder"]
+volumes: {pgdata: {}}
+Y
+docker compose -f "$folder/compose.yaml" up -d
+answers() { for _ in $(seq 60); do [[ "$(curl -s --max-time 3 "$1" || true)" == "$2" ]] && return 0; sleep 2; done; return 1; }
+answers http://127.0.0.1:443/ "bede answers"; ok "the Mac opens Bede on its own port 443, with no administrator password"
+web=(docker compose -f "$folder/compose.yaml" exec -T web)
+
+mkdir -p "$folder/model"; echo "model answers" > "$folder/model/index.html"
+python3 -m http.server 11434 --bind 127.0.0.1 --directory "$folder/model" >/dev/null 2>&1 & model=$!
+for _ in $(seq 30); do "${web[@]}" wget -qO- http://host.docker.internal:11434/ 2>/dev/null | grep "model answers" >/dev/null && reached=1 && break; sleep 1; done
+[[ "${reached:-}" == 1 ]]; ok "Bede reaches a model that listens only on this Mac"
+kill "$model"
+
+"${web[@]}" sh -c 'echo from-bede > /folder/written && echo kept > /records/row'
+[[ "$(cat "$folder/written")" == from-bede ]]; ok "Bede writes to its own folder"
+! docker run --rm -v "$HOME/outside-bede:/x" "$image" cat /x/file 2>/dev/null | grep secret
+ok "the engine cannot see the rest of the home folder"
+
+bede_engine_stop
+! docker info >/dev/null 2>&1
+launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$BEDE_ENGINE_LABEL.plist"
+answers http://127.0.0.1:443/ "bede answers"
+sleep 20
+answers http://127.0.0.1:443/ "bede answers"
+[[ "$("${web[@]}" cat /records/row)" == kept ]]
+ok "the sign-in item brings the engine, Bede and its records back, and they stay up"
+
+lan="$(ipconfig getifaddr en0)"
+docker compose -f "$folder/compose.yaml" down
+bede_engine_classroom
+sed -i '' "s/127.0.0.1:443:443/$lan:443:443/" "$folder/compose.yaml"
+docker compose -f "$folder/compose.yaml" up -d
+answers "http://$lan:443/" "bede answers"; ok "classroom access answers on the Mac's network address"
+[[ "$("${web[@]}" cat /records/row)" == kept ]]
+
+docker compose -f "$folder/compose.yaml" down
+rc=0; bede_engine_remove || rc=$?
+[[ "$rc" == 4 && -d "$HOME/.bede-engine" ]]; ok "the engine is not removed while it holds records"
+docker compose -f "$folder/compose.yaml" down --volumes
+bede_engine_remove
+[[ ! -e "$HOME/.bede-engine" ]]; ok "the engine is removed once nothing is in it"

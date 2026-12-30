@@ -1,4 +1,12 @@
 SHELL := /bin/bash
+# On a Mac, Bede's own engine (packaging/bundle/bede-engine.sh) when this copy uses it.
+ifneq ($(wildcard .bede-engine),)
+ifeq ($(shell uname -s),Darwin)
+export PATH := $(HOME)/.bede-engine/tools/bin:$(PATH)
+export DOCKER_CONFIG := $(HOME)/.bede-engine/docker
+export DOCKER_HOST := unix://$(HOME)/.bede-engine/vm/bede/docker.sock
+endif
+endif
 .PHONY: setup setup-gui start stop restart logs logs-api logs-ui status caddy-trust update backup-env db-backup db-restore clean help generate-wizard-narration
 
 ##@ First-time setup

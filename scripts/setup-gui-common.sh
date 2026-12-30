@@ -16,9 +16,12 @@ echo ""
 echo -e "${BOLD}Bede — Setup${RESET}"
 echo ""
 
-command -v docker >/dev/null 2>&1 || error "Docker is not installed. Get Docker Desktop from https://docker.com/products/docker-desktop, then run this again."
-docker compose version >/dev/null 2>&1 || error "Docker Compose v2 is required — update Docker Desktop."
-docker info >/dev/null 2>&1 || error "Docker doesn't seem to be running yet. Open Docker Desktop, wait for it to finish starting, then run this again."
+# On a Mac, Bede's own engine (packaging/bundle/bede-engine.sh) when this copy uses it.
+if [[ -f packaging/bundle/bede-engine.sh ]]; then . packaging/bundle/bede-engine.sh; bede_engine_env "$PWD" || true; fi
+if ! docker info >/dev/null 2>&1 && [[ -f .bede-engine && "$(uname -s)" == Darwin ]]; then bede_engine_start || true; fi
+command -v docker >/dev/null 2>&1 || error "Bede needs Docker Engine. On a Mac, run packaging/unix/install.sh, which sets it up. On Linux, see https://docs.docker.com/engine/install/."
+docker compose version >/dev/null 2>&1 || error "Docker Compose v2 is required (the docker-compose-plugin package)."
+docker info >/dev/null 2>&1 || error "Docker doesn't seem to be running yet. Start it, then run this again."
 
 # Same portable detection as setup.sh — see that file for why `hostname -I`
 # alone isn't enough (it's Linux-only; macOS needs ipconfig instead).
@@ -73,7 +76,7 @@ until curl -skf https://localhost/api/health >/dev/null 2>&1; do
   if [[ $SECONDS -ge $DEADLINE ]]; then
     echo ""
     echo "Bede did not pass its startup health check."
-    echo "Open Docker Desktop > Containers > Bede > api > Logs for details."
+    echo "Run 'make logs-api' for details."
     echo "The setup is NOT verified; please do not enter real learner information."
     error "Bede startup health check failed."
   fi

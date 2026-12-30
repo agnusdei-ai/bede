@@ -74,6 +74,41 @@ class RemovalContract(unittest.TestCase):
         self.assertIn("--volumes", self.log.read_text())
         self.assertIn("bede_campus_campus_test", self.log.read_text())
 
+    def own_engine(self, operator, remove=0, start=0):
+        """A Bede on its own engine: the real marker, stand-in engine calls."""
+        (operator / ".bede-engine").touch()
+        (operator / "bede-engine.sh").write_text(
+            'bede_engine_env() { [[ -f "$1/.bede-engine" ]]; }\n'
+            + "".join(f'bede_engine_{n}() {{ echo "engine {n}" >> "$BEDE_MOCK_LOG"; return {rc}; }}\n'
+                      for n, rc in (("start", start), ("rest", 0), ("remove", remove))))
+
+    def test_the_last_school_bede_takes_its_engine_with_it(self):
+        for left in (0, 4):  # 4: another Bede still has records in the engine
+            base, operator = self.install()
+            self.own_engine(operator, remove=left)
+            r = self.invoke("campus", "campus_test")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertFalse(base.exists())
+        log = self.log.read_text()
+        self.assertLess(log.index("engine start"), log.index("down --remove-orphans"))
+        self.assertLess(log.index("down --remove-orphans"), log.index("engine remove"))
+
+    def test_a_family_removal_stops_the_engine_and_never_removes_it(self):
+        _, operator = self.install("homeschool")
+        self.own_engine(operator)
+        self.assertEqual(self.invoke("homeschool", "").returncode, 0)
+        self.assertIn("engine rest", self.log.read_text())
+        self.assertNotIn("engine remove", self.log.read_text())
+
+    def test_an_engine_that_will_not_start_deletes_nothing(self):
+        base, operator = self.install()
+        self.own_engine(operator, start=3)
+        r = self.invoke("campus", "campus_test")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("Nothing was deleted", r.stderr)
+        self.assertTrue(base.exists())
+        self.assertNotIn("down", self.log.read_text() if self.log.exists() else "")
+
     def test_family_removal_keeps_reinstall_material(self):
         base, operator = self.install("homeschool")
         kit = base / "backup-kit"

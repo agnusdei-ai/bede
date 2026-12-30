@@ -33,9 +33,9 @@ existing browser setup wizard, without a manual Docker install or a manual
      the way Debian/Ubuntu need one.
    - **Other/undetected distro**: the script tells you to install Docker
      Engine + the Compose plugin yourself and stops, rather than guessing.
-   - **macOS**: downloads Docker Desktop's official `.dmg` (arch-specific
-     URL — Apple Silicon and Intel are different downloads), mounts it,
-     copies `Docker.app` to `/Applications`, and launches it.
+   - **macOS**: Bede's own copy of Docker Engine, set up right after step 2
+     (the list of its parts comes with the app). Docker Desktop is not used.
+     See "The engine Bede runs on (macOS)" below.
    - If your Linux user had to be freshly added to the `docker` group, the
      script says so and stops — group membership needs a fresh login
      session to take effect, so it asks you to log out and back in (or
@@ -153,13 +153,43 @@ provider you pick).
 - **macOS**: downloads `Ollama-darwin.zip` from Ollama's own site, unzips
   it into `/Applications`, and launches it.
 
-`host.docker.internal` is Docker Desktop's own DNS name for the host
+### The engine Bede runs on (macOS)
+
+A Mac can't run Docker Engine by itself, so `packaging/bundle/bede-engine.sh`
+runs it in a small Linux virtual machine that belongs to Bede. The Mac app and
+`install.sh` both use it. Nobody has to install Docker Desktop, and it is
+never opened.
+
+- **What it is.** Colima, Lima, the Docker command and Compose, and an Ubuntu
+  image with Docker Engine, all open source. `packaging/bundle/engine.lock`
+  names each file with its SHA-256, and anything else is refused. The first
+  start downloads about 500 MB.
+- **Where it is.** `~/.bede-engine`, with a sign-in item
+  (`ai.agnusdei.bede.engine`) that starts it again after a restart, once the
+  Mac's owner signs in. It asks for no administrator password.
+- **What it can see.** Only Bede's own folder, not the rest of the Mac.
+- **What it uses.** Up to 6 GB of memory (8 GB on a Mac with 24 GB or more).
+- **An earlier Bede on Docker Desktop stays there.** Its records are inside
+  Docker Desktop, so it keeps running on it until it is moved. The file
+  `.bede-engine` in Bede's folder marks a Bede that uses its own engine;
+  without it, a finished setup is never pointed at the new, empty one. **Don't
+  uninstall Docker Desktop from such a Mac**: that deletes the records.
+- **Removing it.** Removing the last school Bede removes the engine. A family's
+  Remove keeps the records, so the engine stays, stopped.
+- **If it doesn't start**, `~/.bede-engine/engine.log` says why.
+
+Intel Macs are checked in CI by booting the real engine
+(`.github/workflows/mac-engine.yml`). GitHub's Apple silicon Macs can't run a
+virtual machine, so Apple silicon is checked by hand
+(`docs/release/MAC_ACCEPTANCE_1.0.md`).
+
+`host.docker.internal` is the engine's own name for the host
 machine on Windows/Mac. Native Linux (Docker Engine, no Docker Desktop)
 does **not** provide that mapping automatically — `docker-compose.yml`'s
 `api` service now declares `extra_hosts: ["host.docker.internal:host-gateway"]`
 specifically so the same marker file (and the same `LOCAL_LLM_BASE_URL`)
-works unmodified on all three platforms. Harmless no-op on Docker Desktop,
-which already provides the mapping natively; required on Linux.
+works unmodified on all three platforms. Harmless on Windows and Mac,
+where the engine already provides the mapping; required on Linux.
 
 ### The Mac app (`Bede Installer.app`, the DMG) path
 

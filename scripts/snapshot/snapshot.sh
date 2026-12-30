@@ -303,7 +303,13 @@ wait_api() {
   return 1
 }
 
-docker info >/dev/null 2>&1 || { info "$t_engine"; exit 1; }
+# Point docker at Bede's own engine on a Mac, when this Bede runs on it.
+for engine in "$folder/bede-engine.sh" "$folder/packaging/bundle/bede-engine.sh"; do
+  if [[ -f "$engine" ]]; then . "$engine"; bede_engine_env "$folder" || true; break; fi
+done
+if ! docker info >/dev/null 2>&1; then
+  if declare -F bede_engine_env >/dev/null && bede_engine_env "$folder" && bede_engine_start; then :; else info "$t_engine"; exit 1; fi
+fi
 
 # A readable copy of what is here now into <folder>. Reads only.
 # Callers use "gather ... ||", which turns off stop-on-error in here, so every

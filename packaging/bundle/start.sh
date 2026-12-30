@@ -64,16 +64,16 @@ command -v docker >/dev/null 2>&1; then echo yes; else echo no; fi)"
 }
 trap 'diagnose_exit "$?"' EXIT
 fail() { printf 'Bede installation incomplete: %s\n' "$*" >&2; exit 1; }
-# The selected Docker engine must answer. This is Bede's explicit startup
-# path, so on a Mac it may open the existing Docker Desktop app and wait a
-# bounded time (docker-ready.sh); it never changes Docker's settings.
+# The engine Bede runs on must answer. This is Bede's explicit startup path,
+# so on a Mac it downloads and starts Bede's own engine (docker-ready.sh,
+# bede-engine.sh). Docker Desktop is never opened.
 if [[ -f docker-ready.sh ]]; then
   # shellcheck source=docker-ready.sh
   source ./docker-ready.sh
   # The Mac app shows only BEDE_PROGRESS lines, so the next step travels as one.
   bede_ensure_docker || { progress "Checking this Mac" failed "$BEDE_DOCKER_PROBLEM"; fail "$BEDE_DOCKER_PROBLEM"; }
 else
-  command -v docker >/dev/null || fail "Docker Desktop / Engine is required"
+  command -v docker >/dev/null || fail "Docker Engine is required"
   docker info >/dev/null 2>&1 || fail "Start Docker, then reopen Bede Setup"
 fi
 docker compose version >/dev/null 2>&1 || fail "Docker Compose is unavailable"
@@ -203,6 +203,9 @@ if grep -qx 'BEDE_LAN_ENABLED=true' .env; then
   else fail "Refusing a non-private LAN bind address (never use 0.0.0.0)"
   fi
   compose_files+=(-f compose.lan.yaml)
+  if [[ -f .bede-engine && "$(uname -s)" = Darwin ]]; then
+    bede_engine_classroom || fail "Bede's engine could not be set up for classroom access"
+  fi
   echo "Private LAN access requested. Verify local DNS, firewall restrictions and certificate trust on each teacher Mac before enrollment."
 fi
 progress "Completing setup" done "Settings are saved"

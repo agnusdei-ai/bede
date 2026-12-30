@@ -78,3 +78,6 @@ node_modules/
 
 # Signed disk-encryption waivers name a person
 waivers/
+
+# Says this copy of Bede runs on its own engine (packaging/bundle/bede-engine.sh)
+.bede-engine

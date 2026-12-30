@@ -73,7 +73,7 @@ For Same machine and Dedicated server topology, the installer MUST detect an alr
 No Bede runtime choice may silently create a Docker Desktop subscription obligation. Docker Desktop's free-use terms are conditional and must be evaluated for the specific deploying organization; do not assume every school or institution qualifies, and do not bundle or redistribute third-party installers without verified redistribution rights. If an approved no-cost runtime cannot be installed on a target host, fail with a clear supported-alternative message rather than silently falling back to a paid or unverified engine.
 
 Platform-specific candidates must be qualified through full Compose, networking, host-mount, TLS, architecture, restart, and upgrade tests:
-- macOS: compatible no-cost local VM/container-engine solution; Docker Desktop only where license eligibility and installation rights are confirmed.
+- macOS: Bede's own Docker Engine (`packaging/bundle/bede-engine.sh`), pinned by digest in `engine.lock`. Docker Desktop is used only by a Bede already set up on it.
 - Windows: compatible no-cost WSL2-backed engine; Docker Desktop only where license eligibility and installation rights are confirmed.
 - Linux: Docker Engine with Compose plugin under their applicable open-source licenses, subject to distribution and OS support checks.
 

@@ -154,12 +154,9 @@ struct MacCheck {
     let memoryGiB: Int
     let diskGiB: Int
     let dockerReady: Bool
-    // Docker Desktop is installed but its engine is not answering. This
-    // status check never opens it; choosing Install does (start.sh's
-    // docker-ready.sh), which is Bede's explicit startup path.
-    let dockerInstalled: Bool
-    var engineCanStart: Bool { dockerReady || dockerInstalled }
-    static let dockerDesktopApp = "/Applications/Docker.app"
+    // Bede brings its own engine, so nothing has to be installed first. This
+    // status check never starts it; choosing Install does (start.sh's
+    // docker-ready.sh and bede-engine.sh). Docker Desktop is never opened.
 
     static func inspect() -> MacCheck {
         var memory: Int64 = 0
@@ -174,8 +171,10 @@ struct MacCheck {
         cpu = "Intel"
         #endif
         let docker = Process()
-        docker.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        docker.arguments = ["docker", "info", "--format", "{{.Architecture}}"]
+        docker.executableURL = URL(fileURLWithPath: "/bin/bash")
+        // Bede's own engine when this Mac has it. A Bede set up earlier on
+        // Docker Desktop is asked through the usual docker command.
+        docker.arguments = ["-c", "e=\"$HOME/.bede-engine/bede-engine.sh\"; [ -f \"$e\" ] && exec /bin/bash \"$e\" status; exec docker info"]
         docker.environment = InstallerController.commandEnvironment()
         docker.standardOutput = Pipe()
         docker.standardError = Pipe()
@@ -191,8 +190,7 @@ struct MacCheck {
             architecture: cpu,
             memoryGiB: result == 0 ? Int(memory / 1_073_741_824) : 0,
             diskGiB: Int(freeSpace / 1_073_741_824),
-            dockerReady: working,
-            dockerInstalled: FileManager.default.fileExists(atPath: dockerDesktopApp)
+            dockerReady: working
         )
     }
 }
@@ -219,7 +217,7 @@ final class InstallerController: ObservableObject {
     @Published var architecture: DeploymentArchitecture = .containerized
     @Published var context: InstallContext = .homeschool
     @Published var campusID = "bede-mac-pilot-2026"
-    @Published var check = MacCheck(architecture: "Checking", memoryGiB: 0, diskGiB: 0, dockerReady: false, dockerInstalled: false)
+    @Published var check = MacCheck(architecture: "Checking", memoryGiB: 0, diskGiB: 0, dockerReady: false)
     @Published var checkingMac = false
 
     /// Where this Mac's Bede opens.
@@ -302,7 +300,7 @@ final class InstallerController: ObservableObject {
         // The free space is for installing. A Bede that is already set up has
         // its images and settings on this Mac and only needs starting.
         let resourcesReady = (check.diskGiB >= 30 || setUp) && check.memoryGiB >= 16 && validContext
-        return resourcesReady && (architecture == .containerized ? check.engineCanStart : nativeRuntimeReady)
+        return resourcesReady && (architecture == .containerized || nativeRuntimeReady)
     }
 
     private var installationDirectory: URL {
@@ -452,7 +450,7 @@ final class InstallerController: ObservableObject {
                 } else {
                     self.message = "Bede could not be completely removed."
                     self.removalError = diagnostic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        ? "Removal stopped. Check Docker Desktop and retry." :
+                        ? "Removal stopped. Restart this Mac and try again." :
                         String(diagnostic.suffix(1400))
                 }
             }
@@ -507,9 +505,7 @@ final class InstallerController: ObservableObject {
                 } else if self.completed && !inspected.dockerReady {
                     self.completed = false
                     self.finished = []
-                    self.message = inspected.dockerInstalled
-                        ? "Bede is installed, but Docker is not running. Choose Install Bede to open Docker Desktop and start Bede."
-                        : "Bede is installed, but Docker is not running. Start Docker and check again."
+                    self.message = "Bede is installed, but it is not running. Choose Install Bede to start it."
                 }
             }
         }
@@ -544,9 +540,7 @@ final class InstallerController: ObservableObject {
         current = .requirements
         guard prepared else {
             if !validContext { message = "Enter the campus ID shown in your pilot license."; return }
-            message = check.engineCanStart
-                ? "This Mac needs at least 16 GB of memory and 30 GB of free space."
-                : "Install Docker Desktop, or start your container engine, then choose Check again."
+            message = "This Mac needs at least 16 GB of memory and 30 GB of free space."
             return
         }
         guard let sealed = bundleDirectory else {
@@ -788,7 +782,7 @@ struct InstallerView: View {
                     Text(item.rawValue).tag(item)
                 }
             }.pickerStyle(.segmented).disabled(installer.running || installer.completed)
-            Picker("Runtime (requires a container engine)", selection: $installer.architecture) {
+            Picker("Runtime", selection: $installer.architecture) {
                 ForEach(DeploymentArchitecture.allCases.filter { $0 == .containerized || installer.nativeRuntimeReady }) { item in
                     Text(item.rawValue).tag(item)
                 }
@@ -886,7 +880,7 @@ struct InstallerView: View {
                 Text("Memory: \(installer.check.memoryGiB) GB")
                 Text("Free space: \(installer.check.diskGiB) GB")
                 if installer.architecture == .containerized {
-                    Text("Container engine: \(installer.check.dockerReady ? "Ready" : installer.check.dockerInstalled ? "Docker Desktop will be opened when you install" : "Not running")")
+                    Text("Container engine: \(installer.check.dockerReady ? "Running" : "Bede starts its own when you install")")
                 } else {
                     Text("Native runtime: \(installer.nativeRuntimeReady ? "Verified" : "Not yet qualified")")
                 }

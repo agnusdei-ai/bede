@@ -53,7 +53,7 @@ The saved approval file `~/Library/Application Support/Bede Pilot/pilot-license.
 
 Use the latest successful **Bede Standard and Offline operator bundles** GitHub Actions run associated with the public key commit from step 1. Download only the `bede-mac-pilot-arm64-<sha>` artifact. Verify the accompanying SHA256 checksum before opening the DMG.
 
-Start Docker Desktop or the separately qualified container engine. Open `Bede Installer.app`. The app shows real checks for Mac prerequisites, runtime preparation, settings, services and trusted HTTPS health. The browser setup is part of the same installation and uses the same Bede portrait and language. Paste the saved approved `LICENSE_KEY` value into the license field. Use the location ID from step 1.
+Open `Bede Installer.app`. It downloads and starts Bede's own engine (about 500 MB, once); Docker Desktop is not needed. The app shows real checks for Mac prerequisites, runtime preparation, settings, services and trusted HTTPS health. The browser setup is part of the same installation and uses the same Bede portrait and language. Paste the saved approved `LICENSE_KEY` value into the license field. Use the location ID from step 1.
 
 The bundle remains an **ad hoc signed engineering artifact**, not a public notarized distribution. Physical Mac preflight, publisher trust approval, OS permissions, passkeys, and model operation must be verified on the device. Never disable signature or TLS verification to get a passing result.
 

@@ -1,28 +1,20 @@
+# shellcheck shell=bash disable=SC2034,SC2119,SC2120
 # Sourced by start.sh (Bede's explicit startup path) and nothing else: a
-# status check must never launch an application.
+# status check must never start an engine.
 #
-# bede_ensure_docker makes sure the Docker engine the user has SELECTED is
-# usable, launching the existing Docker Desktop application if that is the
-# engine and it is not running yet. It installs nothing, keeps nothing
-# running of its own, and never changes the Docker context, Docker's sign-in
-# setting (start at login), permissions or any container. On success it
-# returns 0; otherwise it sets BEDE_DOCKER_PROBLEM to one plain sentence for
-# the person installing and returns non-zero:
-#   2 Docker is not installed   3 Docker Desktop could not be opened
-#   4 the engine did not become usable in time   5 an engine Bede does not
-#     open itself (another context, DOCKER_HOST, not a Mac) is not answering
+# bede_ensure_docker makes sure the Docker engine Bede runs on is usable. On a
+# Mac that is Bede's own engine (bede-engine.sh), downloaded once and started
+# here; Docker Desktop is never opened or needed. On Linux it is the Docker
+# Engine already installed, which Bede does not start. On success it returns 0;
+# otherwise it sets BEDE_DOCKER_PROBLEM to one plain sentence and returns:
+#   2 the engine is not installed or could not be downloaded
+#   3 Bede's engine could not be started   5 an engine Bede does not start
+#     is not answering   6 this Bede's records are in Docker Desktop
 #
-# Settings (tests use them; families never need to):
-#   BEDE_DOCKER_APP           default /Applications/Docker.app
-#   BEDE_DOCKER_WAIT_SECONDS  default 120: the wait after Docker Desktop is
-#                             opened, kept to within about 3 s even when a
-#                             `docker info` hangs (the check made before
-#                             opening it has only BEDE_DOCKER_INFO_SECONDS)
-#   BEDE_DOCKER_POLL_SECONDS  default 3
 #   BEDE_DOCKER_INFO_SECONDS  default 15 (one `docker info` answer; a
 #                             half-started engine can accept the connection
 #                             and never reply)
-# docker, open, uname and sleep are found on PATH, so tests stand in for them.
+# docker, uname and sleep are found on PATH, so tests stand in for them.
 
 bede_docker_usable() {
   # $1, when given, caps this one answer below BEDE_DOCKER_INFO_SECONDS.
@@ -64,20 +56,8 @@ bede_docker_note() {
 
 bede_ensure_docker() {
   BEDE_DOCKER_PROBLEM=""
-  local app="${BEDE_DOCKER_APP:-/Applications/Docker.app}"
-  local wait="${BEDE_DOCKER_WAIT_SECONDS:-120}" poll="${BEDE_DOCKER_POLL_SECONDS:-3}"
-  [[ "$wait" =~ ^[0-9]+$ ]] && wait=$(( 10#$wait )) || wait=120  # "08" is eight
-  [[ "$poll" =~ ^[0-9]+$ ]] && poll=$(( 10#$poll ))
-  [[ "$poll" =~ ^[0-9]+$ && "$poll" -gt 0 ]] || poll=3
-
-  bede_docker_usable && return 0
-
-  local context=""
-  if command -v docker >/dev/null 2>&1; then
-    context="$(docker context show 2>/dev/null || true)"
-  fi
-
   if [[ "$(uname -s)" != "Darwin" ]]; then
+    bede_docker_usable && return 0
     if command -v docker >/dev/null 2>&1; then
       BEDE_DOCKER_PROBLEM="Docker is installed but not running. Start Docker, then run Bede Setup again."
       return 5
@@ -86,54 +66,35 @@ bede_ensure_docker() {
     return 2
   fi
 
-  if [[ ! -d "$app" ]]; then
-    if command -v docker >/dev/null 2>&1; then
-      BEDE_DOCKER_PROBLEM="Docker is not answering (engine: ${context:-unknown}). Start your Docker engine, then choose Install again."
-      return 5
-    fi
-    BEDE_DOCKER_PROBLEM="Docker Desktop is not installed. Install Docker Desktop for Mac from docker.com, open it once, then choose Install again."
+  # A finished setup (.env) without the engine's mark was made on Docker
+  # Desktop, and its records are there. An empty new engine must never be put
+  # in front of them.
+  if [[ -s .env && ! -f .bede-engine ]]; then
+    bede_docker_usable && return 0
+    BEDE_DOCKER_PROBLEM="This Bede was set up on Docker Desktop and its records are still there. Nothing was changed. Open Docker Desktop, wait until it says it is running, then try again. To move to Bede's own engine, write to bede@agnusdei.ai first."
+    return 6
+  fi
+  # The same, when that Bede's settings file was lost: its records are still
+  # in the engine this Mac used before.
+  if [[ ! -s .env && ! -f .bede-engine ]] && bede_docker_usable &&
+     docker volume ls -q 2>/dev/null | grep -E '^bede_.*_pgdata$' >/dev/null; then
+    BEDE_DOCKER_PROBLEM="This Mac already has Bede records in Docker Desktop, so setup stopped. Nothing was changed. Do not delete anything, and write to bede@agnusdei.ai for help."
+    return 6
+  fi
+
+  local rc=0
+  # shellcheck source=bede-engine.sh
+  source ./bede-engine.sh
+  : > .bede-engine
+  bede_engine_env "$PWD"
+  if [[ -d "$BEDE_ENGINE_HOME/tools" ]]; then bede_docker_note "Starting Bede's engine"
+  else bede_docker_note "Downloading the engine Bede runs on (about 500 MB, free and open source). This happens once."; fi
+  bede_engine_start || rc=$?
+  if [[ "$rc" -eq 2 ]]; then
+    BEDE_DOCKER_PROBLEM="Bede couldn't download the engine it runs on. Check your internet connection, then choose Install again."
     return 2
-  fi
-
-  # Only Docker Desktop's own engine is opened. Another engine the user chose
-  # (a different context, or DOCKER_HOST) is theirs to start; opening Docker
-  # Desktop would not make it answer.
-  if [[ -n "${DOCKER_HOST:-}" ]] || [[ -n "$context" && "$context" != "desktop-linux" && "$context" != "default" ]]; then
-    BEDE_DOCKER_PROBLEM="Docker is set to use the '${context:-DOCKER_HOST}' engine, which is not answering. Start that engine, then choose Install again."
-    return 5
-  fi
-
-  bede_docker_note "Opening Docker Desktop"
-  if ! open -g -a "$app" >/dev/null 2>&1; then
-    BEDE_DOCKER_PROBLEM="Docker Desktop could not be opened. Open Docker Desktop yourself, wait until it says it is running, then choose Install again."
+  elif [[ "$rc" -ne 0 ]] || ! bede_docker_usable; then
+    BEDE_DOCKER_PROBLEM="Bede's engine didn't start. Restart this Mac, then choose Install again. If it happens again, write to bede@agnusdei.ai."
     return 3
   fi
-
-  bede_docker_note "Waiting for Docker Desktop to start (up to ${wait} seconds)"
-  # Both the polls and the real clock count, so a `docker info` that hangs
-  # until its own limit cannot stretch the promised wait. No pause may run
-  # past the deadline: each is cut to the time left. After every pause Docker
-  # is asked once, the answer capped at the time left; when the pause used up
-  # the last of it, that one last answer gets the shortest cap (1 s), so
-  # Docker that came up during the final pause is still seen, and the wait
-  # then ends. The wait therefore ends at most about 3 s after
-  # BEDE_DOCKER_WAIT_SECONDS (bash's SECONDS counts whole seconds, the last
-  # answer has 1 s, and a stopped `docker info` gets 1 s to exit).
-  local waited=0 left deadline=$(( SECONDS + wait ))
-  while (( waited < wait )); do
-    left=$(( deadline - SECONDS ))
-    (( left > 0 )) || break
-    sleep $(( poll < left ? poll : left ))
-    waited=$(( waited + poll ))
-    hash -r 2>/dev/null || true  # Docker Desktop may install its command on first start
-    left=$(( deadline - SECONDS ))
-    if (( left > 0 )); then
-      bede_docker_usable "$left" && return 0
-    else
-      bede_docker_usable 1 && return 0  # the last answer, after the last pause
-      break
-    fi
-  done
-  BEDE_DOCKER_PROBLEM="Docker Desktop did not finish starting within ${wait} seconds. Open Docker Desktop, wait until it says it is running (it may be asking you to sign in or accept its terms), then choose Install again."
-  return 4
 }

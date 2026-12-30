@@ -4845,3 +4845,18 @@ working until its signed date after a refund.
 **Ships closed.** Production lists no plan to sell, so checkout answers 503. The settings that open it are in
 [`LICENSE_SERVER_SETUP.md`](LICENSE_SERVER_SETUP.md), "Open the $2,599 checkout". It has been tested against a
 mock Stripe only.
+
+---
+
+## 76. `[PRODUCT]` The public demo stores nothing
+
+**Status:** closed
+
+**Decided** 2026-12-30 by the owner: "The demo must not store any data", and it
+operates differently from the core product. The public demo's database is held
+in memory only, it writes no audit entry or AI usage record (so a safety match
+there is not recorded), and it keeps no web access log. The child still gets
+the supportive reply. Family and school installs are unchanged.
+
+Records written before this stay in the demo's Postgres database until a
+separate decision; nothing deletes them.

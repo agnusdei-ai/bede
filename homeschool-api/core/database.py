@@ -24,6 +24,9 @@ PostgreSQL remains the only officially documented choice
 """
 
 import asyncio
+import logging
+import os
+import tempfile
 import uuid
 from datetime import datetime, timezone
 from typing import AsyncIterator, Optional
@@ -38,6 +41,8 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from core.config import settings
+
+log = logging.getLogger(__name__)
 
 
 def normalize_database_url(url: str) -> str:
@@ -54,7 +59,25 @@ def normalize_database_url(url: str) -> str:
     return url
 
 
+#: The public demo stores nothing: its database is a throwaway file in memory
+#: (tmpfs) that a restart empties. DATABASE_URL is not used there, so no demo
+#: visitor's data can reach a disk or a database server.
+DEMO_MEMORY_DIR = "/dev/shm"
+
+
+def demo_database_url() -> str:
+    """Fails closed: with no memory filesystem the demo does not start, rather
+    than falling back to somewhere that would keep what a visitor typed."""
+    if not os.path.isdir(DEMO_MEMORY_DIR):
+        raise RuntimeError(f"The public demo needs {DEMO_MEMORY_DIR} to hold its data in memory.")
+    folder = tempfile.mkdtemp(prefix="bede-demo-", dir=DEMO_MEMORY_DIR)
+    return f"sqlite+aiosqlite:///{folder}/demo.db"
+
+
 def _build_engine():
+    if settings.is_public_demo:
+        log.info("Public demo: visitor data is held in memory only and is not stored.")
+        return create_async_engine(demo_database_url(), connect_args={"timeout": 30})
     url = settings.database_url
     if not url:
         raise RuntimeError(

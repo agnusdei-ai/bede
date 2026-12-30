@@ -1,6 +1,6 @@
 ; Bede Setup — Inno Setup script. Same scope as the WiX MSI it replaced: a
 ; small installer whose only job is landing Setup-Bede.ps1 on disk and
-; giving the family a shortcut to run it. All Docker Desktop / Ollama /
+; giving the family a shortcut to run it. All engine / Ollama /
 ; repo-download / wizard-launching logic lives in that script (see its own
 ; header comment and docs/WINDOWS_INSTALLER.md) — deliberately NOT
 ; reimplemented here, the same "don't reimplement the wizard" principle
@@ -29,15 +29,15 @@ AppUpdatesURL={#MyAppURL}
 DefaultDirName={localappdata}\Bede
 DefaultGroupName=Bede
 DisableProgramGroupPage=no
-; Docker Desktop (chain-installed by Setup-Bede.ps1) requires 64-bit Windows
-; 10/11 — genuine 32-bit Windows can't run Bede at all regardless of what
+; Bede's engine (BedeEngine.ps1) needs WSL 2: 64-bit Windows 10 version 2004
+; or later, or Windows 11 — genuine 32-bit Windows can't run Bede at all regardless of what
 ; this installer itself would allow. Refusing up front here is more honest
 ; than letting the wizard open and fail confusingly partway through.
 ArchitecturesAllowed=x64compatible
-; Per-user install (no admin prompt for the shell itself) — Setup-Bede.ps1
-; requests elevation on its own, only for the one step that needs it
-; (installing Docker Desktop), and only when Docker Desktop isn't already
-; present. Same rationale the WiX version's Scope="perUser" had.
+MinVersion=10.0.19041
+; Per-user install (no admin prompt for the shell itself) — BedeEngine.ps1
+; requests elevation on its own, only to turn on WSL when it is off and to
+; let home devices through Windows Firewall. Same rationale the WiX version's Scope="perUser" had.
 PrivilegesRequired=lowest
 LicenseFile=..\..\LICENSE
 OutputDir=Output
@@ -63,6 +63,10 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 [Files]
 Source: "Setup-Bede.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "BedeControl.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "BedeEngine.ps1"; DestDir: "{app}"; Flags: ignoreversion
+; Bede's engine, built by engine\build.sh in the same workflow run.
+Source: "engine-build\bede-engine.tar.gz"; DestDir: "{app}"; Flags: ignoreversion nocompression
+Source: "engine-build\bede-engine.sha256"; DestDir: "{app}"; Flags: ignoreversion
 Source: "assets\bede.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
@@ -77,5 +81,5 @@ Name: "{autodesktop}\Bede"; Filename: "powershell.exe"; Parameters: "-NoLogo -No
 [Run]
 ; The classic Inno "launch after Finish" checkbox — unchecked by default so
 ; a family who just wants the shortcut for later isn't forced through the
-; whole Docker Desktop/Ollama flow immediately.
+; whole engine/Ollama flow immediately.
 Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"" -Action Setup"; WorkingDir: "{app}"; Description: "Launch Bede Setup now"; Flags: postinstall nowait skipifsilent unchecked

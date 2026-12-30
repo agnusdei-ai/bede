@@ -368,10 +368,8 @@ setup_local_ai() {
       || die "Downloading the $model model failed. Check your internet connection; if Ollama says it needs a newer version, update Ollama (https://ollama.com/download), then run this again."
   fi
 
-  # host.docker.internal is Docker Desktop's own DNS name for the host
-  # machine on Windows/Mac; on Linux the api container gets the same
-  # mapping via docker-compose.yml's extra_hosts (host-gateway) — see that
-  # file's own comment. Same URL works everywhere either way.
+  # host.docker.internal is this computer as Bede's containers see it
+  # (docker-compose.yml's extra_hosts).
   local picture="" apple=0 ram_gb=0
   if [ "$OS" = "macos" ]; then
     apple="$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)"

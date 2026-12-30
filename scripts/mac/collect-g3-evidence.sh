@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Bede G3 evidence collector for a physical Mac (Mac mini or any Apple Silicon
-# or Intel Mac with Docker Desktop).
+# or Intel Mac).
 #
 # One command does every part of the G3 physical-Mac run that a machine can do
 # by itself, and stops only where a person is genuinely needed (a Touch ID tap).
@@ -670,7 +670,7 @@ session_main() {
 
   if run_step restart; then
     docker volume ls --format '{{.Name}}' | grep -i bede | sort > "$SESS_EVIDENCE/volumes-before.txt" 2>/dev/null || true
-    if sess_wait "Restart" "  - Quit Bede and Docker Desktop (or restart the Mac). Open Docker Desktop, then Bede, and sign in."; then
+    if sess_wait "Restart" "  - Restart the Mac, open Bede, and sign in."; then
       docker volume ls --format '{{.Name}}' | grep -i bede | sort > "$SESS_EVIDENCE/volumes-after.txt" 2>/dev/null || true
       if cmp -s "$SESS_EVIDENCE/volumes-before.txt" "$SESS_EVIDENCE/volumes-after.txt" && [ -s "$SESS_EVIDENCE/volumes-after.txt" ]; then
         sess_rec restart AUTOMATED PASS "same data volumes before and after"
@@ -968,10 +968,10 @@ if [ -s "$APP/.env" ]; then
     result G3-01.verify FAIL "Verify-Bede.command exit $verify_status"
   fi
 
-  # Docker Desktop publishes container ports from its own backend process
-  # (lsof shows it as "com.docke"); other apps on this Mac are not Bede's.
+  # Bede's engine publishes its ports through ssh or limactl, and launchd for
+  # the one classroom address; other apps on this Mac are not Bede's.
   lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null \
-    | awk 'NR==1 || ($1 ~ /^(com\.docke|vpnkit)/ && /:(443|80) /)' > "$EVIDENCE/listeners.txt" || true
+    | awk 'NR==1 || ($1 ~ /^(ssh|limactl|launchd)/ && /:(443|80) /)' > "$EVIDENCE/listeners.txt" || true
   if grep -E '(\*|0\.0\.0\.0|\[::\]):(443|80) ' "$EVIDENCE/listeners.txt" >/dev/null; then
     result G3-01.listener FAIL "port 443 or 80 is open on all interfaces"
   elif grep -E '127\.0\.0\.1:443 ' "$EVIDENCE/listeners.txt" >/dev/null; then

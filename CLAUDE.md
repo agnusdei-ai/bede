@@ -154,9 +154,21 @@ machine in `~/.bede-engine` that sees only Bede's folder. A script that calls
 loopback only (`BEDE_LAN_BIND_IP` is overridden); `bede_engine_classroom` has
 launchd open the one private address, never `0.0.0.0`. A finished
 setup without that file has its records in Docker Desktop and must never be
-pointed at the new engine. The Linux path is unchanged; Windows still uses
-Docker Desktop. `packaging/tests/test_docker_ready.py` runs the scripts with
+pointed at the new engine. The Linux path is unchanged. `packaging/tests/test_docker_ready.py` runs the scripts with
 stand-ins; `mac-engine.yml` boots the real engine on an Intel Mac.
+
+**On Windows too, and the engine ships inside the installer**
+(`packaging/windows/BedeEngine.ps1`, built by `packaging/windows/engine/`).
+It is Docker Engine in a WSL 2 environment named `bede-engine` that sees only
+`%LOCALAPPDATA%\Bede` (as `/bede`) and cannot run Windows programs; its disk,
+which holds the records, is `%LOCALAPPDATA%\BedeEngine\disk`. Every docker
+command goes through `Get-EngineArguments` (never `docker.exe`), settings
+through `WSLENV`. One hidden keeper process holds an SSH connection over a
+local pipe: it keeps WSL awake, carries this computer's Ollama in, and opens
+the home address on ports 80 and 443 (firewall rule: local network only). A finished
+setup without `.bede-engine` is refused, never given an empty engine.
+`build-windows-installer.yml`'s `engine-boot` job runs
+`packaging/tests/windows_engine_boot.ps1` against the real engine.
 
 ## Local Development (without Docker)
 

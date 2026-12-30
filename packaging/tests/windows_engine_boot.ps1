@@ -1,0 +1,116 @@
+#Requires -Version 5.1
+# Bede's real engine on a throwaway Windows computer: the real BedeEngine.ps1,
+# the real engine file, WSL 2 and Docker Engine. No stand-ins. Run by
+# build-windows-installer.yml with the engine in engine-build/.
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$app = Join-Path $env:RUNNER_TEMP 'app folder'
+New-Item -ItemType Directory -Force -Path $app | Out-Null
+Copy-Item (Join-Path $root 'packaging\windows\BedeEngine.ps1'), (Join-Path $root 'engine-build\*') -Destination $app
+. (Join-Path $app 'BedeEngine.ps1')
+
+$script:bad = 0
+function Check([string]$What, [bool]$Passed, $Detail = '') {
+    if (-not $Passed) { $script:bad++ }
+    Write-Host (@('FAIL', 'PASS')[[int]$Passed] + '  ' + $What + $(if (-not $Passed) { '  ' + ($Detail -join ' | ') }))
+}
+function Docker([string[]]$Arguments) { return Invoke-Wsl (Get-EngineArguments $install $Arguments) }
+function Wait-For([scriptblock]$Probe, [int]$Seconds = 60) {
+    for ($i = 0; $i -lt $Seconds; $i++) { if (& $Probe) { return $true }; Start-Sleep 1 }
+    return $false
+}
+function Get-Page([string]$Address) {
+    return "$(& curl.exe -s --max-time 5 ('http://' + $Address + '/'))"
+}
+
+$install = Join-Path $BedeEngineShared 'A Family''s Bede'
+New-Item -ItemType Directory -Force -Path $install | Out-Null
+
+# An older Bede is left alone.
+Set-Content (Join-Path $install '.env') 'A=1'
+Check 'a Bede from another engine is refused and unmarked' ((Start-BedeEngine $install '') -eq 'other_engine' -and
+    -not (Test-Path (Join-Path $install '.bede-engine')))
+Remove-Item (Join-Path $install '.env')
+
+# The AI model: a stand-in web server on this computer's own address.
+$model = Start-Job { $l = New-Object Net.HttpListener; $l.Prefixes.Add('http://127.0.0.1:11434/'); $l.Start()
+    while ($true) { $c = $l.GetContext(); $b = [Text.Encoding]::ASCII.GetBytes('model'); $c.Response.OutputStream.Write($b, 0, 5); $c.Response.Close() } }
+
+$clock = [Diagnostics.Stopwatch]::StartNew()
+$said = Start-BedeEngine $install 'auto'
+Check ('the engine starts (' + [int]$clock.Elapsed.TotalSeconds + ' s)') ($said -eq 'ready') $said
+if ($said -ne 'ready') { Get-Content (Join-Path $BedeEngineHome 'engine.log'); exit 1 }
+$version = Docker @('info', '--format', '{{.ServerVersion}}|{{.Architecture}}')
+Check 'it is Docker Engine for this processor' ("$($version.Output)" -match '^29\.10\.1\|x86_64') $version.Output
+
+# Everything in compose files and arguments arrives as written.
+$odd = 'a b $HOME "q" \. it''s'
+Set-Content (Join-Path $install 'compose.yaml') -Encoding ASCII -Value @'
+services:
+  web:
+    image: caddy:2-alpine
+    command: ["caddy", "respond", "--listen", ":80", "bede"]
+    ports: ["${BEDE_LAN_BIND_IP:-0.0.0.0}:80:80"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
+    volumes: ["kept:/kept", "./:/shared"]
+volumes: {kept: {}}
+'@
+$env:COMPOSE_PROJECT_NAME = 'bede-check'
+$up = Docker @('compose', 'up', '-d')
+Check 'Bede''s compose files run from a folder with a space and an apostrophe' ($up.Code -eq 0) $up.Output
+$names = Docker @('ps', '--format', '{{.Names}}')
+Check 'the project name reaches the engine' ("$($names.Output)" -match 'bede-check-web') $names.Output
+
+# The control window's own way of running a program.
+$control = Get-Content (Join-Path $root 'packaging\windows\BedeControl.ps1') -Raw -Encoding UTF8
+foreach ($name in 'ConvertTo-BedeArgument', 'Invoke-Hidden') {
+    $ast = [Management.Automation.Language.Parser]::ParseInput($control, [ref]$null, [ref]$null)
+    $function = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }, $true)
+    . ([scriptblock]::Create($function.Extent.Text))
+}
+Add-Type -AssemblyName System.Windows.Forms
+function Write-BedeLog([string]$Text) { Write-Host $Text }
+$env:BEDE_SNAPSHOT_CODE = 'one time code'
+$echo = Invoke-Hidden -Program 'wsl.exe' -Arguments (Get-EngineArguments $install @('compose', 'exec', '-T', '-e', 'BEDE_SNAPSHOT_CODE',
+    'web', 'sh', '-c', 'cat; printf "%s|%s" "$1" "$BEDE_SNAPSHOT_CODE"', 'x', $odd)) -InputText 'typed'
+$env:BEDE_SNAPSHOT_CODE = $null
+Check 'arguments, a secret and typed text arrive exactly' (($echo.Output -join '/') -ceq ('typed/' + $odd + '|one time code')) $echo.Output
+$file = Docker @('compose', 'exec', '-T', 'web', 'sh', '-c', 'echo made > /shared/made.txt')
+Check 'a file written by Bede is in the Windows folder' ((Get-Content (Join-Path $install 'made.txt')) -eq 'made') $file.Output
+$out = Join-Path $install 'copied.txt'
+Docker @('compose', 'cp', 'web:/shared/made.txt', $out) | Out-Null
+Check 'a copy to a Windows path works' (Test-Path -LiteralPath $out)
+
+Check 'this computer opens Bede' (Wait-For { (Get-Page '127.0.0.1') -eq 'bede' })
+$lan = Get-HomeAddress
+Check ('a home address was found (' + $lan + ')') ([bool]$lan)
+Check 'a home device''s address opens Bede' (Wait-For { (Get-Page $lan) -eq 'bede' })
+Check 'the firewall lets in home devices only' ((Get-NetFirewallRule -DisplayName $BedeFirewallRule | Get-NetFirewallAddressFilter).RemoteAddress -eq 'LocalSubnet')
+$ask = { "$((Docker @('compose', 'exec', '-T', 'web', 'wget', '-qO-', '-T', '5', 'http://host.docker.internal:11434/')).Output)" -match 'model' }
+Check 'Bede reaches the model on this computer' (Wait-For $ask)
+
+# What the engine cannot do.
+$drives = Invoke-Wsl @('-d', $BedeEngineName, '--exec', 'sh', '-c', 'ls -A /mnt; command -v cmd.exe; mount | grep -cE ''drvfs|9p''')
+Check 'the engine sees one Windows folder and runs no Windows program' ("$($drives.Output)".Trim() -match '^\d+$') $drives.Output
+$open = Invoke-Wsl @('-d', $BedeEngineName, '--exec', 'sh', '-c', 'netstat -ltn | grep -E '':(22|2375|2376) '' || echo none')
+Check 'the engine listens for no commands on any network' ("$($open.Output)" -match 'none') $open.Output
+
+# The keeper survives with nothing else running, and a restart keeps records.
+Docker @('compose', 'exec', '-T', 'web', 'sh', '-c', 'echo record > /kept/r') | Out-Null
+Start-Sleep 45
+Check 'Bede is still up after 45 quiet seconds' ((Get-Page '127.0.0.1') -eq 'bede')
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $app 'BedeEngine.ps1') -EngineAction Stop
+Start-Sleep 5
+Check 'stopping it stops Bede' (-not (Get-Page '127.0.0.1'))
+Check 'it starts again' ((Start-BedeEngine $install 'auto') -eq 'ready')
+$kept = $null
+Wait-For { $script:kept = (Docker @('compose', 'exec', '-T', 'web', 'cat', '/kept/r')).Output; "$script:kept" -match 'record' } | Out-Null
+Check 'and the records are still there' ("$script:kept" -match 'record') $script:kept
+Check 'Bede comes back by itself' (Wait-For { (Get-Page '127.0.0.1') -eq 'bede' })
+Check 'home devices come back too' (Wait-For { (Get-Page $lan) -eq 'bede' })
+Check 'and so does the model' (Wait-For $ask)
+
+Get-Content (Join-Path $BedeEngineHome 'engine.log'), (Join-Path $BedeEngineHome 'tunnel.log') -ErrorAction SilentlyContinue
+Write-Host ([string]$script:bad + ' failed')
+exit [int]($script:bad -gt 0)

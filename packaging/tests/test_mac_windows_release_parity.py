@@ -53,7 +53,7 @@ class MacWindowsCandidateContract(unittest.TestCase):
             if next_job:
                 section = section.split(f"  {next_job}:", 1)[0]
             with self.subTest(job=job):
-                self.assertIn("needs: package", section)
+                self.assertRegex(section, r"needs: (package\n|\[package, )")
                 self.assertIn("name: bede-standard-linux-", section)
 
     def test_pr_artifacts_pin_the_real_head_not_the_temporary_merge_sha(self):
@@ -67,7 +67,7 @@ class MacWindowsCandidateContract(unittest.TestCase):
             before_next_step = section.split("\n      - ", 1)[0]
             self.assertIn(f"ref: {expression}", before_next_step)
             self.assertIn("persist-credentials: false", before_next_step)
-        self.assertEqual(workflow.count(checkout), 7)
+        self.assertEqual(workflow.count(checkout), 8)
         self.assertIn('run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"', workflow)
         self.assertIn('os.environ["SOURCE_SHA"]', workflow)
         self.assertIn("$env:SOURCE_SHA", workflow)
@@ -80,7 +80,7 @@ class MacWindowsCandidateContract(unittest.TestCase):
         script = (ROOT / "packaging/bundle/Install-Bede.ps1").read_text()
         for required in (
             "RELEASE_PROVENANCE.json", "IMAGE_DIGESTS", "WIZARD_IMAGE",
-            "Get-Content -LiteralPath", "docker.exe", "pull",
+            "Get-Content -LiteralPath", "BedeEngine.ps1", "pull",
             "tag", "'--pull','never'", "--cacert",
             "BEDE_INSTALL_CONTEXT", "COMPOSE_PROJECT_NAME",
         ):

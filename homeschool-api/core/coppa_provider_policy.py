@@ -51,7 +51,7 @@ def require_qualified_local_endpoint(base_url: str) -> None:
 
     Applies only when child-data egress enforcement is active. This is an
     address-shape guard, not DNS, routing, TLS or host ownership attestation.
-    The school-managed Mac host may be reached through Docker Desktop's
+    The school-managed Mac host may be reached through the
     host.docker.internal name or a private LAN IP.
     """
     if not enforcement_enabled():

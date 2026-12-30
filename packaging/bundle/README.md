@@ -52,7 +52,7 @@ The release produces two distinct Linux-container payloads:
 
 | Package suffix | Native Docker engine architecture | Hosts |
 | --- | --- | --- |
-| `amd64` | x86_64 / Intel or AMD 64-bit | Linux x86_64, Intel Mac (Bede's own engine), Windows x64 Docker Desktop |
+| `amd64` | x86_64 / Intel or AMD 64-bit | Linux x86_64, Intel Mac (Bede's own engine), Windows x64 (Bede's own engine) |
 | `arm64` | AArch64 / ARMv8 64-bit | Raspberry Pi 5 running 64-bit Linux, Apple Silicon Mac (Bede's own engine), ARM64 Windows with Linux-container support |
 
 The launchers check **Docker's engine architecture** before importing images and reject the wrong package. Container platforms and inference capacity are different concerns: a Pi 5 needs a 64-bit OS, working Docker, suitable free memory, and a separately qualified local or external model service. A built ARM64 image does not establish acceptable model latency, concurrency, voice model readiness, or production classroom capacity.

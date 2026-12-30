@@ -81,3 +81,4 @@ waivers/
 
 # Says this copy of Bede runs on its own engine (packaging/bundle/bede-engine.sh)
 .bede-engine
+packaging/windows/engine-build/

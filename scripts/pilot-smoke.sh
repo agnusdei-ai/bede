@@ -24,7 +24,7 @@ echo "Evidence directory: $OUT (private; inspect before sharing)"
 echo "SHA: $(git rev-parse HEAD 2>/dev/null || echo unknown)" | tee "$OUT/revision.txt"
 uname -srm | tee "$OUT/host.txt"
 if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
-  record docker FAIL "Docker Desktop must be running"; exit 1
+  record docker FAIL "Bede's engine must be running"; exit 1
 fi
 if ! docker compose version >/dev/null 2>&1; then record compose FAIL "Compose plugin missing"; exit 1; fi
 record docker PASS "Docker daemon and Compose available"

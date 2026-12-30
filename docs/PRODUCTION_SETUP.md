@@ -125,9 +125,9 @@ change either later without rerunning setup, edit the line in `.env` and run
 meaning off. The native installers (Windows, macOS, Linux, the operator
 bundle) all hand off to the browser wizard and ask these the same way.
 
-**Windows installer** (`Bede Setup.exe`) — no Docker Desktop pre-install
-step either: double-click the installer, run "Bede Setup" from the Start Menu
-it adds, and it installs Docker Desktop for you if needed before handing off
+**Windows installer** (`Bede Setup.exe`) — nothing to install first
+either: double-click the installer, run "Bede Setup" from the Start Menu
+it adds, and it starts the engine it brought with it before handing off
 to the same browser wizard above. It also asks one question of its own —
 run Bede's AI on this computer (it installs Ollama and picks a model sized
 to your hardware automatically) or use a cloud account you already have —

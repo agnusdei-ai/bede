@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 fail() { echo "Bede installer simulation FAILED: $*" >&2; exit 1; }
-command -v docker >/dev/null || fail "Install Docker Desktop first."
-docker info >/dev/null 2>&1 || fail "Start Docker Desktop and try again."
+command -v docker >/dev/null || fail "Install a Docker engine first."
+docker info >/dev/null 2>&1 || fail "Start the Docker engine and try again."
 docker compose version >/dev/null 2>&1 || fail "Docker Compose is required."
 arch="$(docker info --format '{{.Architecture}}')"
 case "$arch" in aarch64|arm64|x86_64|amd64) : ;; *) fail "Unsupported Docker architecture: $arch" ;; esac

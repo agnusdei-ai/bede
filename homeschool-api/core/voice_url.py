@@ -9,7 +9,7 @@ resolving is itself a way for a name to reach somewhere remote.
 Accepted hosts:
 - a single-label name with no dots, which is how one compose service reaches
   another (`http://voice:5000`);
-- `localhost`, and Docker Desktop's `host.docker.internal`;
+- `localhost`, and `host.docker.internal`, the computer Bede runs on;
 - an IP literal that is loopback or private (10/8, 172.16/12, 192.168/16,
   fc00::/7), for a voice server running natively on the host or the LAN.
 

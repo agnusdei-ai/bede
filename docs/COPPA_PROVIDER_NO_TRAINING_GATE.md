@@ -51,7 +51,7 @@ attestation, consent determination or legal certification. The configured
 `local` endpoint is additionally guarded at adapter construction in the
 subsequent endpoint-hardening PR: while COPPA enforcement is active, public
 DNS names, public IP addresses, malformed URLs, embedded credentials, and
-link-local metadata addresses are rejected. Localhost, Docker Desktop's
+link-local metadata addresses are rejected. Localhost,
 `host.docker.internal`, and private LAN IPs remain eligible for the selected
 Mac-host path. This is an address-shape check only: it does not attest actual
 DNS resolution, host ownership, HTTP redirects, TLS identity, or outbound

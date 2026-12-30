@@ -11,7 +11,7 @@ Both retain the same setup wizard, Compose configuration, TLS, local-only defaul
 
 1. Download the **matching architecture** artifact and verify its adjacent `.sha256` checksum before extraction.
 2. Extract the tarball. Enter `bede-operator-standard/` for Standard or `bede-operator/` for Offline.
-3. Start Docker Desktop, then run `./Install-Bede.command`. For Standard, authenticate to GHCR first if the registry images are private.
+3. Run `./Install-Bede.command`. For Standard, authenticate to GHCR first if the registry images are private.
 4. Complete the wizard using only sample disposable data and approved inference, then run `./Verify-Bede.command`.
 5. Record the package SHA, image digests, Docker architecture, OS, UTC timestamps and redacted results. This does not certify physical WebAuthn or release G3.
 

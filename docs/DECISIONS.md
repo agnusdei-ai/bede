@@ -4846,15 +4846,16 @@ working until its signed date after a refund.
 [`LICENSE_SERVER_SETUP.md`](LICENSE_SERVER_SETUP.md), "Open the $2,599 checkout". It has been tested against a
 mock Stripe only.
 
-## 75. `[PRODUCT]` On a Mac, Bede runs on its own Docker Engine
+## 75. `[PRODUCT]` Bede runs on its own Docker Engine, never Docker Desktop
 
 **Status:** closed
 
 **Decided** (2026-12-29, owner: "remove Docker desktop, as we are using the Docker engine instead. if this requires
-repackaging with the installer, so be it"). Bede's Mac installers no longer use, open or download Docker Desktop.
-They bring Docker Engine themselves, in a small Linux virtual machine that belongs to Bede.
+repackaging with the installer, so be it"; 2026-12-30: "Zero docker desktop can ship with this product"). Bede's
+installers no longer use, open or download Docker Desktop, on a Mac or on Windows. They bring Docker Engine
+themselves, in a small Linux environment that belongs to Bede.
 
-**Chosen here, for the owner to change.** The virtual machine is Colima, with every part pinned by SHA-256 and
+**Chosen here, for the owner to change.** On a Mac the virtual machine is Colima, with every part pinned by SHA-256 and
 downloaded once (about 500 MB) rather than packed into the installer. It can see only Bede's folder. It starts
 when the Mac's owner signs in, as Docker Desktop did. It takes up to 6 GB of memory, or 8 GB on a Mac with 24 GB
 or more.
@@ -4867,8 +4868,14 @@ every address would have been simpler and was not done.
 never started in front of them, and Docker Desktop must not be uninstalled until they are moved. Moving them
 automatically is not built.
 
-**Not covered.** Windows still uses Docker Desktop. Linux already used Docker Engine. Release 1.0's frozen Mac
-build is unchanged; this applies to the next one, after a run on a real Apple silicon Mac.
+**On Windows** the engine is the official Docker Engine image, pinned by digest, run by Windows' own WSL 2 and
+packed inside the installer (about 115 MB), so nothing is downloaded for it. Windows may ask for approval once, and
+may need one restart, to turn WSL on. It needs Windows 10 version 2004 or later. It sees only Bede's folder and
+cannot run Windows programs. Home devices reach Bede on the computer's one home address; the firewall rule admits
+the local network only.
+
+**Not covered.** Linux already used Docker Engine. Release 1.0's frozen build is unchanged; this applies to the
+next one, after a run on a real Apple silicon Mac and a real family Windows computer.
 ---
 
 ## 76. `[PRODUCT]` The public demo stores nothing

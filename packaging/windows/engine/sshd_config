@@ -1,0 +1,19 @@
+# One connection, over the pipe wsl.exe opens, from the key BedeEngine.ps1
+# made on this computer. It carries two things and no shell: a model on this
+# computer to Bede's gate, and home devices to Bede's web address.
+HostKey /etc/bede-ssh/host
+AuthorizedKeysFile /etc/bede-ssh/allowed
+PermitRootLogin prohibit-password
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+UsePAM no
+PermitTTY no
+ForceCommand /bin/false
+X11Forwarding no
+AllowAgentForwarding no
+AllowStreamLocalForwarding no
+GatewayPorts clientspecified
+AllowTcpForwarding yes
+PermitOpen 127.0.0.1:80 127.0.0.1:443
+PermitListen 172.17.0.1:11434
+ClientAliveInterval 30

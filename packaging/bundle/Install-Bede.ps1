@@ -18,10 +18,11 @@ function Stop-Install([string]$result, [string]$message) {
     throw ("Bede installation incomplete: " + $message)
 }
 function Invoke-BedeDocker([string]$result, [string[]]$arguments) {
-    & docker.exe @arguments
+    Invoke-EngineDocker @arguments
     if ($LASTEXITCODE -ne 0) { Stop-Install $result ("Docker command failed: " + $arguments[0]) }
 }
 function Invoke-BedeProbe([string]$program, [string[]]$arguments) {
+    if ($program -eq 'docker') { $program = 'wsl.exe'; $arguments = Get-EngineArguments (Get-Location).ProviderPath $arguments }
     # For a command that may fail and be tried again; read $LASTEXITCODE after.
     # Under 'Stop', Windows PowerShell 5.1 turns any line a program writes to a
     # redirected error stream into a terminating error.
@@ -37,7 +38,7 @@ function Read-BedeValue([string]$path) {
 # Validate immutable source identity and the complete digest-pinned payload
 # BEFORE invoking any engine command or opening the browser.
 foreach ($file in @('RELEASE','ARCH','IMAGE_DIGESTS','WIZARD_IMAGE','compose.yaml',
-                   'compose.lan.yaml','Caddyfile','RELEASE_PROVENANCE.json','.env.example')) {
+                   'compose.lan.yaml','Caddyfile','RELEASE_PROVENANCE.json','.env.example','BedeEngine.ps1')) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
         Stop-Install 'package' ("Missing sealed operator file: " + $file)
     }
@@ -81,12 +82,11 @@ foreach ($name in $allowedThirdParty) {
     if (-not $seen.ContainsKey($name)) { Stop-Install 'package' ("Missing pinned runtime: " + $name) }
 }
 
-if (-not (Get-Command docker.exe -ErrorAction SilentlyContinue)) {
-    Stop-Install 'engine' 'Install and start an approved container engine with Compose, then retry. No third-party installer is run automatically.'
-}
+# Bede's own engine, which BedeControl.ps1 has started.
+. (Join-Path $packageRoot 'BedeEngine.ps1')
 # A stopped engine can print nothing at all, so join before trimming.
-$dockerArch = (@(& docker.exe info --format '{{.Architecture}}') -join '').Trim().ToLowerInvariant()
-if ($LASTEXITCODE -ne 0) { Stop-Install 'engine' 'Container engine is not running' }
+$dockerArch = (@(Invoke-EngineDocker info --format '{{.Architecture}}') -join '').Trim().ToLowerInvariant()
+if ($LASTEXITCODE -ne 0) { Stop-Install 'engine' 'Bede''s engine is not running' }
 if ($dockerArch -eq 'x86_64') { $dockerArch = 'amd64' }
 if ($dockerArch -cne 'amd64') { Stop-Install 'engine_type' 'Container engine architecture does not match Windows package' }
 Invoke-BedeDocker 'engine' @('compose','version')
@@ -123,7 +123,7 @@ foreach ($file in @('RELEASE','ARCH','IMAGE_DIGESTS','WIZARD_IMAGE','RELEASE_PRO
 }
 Set-Location -LiteralPath $runtimeDir
 
-# Docker pulls only digest-pinned images and tags them to the exact source SHA.
+# Bede's engine pulls only digest-pinned images and tags them to the exact source SHA.
 # No Git, floating image tags, build-from-source or unsigned installer downloads.
 foreach ($line in $entries) {
     $parts = $line -split ' ', 2
@@ -136,8 +136,8 @@ foreach ($line in $entries) {
 if (-not (Test-Path -LiteralPath '.env' -PathType Leaf) -or (Get-Item -LiteralPath '.env').Length -eq 0) {
     # Records without their settings file: the wizard would make new secrets
     # that cannot open them (the same check as start.sh).
-    $volumes = @(& docker.exe volume ls -q)
-    if ($LASTEXITCODE -ne 0) { Stop-Install 'records_unknown' 'Docker could not say whether this computer already has Bede records. Nothing was changed. Restart Docker, then try again.' }
+    $volumes = @(Invoke-EngineDocker volume ls -q)
+    if ($LASTEXITCODE -ne 0) { Stop-Install 'records_unknown' 'Bede could not tell whether this computer already has Bede records. Nothing was changed. Restart this computer, then try again.' }
     if ($volumes -ccontains ($env:COMPOSE_PROJECT_NAME + '_pgdata')) {
         Stop-Install 'lost_settings' 'The settings file is missing, but this computer still has Bede records. Your records were not changed. Do not delete anything. Keep your backups and your Recovery Kit, and write to bede@agnusdei.ai for help.'
     }
@@ -145,7 +145,7 @@ if (-not (Test-Path -LiteralPath '.env' -PathType Leaf) -or (Get-Item -LiteralPa
     # by its name when the person closes the window instead of finishing.
     Write-Host 'Opening the Bede browser wizard: http://127.0.0.1:8765/'
     $mount = 'type=bind,src=' + (Get-Location).Path + ',dst=/repo'
-    & docker.exe run --rm --name bede-setup-wizard-run --network bridge -p 127.0.0.1:8765:8765 `
+    Invoke-EngineDocker run --rm --name bede-setup-wizard-run --network bridge -p 127.0.0.1:8765:8765 `
         --env BEDE_INSTALL_CONTEXT --env BEDE_CAMPUS_ID --mount $mount $wizard
     # 130: canceled in the browser. 137: the window was closed.
     if ($LASTEXITCODE -eq 130 -or $LASTEXITCODE -eq 137) { Stop-Install 'canceled' 'Setup was canceled. Nothing was started.' }
@@ -169,6 +169,7 @@ if ($envLines -ccontains 'BEDE_LAN_ENABLED=true') {
         ($o[0] -eq 172 -and $o[1] -ge 16 -and $o[1] -le 31)
     if (-not $private) { Stop-Install 'lan_address' 'Refusing public or wildcard LAN bind' }
     $compose += @('-f','compose.lan.yaml')
+    Set-HomeDevices $ip
 }
 Invoke-BedeDocker 'start' (@('compose','--env-file','.env') + $compose + @('config','--quiet'))
 Invoke-BedeDocker 'start' (@('compose','--env-file','.env') + $compose + @('up','-d','--no-build','--pull','never'))
@@ -179,7 +180,7 @@ $verified = $false
 $certPath = Join-Path (Get-Location).Path 'bede-root-ca.crt'
 $deadline = (Get-Date).AddMinutes(3)
 while ((Get-Date) -lt $deadline) {
-    $certificate = Invoke-BedeProbe 'docker.exe' (@('compose','--env-file','.env') + $compose +
+    $certificate = Invoke-BedeProbe 'docker' (@('compose','--env-file','.env') + $compose +
         @('exec','-T','caddy','cat','/data/caddy/pki/authorities/local/root.crt'))
     if ($LASTEXITCODE -eq 0 -and $certificate) {
         [System.IO.File]::WriteAllText(

@@ -1,13 +1,16 @@
 """A first install on Windows, driven through the real scripts.
 
 The behavior tests run Install-Bede.ps1 and BedeControl.ps1 in Windows
-PowerShell 5.1 with stand-in docker.exe and curl.exe, so they run only on
+PowerShell 5.1 with stand-in wsl.exe, ssh-keygen.exe and curl.exe, so they run only on
 Windows (build-windows-installer.yml). They use no container engine, network
 or browser. The rest reads the files and runs anywhere.
 
 BEDE_WINDOWS_SCRIPTS=<folder> runs the same tests against another copy of the
 two scripts, for example the ones from before a fix.
+
+The real engine is started by windows_engine_boot.ps1 in the same workflow.
 """
+import hashlib
 import json
 import os
 import re
@@ -22,10 +25,11 @@ ROOT = Path(__file__).resolve().parents[2]
 _OTHER = os.environ.get("BEDE_WINDOWS_SCRIPTS")
 INSTALL = Path(_OTHER, "Install-Bede.ps1") if _OTHER else ROOT / "packaging/bundle/Install-Bede.ps1"
 CONTROL = Path(_OTHER, "BedeControl.ps1") if _OTHER else ROOT / "packaging/windows/BedeControl.ps1"
+ENGINE = ROOT / "packaging/windows/BedeEngine.ps1"
 SHA = "a" * 40
 WIZARD = "bede-setup-wizard-run"
 
-# One program, copied to docker.exe, curl.exe and "Docker Desktop.exe". Files
+# One program, copied to wsl.exe, ssh-keygen.exe and curl.exe. Files
 # in %BEDE_TEST_STATE% say how it should answer; `calls` records what it was asked.
 STAND_IN = r"""
 using System; using System.IO; using System.Threading;
@@ -49,7 +53,24 @@ public static class StandIn {
     string me = Path.GetFileNameWithoutExtension(Environment.GetCommandLineArgs()[0]).ToLowerInvariant();
     string line = string.Join(" ", a);
     Log(me + " " + line);
-    return me == "curl" ? Curl(line) : Docker(a, line);
+    if (me == "ssh-keygen") { File.WriteAllText(a[a.Length - 1], "k"); File.WriteAllText(a[a.Length - 1] + ".pub", "ssh-ed25519 AAAA"); return 0; }
+    return me == "curl" ? Curl(line) : Wsl(a);
+  }
+  static int Wsl(string[] a) {
+    if (a[0] == "--version") return Has("no-wsl") ? 1 : 0;
+    if (a[0] == "-l") { if (!Has("no-engine")) Console.WriteLine("bede-engine"); return 0; }
+    if (a[0] == "--import") {
+      if (Has("import-fails")) return Fail(1, "WSL_E_VIRTUAL_MACHINE_PLATFORM_REQUIRED");
+      File.Delete(Path.Combine(S, "no-engine")); return 0;
+    }
+    // -d bede-engine --exec <the engine's command> start|docker <folder> ...
+    if (a[1] != "bede-engine" || a[3] != "/usr/local/sbin/bede-engine") return Fail(9, "wrong engine");
+    if (a[4] == "start") return Has("engine-broken") ? Fail(3, "dockerd did not start") : 0;
+    if (a[5] != "/bede" && !a[5].StartsWith("/bede/")) return Fail(9, "the engine cannot see " + a[5]);
+    string[] rest = new string[a.Length - 6]; Array.Copy(a, 6, rest, 0, rest.Length);
+    string said = string.Join(" ", rest);
+    Log("docker " + said);
+    return Docker(rest, said);
   }
   static int Curl(string line) {
     if (line.Contains(":8765")) return Has("wizard-answers") ? 0 : 7;
@@ -89,7 +110,7 @@ public static class StandIn {
       Thread.Sleep(3000);
       if (how == "cancel") code = 130;
       else foreach (string part in a) if (part.StartsWith("type=bind,src=")) {
-        string folder = part.Substring(14, part.IndexOf(",dst=") - 14);
+        string folder = part.Substring(14, part.IndexOf(",dst=") - 14).Replace("/bede/", Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA"), "Bede") + "\\");
         File.WriteAllText(Path.Combine(folder, ".env"), how == "empty" ? "" : "A=1\n");
       }
     }
@@ -102,12 +123,13 @@ public static class StandIn {
 # Install-Bede.ps1 and the window open pages with Start-Process: record it.
 NO_BROWSER = r"""
 function Start-Process {
-    param([Parameter(Position = 0)][string]$FilePath, $ArgumentList)
+    param([Parameter(Position = 0)][string]$FilePath, $ArgumentList, $Verb, $WindowStyle, [switch]$PassThru, [switch]$Wait)
     $calls = Join-Path $env:BEDE_TEST_STATE 'calls'
     for ($i = 0; $i -lt 50; $i++) {
         try { [System.IO.File]::AppendAllText($calls, 'opened ' + $FilePath + "`n"); break } catch { Start-Sleep -Milliseconds 20 }
     }
-    if ($FilePath -like '*Docker Desktop.exe') { Remove-Item -LiteralPath (Join-Path $env:BEDE_TEST_STATE 'engine-stopped') }
+    if ($Verb -and (Test-Path (Join-Path $env:BEDE_TEST_STATE 'refuses'))) { throw 'The operation was canceled by the user.' }
+    if ($PassThru) { return @{ ExitCode = 0 } }
 }
 """
 
@@ -151,6 +173,23 @@ class TheFilesAgree(unittest.TestCase):
                 self.assertRegex(wording[name], r"Do not delete|[Nn]o borre")
                 self.assertIn("bede@agnusdei.ai", wording[name])
 
+    def test_nothing_on_windows_uses_docker_desktop(self):
+        folder = ROOT / "packaging/windows"
+        for path in [INSTALL, *folder.glob("*.ps1"), *folder.glob("*.iss")]:
+            self.assertNotRegex(_read(path), r"docker\.exe|DockerDesktop|Docker Desktop(?! is not)", path.name)
+
+    def test_every_engine_answer_has_wording_in_both_languages(self):
+        said = set(re.findall(r"return '(\w+)'", _read(ENGINE))) - {"ready"}
+        self.assertGreater(len(said), 4)
+        for text in _read(CONTROL).split("    es = @{", 1):
+            self.assertEqual(set(re.findall(r"^ {8}engine_(\w+) ", text, re.M)), said)
+
+    def test_both_installers_carry_the_engine(self):
+        for name in ("BedeSetup.iss", "BedeRelease.iss"):
+            script = _read(ROOT / "packaging/windows" / name)
+            for file in ("BedeEngine.ps1", "bede-engine.tar.gz", "bede-engine.sha256"):
+                self.assertRegex(script, rf'Source: "[^"]*{re.escape(file)}"; DestDir: "{{app}}"')
+
     def test_no_wording_tells_a_family_to_start_over_on_damaged_records(self):
         window = _read(CONTROL)
         self.assertNotRegex(window, r"install Bede fresh|instale Bede de nuevo")
@@ -189,7 +228,7 @@ class FirstInstall(unittest.TestCase):
         self.bin, self.programs, self.window = base / "bin", base / "Program Files", base / "window"
         for folder in (self.state, self.payload, self.local, self.bin, self.programs, self.window):
             folder.mkdir()
-        for name in ("docker.exe", "curl.exe"):
+        for name in ("wsl.exe", "ssh-keygen.exe", "curl.exe"):
             shutil.copy(self.program, self.bin / name)
         self.runtime = self.local / "Bede/Homeschool/local/bede-operator"
         images = _images_the_build_writes()
@@ -202,6 +241,10 @@ class FirstInstall(unittest.TestCase):
         for name, text in files.items():
             (self.payload / name).write_text(text, encoding="ascii", newline="\n")
         shutil.copy(INSTALL, self.payload / "Install-Bede.ps1")
+        for folder in (self.payload, self.window):
+            shutil.copy(ENGINE, folder)
+        (self.window / "bede-engine.tar.gz").write_bytes(b"engine")
+        (self.window / "bede-engine.sha256").write_text(hashlib.sha256(b"engine").hexdigest() + "\n")
         self.say(health=json.dumps({"model": {"state": "ready", "reason": ""}}), wizard="save")
         system = Path(os.environ["SystemRoot"], "System32")
         self.env = {**os.environ, "BEDE_TEST_STATE": str(self.state), "LOCALAPPDATA": str(self.local),
@@ -238,7 +281,7 @@ class FirstInstall(unittest.TestCase):
         real = _read(CONTROL)
         code, end = real.split("\nif ($SelfTest) {", 1)
         self.assertIn("ShowDialog", end)
-        # Windows looks in System32 before PATH, and a runner has its own docker.exe there.
+        # Windows looks in System32 before PATH, and a runner has its own wsl.exe there.
         found = "$info.FileName = $Program"
         self.assertEqual(code.count(found), 1)
         code = code.replace(found, "$info.FileName = @(Get-Command $Program -CommandType Application)[0].Source")
@@ -308,22 +351,54 @@ $answer = @{ status = $said; shown = @($script:shown); closed = $script:closed; 
         self.assertFalse([c for c in verified if re.search(r" (-k|--insecure)\b", c)])
 
     # A2
-    def test_docker_desktop_is_started_from_either_folder(self):
-        for folder in (self.local / "Programs/DockerDesktop", self.programs / "Docker/Docker"):
-            with self.subTest(str(folder.name)):
-                folder.mkdir(parents=True)
-                shutil.copy(self.program, folder / "Docker Desktop.exe")
-                self.say(engine_stopped="", calls="")
-                self.assertEqual(self.through_the_window()["status"], self.wording("ready"))
-                opened = [c for c in self.calls() if c.startswith("opened ") and c.endswith("Docker Desktop.exe")]
-                self.assertEqual([Path(c[7:]) for c in opened], [folder / "Docker Desktop.exe"])
-                shutil.rmtree(folder)
+    def test_the_engine_is_put_in_place_the_first_time(self):
+        self.say(no_engine="")
+        self.assertEqual(self.through_the_window()["status"], self.wording("ready"))
+        steps = [c for c in self.calls() if c.startswith("wsl ")]
+        put = next(i for i, c in enumerate(steps) if c.startswith("wsl --import bede-engine "))
+        started = next(i for i, c in enumerate(steps) if "bede-engine start " in c)
+        self.assertLess(put, started)
+        self.assertTrue((self.runtime / ".bede-engine").exists())
+        # The engine's disk is outside the one folder it can see.
+        self.assertIn(str(self.local / "BedeEngine" / "disk"), steps[put])
+
+    def test_what_stopped_the_engine_is_said_plainly(self):
+        def older():
+            self.runtime.mkdir(parents=True)
+            (self.runtime / ".env").write_text("A=1\n", encoding="ascii")
+            (self.runtime / ".bede-engine").unlink(missing_ok=True)
+
+        cases = {
+            "other_engine": older,
+            "damaged": lambda: (self.window / "bede-engine.tar.gz").write_bytes(b"changed"),
+            "declined": lambda: self.say(no_wsl="", refuses=""),
+            "restart": lambda: self.say(import_fails="", no_wsl=""),
+            "failed": lambda: self.say(engine_broken=""),
+        }
+        for language in ("en", "es"):
+            for name, arrange in cases.items():
+                with self.subTest(name, language=language):
+                    shutil.rmtree(self.local / "Bede", ignore_errors=True)
+                    for left in self.state.iterdir():
+                        left.unlink()
+                    (self.window / "bede-engine.tar.gz").write_bytes(b"engine")
+                    self.say(health="{}", wizard="save")
+                    if name in ("damaged", "declined", "restart"):
+                        self.say(no_engine="")
+                    arrange()
+                    answer = self.through_the_window(language)
+                    self.assertEqual(answer["status"], self.wording("engine_" + name, language))
+                    # Nothing ran in front of a family's records.
+                    self.assertFalse([c for c in self.calls() if c.startswith("docker ")])
+                    if name == "other_engine":
+                        self.assertFalse((self.runtime / ".bede-engine").exists())
 
     # A3
     def test_the_parent_reads_what_stopped_the_install(self):
         def settings(text):
             self.runtime.mkdir(parents=True, exist_ok=True)
             (self.runtime / ".env").write_text(text, encoding="ascii")
+            (self.runtime / ".bede-engine").touch()
 
         def other_version():
             self.runtime.mkdir(parents=True, exist_ok=True)

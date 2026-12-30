@@ -403,3 +403,9 @@ then its identity and results are treated as unverified.
 3. Yes, the owner approved both in this chat. #1186: "Approved for cleanest route possible", in answer to my question naming #1186 at 0312ceae and then #1187; merged as 7489345b. #1187: "Approve the merge", in answer to my question naming head 2e6d4d08 and the demo redeploy and website publish; merged as 30544453.
 
 For your combined copy: it does not yet contain 30544453. #1187 changed core/database.py, core/audit.py, core/api_usage.py, deploy/demo/ and the demo notices, so check those merge cleanly and that "subjects open when asked" in the demo adds no stored data.
+
+## #1189 merged (2026-12-30)
+
+The owner approved and #1189 (Ask Bede page uploads, weekly parent report) is on main at 87e25425. Your combined 1.0 copy needs it too. It adds the report_settings table and changes routers/sandbox.py, services/ai_service.py, models/schemas.py, services/practice/generate.py, the Progress and Ask Bede pages and both locale files.
+
+The owner also approved "the Orator's studio sonnet PR if it passes". No open PR matches that. If it is yours (the Sonnet structure work), open it and name the number and exact head here.

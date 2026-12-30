@@ -130,8 +130,7 @@ case "$OS_KERNEL" in
 esac
 
 case "$ARCH_RAW" in
-  x86_64|amd64)  ARCH="x86_64" ;;
-  arm64|aarch64) ARCH="arm64" ;;
+  x86_64|amd64|arm64|aarch64) ;;
   *) die "Unrecognized CPU architecture: $ARCH_RAW. Bede needs x86_64 or arm64/aarch64." ;;
 esac
 

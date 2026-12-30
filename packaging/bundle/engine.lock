@@ -8,7 +8,7 @@ lima arm64 https://github.com/lima-vm/lima/releases/download/v2.3.2/lima-2.3.2-D
 lima amd64 https://github.com/lima-vm/lima/releases/download/v2.3.2/lima-2.3.2-Darwin-x86_64.tar.gz ee8fdd7001c04ae27056b212cef451a5453fa9533858a2d74773dc8a179f9f6f
 compose arm64 https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-darwin-aarch64 775ddf9cfad37b21a29dd83707481d3806c2a83ed2139bc5f19543857d341d81
 compose amd64 https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-darwin-x86_64 59ddcb7f6a077b2b11b361fca4c62a1de20fd44054ec6c98188c9bb993db4fbb
-docker arm64 https://download.docker.com/mac/static/stable/aarch64/docker-29.10.1.tgz 0000000000000000000000000000000000000000000000000000000000000000
-docker amd64 https://download.docker.com/mac/static/stable/x86_64/docker-29.10.1.tgz 0000000000000000000000000000000000000000000000000000000000000000
+docker arm64 https://download.docker.com/mac/static/stable/aarch64/docker-29.10.1.tgz c4fc3a3afe720b76a23d499a8f43d5b9774a09f7b85f1af75d9005b32a7b2cf4
+docker amd64 https://download.docker.com/mac/static/stable/x86_64/docker-29.10.1.tgz 3dc940c19679e254a9d03930af5fa03aeff14b35200b0d5945e1b018eba60e7f
 image.raw.gz arm64 https://github.com/abiosoft/colima-core/releases/download/v0.10.4/ubuntu-24.04-minimal-cloudimg-arm64-docker.raw.gz 1fc0354f4f99734ce3886628cc7af8b0437c1a1d391b126bd09cba0df35ee53f
 image.raw.gz amd64 https://github.com/abiosoft/colima-core/releases/download/v0.10.4/ubuntu-24.04-minimal-cloudimg-amd64-docker.raw.gz 4cd967d2c58aa6971621343d372255b14ffbfe28a185cda0e3c34ac8a1eb15e6

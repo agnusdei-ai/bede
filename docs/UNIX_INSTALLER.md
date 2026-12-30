@@ -168,6 +168,11 @@ never opened.
   (`ai.agnusdei.bede.engine`) that starts it again after a restart, once the
   Mac's owner signs in. It asks for no administrator password.
 - **What it can see.** Only Bede's own folder, not the rest of the Mac.
+- **Classroom access.** When setup turns it on, macOS itself (launchd) listens
+  on ports 80 and 443 of the one private address chosen in setup and passes
+  each connection to Bede on loopback. Bede is never opened on the Mac's other
+  addresses this way. If the Mac's address changes, run setup again with the
+  new one.
 - **What it uses.** Up to 6 GB of memory (8 GB on a Mac with 24 GB or more).
 - **An earlier Bede on Docker Desktop stays there.** Its records are inside
   Docker Desktop, so it keeps running on it until it is moved. The file

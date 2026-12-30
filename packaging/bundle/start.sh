@@ -204,9 +204,11 @@ if grep -qx 'BEDE_LAN_ENABLED=true' .env; then
   fi
   compose_files+=(-f compose.lan.yaml)
   if [[ -f .bede-engine && "$(uname -s)" = Darwin ]]; then
-    bede_engine_classroom || fail "Bede's engine could not be set up for classroom access"
+    bede_engine_classroom "$lan_ip" || fail "Classroom access could not be opened at $lan_ip. Check that this Mac still has that address, then run this again."
   fi
   echo "Private LAN access requested. Verify local DNS, firewall restrictions and certificate trust on each teacher Mac before enrollment."
+elif [[ -f .bede-engine && "$(uname -s)" = Darwin ]]; then
+  bede_engine_classroom off
 fi
 progress "Completing setup" done "Settings are saved"
 phase="configuration-validation"

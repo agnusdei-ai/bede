@@ -147,7 +147,7 @@ def test_a_new_bede_downloads_and_starts_its_own_engine(mac):
     start = mac.log("colima")[0]
     # Bede's folder is the only part of the Mac the engine can see.
     assert re.findall(r"--mount (.*?):w", start) == [f"{mac.home}/Library/Application Support/Bede"]
-    for flag in ("--activate=false", "--ssh-config=false", "--memory 6", "--network-host-addresses=false",
+    for flag in ("--activate=false", "--ssh-config=false", "--memory 6",
                  "--vm-type vz", "--runtime docker"):
         assert flag in start
     assert not (mac.engine / "downloads").exists() and not (mac.engine / "starting").exists()
@@ -234,13 +234,67 @@ def test_docker_desktop_used_for_something_else_is_left_alone(tmp_path):
     assert rc == 0 and str(mac.engine) in host
 
 
-def test_classroom_access_restarts_the_engine_once_with_the_macs_addresses(mac):
+LAUNCHD = r"""
+echo "$*" >> $S/launchctl
+case "$1" in
+  bootstrap)
+    [[ -f $S/refuse ]] && exit 0
+    a="$(grep -A1 SockNodeName "$3")"; p="$(grep -A1 SockServiceName "$3")"
+    a="${a#*<string>}"; p="${p#*<string>}"
+    echo "0/0/128        ${a%%<*}.${p%%<*}" >> $S/listening ;;
+  bootout)
+    p="${2##*classroom}"
+    { grep -v "\.$p\$" $S/listening || true; } > $S/l2 2>/dev/null; mv $S/l2 $S/listening ;;
+esac
+"""
+
+
+def _classroom(mac, script, address="192.168.1.50"):
+    mac.stub("launchctl", LAUNCHD)
+    mac.stub("netstat", "cat $S/listening 2>/dev/null; true\n")
+    mac.stub("ifconfig", f'echo "  inet {address} netmask 0xffffff00"\n')
+    return mac.bash(f'set -e; source ./bede-engine.sh; bede_engine_env "$PWD"; {script}')
+
+
+def test_classroom_access_opens_one_address_and_closes_again(mac):
     assert mac.ensure()[0] == 0
-    run = 'set -e; source ./bede-engine.sh; bede_engine_env "$PWD"; bede_engine_classroom'
-    assert mac.bash(run).returncode == 0
-    assert "--network-host-addresses=true" in mac.log("colima")[-1]
     calls = len(mac.log("colima"))
-    assert mac.bash(run).returncode == 0 and len(mac.log("colima")) == calls
+    out = _classroom(mac, "bede_engine_classroom 192.168.1.50; bede_engine_classroom 192.168.1.50")
+    assert out.returncode == 0, out.stderr
+    assert [line.split()[-1] for line in mac.log("listening")] == ["192.168.1.50.80", "192.168.1.50.443"]
+    assert len(mac.log("colima")) == calls, "opening classroom access must not restart a lesson's engine"
+    assert (mac.engine / "classroom").read_text() == "192.168.1.50\n"
+    assert _classroom(mac, "bede_engine_classroom off").returncode == 0
+    assert mac.log("listening") == [] and not (mac.engine / "classroom").exists()
+    assert not list(mac.engine.glob("classroom*.plist"))
+
+
+@pytest.mark.parametrize("address", ["0.0.0.0", "", "off.example", "192.168.1.50</string>"])
+def test_classroom_access_never_opens_every_address(mac, address):
+    assert mac.ensure()[0] == 0
+    assert _classroom(mac, f"bede_engine_classroom '{address}'", address or "x").returncode != 0
+    assert mac.log("listening") == []
+
+
+def test_classroom_access_macos_refused_is_reported_not_remembered(mac):
+    assert mac.ensure()[0] == 0
+    (mac.state / "refuse").touch()
+    assert _classroom(mac, "bede_engine_classroom 192.168.1.50").returncode != 0
+    assert not (mac.engine / "classroom").exists()
+
+
+def test_the_sign_in_item_reopens_classroom_access(mac):
+    assert mac.ensure()[0] == 0
+    (mac.engine / "classroom").write_text("192.168.1.50\n")
+    assert _classroom(mac, 'bash "$BEDE_ENGINE_HOME/bede-engine.sh" start').returncode == 0
+    assert len(mac.log("listening")) == 2
+
+
+def test_inside_the_engine_bede_is_only_ever_published_on_loopback(mac):
+    assert mac.ensure()[0] == 0
+    assert _classroom(mac, 'echo "$BEDE_LAN_BIND_IP"').stdout == "127.0.0.1\n"
+    start = (BUNDLE / "start.sh").read_text()
+    assert 'bede_engine_classroom "$lan_ip"' in start and "bede_engine_classroom off" in start
 
 
 def test_the_engine_is_not_removed_while_any_bede_has_records_in_it(mac):

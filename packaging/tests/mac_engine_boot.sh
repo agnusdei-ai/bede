@@ -59,12 +59,23 @@ answers http://127.0.0.1:443/ "bede answers"
 ok "the sign-in item brings the engine, Bede and its records back, and they stay up"
 
 lan="$(ipconfig getifaddr en0)"
-docker compose -f "$folder/compose.yaml" down
-bede_engine_classroom
-sed -i '' "s/127.0.0.1:443:8080/$lan:443:8080/" "$folder/compose.yaml"
-docker compose -f "$folder/compose.yaml" up -d
-answers "http://$lan:443/" "bede answers"; ok "classroom access answers on the Mac's network address"
+[[ -z "$(curl -s --max-time 5 "http://$lan:443/" || true)" ]]; ok "other devices cannot reach Bede while classroom access is off"
+bede_engine_classroom "$lan"
+answers "http://$lan:443/" "bede answers"; ok "classroom access answers on the one address it was given"
+answers http://127.0.0.1:443/ "bede answers"
+bede_engine_stop
+launchctl bootout "gui/$(id -u)/$BEDE_ENGINE_LABEL" 2>/dev/null || true
+for port in 80 443; do launchctl bootout "gui/$(id -u)/$BEDE_ENGINE_LABEL.classroom$port"; done
+sleep 3
+launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$BEDE_ENGINE_LABEL.plist"
+answers "http://$lan:443/" "bede answers"; ok "the sign-in item brings classroom access back too"
 [[ "$("${web[@]}" cat /records/row)" == kept ]]
+bede_engine_classroom off; sleep 2
+[[ -z "$(curl -s --max-time 5 "http://$lan:443/" || true)" ]]; ok "classroom access closes again"
+# A source install (packaging/unix/install.sh) publishes to the home network.
+sed -i '' "s/127.0.0.1:443:8080/0.0.0.0:443:8080/" "$folder/compose.yaml"
+docker compose -f "$folder/compose.yaml" up -d
+answers "http://$lan:443/" "bede answers"; ok "a home install answers the family's tablets"
 
 docker compose -f "$folder/compose.yaml" down
 rc=0; bede_engine_remove || rc=$?

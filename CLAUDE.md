@@ -150,7 +150,9 @@ Engine, which doesn't provide that DNS name on its own. See
 `docs/DECISIONS.md` entry 75, `docs/UNIX_INSTALLER.md`). It is a Colima virtual
 machine in `~/.bede-engine` that sees only Bede's folder. A script that calls
 `docker` on a Mac must first source that file and call `bede_engine_env
-<folder>`, which acts only when the folder holds `.bede-engine`. A finished
+<folder>`, which acts only when the folder holds `.bede-engine`. It publishes Bede on
+loopback only (`BEDE_LAN_BIND_IP` is overridden); `bede_engine_classroom` has
+launchd open the one private address, never `0.0.0.0`. A finished
 setup without that file has its records in Docker Desktop and must never be
 pointed at the new engine. The Linux path is unchanged; Windows still uses
 Docker Desktop. `packaging/tests/test_docker_ready.py` runs the scripts with

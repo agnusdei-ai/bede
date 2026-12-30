@@ -24,6 +24,9 @@ _bede_engine_export() {
   export COLIMA_HOME="$BEDE_ENGINE_HOME/vm" COLIMA_CACHE_HOME="$BEDE_ENGINE_HOME/cache"
   export DOCKER_CONFIG="$BEDE_ENGINE_HOME/docker"
   export DOCKER_HOST="unix://$BEDE_ENGINE_HOME/vm/bede/docker.sock"
+  # Inside the engine Bede is always published on loopback, whatever address
+  # .env names. bede_engine_classroom opens that address on the Mac itself.
+  export BEDE_LAN_BIND_IP=127.0.0.1
   unset DOCKER_CONTEXT LIMA_HOME COLIMA_PROFILE
   case ":$PATH:" in
     *":$BEDE_ENGINE_HOME/tools/bin:"*) ;;
@@ -132,10 +135,9 @@ bede_engine_start() {
 }
 
 _bede_engine_start() {
-  local cpus memory shared classroom=false log="$BEDE_ENGINE_HOME/engine.log" args
+  local cpus memory shared log="$BEDE_ENGINE_HOME/engine.log" args
   _bede_engine_export
   bede_engine_install || return 2
-  [[ -f "$BEDE_ENGINE_HOME/classroom" ]] && classroom=true
   _bede_engine_login_item || return 3
   docker info >/dev/null 2>&1 && return 0
   shared="$HOME/Library/Application Support/Bede"
@@ -146,8 +148,7 @@ _bede_engine_start() {
   memory=$(( $(sysctl -n hw.memsize 2>/dev/null || echo 0) / 1073741824 ))
   memory=$(( memory >= 24 ? 8 : 6 ))
   args=(start bede --runtime docker --vm-type vz --mount-type virtiofs --cpus "$cpus" --memory "$memory"
-    --disk 60 --mount "$shared:w" --activate=false --ssh-config=false --binfmt=false
-    --network-host-addresses="$classroom")
+    --disk 60 --mount "$shared:w" --activate=false --ssh-config=false --binfmt=false)
   # A Bede installed from its source code (packaging/unix/install.sh) keeps
   # its files elsewhere and names that folder here.
   if [[ -s "$BEDE_ENGINE_HOME/shared-folder" ]]; then args+=(--mount "$(cat "$BEDE_ENGINE_HOME/shared-folder"):w"); fi
@@ -173,12 +174,79 @@ bede_engine_stop() {
   "$BEDE_ENGINE_HOME/tools/bin/colima" stop bede >> "$BEDE_ENGINE_HOME/engine.log" 2>&1 < /dev/null
 }
 
-# Classroom access publishes Bede on this Mac's own network address, which the
-# engine only passes on when it knows the Mac's addresses. Off otherwise.
+# Classroom access: other devices reach Bede on one private address of this
+# Mac, never on every address. macOS does not let an ordinary program take
+# port 443 on a single address, but launchd may, so launchd listens there and
+# hands each connection to Bede on loopback. No administrator password.
+_bede_classroom_listening() {
+  local open
+  open="$(netstat -anL 2>/dev/null | awk '{print $2}')"
+  grep -xF "$1.80" <<< "$open" >/dev/null && grep -xF "$1.443" <<< "$open" >/dev/null
+}
+
+_bede_classroom_close() {
+  local port
+  for port in 80 443; do
+    launchctl bootout "gui/$(id -u)/$BEDE_ENGINE_LABEL.classroom$port" >/dev/null 2>&1 || true
+    rm -f "$BEDE_ENGINE_HOME/classroom$port.plist"
+  done
+}
+
+# _bede_classroom_open <address> <seconds to wait for the network>
+_bede_classroom_open() {
+  local ip="$1" wait="$2" port list have
+  while have="$(ifconfig 2>/dev/null)"; ! grep -F "inet $ip " <<< "$have" >/dev/null; do
+    (( wait > 0 )) || { echo "This Mac does not have the address $ip now" >&2; return 1; }
+    wait=$((wait - 2)); /bin/sleep 2
+  done
+  _bede_classroom_listening "$ip" && [[ -f "$BEDE_ENGINE_HOME/classroom443.plist" ]] && return 0
+  _bede_classroom_close
+  for port in 80 443; do
+    list="$BEDE_ENGINE_HOME/classroom$port.plist"
+    cat > "$list" <<PLIST || return 1
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>$BEDE_ENGINE_LABEL.classroom$port</string>
+<key>ProgramArguments</key><array><string>/usr/bin/nc</string><string>127.0.0.1</string><string>$port</string></array>
+<key>inetdCompatibility</key><dict><key>Wait</key><false/></dict>
+<key>Sockets</key><dict><key>Listeners</key><dict>
+<key>SockNodeName</key><string>$ip</string>
+<key>SockServiceName</key><string>$port</string>
+<key>SockFamily</key><string>IPv4</string>
+</dict></dict>
+</dict></plist>
+PLIST
+  done
+  # launchd finishes closing an old listener a moment after it says so.
+  for (( wait = 0; wait < 10; wait++ )); do
+    for port in 80 443; do
+      launchctl bootstrap "gui/$(id -u)" "$BEDE_ENGINE_HOME/classroom$port.plist" >/dev/null 2>&1 || true
+    done
+    _bede_classroom_listening "$ip" && return 0
+    /bin/sleep 1
+  done
+  _bede_classroom_close
+  return 1
+}
+
+# bede_engine_classroom <address>|off
 bede_engine_classroom() {
-  [[ -f "$BEDE_ENGINE_HOME/classroom" ]] && return 0
-  : > "$BEDE_ENGINE_HOME/classroom" || return 1
-  bede_engine_stop && bede_engine_start
+  if [[ "$1" == off ]]; then
+    [[ -f "$BEDE_ENGINE_HOME/classroom" ]] || return 0
+    rm -f "$BEDE_ENGINE_HOME/classroom"; _bede_classroom_close; return 0
+  fi
+  [[ "$1" =~ ^[0-9]+(\.[0-9]+){3}$ && "$1" != 0.0.0.0 ]] || return 1
+  _bede_classroom_open "$1" 10 && echo "$1" > "$BEDE_ENGINE_HOME/classroom"
+}
+
+# At sign-in: the engine, then classroom access if it was on. The network can
+# take a while to come back after a restart.
+bede_engine_sign_in() {
+  bede_engine_start || return
+  [[ -s "$BEDE_ENGINE_HOME/classroom" ]] || return 0
+  _bede_engine_export
+  _bede_classroom_open "$(cat "$BEDE_ENGINE_HOME/classroom")" 900
 }
 
 # A family removed Bede but kept its records: nothing runs, so the engine
@@ -188,6 +256,7 @@ bede_engine_rest() {
   running="$(docker ps -q)" || return 1
   [[ -z "$running" ]] || return 0
   rm -f "$HOME/Library/LaunchAgents/$BEDE_ENGINE_LABEL.plist"
+  bede_engine_classroom off
   bede_engine_stop
 }
 
@@ -203,6 +272,7 @@ bede_engine_remove() {
     "$BEDE_ENGINE_HOME/tools/bin/colima" delete bede --force --data >> "$BEDE_ENGINE_HOME/engine.log" 2>&1 < /dev/null || return 3
   fi
   rm -f "$HOME/Library/LaunchAgents/$BEDE_ENGINE_LABEL.plist"
+  _bede_classroom_close
   rm -rf "$BEDE_ENGINE_HOME"
 }
 
@@ -210,7 +280,7 @@ if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
   set -uo pipefail
   umask 077
   case "${1:-}" in
-    start) bede_engine_start ;;
+    start) bede_engine_sign_in ;;
     stop) bede_engine_stop ;;
     status) _bede_engine_export; docker info >/dev/null 2>&1 ;;
     remove) bede_engine_remove ;;

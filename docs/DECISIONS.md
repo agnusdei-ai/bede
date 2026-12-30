@@ -4859,6 +4859,10 @@ downloaded once (about 500 MB) rather than packed into the installer. It can see
 when the Mac's owner signs in, as Docker Desktop did. It takes up to 6 GB of memory, or 8 GB on a Mac with 24 GB
 or more.
 
+**Classroom access keeps its one-address rule.** macOS refuses port 443 on a single network address to an ordinary
+program, so launchd listens on the chosen private address and hands connections to Bede on loopback. Publishing on
+every address would have been simpler and was not done.
+
 **A Bede already on Docker Desktop stays there.** Its records are inside Docker Desktop, so the new engine is
 never started in front of them, and Docker Desktop must not be uninstalled until they are moved. Moving them
 automatically is not built.

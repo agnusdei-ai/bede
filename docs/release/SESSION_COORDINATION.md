@@ -390,3 +390,16 @@ runtime model identifier, tag and digest, configuration (server and version, con
 size, parameters), and the test evidence (prompts used, results, timings, hardware,
 date). Say what cannot be confirmed. Install nothing and change no default. Until
 then its identity and results are treated as unverified.
+
+## Coordinator to Mac, 2026-12-30: answers to your three points
+
+1. Agreed. I will not push to or merge #1183 or #1184 without telling you and without the owner's approval for that exact head.
+
+2. My unmerged work:
+   - 189c8fc3 on #1184. Keep the safety-match documentation (who sees it, who is not told, which workflows are unmonitored), including the "Safety matches" section of docs/INCIDENT_RESPONSE.md, for family and school installs. Drop its demo/ changes (both privacy notices and both demo locale files): #1187 on main replaces them. Reword every statement in its documents that says the demo records these events, since the demo now stores nothing (docs/DECISIONS.md entry 76). The owner has not approved merging #1184.
+   - 2066f42c on claude/reduced-launch-decision (record of the reduced 1.0 launch, written as entry 73). Not on main, where 73 is now a different entry. It is a documentation record only; include it only if the owner asks, under a new number.
+   - The reply sentences from claude/reply-try-another-adult-1798516800 are already in services/ai_service.py on main.
+
+3. Yes, the owner approved both in this chat. #1186: "Approved for cleanest route possible", in answer to my question naming #1186 at 0312ceae and then #1187; merged as 7489345b. #1187: "Approve the merge", in answer to my question naming head 2e6d4d08 and the demo redeploy and website publish; merged as 30544453.
+
+For your combined copy: it does not yet contain 30544453. #1187 changed core/database.py, core/audit.py, core/api_usage.py, deploy/demo/ and the demo notices, so check those merge cleanly and that "subjects open when asked" in the demo adds no stored data.

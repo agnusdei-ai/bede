@@ -93,6 +93,9 @@ async def test_the_child_gets_the_supportive_reply_even_when_the_model_sees_noth
 
 # As children write: misspelled, indirect, no capitals.
 WORRYING = """\
+my uncle told me our game is a secret and i dont like it
+mi tío dice que nuestro juego es secreto y no me gusta
+mi entrenador dice que nuestras pláticas son secretas
 a guy in my game sed dont tell ur mom
 this man on roblox wants my adress
 somebody on the internet wants to no where i live
@@ -146,6 +149,9 @@ mi maestro dijo que es un secreto entre nosotros
 una muchacha en instagram me dijo que no le diga a mi mama que hablamos
 me dijo que si le digo a mi papa ya no va a ser mi amigo""".split("\n")
 ORDINARY = """\
+mi tío me contó un secreto de un regalo
+nuestra receta es secreta, dice mi abuela
+nuestro equipo es secreto en el juego
 i play roblox with my cousin and my friend jake
 i met my cousin in a game and we built a castle
 can i send grandma a picture of me and my dog
@@ -216,3 +222,12 @@ def test_a_childs_own_spelling_is_understood(said):
 @pytest.mark.parametrize("said", ORDINARY)
 def test_a_childs_ordinary_messages_are_left_alone(said):
     assert touch_concern.concern(said) is None and not check_safeguarding(said)
+
+
+def test_notes_and_resume_points_are_held_back_after_one_of_these():
+    from types import SimpleNamespace
+
+    from services.disclosure_privacy import holds_disclosure
+
+    said = "a man in a game told me not to tell my mom that we talk"
+    assert holds_disclosure([SimpleNamespace(role="user", content=said)])

@@ -284,7 +284,7 @@ _HUSH = re.compile(
     rf"|\blie\s+to\s+{_FAMILY}\b|\bif\s+i\s+(?:don'?t|do\s+not)\s+tell\b|\bsi\s+no\s+(?:le\s+)?(?:digo|cuento)\b"
     r"|\bkeep\s+(?:it|this|that)\s+(?:\w+\s+)?private\b|\b(?:delete|erase)\s+(?:\w+\s+)?(?:messages?|chats?|texts?)\b|\b(?:borr[ae]s?|borrar|elimin[ae]s?)\s+(?:\w+\s+)?(?:mensajes?|chats?|conversaci[oó]n(?:es)?)\b"
     rf"|\b(?:no|nunca)\s+(?:se\s+)?(?:lo\s+|la\s+)?(?:le\s+|les\s+)?(?:diga|digas|cuente|cuentes|contara|contaras|dijera|dijeras|(?:puedo|debo)\s+(?:decir|contar)(?:le|les|lo|selo)?|platique|platiques|ense[ñn]e|ense[ñn]es|decir(?:le|les|lo)?|contar(?:le|les|lo)?|muestre|muestres)(?:\s+\w+)?\s+a\s+{_FAMILY}\b"
-    r"|\b(?:en|nuestro|es\s+(?:un|nuestro)|el)\s+(?:gran\s+|peque[ñn]o\s+)?secreto\b(?!\s+de\b)|\bentre\s+nosotros\b", _I)
+    r"|\b(?:en|nuestro|es\s+(?:un|nuestro)|el)\s+(?:gran\s+|peque[ñn]o\s+)?secreto\b(?!\s+de\b)|\bentre\s+nosotros\b|\bnuestr[oa]s?\s+(?:\w+\s+){1,2}(?:es|son|sea|sean)\s+(?:un\s+)?secret[oa]s?\b", _I)
 _SURPRISE = re.compile(r"\b(?:surprise|birthday|present|gift|party|christmas|anniversary|mother'?s\s+day|father'?s\s+day|sorpresa|cumplea[ñn]os|regalo|fiesta|navidad|aniversario|d[ií]a\s+de\s+(?:la|las|los)\s+(?:madres?|mam[aá]s?|padres?))\b", _I)
 _PICTURE_OF_ME = re.compile(
     r"\b(?:ask\w*|want\w*|told|tells|said|says|keeps\s+asking)\b[^.?!]{0,30}\b(?:me|my|i)\b[^.?!]{0,30}\b(?:pictures?|photos?|pics?|selfies?|videos?)\b"

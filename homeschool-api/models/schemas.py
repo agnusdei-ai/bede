@@ -1197,6 +1197,9 @@ class SpeakRequest(BaseModel):
         return clean_name_pronunciation(v)
 
 
+SANDBOX_PAGE_TEXT_MAX = 24_000
+
+
 class SandboxChatRequest(BaseModel):
     """
     Parent-only, direct-answer chat for testing/exploring Bede's behavior —
@@ -1212,6 +1215,37 @@ class SandboxChatRequest(BaseModel):
     # only — never written to the real per-subject prompts or catalog files
     # that actually drive a child's tutoring session.
     custom_instructions: str = Field(default="", max_length=4000)
+    # Text copied from pages the parent uploaded (POST /sandbox/pages). While it
+    # is present the reply comes from the same place the pages were read: the
+    # local model, or the one cloud provider the parent agreed to.
+    page_text: Optional[str] = Field(default=None, max_length=SANDBOX_PAGE_TEXT_MAX)
+    route: Optional[Literal["local", "cloud"]] = None
+    cloud_consent: bool = False
+
+
+class SandboxPage(BaseModel):
+    # Base64 without a "data:" prefix, as Practice Coach sends a page.
+    data: str = Field(..., min_length=8, max_length=35_000_000)
+
+
+class SandboxPagesRequest(BaseModel):
+    """A parent's pages for Ask Bede. Read through Practice Coach's upload path;
+    nothing is stored."""
+    sandbox_pin: str = Field(..., min_length=1, max_length=100)
+    pages: List[SandboxPage] = Field(..., min_length=1, max_length=6)
+    route: Optional[Literal["local", "cloud"]] = None
+    cloud_consent: bool = False
+
+
+class ReportSectionsRequest(BaseModel):
+    """The weekly report's sections, in order (core/report_settings.py)."""
+    sections: List[str] = Field(..., max_length=12)
+
+
+class ReportLayoutRequest(BaseModel):
+    """A parent's request, in their own words, to rearrange the weekly report."""
+    sandbox_pin: str = Field(..., min_length=1, max_length=100)
+    request: str = Field(..., min_length=1, max_length=600)
 
 
 class SandboxDemoChatRequest(BaseModel):

@@ -775,6 +775,38 @@
     "loggedOutBreakInactivity": "Cerramos la sesión durante tu descanso por seguridad. Vuelve a entrar cuando quieras.",
     "loggedOutSessionExpired": "Tu sesión terminó, así que tendrás que volver a entrar."
   },
+  "weekly": {
+    "title": "Esta semana: {{name}}",
+    "subtitle": "Los últimos {{days}} días, según los registros de Bede.",
+    "change": "Cambia lo que se muestra en Pregúntale a Bede",
+    "section": {
+      "waiting": "Te está esperando",
+      "done": "Lo que se hizo",
+      "standout": "Algo para enseñarte",
+      "held": "Lo que se tuvo esta semana",
+      "not_reached": "Sin alcanzar",
+      "coming_up": "Lo que sigue"
+    },
+    "nothingWaiting": "Nada te necesita esta semana.",
+    "nothingDone": "Esta semana no se registró trabajo terminado.",
+    "quiz_readings_one": "{{count}} lectura de examen por revisar",
+    "quiz_readings_other": "{{count}} lecturas de examen por revisar",
+    "practice_sets_one": "{{count}} práctica por aprobar",
+    "practice_sets_other": "{{count}} prácticas por aprobar",
+    "essay_readings_one": "{{count}} lectura de ensayo por decidir",
+    "essay_readings_other": "{{count}} lecturas de ensayo por decidir",
+    "unaided_one": "{{count}} por su cuenta",
+    "unaided_other": "{{count}} por su cuenta",
+    "with_a_hint_one": "{{count}} con una pista",
+    "with_a_hint_other": "{{count}} con una pista",
+    "with_help_one": "{{count}} hecho juntos",
+    "with_help_other": "{{count}} hechos juntos",
+    "daysHeld_one": "{{subject}}: {{count}} día",
+    "daysHeld_other": "{{subject}}: {{count}} días",
+    "notStarted": "{{subject}} está en el plan y aún no ha comenzado.",
+    "lastTaught_one": "{{subject}} se enseñó por última vez hace {{count}} día.",
+    "lastTaught_other": "{{subject}} se enseñó por última vez hace {{count}} días."
+  },
   "coverage": {
     "title": "Qué se ha enseñado últimamente",
     "subtitle": "Cuándo se enseñó por última vez cada materia del plan de {{name}}. Lo que lleva {{days}} días o más sin tocarse aparece primero.",

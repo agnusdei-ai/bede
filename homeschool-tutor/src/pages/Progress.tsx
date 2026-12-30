@@ -13,6 +13,7 @@ import PracticeCoach from '../components/PracticeCoach'
 import QuizBuilder from '../components/QuizBuilder'
 import { usePracticeCoachEnabled } from '../hooks/usePracticeCoachEnabled'
 import SubjectCoverage from '../components/SubjectCoverage'
+import WeeklyReport from '../components/WeeklyReport'
 import FormationRecord from '../components/FormationRecord'
 import MasteryOverview from '../components/MasteryOverview'
 import type { MasteryArea } from '../components/MasteryOverview'
@@ -1133,6 +1134,7 @@ export default function Progress() {
                 {newEnginesOn && ` ${t('progress.upperSchoolNoteArtMusic')}`}
               </p>
             )}
+            {token && activeStudent && <WeeklyReport key={activeStudent} token={token} studentName={activeStudent} />}
             <MasteryOverview areas={masteryAreas} loading={loading} studentName={activeStudent} />
             {/* Instructor-entered measures are NOT incorporated into these
                 diagnostic mastery estimates. They remain independently

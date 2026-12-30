@@ -770,7 +770,8 @@ export async function* streamSandboxChat(
   message: string,
   customInstructions: string,
   signal?: AbortSignal,
-  educatorPlanning = false
+  educatorPlanning = false,
+  pages?: { text: string; cloudConsent: boolean }
 ): AsyncGenerator<StreamChunk> {
   const res = await fetch(`${BASE}/sandbox/${educatorPlanning ? 'educator-chat' : 'chat'}`, {
     method: 'POST',
@@ -783,6 +784,7 @@ export async function* streamSandboxChat(
       conversation_history: history,
       message,
       custom_instructions: customInstructions,
+      ...(pages ? { page_text: pages.text, cloud_consent: pages.cloudConsent } : {}),
     }),
     signal,
   })
@@ -792,6 +794,90 @@ export async function* streamSandboxChat(
   if (!res.ok) throw new Error('Sandbox request failed — check your connection')
 
   yield* parseSSEStream<StreamChunk>(res)
+}
+
+export interface SandboxPageRoute {
+  local_available: boolean
+  cloud_provider: string | null
+}
+
+export async function fetchSandboxPageRoute(token: string): Promise<SandboxPageRoute> {
+  const res = await fetch(`${BASE}/sandbox/pages/route`, { headers: { Authorization: `Bearer ${token}` } })
+  if (!res.ok) throw new Error('Could not check where pages would be read')
+  return res.json()
+}
+
+export async function readSandboxPages(
+  token: string,
+  body: { sandbox_pin: string; pages: { data: string }[]; cloud_consent: boolean }
+): Promise<{ text: string; pages_read: number }> {
+  const res = await fetch(`${BASE}/sandbox/pages`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  })
+  if (res.ok) return res.json()
+  if (res.status === 401) throw new Error('Incorrect sandbox PIN')
+  const detail = (await res.json().catch(() => ({})))?.detail
+  const message = typeof detail === 'string' ? detail : detail?.message
+  throw new Error(message || 'Bede could not read those pages. Please try again.')
+}
+
+// ── Weekly parent report ─────────────────────────────────────────────────────
+
+export type ReportSection = 'waiting' | 'done' | 'standout' | 'held' | 'not_reached' | 'coming_up'
+
+export const REPORT_SECTIONS: ReportSection[] = ['waiting', 'done', 'standout', 'held', 'not_reached', 'coming_up']
+
+export interface WeeklyReportData {
+  days: number
+  sections: ReportSection[]
+  content: {
+    waiting?: { quiz_readings: number; practice_sets: number; essay_readings: number }
+    done?: { label: string; completed: number; unaided: number; with_a_hint: number; with_help: number }[]
+    standout?: string[]
+    held?: { subject: string; days_held: number }[]
+    not_reached?: { subject: string; days_since: number | null }[]
+    coming_up?: { subject: string | null; note: string }[]
+  }
+}
+
+export async function fetchWeeklyReport(token: string, studentName: string): Promise<WeeklyReportData | null> {
+  const res = await fetch(`${BASE}/diagnostic/${encodeURIComponent(studentName)}/weekly-report`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  return res.ok ? res.json() : null
+}
+
+export async function fetchReportSections(token: string): Promise<ReportSection[]> {
+  const res = await fetch(`${BASE}/diagnostic/report-settings`, { headers: { Authorization: `Bearer ${token}` } })
+  if (!res.ok) throw new Error('Could not load your report layout.')
+  return (await res.json()).sections
+}
+
+export async function saveReportSections(token: string, sections: ReportSection[]): Promise<ReportSection[]> {
+  const res = await fetch(`${BASE}/diagnostic/report-settings`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ sections }),
+  })
+  if (!res.ok) throw new Error('Could not save your report layout.')
+  return (await res.json()).sections
+}
+
+export async function proposeReportSections(
+  token: string,
+  body: { sandbox_pin: string; request: string }
+): Promise<ReportSection[]> {
+  const res = await fetch(`${BASE}/sandbox/report-settings/propose`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  })
+  if (res.ok) return (await res.json()).sections
+  if (res.status === 401) throw new Error('Incorrect sandbox PIN')
+  const detail = (await res.json().catch(() => ({})))?.detail
+  throw new Error(typeof detail === 'string' ? detail : 'Bede could not suggest a change. Tick the parts you want instead.')
 }
 
 // ── Admin ────────────────────────────────────────────────────────────────────

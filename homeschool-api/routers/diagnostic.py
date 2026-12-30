@@ -6,11 +6,12 @@ from sse_starlette.sse import EventSourceResponse
 
 from core.audit import AuditEvent, audit_from_request, log_event
 from core.config import settings
+from core import report_settings
 from core.database import get_db
 from core.demo_code_session import get_personalization
 from core.deps import require_demo_preview, require_parent
 from core.diagnostic_preview_quota import has_quota, record_use
-from models.schemas import DEMO_UPPER_GRADES, DiagnosticChatRequest, MasteryProfileSummary
+from models.schemas import DEMO_UPPER_GRADES, DiagnosticChatRequest, MasteryProfileSummary, ReportSectionsRequest
 from services.diagnostic import get_mastery_summary
 from services.diagnostic.composition import get_composition_summary
 from services.diagnostic.phonics import get_phonics_summary
@@ -28,6 +29,7 @@ from services.diagnostic.spanish_course import get_spanish_course_summary
 from services.diagnostic.computing import get_computing_summary
 from services.diagnostic.health_literacy import get_health_literacy_summary
 from services.diagnostic_demo import get_mastery_summary_demo
+from services import weekly_report
 from services.assessment_interop import EducatorAssessmentSubmission
 
 router = APIRouter(prefix="/diagnostic", tags=["diagnostic"])
@@ -205,6 +207,39 @@ _SUMMARY_BUILDERS = {
     "computing": get_computing_summary,
     "health_literacy": get_health_literacy_summary,
 }
+
+
+# Declared before the /{student_name}/... routes, like /pod/activity below.
+@router.get("/report-settings")
+async def get_report_settings(
+    auth: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    return {"sections": await report_settings.get_sections(db)}
+
+
+@router.put("/report-settings")
+async def put_report_settings(
+    req: ReportSectionsRequest,
+    auth: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    return {"sections": await report_settings.set_sections(db, req.sections)}
+
+
+@router.get("/{student_name}/weekly-report")
+async def get_weekly_report(
+    student_name: str,
+    auth: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """One child's last seven days, from records Bede already keeps
+    (services/weekly_report.py). Parent only; no model writes any of it."""
+    report = await weekly_report.build(db, student_name)
+    if report is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail=f"No saved plan for {student_name} yet.")
+    return report
 
 
 @router.get("/pod/activity")

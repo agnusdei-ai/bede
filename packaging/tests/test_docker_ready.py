@@ -40,6 +40,8 @@ DOCKER = """\
     """
 COLIMA = """\
     echo "$*" >> $S/colima
+    # The real one silently uses ~/.colima when its folder is not there yet.
+    [[ -d "$COLIMA_HOME" ]] || COLIMA_HOME="$HOME/.colima"
     case "$1" in
       start)
         if [[ -f $S/colima-fails-once ]]; then rm $S/colima-fails-once; exit 1; fi
@@ -149,6 +151,7 @@ def test_a_new_bede_downloads_and_starts_its_own_engine(mac):
                  "--vm-type vz", "--runtime docker"):
         assert flag in start
     assert not (mac.engine / "downloads").exists() and not (mac.engine / "starting").exists()
+    assert (mac.engine / "vm/_lima/colima-bede").is_dir() and not (mac.home / ".colima").exists()
     # The second time nothing is downloaded or started again.
     fetched = len(mac.log("curl"))
     assert mac.ensure()[0] == 0

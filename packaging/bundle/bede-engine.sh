@@ -139,7 +139,8 @@ _bede_engine_start() {
   _bede_engine_login_item || return 3
   docker info >/dev/null 2>&1 && return 0
   shared="$HOME/Library/Application Support/Bede"
-  mkdir -p "$shared" || return 3
+  # Colima ignores COLIMA_HOME, and uses ~/.colima, unless the folder exists.
+  mkdir -p "$shared" "$COLIMA_HOME" || return 3
   cpus="$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
   cpus=$(( cpus >= 8 ? 4 : 2 ))
   memory=$(( $(sysctl -n hw.memsize 2>/dev/null || echo 0) / 1073741824 ))

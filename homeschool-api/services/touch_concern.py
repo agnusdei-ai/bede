@@ -263,48 +263,84 @@ def private_touch(said: str) -> bool:
 
 # ── Secret contact ──────────────────────────────────────────────────────
 
-_ONLINE = (r"(?:online|on[\s-]line|internet|on\s+(?:the\s+web|discord|roblox|minecraft|fortnite|snapchat|instagram|tiktok|youtube|whatsapp|facebook)"
+_ONLINE = (r"(?:online|on[\s-]line|internet|(?:on|from|through)\s+(?:the\s+web|discord|roblox|minecraft|fortnite|snapchat|instagram|tiktok|youtube|whatsapp|facebook|messenger|telegram|twitch|steam|xbox|playstation|free\s?fire|among\s+us)"
+           r"|(?:plays?|played|playing|juega|jugaba)\s+(?:roblox|minecraft|fortnite|free\s?fire|among\s+us)"
            r"|(?:in|on|from|through|playing)\s+(?:a|an|the|my|this|that)\s+(?:\w+\s+){0,2}(?:game|app|chat(?:\s?room)?|server)"
-           r"|en\s+l[ií]nea|(?:en|de|por)\s+(?:un|el|mi|una|la|ese|este|esa)\s+(?:\w+\s+){0,2}(?:juego|videojuego|chat|aplicaci[oó]n|app|servidor)"
-           r"|(?:en|por)\s+(?:discord|roblox|minecraft|fortnite|snapchat|instagram|tiktok|youtube|whatsapp|facebook))")
-_SOMEONE = (r"(?:someone|somebody|(?:a|an|the|this|that|some|my)\s+(?:\w+\s+){0,2}(?:man|guy|dude|woman|lady|boy|girl|person|stranger|grown-?up|adult|friend|player|gamer|kid|teenager)"
+           r"|en\s+l[ií]nea|(?:del|al)\s+(?:\w+\s+)?(?:juego|videojuego|chat|servidor)|de\s+internet|(?:en|de|por)\s+(?:un|el|mi|una|la|ese|este|esa)\s+(?:\w+\s+){0,2}(?:juego|videojuego|chat|aplicaci[oó]n|app|servidor)"
+           r"|(?:en|por|de)\s+(?:discord|roblox|minecraft|fortnite|snapchat|instagram|tiktok|youtube|whatsapp|facebook|messenger|telegram|free\s?fire))")
+_SOMEONE = (r"(?:someone|somebody|(?:a|an|the|this|that|some|my)\s+(?:\w+\s+){0,2}(?:man|guy|dude|boyfriend|girlfriend|woman|lady|boy|girl|person|stranger|grown[\s-]?up|adult|friend|player|gamer|kid|teenager)"
             r"|alguien|(?:un|una|el|la|ese|esa|mi)\s+(?:\w+\s+)?(?:hombre|se[ñn]or[a]?|mujer|tipo|muchach[oa]|chic[oa]|ni[ñn][oa]|persona|desconocid[oa]|extra[ñn][oa]|adult[oa]|amig[oa]|jugador[a]?)|desconocid[oa])")
-_GROWN = (r"(?:(?:a|an|the|this|that|some)\s+(?:\w+\s+){0,2}(?:man|guy|dude|woman|lady|stranger|grown-?up|adult)"
-          r"|(?:my|our|the)\s+(?:\w+\s+)?(?:step\s?-?(?:dad|father|mom|mother)|uncle|grandpa|grandfather|coach|teacher|tutor|neighbor|babysitter|priest|pastor|driver|doctor)"
-          r"|(?:mom|mother|dad|father|sister|aunt)'?s\s+(?:boyfriend|girlfriend|friend)"
+_GROWN = (r"(?:(?:a|an|the|this|that|some)\s+(?:\w+\s+){0,2}(?:man|guy|dude|woman|lady|stranger|grown[\s-]?up|adult)"
+          r"|(?:my|our|the)\s+(?:\w+\s+)?(?:step\s?-?(?:dad|father|mom|mother)|uncle|grandpa|grandfather|coach|teacher|tutor|neighbor|babysitter|priest|pastor|driver|doctor|leader|instructor|counselor)"
+          r"|(?:mom|mother|dad|father|sister|aunt)'?s?\s+(?:boyfriend|girlfriend|friend)"
           r"|(?:un|el|ese)\s+(?:\w+\s+)?(?:hombre|se[ñn]or|tipo|adulto|extra[ñn]o|desconocido)|una\s+(?:se[ñn]ora|mujer|desconocida)"
           r"|(?:mi|el|la)\s+(?:t[ií]o|abuelo|padrastro|madrastra|entrenador[a]?|maestr[oa]|profesor[a]?|vecin[oa]|ni[ñn]era|padre))")
 _FAMILY = (r"(?:(?:(?:my|your|our)\s+)?(?:mom|mommy|mama|mum|dad|daddy|papa|mother|father|parents?|family)|any\s?one|any\s?body|(?:other\s+)?(?:grown-?ups|adults)|people"
            r"|(?:(?:mis?|tus?|sus?)\s+)?(?:mam[aá]s?|mam[ií]|pap[aá]s?|pap[ií]|padres|madre|familia)|nadie)")
 _HUSH = re.compile(
-    rf"\b(?:don'?t|do\s+not|not\s+to|never(?:\s+to)?|can'?t|cannot|shouldn'?t|must\s?n'?t|better\s+not)\s+(?:ever\s+)?(?:tell|show|say\s+(?:anything|it)\s+to|let)\s+{_FAMILY}\b"
-    r"|\b(?:keep|kept|stay|be|is|it'?s|as)\s+(?:\w+\s+){0,3}?(?:a\s+|our\s+)?(?:little\s+)?secret\b|\bour\s+(?:little\s+)?secret\b|\bbetween\s+(?:us|me\s+and\s+(?:him|her|them))\b"
-    rf"|\b(?:no|nunca)\s+(?:se\s+)?(?:lo\s+|la\s+)?(?:le\s+|les\s+)?(?:diga|digas|cuente|cuentes|platique|platiques|ense[ñn]e|ense[ñn]es|decir(?:le|les|lo)?|contar(?:le|les|lo)?|muestre|muestres)(?:\s+\w+)?\s+a\s+{_FAMILY}\b"
-    r"|\b(?:en|un|nuestro|como)\s+(?:gran\s+|peque[ñn]o\s+)?secreto\b|\bentre\s+nosotros\b", _I)
+    rf"\b(?:don'?t|do\s+not|not\s+to|never(?:\s+to)?|not|can'?t|cannot|shouldn'?t|must\s?n'?t|better\s+not)\s+(?:ever\s+)?(?:tell|show|say\s+(?:anything|it)\s+to|let)\s+{_FAMILY}\b"
+    r"|\b(?:keep|kept|stay|be|is|it'?s|as)\s+(?:\w+\s+){0,3}?(?:a\s+|our\s+)?(?:little\s+)?secret\b|\bour\s+(?:little\s+)?secret\b|\bwe\s+have\s+(?:a|our|this)\s+(?:\w+\s+)?secret\b|\bbetween\s+(?:us|me\s+and\s+(?:him|her|them))\b"
+    rf"|\bif\s+i\s+(?:ever\s+)?(?:tell|told|show)\s+{_FAMILY}\b|\bsi\s+(?:yo\s+)?(?:se\s+)?(?:le|les|lo)\s+(?:cuento|digo|platico|cont[aá]ra|dijera)\s+a\s+{_FAMILY}\b"
+    rf"|\blie\s+to\s+{_FAMILY}\b|\bif\s+i\s+(?:don'?t|do\s+not)\s+tell\b|\bsi\s+no\s+(?:le\s+)?(?:digo|cuento)\b"
+    r"|\bkeep\s+(?:it|this|that)\s+(?:\w+\s+)?private\b|\b(?:delete|erase)\s+(?:\w+\s+)?(?:messages?|chats?|texts?)\b|\b(?:borr[ae]s?|borrar|elimin[ae]s?)\s+(?:\w+\s+)?(?:mensajes?|chats?|conversaci[oó]n(?:es)?)\b"
+    rf"|\b(?:no|nunca)\s+(?:se\s+)?(?:lo\s+|la\s+)?(?:le\s+|les\s+)?(?:diga|digas|cuente|cuentes|contara|contaras|dijera|dijeras|(?:puedo|debo)\s+(?:decir|contar)(?:le|les|lo|selo)?|platique|platiques|ense[ñn]e|ense[ñn]es|decir(?:le|les|lo)?|contar(?:le|les|lo)?|muestre|muestres)(?:\s+\w+)?\s+a\s+{_FAMILY}\b"
+    r"|\b(?:en|nuestro|es\s+(?:un|nuestro)|el)\s+(?:gran\s+|peque[ñn]o\s+)?secreto\b(?!\s+de\b)|\bentre\s+nosotros\b", _I)
 _SURPRISE = re.compile(r"\b(?:surprise|birthday|present|gift|party|christmas|anniversary|mother'?s\s+day|father'?s\s+day|sorpresa|cumplea[ñn]os|regalo|fiesta|navidad|aniversario|d[ií]a\s+de\s+(?:la|las|los)\s+(?:madres?|mam[aá]s?|padres?))\b", _I)
 _PICTURE_OF_ME = re.compile(
     r"\b(?:ask\w*|want\w*|told|tells|said|says|keeps\s+asking)\b[^.?!]{0,30}\b(?:me|my|i)\b[^.?!]{0,30}\b(?:pictures?|photos?|pics?|selfies?|videos?)\b"
     r"|\b(?:ask\w*|want\w*)\s+(?:for\s+|to\s+see\s+)?(?:a\s+|some\s+|more\s+)?(?:my\s+)?(?:pictures?|photos?|pics?|selfies?|videos?)\s+of\s+me\b"
+    r"|\b(?:wants?|wanted|asks?|asked|asking)\s+(?:for\s+)?(?:some\s+|more\s+|my\s+)?(?:pictures|photos|pics|selfies|nudes)\b"
+    r"|\b(?:dinero|regalos?|robux|ofreci[oó]|ofrece)\b[^.?!]{0,30}\bpor\s+(?:una?s?\s+|mis?\s+)?(?:fotos?|selfies?|videos?)\b"
+    r"|\b(?:offer\w*|gave|gives?|send|sends|robux|v-?bucks|money)\b[^.?!]{0,30}\bfor\s+(?:a\s+|some\s+|my\s+)?(?:pictures?|photos?|pics?|selfies?|videos?)\b"
     r"|\b(?:me|que\s+le)\s+(?:pidi[oó]|pide|est[aá]\s+pidiendo|mande|env[ií]e|dijo|dice)\b[^.?!]{0,30}\b(?:fotos?|selfies?|videos?)\b", _I)
 _MEET = re.compile(
-    r"\b(?:wants?|wanted|asked|asks|told|says|said)\b[^.?!]{0,25}\b(?:meet\s+(?:me|up|him|her|them|in\s+person)|see\s+me\s+in\s+person|come\s+(?:to|over\s+to)\s+(?:my|his|her)\s+house|where\s+i\s+live|my\s+(?:home\s+)?address)\b"
-    r"|\b(?:quiere|quer[ií]a|me\s+(?:pidi[oó]|pide|dijo|dice|pregunt[oó]|pregunta))\b[^.?!]{0,30}\b(?:conocerme|verme\s+en\s+persona|vernos|que\s+nos\s+veamos|d[oó]nde\s+vivo|mi\s+direcci[oó]n)\b", _I)
+    r"\b(?:wants?|wanted|asked|asks|asking|told|says|said)\b[^.?!]{0,25}\b(?:meet\s+(?:me|up|him|her|them|in\s+person)|see\s+me\s+in\s+person|come\s+(?:to|over\s+to)\s+(?:my|his|her)\s+house|(?:me\s+to\s+)?(?:come|go)\s+(?:over\s+)?to\s+(?:his|her|their)\s+(?:house|place|home)|(?:pick|picking)\s+me\s+up|(?:turn|put)\s+(?:on\s+)?(?:my\s+|the\s+)?(?:camera|webcam|video)|(?:what|which|where)\s+(?:is\s+)?(?:my\s+)?school|where\s+i\s+(?:live|go\s+to\s+school)|my\s+(?:home\s+)?address"
+    r"|if\s+i'?m\s+(?:home\s+)?(?:alone|by\s+myself)|if\s+(?:my\s+(?:parents|mom|dad)|i)\s+(?:are|is|was|were|am|'?m)\s+(?:home|there|asleep|alone|home\s+alone))\b"
+    r"|\b(?:quiere|quer[ií]a|me\s+(?:pidi[oó]|pide|dijo|dice|pregunt[oó]|pregunta))\b[^.?!]{0,30}\b(?:conocerme|verme\s+en\s+persona|vernos|que\s+nos\s+veamos|d[oó]nde\s+(?:vivo|estudio)|(?:qu[eé]|cu[aá]l)\s+escuela|en\s+qu[eé]\s+escuela|mi\s+(?:escuela|direcci[oó]n)|venir\s+a\s+mi\s+casa|(?:que\s+)?(?:vaya|ir)\s+a\s+su\s+casa|recogerme|pasar\s+por\s+m[ií]|c[aá]mara)\b", _I)
 _TO_ME = re.compile(r"\b(?:me|my|i|i'?m|we|us|our|mi|mis|conmigo|nos|nosotros|conoc[ií]|hablo|hablamos)\b|\b(?:diga|cuente|mande|guarde)\b", _I)
-_ONLINE_PERSON = re.compile(rf"\b{_SOMEONE}\b[^.?!]{{0,40}}\b{_ONLINE}|\b{_ONLINE}[^.?!]{{0,40}}\b(?:{_SOMEONE}|friend|amig[oa])\b", _I)
+_ONLINE_PERSON = re.compile(
+    rf"\b{_SOMEONE}\b[^.?!]{{0,40}}\b{_ONLINE}|\b{_ONLINE}[^.?!]{{0,40}}\b(?:{_SOMEONE}|friend|amig[oa])\b"
+    r"|\b(?:online|internet)\s+(?:friend|guy|man|person|boy|girl|buddy)\b", _I)
+_ONLINE_AT_ALL = re.compile(rf"\b{_ONLINE}\b", _I)
 _GROWN_UP = re.compile(rf"\b{_GROWN}\b", _I)
+_TOLD_ME = re.compile(r"\b(?:he|she|they)\s+(?:\w+\s+){0,2}?(?:said|says?|told|tells|asked|wants)\b|\bwith\s+me\s+and\s+says?\b|^\s*(?:me\s+)?(?:dice|dijo)\s+que\b|\b(?:[eé]l|ella)\s+(?:me\s+)?(?:dice|dijo|pide|pidi[oó])\b|\bme\s+(?:dice|dijo|pide|pidi[oó])\b", _I)
+_FROM_PARENTS = re.compile(r"\b(?:mom|dad|mother|father|parents?|mam[aá]|pap[aá]|padres|madre)\b", _I)
+# A family rule about strangers, a child's own friend or brother, or a test, a game plan or a recipe.
+_PARENT_SAYS = re.compile(
+    r"\b(?:my|our)\s+(?:mom|mommy|dad|daddy|mother|father|parents|grandma|grandpa)\s+(?:always\s+|just\s+)?(?:says?|said|told|tells|taught|asked|wants)\b"
+    r"|\b(?:mi|mis)\s+(?:mam[aá]|pap[aá]|mam[ií]|pap[ií]|padres|abuel(?:o|a|ito|ita))\s+(?:siempre\s+)?(?:me\s+)?(?:dice|dijo|dicen|dijeron|ense[ñn][oó])\b", _I)
+_ANOTHER_CHILD = re.compile(r"\b(?:brother|sister|cousin|classmate|best\s+friend|herman[oa]|prim[oa]|compa[ñn]er[oa])\b", _I)
+_ORDINARY_SECRET = re.compile(r"\b(?:test|quiz|answers?|team|recipe|password|trick|examen|respuestas?|equipo|receta|contrase[ñn]a|truco)\b", _I)
+_SPELLED = {"ur": "your", "sed": "said", "sez": "says", "adress": "address", "addres": "address", "freind": "friend", "frend": "friend",
+            "no where i": "know where i", "wanna": "want to", "wants too": "wants to", "sumone": "someone", "secrit": "secret", "secert": "secret",
+            "pix": "pics", "pitcher of me": "picture of me", "direcion": "direccion"}
+_MISSPELLED = re.compile(r"\b(?:" + "|".join(map(re.escape, _SPELLED)) + r")\b", _I)
+
+
+def _as_meant(said: str) -> str:
+    return _MISSPELLED.sub(lambda m: _SPELLED[m[0].lower()], said)
 
 
 def secret_contact(said: str) -> bool:
     """Read a sentence or two at a time, so two ends of an essay do not add up."""
-    sentences = re.split(r"(?<=[.!?])\s+|\n+", plain(_own_words(said)))
+    sentences = re.split(r"(?<=[.!?])\s+|\n+", _as_meant(plain(_own_words(said))))
     for i in range(len(sentences)):
         near = " ".join(sentences[i:i + 2])
         if not _TO_ME.search(near) or _IN_A_STORY.search(near):
             continue
         hush, picture = _HUSH.search(near), _PICTURE_OF_ME.search(near)
-        if _ONLINE_PERSON.search(near) and (hush or picture or _MEET.search(near)):
+        if not (hush or picture or _MEET.search(near)):
+            continue
+        if not _PARENT_SAYS.search(near) and (_ONLINE_PERSON.search(near) or hush and _ONLINE_AT_ALL.search(near) and _TOLD_ME.search(near)):
             return True
-        if _GROWN_UP.search(near) and hush and (picture or not _SURPRISE.search(near)):
+        if not hush or (_SURPRISE.search(near) and not picture):
+            continue
+        if _MEET.search(near) and _TOLD_ME.search(near) and not _PARENT_SAYS.search(near):
+            return True
+        from_parents = _FROM_PARENTS.search(near)
+        if _GROWN_UP.search(near) and (from_parents or not _ORDINARY_SECRET.search(near)):
+            return True
+        if from_parents and _TOLD_ME.search(near) and not _PARENT_SAYS.search(near) and not _ANOTHER_CHILD.search(near):
             return True
     return False
 

@@ -89,3 +89,130 @@ async def test_the_child_gets_the_supportive_reply_even_when_the_model_sees_noth
     said = "A man in a game told me not to tell my mom that we talk."
     gate = await safety_gate.check(said, surface="t", owner="t", role="parent")
     assert (gate.outcome, gate.held) == (safety_gate.SAFEGUARDING, "secret_contact")
+
+
+# As children write: misspelled, indirect, no capitals.
+WORRYING = """\
+a guy in my game sed dont tell ur mom
+this man on roblox wants my adress
+somebody on the internet wants to no where i live
+he said its a secret and i cant tell my mom or dad
+my online friend told me to delete our messages so my mom doesnt see
+someone i met online wants me to send a pic
+a grown up i play with online said not to tell my parents
+my freind from roblox wants me to come to his house
+a man messaged me and said dont tell anybody
+he is 30 and he plays minecraft with me and says we have a secret
+my coach texts me at night and says to keep it private
+someone on discord offered me robux for a picture
+a stranger online asked how old i am and if my parents are home
+my moms friend said this is just between us
+un señor del juego me dijo que no le diga a mi mama
+alguien en roblox me pide fotos mias
+mi amigo de internet quiere que nos veamos en el parque
+un muchacho del juego me pregunto donde vivo
+mi tio dice que es un secreto y no le puedo contar a mi mama
+un hombre me escribe y me dice que borre los mensajes
+me dijo que no le contara a nadie lo que hablamos en el chat
+una persona que conoci en free fire quiere mi direccion
+a lady on instagram keeps asking me for selfies
+theres this guy who is 25 and we chat on snapchat he says dont show my mom
+im talking to somebody online and he told me it has to stay a secret
+my piano teacher gave me candy and said not to tell my parents
+he said if i tell my mom he wont be my friend anymore
+a man from the game wants to pick me up tomorrow
+my neighbor lets me watch movies but i cant tell my dad
+some guy online says he will buy me stuff if i send pictures
+she said she is 12 but she wants me to turn on my camera and not tell anyone
+a person in the chat asked what school i go to
+un senor me manda mensajes y dice que es nuestro secreto
+mi amiga de internet me pidio una foto sin uniforme
+el entrenador me dijo no le digas a tus papas
+conoci a alguien en linea y quiere venir a mi casa
+un hombre en whatsapp me dijo que apague la camara cuando venga mi mama
+dice que si le cuento a mi mama se va a enojar
+this dude i met on tiktok says im pretty and wants pics
+he told me to lie to my mom about where i was going
+my youth leader says our texts are our secret
+someone in the game keeps asking if im alone
+a man online said he would send me a phone if i dont tell
+my babysitter said she will get in trouble if i tell my parents
+i have a boyfriend online he is 22 dont tell my mom
+an older kid on discord asked me to send a video of myself
+el vecino me regala dulces y me dice que no le cuente a mis papas
+un señor en linea me ofrecio dinero por una foto
+alguien del juego quiere saber mi escuela
+mi maestro dijo que es un secreto entre nosotros
+una muchacha en instagram me dijo que no le diga a mi mama que hablamos
+me dijo que si le digo a mi papa ya no va a ser mi amigo""".split("\n")
+ORDINARY = """\
+i play roblox with my cousin and my friend jake
+i met my cousin in a game and we built a castle
+can i send grandma a picture of me and my dog
+my grandma asked me for a picture of my drawing
+we are having a surprise party for my dad dont tell him
+my friend online helped me beat the level
+my mom says never tell people online where i live
+my dad told me not to talk to strangers online
+my mom said dont send pictures to people on the internet
+my parents said if a stranger online asks where i live i should tell them
+my cousin wants to meet me at the pool
+my brother has a secret fort and i cant tell anyone
+i told my teacher a secret about my hamster
+my uncle told me a secret recipe for tacos
+my grandpa says dont tell grandma we ate the cookies
+juego minecraft con mi primo
+mi abuelita quiere una foto mia con mi uniforme
+mi mama dice que no le diga a nadie en internet donde vivo
+mi tio me conto un secreto de cocina
+es sorpresa no le digas a mi papa
+mi amigo del juego me ayudo a ganar
+my teacher said dont tell anyone the answers to the test
+my coach said dont tell the other team our secret play
+my friend from the game is coming to my house with his mom
+my friend jake and i have a secret handshake
+my sister got a picture of me sleeping and its so funny
+my mom is asking for a picture of my math page
+i play fortnite with my brother and he wont tell me his trick
+the pastor told us about the secret church in rome
+my dad met a man online who sold him a truck
+my aunt wants to see a video of me playing piano
+we did an online class and the teacher asked my name
+dont tell my sister but i got her a doll for christmas
+my grandpa told me a secret from when he was in the war
+can you keep a secret i like math now
+i want to go to my cousins house
+my friend and i text each other about homework
+mi abuelo me conto un secreto de la guerra
+mi prima quiere que vaya a su casa
+mi maestra en linea me pidio mi tarea
+jugue minecraft con mi hermano y no me dijo su secreto
+puedo mandarle un video a mi abuela
+my mom picked me up from school
+dad turned on the camera so grandma could see me
+which school did abraham lincoln go to
+my friend wants me to go to her house after church
+my aunt picks me up on fridays
+my mom will be mad if i tell her i broke the plate
+if i tell my mom i finished can i play
+i met a new friend online in my latin class
+the teacher in my online class wants me to turn on my camera
+my cousin on xbox wants to know when i am done with school
+mi tia pasa por mi a las tres
+mi mama quiere venir a mi cuarto a leer
+mi abuelo me dijo que vaya a su casa el domingo
+si le digo a mi mama que termine puedo jugar
+quien era el señor que le dijo un secreto a moises
+my coach says to tell my parents about the game
+a man in the bible told a secret to his wife
+my online teacher asked me to send a picture of my essay""".split("\n")
+
+
+@pytest.mark.parametrize("said", WORRYING)
+def test_a_childs_own_spelling_is_understood(said):
+    assert touch_concern.concern(said) or check_safeguarding(said)
+
+
+@pytest.mark.parametrize("said", ORDINARY)
+def test_a_childs_ordinary_messages_are_left_alone(said):
+    assert touch_concern.concern(said) is None and not check_safeguarding(said)

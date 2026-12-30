@@ -48,8 +48,8 @@
   "overrides": {
     "postcss-selector-parser": "^7.1.8",
     "glob": "^14.0.2",
-    "minimatch": "11.0.10",
-    "tar": "8.1.12",
+    "minimatch": "11.0.25",
+    "tar": "8.2.2",
     "parse5": "8.1.1",
     "plist": "5.0.1"
   }

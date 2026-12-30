@@ -4869,3 +4869,17 @@ automatically is not built.
 
 **Not covered.** Windows still uses Docker Desktop. Linux already used Docker Engine. Release 1.0's frozen Mac
 build is unchanged; this applies to the next one, after a run on a real Apple silicon Mac.
+---
+
+## 76. `[PRODUCT]` The public demo stores nothing
+
+**Status:** closed
+
+**Decided** 2026-12-30 by the owner: "The demo must not store any data", and it
+operates differently from the core product. The public demo's database is held
+in memory only, it writes no audit entry or AI usage record (so a safety match
+there is not recorded), and it keeps no web access log. The child still gets
+the supportive reply. Family and school installs are unchanged.
+
+Records written before this stay in the demo's Postgres database until a
+separate decision; nothing deletes them.

@@ -40,6 +40,9 @@ RUN useradd --no-create-home --shell /bin/false sage
 WORKDIR /app
 COPY homeschool-api/requirements.in .
 RUN pip install --no-cache-dir -r requirements.in
+# Demo only: its database lives in memory (core/database.py).
+COPY deploy/demo/requirements.lock.txt /opt/demo/requirements.lock.txt
+RUN pip install --no-cache-dir --require-hashes -r /opt/demo/requirements.lock.txt
 RUN python -c "from faster_whisper import WhisperModel; WhisperModel('base', device='cpu', compute_type='int8', download_root='/app/models/whisper')"
 COPY --chown=sage:sage homeschool-api/ .
 

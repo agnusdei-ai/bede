@@ -74,6 +74,11 @@ async def record_usage(
     those calls still count toward the household total on
     GET /admin/status, just never appear on any specific student's card.
     """
+    from core.config import settings
+
+    if settings.is_public_demo:
+        return  # The public demo keeps no record of its visitors.
+
     try:
         from core.database import AsyncSessionLocal, ApiUsageEvent
 

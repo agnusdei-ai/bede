@@ -4683,6 +4683,12 @@ says they dislike it, and so do many lines quoted from a book or story. The patt
 words of dislike close together and cannot tell what the dislike is about, so "my mom hugged my brother and
 made soup and he didn't like it" gets it too.
 
+**A third rule, secret contact (pull request 1184).** Someone asking a child to keep contact from the family,
+asking for pictures, or wanting to meet, in English and Mexican Spanish. It behaves like the two above in every
+row below: no email, no queue, no review. The entry does not record which of the three rules matched, and
+detection is partial. What each install records and who can see it is in `docs/INCIDENT_RESPONSE.md`, "Safety
+matches". Real children using a family or school install remains gated on an approved safeguarding workflow.
+
 *What the software does by itself, as of this change.* It is not a completed safeguarding workflow:
 
 | Where | Older patterns | The two new patterns |

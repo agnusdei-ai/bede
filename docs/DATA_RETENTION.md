@@ -182,6 +182,10 @@ are defaults the owner can change.
 
 ## The public demo's data
 
+Besides the tables below, the demo's database keeps the visitor's typed name in the
+audit log and in `api_usage_events` after the session ends, some with no end date
+([RETENTION_POLICY.md](RETENTION_POLICY.md), "The demo's server records").
+
 The demo (`docs/DEMO_HOSTING.md`) is deliberately built to hold as little
 as possible, and what little it holds expires automatically:
 

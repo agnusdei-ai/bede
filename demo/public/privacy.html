@@ -62,7 +62,21 @@
   <tr>
     <td>Learner's name and grade <em>(needed to start; any first name or nickname works)</em></td>
     <td>Personalizes this one session's tone and content</td>
-    <td>Up to 6 hours, or immediately if you log out. Never added to a permanent record.</td>
+    <td>The session's copy: up to 6 hours, or immediately if you log out. The name is also written to the server records in the next two rows, which logging out does <strong>not</strong> delete.</td>
+  </tr>
+  <tr>
+    <td>Security and activity log: the name you typed, the time, the kind of event, and your network address and browser type</td>
+    <td>Security, fault finding and safety checks. It normally holds no words from the conversation.</td>
+    <td>Ordinary entries: 365 days by default; after 30 days the network address is replaced by a code and the browser type removed. <strong>Safety entries</strong>, written when a message or picture may show that someone is in danger, have <strong>no end date</strong>; they hold the name, time and kind of check, with a code in place of the network address. Safety entries made before December 22, 2026 can hold up to the first 80 characters of the message.</td>
+  </tr>
+  <tr>
+    <td>AI usage records: the name you typed, the AI model, how much text was processed, and the time</td>
+    <td>Keeps track of what the AI service costs. No words from the conversation.</td>
+    <td><strong>No end date.</strong></td>
+  </tr>
+  <tr>
+    <td>Who sees these records</td>
+    <td colspan="2">People who run the demo's server and database can; the records are stored with our hosting provider, Render. <strong>Nobody watches the demo, and a safety entry does not notify anyone</strong>, including you. It is not a way to get help. If someone is in danger, call 911 or your local emergency number.</td>
   </tr>
   <tr>
     <td>A record of the work finished during this session</td>
@@ -154,7 +168,8 @@
 <ul>
   <li><strong>Name and grade level</strong> <em>(needed to start)</em> — any first name or nickname
     works, so you never need to give a child's real name. Used only to personalize the one
-    session in progress, kept for at most 6 hours, and never built into a persistent profile.</li>
+    session in progress. The session's copy is kept for at most 6 hours, but the name also stays in the
+    server records described in the table above, some with no end date.</li>
   <li><strong>A short note on what you're already learning at home</strong> <em>(optional)</em> —
     e.g. "reading Farmer Boy together" — used only so Bede can weave that into its questions during
     the one session in progress ("Continuing Mastery"), kept for the same at-most-6-hours window as
@@ -277,8 +292,9 @@
   <li>Withdraw your consent and end your child's session.</li>
 </ul>
 <p>
-  In practice there is very little to review or delete once a session ends — name/grade
-  expire automatically within 6 hours and the conversation itself is never stored — but if
+  The session's own name and grade expire within 6 hours, but the server records described
+  above (which include the name you typed) remain after it ends. Bede has no button or automatic
+  step that deletes safety entries or usage records. If
   you'd like to exercise these rights, or believe your child shared more than described
   here, contact us at <a href="mailto:info@agnusdei.ai">info@agnusdei.ai</a> with your
   child's session details and we'll act on it promptly.
@@ -298,7 +314,7 @@
   <li>No advertising trackers, no third-party analytics pixels, no ad networks.</li>
   <li>We never sell your data or use it for advertising.</li>
   <li>No persistent account or profile is created from a demo session — a session code
-    is discarded (or expires) and that's the end of it.</li>
+    is discarded (or expires). The server records described above are not part of that and remain.</li>
 </ul>
 
 <h2>Who's behind this</h2>

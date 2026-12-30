@@ -29,7 +29,7 @@ trouble and (where configured) email `PARENT_EMAIL`:
 
 | Signal | Where it comes from | Real-time alert? |
 |---|---|---|
-| A child expresses distress/danger, or sends a picture flagged as possibly showing self-harm or sexual content | `check_safeguarding()` / `content_screen`, `AuditEvent.SAFEGUARDING` | No — a family is never emailed about it; audit log only. In school mode `SCHOOL_SAFEGUARDING_EMAIL` is, if set (`services/safeguarding_alerts.py`), except for the two patterns in `services/touch_concern.py`, which are recorded and not emailed |
+| A child expresses distress/danger, or sends a picture flagged as possibly showing self-harm or sexual content | `check_safeguarding()` / `content_screen`, `AuditEvent.SAFEGUARDING` | No — a family is never emailed about it; audit log only. In school mode `SCHOOL_SAFEGUARDING_EMAIL` is, if set (`services/safeguarding_alerts.py`), except for the patterns in `services/touch_concern.py`, which are recorded and not emailed (see "Safety matches" below) |
 | Repeated failed logins, JWT fingerprint mismatches, access-denied hits, or a blocked exfiltration attempt from one address | `core/audit.py`'s anomaly watch, `AuditEvent.ANOMALY_ALERT` — see `docs/SECURITY.md`'s E009 entry for exact thresholds | Yes, if `PARENT_EMAIL` is set (`send_security_alert`) |
 | Rate limiting kicking in | `RateLimitMiddleware`, `AuditEvent.RATE_LIMITED` | No — audit log only |
 | A blocked endpoint or response containing key material | `ExfiltrationGuard`, `AuditEvent.SUSPICIOUS_REQUEST` | Yes — this alone crosses the anomaly threshold on its own |
@@ -60,6 +60,32 @@ check that its API key is still valid and that the provider isn't
 reporting an outage of its own. The **Agentic Loop Insights** and **AI
 Provider** cards (parent login → Setup) show which provider is
 currently primary and whether it's actually usable.
+
+## Safety matches: what is recorded, and who hears
+
+**A logged entry does not mean any adult was told.** Bede has no human monitoring,
+and nothing below contacts police, child-protection services or Agnus Dei.
+
+The fixed rules in `services/touch_concern.py` recognize unwanted touch, private
+parts being touched or shown, and secret contact (someone asking for secrecy from
+the family, for pictures, or to meet; English and Mexican Spanish). They miss many
+wordings.
+
+A match writes a `safeguarding.alert` entry: time, the learner's name, the role and
+the kind of check (`pattern`), with no words from the child. The entry does not say
+which of the three rules matched. The classroom tutor's entry has no learner name.
+The child gets the supportive reply, and end-of-lesson notes and resume points are
+held back. The child's words can still be in the AI model, a saved conversation
+(off by default), an essay draft, backups and exports.
+
+| Where | Who can see the entry | Who is notified | Unmonitored |
+|---|---|---|---|
+| Family install | Only someone with access to the computer's database and keys; `GET /admin/audit` leaves it out | Nobody | Every workflow |
+| School install | The school's administrator, through `GET /admin/audit` | Older rules email `SCHOOL_SAFEGUARDING_EMAIL` if set; these three do not (`not_emailed`) | No queue or review step for any entry; the classroom tutor emails nobody |
+| Public demo | Whoever administers its server and database; `GET /admin/audit` leaves it out | Nobody, including the visitor's parent | Every workflow |
+
+The demo also writes the typed name into ordinary log entries and AI usage records
+([RETENTION_POLICY.md](RETENTION_POLICY.md), "The demo's server records").
 
 ## Severity
 

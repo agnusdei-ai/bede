@@ -58,7 +58,9 @@ policy against the code: `core/database.py` defines exactly six demo-
 related tables (`DemoCodeSession`, `DemoCodeUnitNote`, `DemoCodeFaithNote`,
 `DemoCodeParentConfig`, `DemoCodeActivityLog`, `DemoInteractionSignal`) plus
 the rate-limit table
-above — nothing else exists to hold a demo visitor's data, and in
+above. Those are not the only places a demo visitor's data lands: the audit
+log and the AI usage records also keep the typed name (see "The demo's server
+records" below). In
 particular no table holds conversation transcript text or audio for any
 `demo_code` session. (The self-hosted product's `session_transcripts` table
 does hold conversation text, but only for a child whose parent turned on
@@ -195,6 +197,17 @@ see that two events came from one device. The pseudonym is keyed on
 `SECRET_KEY`, so the mapping cannot be rebuilt from the database alone. A
 user-agent string can also identify a device, so it is cleared on the same
 schedule rather than kept.
+
+**The demo's server records.** The public demo's database also keeps records
+that the session tables above do not cover, and logging out removes none of them:
+
+| Record | Holds | Kept |
+|---|---|---|
+| `audit_log`, ordinary entries | the name the visitor typed, event, time, network address, browser type | `AUDIT_RETENTION_DAYS` (365 by default); address pseudonymised after 30 days |
+| `audit_log`, safety entries | the name, time, role, kind of check, network pseudonym. Before December 22, 2026: up to 80 characters of the message | no end date |
+| `api_usage_events` | the name, model, token counts, time | no end date; nothing deletes these rows |
+
+No approved retention design covers these records yet.
 
 **Protected safety entries.** The entries written when a safety check matches
 (`safeguarding.*`), and the check's own entry from the same message, are

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import AdultFrame, { Field, adultErrorKey, buttonClass, plainButtonClass } from '../components/AdultFrame'
 import { type IssuedKit, enrolPasskey, fetchAdultStatus, finishAuthenticator, startAuthenticator } from '../services/adultAuth'
 import { webauthnSupported } from '../services/webauthn'
+import AuthenticatorKey from '../components/AuthenticatorKey'
 
 const PIN_SHAPE = /^\d{6,12}$/
 
@@ -161,11 +162,7 @@ export default function AdultEnroll() {
           e.preventDefault()
           void run(async () => finished(await finishAuthenticator(ticket, pin, code)))
         }}>
-          <ol className="list-decimal pl-5 text-sm text-gray-700 space-y-1">
-            {(['appStep1', 'appStep2', 'appStep3'] as const).map(k => <li key={k}>{t(`adult.${k}`)}</li>)}
-          </ol>
-          <code className="block text-xs bg-navy-50 rounded-lg px-3 py-2 break-all select-all">{app.secret}</code>
-          <a href={app.otpauth_uri} className="block text-sm text-navy-700 underline">{t('adult.openApp')}</a>
+          <AuthenticatorKey secret={app.secret} uri={app.otpauth_uri} />
           <Field id="adult-code" label={t('adult.code')} inputMode="numeric" autoComplete="one-time-code"
             maxLength={6} value={code} onChange={e => setCode(e.target.value)} />
           <button type="submit" className={buttonClass} disabled={busy || !pinReady || code.length !== 6}>

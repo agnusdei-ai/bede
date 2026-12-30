@@ -3539,6 +3539,11 @@ subject's opening line. Nothing else new is added; a later feature needs a
 pilot's request. What is still missed is listed in
 `docs/release/KNOWN_LIMITATIONS_1_0.md`.
 
+**Freeze lifted for two items (owner, 2026-12-30, in writing):** page uploads in
+Ask Bede, reusing Practice Coach's upload checks, and a weekly parent report in
+Progress that the parent adjusts through Ask Bede ("First in the next PR" and
+"part of Progress/Diagnostic measurement now"). Everything else stays frozen.
+
 ## 51. `[PRODUCT]` The moderation check fails closed
 
 **Status:** closed

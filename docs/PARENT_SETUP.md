@@ -2425,6 +2425,12 @@ cue to press **Check AI providers**. In **Ask Bede** you see the same reasons
 as the check, provider by provider. Bede's log and the backend-failure alert
 also record each provider's reason.
 
+**You can add pages to Ask Bede.** Choose **Add pages** to show Bede a chapter,
+a worksheet or a PDF (up to 6 files and 12 pages). Bede checks each file the same
+way Practice Coach does, reads it as text, and nothing is saved. If your pages
+would go to a cloud AI provider, you tick a box naming it first. **Remove pages
+and start over** clears the pages and the conversation.
+
 **Ask Bede runs the same safety check as a lesson.** Each message you send in
 Ask Bede is checked the way your child's are before Bede answers. If the check
 would stop a lesson, Ask Bede tells you so and shows the words your child would

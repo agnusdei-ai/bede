@@ -249,6 +249,11 @@ article title, and only a picture hosted on Wikimedia Commons (freely
 licensed) is shown, with a credit line. No quiz text, answer or learner
 detail goes with the request; the article title is the only thing sent.
 
+Pages a parent adds to Ask Bede follow the same rules as Practice Coach: the
+local model when one is configured, otherwise the one cloud provider the parent
+ticks, with no failover. The text copied from those pages goes with each later
+message in that conversation to the same place, and is never stored.
+
 `data/visual_aids.json` stores a Wikipedia article title (`wiki_title`),
 never an image URL or a copy of the image — deliberately, so the catalog
 survives Wikimedia file and path changes and this project hosts no

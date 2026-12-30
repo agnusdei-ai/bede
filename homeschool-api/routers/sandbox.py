@@ -16,9 +16,10 @@ from core.deps import require_demo_preview, require_educator, require_parent
 from core.sse_utils import (
     STREAM_STALL_TIMEOUT_SECONDS, QueueWaitTimeout, busy_message, with_stall_timeout,
 )
-from models.schemas import SandboxChatRequest, SandboxDemoChatRequest
-from services import mcp_client
+from models.schemas import SandboxChatRequest, SandboxDemoChatRequest, SandboxPagesRequest
+from services import content_screen, mcp_client, sandbox_pages
 from services import moderation_fallback, safety_gate
+from services.practice import extract, generate
 from services.ai_service import (
     ai_unavailable_response,
     blocked_response,
@@ -115,6 +116,58 @@ async def educator_chat(
     return EventSourceResponse(event_generator(), media_type="text/event-stream")
 
 
+async def _require_sandbox(sandbox_pin: str) -> None:
+    """Ask Bede's second lock, on top of the parent's session."""
+    if not settings.sandbox_pin:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Sandbox mode is not enabled on this deployment.",
+        )
+    if not await asyncio.to_thread(matches_env_secret, sandbox_pin, settings.sandbox_pin):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect sandbox PIN")
+
+
+def _consent_needed(exc: "extract.ConsentRequired") -> HTTPException:
+    return HTTPException(status_code=409, detail={
+        "consent_required": True,
+        "provider": exc.provider,
+        "message": f"This would be sent to {exc.provider}. Tick the box to agree.",
+    })
+
+
+@router.get("/pages/route")
+async def pages_route(auth: dict = Depends(require_parent)) -> dict:
+    """Where uploaded pages would be read, so the parent is told before choosing any."""
+    return extract.reading_route()
+
+
+@router.post("/pages", dependencies=[Depends(content_screen.bind_request)])
+async def read_uploaded_pages(
+    req: SandboxPagesRequest,
+    auth: dict = Depends(require_parent),
+) -> dict:
+    """Copy a parent's pages out as text through Practice Coach's upload path
+    (services/sandbox_pages.py). Nothing is stored."""
+    await _require_sandbox(req.sandbox_pin)
+    try:
+        text, pages_read = await sandbox_pages.read_pages(req)
+    except sandbox_pages.TooManyPages as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except extract.ConsentRequired as exc:
+        raise _consent_needed(exc) from exc
+    except extract.PhotoRejected as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except extract.ContentRefused as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except extract.ReadingUnavailable as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except (extract.ScannerUnavailable, extract.ScreeningUnavailable, extract.UploadBusy) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except generate.QuizFailed as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {"text": text, "pages_read": pages_read}
+
+
 @router.post("/chat")
 async def chat(
     req: SandboxChatRequest,
@@ -131,13 +184,17 @@ async def chat(
     narration assessment, no audit-logged content — see services/ai_service.py's
     stream_sandbox_response.
     """
-    if not settings.sandbox_pin:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Sandbox mode is not enabled on this deployment.",
-        )
-    if not await asyncio.to_thread(matches_env_secret, req.sandbox_pin, settings.sandbox_pin):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect sandbox PIN")
+    await _require_sandbox(req.sandbox_pin)
+    # With pages attached, the reply comes from where the pages were allowed to
+    # go and nowhere else (no failover to another provider).
+    page_client = None
+    if req.page_text:
+        try:
+            page_client = extract._choose_client(req)
+        except extract.ConsentRequired as exc:
+            raise _consent_needed(exc) from exc
+        except extract.ReadingUnavailable as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     async def event_generator():
         # The lesson turn's two checks, before anything (MCP tools included)
@@ -157,7 +214,7 @@ async def chat(
         # but must never share this — see that function's docstring and
         # tests/test_mcp_sandbox_boundary.py.
         external_tools, external_clients = [], {}
-        if mcp_client.is_configured(settings):
+        if not req.page_text and mcp_client.is_configured(settings):
             try:
                 external_tools, external_clients = await mcp_client.load_external_tools(settings)
             except Exception:
@@ -170,6 +227,8 @@ async def chat(
                 message=req.message,
                 custom_instructions=req.custom_instructions,
                 external_tools=external_tools,
+                client=page_client,
+                page_text=req.page_text,
                 verified_educator=True,
                 external_clients=external_clients,
                 audit_context=audit_from_request(request),

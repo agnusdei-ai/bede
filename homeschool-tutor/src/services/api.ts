@@ -770,7 +770,8 @@ export async function* streamSandboxChat(
   message: string,
   customInstructions: string,
   signal?: AbortSignal,
-  educatorPlanning = false
+  educatorPlanning = false,
+  pages?: { text: string; cloudConsent: boolean }
 ): AsyncGenerator<StreamChunk> {
   const res = await fetch(`${BASE}/sandbox/${educatorPlanning ? 'educator-chat' : 'chat'}`, {
     method: 'POST',
@@ -783,6 +784,7 @@ export async function* streamSandboxChat(
       conversation_history: history,
       message,
       custom_instructions: customInstructions,
+      ...(pages ? { page_text: pages.text, cloud_consent: pages.cloudConsent } : {}),
     }),
     signal,
   })
@@ -792,6 +794,33 @@ export async function* streamSandboxChat(
   if (!res.ok) throw new Error('Sandbox request failed — check your connection')
 
   yield* parseSSEStream<StreamChunk>(res)
+}
+
+export interface SandboxPageRoute {
+  local_available: boolean
+  cloud_provider: string | null
+}
+
+export async function fetchSandboxPageRoute(token: string): Promise<SandboxPageRoute> {
+  const res = await fetch(`${BASE}/sandbox/pages/route`, { headers: { Authorization: `Bearer ${token}` } })
+  if (!res.ok) throw new Error('Could not check where pages would be read')
+  return res.json()
+}
+
+export async function readSandboxPages(
+  token: string,
+  body: { sandbox_pin: string; pages: { data: string }[]; cloud_consent: boolean }
+): Promise<{ text: string; pages_read: number }> {
+  const res = await fetch(`${BASE}/sandbox/pages`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  })
+  if (res.ok) return res.json()
+  if (res.status === 401) throw new Error('Incorrect sandbox PIN')
+  const detail = (await res.json().catch(() => ({})))?.detail
+  const message = typeof detail === 'string' ? detail : detail?.message
+  throw new Error(message || 'Bede could not read those pages. Please try again.')
 }
 
 // ── Admin ────────────────────────────────────────────────────────────────────

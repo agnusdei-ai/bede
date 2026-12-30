@@ -68,8 +68,8 @@ EXEMPT = {
         "a classifier that returns a picture's kind and safety labels; it never speaks as Bede",
     ("services/practice/extract.py", "_ask_reader", "_prompt(subject)"):
         "copies a worksheet's text and the teacher's marks into JSON; it judges nothing and never speaks as Bede",
-    ("services/practice/generate.py", "_transcribe", None):
-        "copies a quiz page's text out verbatim; it never speaks as Bede",
+    ("services/practice/generate.py", "_transcribe", "_ALL_TEXT_COPY_RULES if all_text else _QUIZ_COPY_RULES"):
+        "copies a page's text out verbatim (a quiz source, or a parent's pages for Ask Bede); it never speaks as Bede",
     ("services/practice/generate.py", "_check", "_CHECK_RULES"):
         "answers a drafted quiz's questions blind, only to compare with the draft's key; no one reads it as Bede",
     ("services/practice/teacher_quiz.py", "extract_quiz", "_EXTRACT_RULES"):

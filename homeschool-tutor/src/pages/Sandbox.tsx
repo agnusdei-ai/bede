@@ -5,6 +5,7 @@ import { useSessionStore } from '../store/sessionStore'
 import { streamSandboxChat } from '../services/api'
 import { renderEmphasis } from '../utils/renderEmphasis'
 import { useTextToSpeech } from '../hooks/useTextToSpeech'
+import SandboxPages, { type AttachedPages } from '../components/SandboxPages'
 import type { ChatMessage } from '../types'
 
 // Nothing on this page is persisted anywhere — no sessionStorage, no
@@ -25,6 +26,7 @@ export default function Sandbox({ educatorPlanning = false }: { educatorPlanning
   const [streaming, setStreaming] = useState(false)
   const [error, setError] = useState('')
   const abortRef = useRef<AbortController | null>(null)
+  const [pages, setPages] = useState<AttachedPages | null>(null)
 
   // ── Text-to-speech: hear Bede's actual voice while previewing a response ──
   // No sessionConfig here (this page persists nothing at all — see the file
@@ -64,7 +66,8 @@ export default function Sandbox({ educatorPlanning = false }: { educatorPlanning
     try {
       let assembled = ''
       for await (const chunk of streamSandboxChat(
-        token, sandboxPin, history, text, customInstructions, controller.signal, educatorPlanning
+        token, sandboxPin, history, text, customInstructions, controller.signal, educatorPlanning,
+        pages ?? undefined
       )) {
         if (chunk.type === 'text' && chunk.content) {
           assembled += chunk.content
@@ -208,6 +211,16 @@ export default function Sandbox({ educatorPlanning = false }: { educatorPlanning
 
       {/* Input */}
       <div className="shrink-0 border-t border-navy-100 bg-white p-3">
+        {!educatorPlanning && token && (
+          <SandboxPages
+            token={token}
+            sandboxPin={sandboxPin}
+            attached={pages}
+            onAttach={setPages}
+            // Earlier replies were drawn from the pages, so they go with them.
+            onRemove={() => { stopSpeech(); setPages(null); setMessages([]) }}
+          />
+        )}
         <div className="max-w-2xl mx-auto flex items-end gap-2">
           <textarea
             value={input}

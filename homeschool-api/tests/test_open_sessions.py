@@ -8,6 +8,7 @@ tests/test_db_runtime_role.py.
 """
 import ast
 import asyncio
+import subprocess
 import tempfile
 from datetime import timedelta
 from pathlib import Path
@@ -842,9 +843,11 @@ def _way_back_ships_too(texts):
 
 def test_nothing_shipped_can_close_the_gate_without_the_way_to_reopen_it():
     root = API.parent
-    files = [p for folder in _SHIPPED for p in (root / folder).rglob("*")] + [p for p in root.iterdir()]
-    # Not shipped: the plan GitHub's test job writes here names changed files, not commands.
-    files = [p for p in files if p.name != "qa-plan.json"]
+    # The repository's own files only: compiled Python and a test job's notes
+    # name the module too, and neither is shipped.
+    listed = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, text=True, check=True).stdout
+    files = [root / name for name in listed.split("\0")
+             if name and ("/" not in name or name.startswith(tuple(f"{folder}/" for folder in _SHIPPED)))]
     texts = {}
     for path in files:
         if path.is_file() and path.suffix != ".md" and path != API / "scripts/signin_gate.py" \

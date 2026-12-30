@@ -80,3 +80,13 @@ def test_the_demo_does_not_start_without_a_memory_filesystem(monkeypatch, tmp_pa
 def test_the_demo_web_server_keeps_no_access_log():
     start = (API.parent / "deploy" / "demo" / "start.sh").read_text(encoding="utf-8")
     assert "--no-access-log" in start.split("exec uvicorn", 1)[1]
+
+
+def test_the_demo_image_installs_the_memory_database_driver_at_the_audited_pin():
+    root = API.parent
+    demo = (root / "deploy" / "demo" / "requirements.lock.txt").read_text(encoding="utf-8")
+    audited = (API / "requirements-dev.lock.txt").read_text(encoding="utf-8")
+    pin = next(x for x in demo.splitlines() if x.startswith("aiosqlite=="))
+    assert pin in audited.splitlines()
+    dockerfile = (root / "deploy" / "demo" / "Dockerfile").read_text(encoding="utf-8")
+    assert "--require-hashes -r /opt/demo/requirements.lock.txt" in dockerfile

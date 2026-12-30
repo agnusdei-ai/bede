@@ -343,7 +343,8 @@ your new one.
 
 For extra protection, the same Security panel lets you add a hardware
 security key or an authenticator app (TOTP) as a second login factor, and
-set up a recovery option. Pick a **recovery PIN** (a PIN you choose
+set up a recovery option. For the authenticator app, scan the QR code with your
+phone; if you can't scan, tap **Can't scan it? Type a key instead**. Pick a **recovery PIN** (a PIN you choose
 yourself, same idea as your child's PIN: 6 digits by default, or use up to
 12 for extra security) or, if you'd rather have something longer and
 don't mind storing it, generate a **recovery code** instead (a one-time
@@ -2157,9 +2158,11 @@ moves. Older devices are never turned away either way: nothing checks a
 version, and any feature a device lacks simply isn't offered on it. See
 `docs/RELEASE_QUALITY_GATES.md` for which versions have actually been run on.
 
-**Then**, from the Pod Dashboard, **"Copy Link for Tablet"** gives you a link
-pre-filled with that student's name: send it to their device (AirDrop, text,
-email) so they land straight on their own login screen.
+**Then**, on the Pod Dashboard, tap **"Show QR Code for Tablet"** on that
+student's card and scan it with the tablet's camera. It opens their own sign-in
+screen. The code is not a password: your child still signs in as usual. If the
+tablet can't scan, **"Copy Link for Tablet"** gives you the same link to send
+(AirDrop, text, email).
 
 ### When your child asks Bede to pause
 

@@ -1838,6 +1838,15 @@ export interface RosterCapacity {
   messaging_limit_applies_to_student_roster: false
   roster_scope: 'one_installation'
 }
+/** Bede's address for other devices in the home, or null when setup found none. */
+export async function fetchTabletAddress(token: string): Promise<string | null> {
+  const res = await fetch(`${BASE}/pod/tablet-address`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) throw new Error('Could not load the tablet address')
+  return (await res.json()).origin
+}
+
 export async function fetchRosterCapacity(token: string): Promise<RosterCapacity> {
   const res = await fetch(`${BASE}/pod/roster-capacity`, {
     headers: { Authorization: `Bearer ${token}` },

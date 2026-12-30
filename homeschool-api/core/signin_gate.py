@@ -53,6 +53,8 @@ CHECK_SECONDS = 60
 # How long a closing waits for running work to finish before it gives up.
 FINISH_SECONDS = 20
 _POLL_SECONDS = 0.5
+# The row may be made or change between looking and taking it.
+_ADMIT_TRIES = 10
 
 
 def _checking_lapsed(now: int):
@@ -66,15 +68,17 @@ async def admit(db: AsyncSession) -> bool:
     """Take the gate row for this sign-in. True holds the row until the caller
     commits; False means sign-in is paused."""
     now = now_seconds()
-    for _ in range(2):
+    for _ in range(_ADMIT_TRIES):
         taken = await db.execute(
             update(SignInGate)
             .where(SignInGate.id == 1, or_(SignInGate.state == "open", _checking_lapsed(now)))
             .values(state="open", update_id=None, check_until=None))
         if taken.rowcount:
             return True
-        if await db.scalar(select(SignInGate.id).where(SignInGate.id == 1)) is not None:
+        if (await _read(db))[0] != "open":
             return False
+        if await db.scalar(select(SignInGate.id).where(SignInGate.id == 1)) is not None:
+            continue  # made or opened by someone else since the update looked
         try:
             await db.execute(insert(SignInGate).values(id=1, state="open"))
             return True

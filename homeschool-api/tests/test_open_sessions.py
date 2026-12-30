@@ -11,6 +11,7 @@ import asyncio
 import tempfile
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import event, func, select, text
@@ -576,6 +577,31 @@ def test_a_demo_code_is_not_used_up_by_a_paused_sign_in_and_a_visitor_holds_the_
 
 async def _sign_in_row(db):
     await open_sessions.issue(db, {"role": "child", "sub": "child"}, fingerprint=None, expires_delta=timedelta(hours=1))
+
+
+@pytest.mark.parametrize("state,let_in", [("open", True), ("closed", False)])
+def test_two_first_ever_sign_ins_at_once_are_both_let_in(bede, state, let_in):
+    """The other one makes the row just after this one looked for it. On
+    PostgreSQL that read as "paused", and one of fifty visitors was refused."""
+    async def race():
+        async with bede.factory() as db:
+            await db.execute(text("DELETE FROM signin_gate"))
+            await db.commit()
+            run, looked = db.execute, []
+
+            async def execute(statement, *args, **kwargs):
+                if not looked:
+                    looked.append(True)
+                    async with bede.factory() as other:
+                        await other.execute(text("INSERT INTO signin_gate (id, state, update_id) VALUES (1, :s, 'u')"), {"s": state})
+                        await other.commit()
+                    return SimpleNamespace(rowcount=0)
+                return await run(statement, *args, **kwargs)
+
+            db.execute = execute
+            return await signin_gate.admit(db)
+
+    assert asyncio.run(race()) is let_in
 
 
 def test_a_sign_in_that_reached_the_gate_first_is_waited_for_and_counted(bede):

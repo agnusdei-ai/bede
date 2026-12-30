@@ -24,7 +24,6 @@ from core.demo_code_session import (
     set_parent_config,
 )
 from core.deps import (
-    require_auth,
     require_demo_parent_config,
     require_live_child_pin,
     require_live_hosted_child_pairing,

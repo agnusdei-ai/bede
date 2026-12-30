@@ -41,7 +41,7 @@ jobs:
       SECRET_KEY: ci-only-secret-key-repeated-0123456789abcdef
       MASTER_SECRET: ci-only-master-secret-repeated-0123456789abcdef
       PARENT_PASSWORD: ci-only-parent-password-not-for-use
-      CHILD_PIN: ci-only-student-pin
+      CHILD_PIN: "402917"  # CI only: the API refuses a PIN that is not 6 digits
       LICENSE_KEY: ci-only-license-never-used
       BEDE_BACKUP_PASSPHRASE: ci-test-backup-passphrase-for-disposable-data-only
       # The dump runs as the read-only bede_backup role (docker-compose.yml's

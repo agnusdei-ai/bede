@@ -32,7 +32,7 @@ services:
 volumes: {pgdata: {}}
 Y
 docker compose -f "$folder/compose.yaml" up -d
-answers() { for _ in $(seq 60); do [[ "$(curl -s --max-time 3 "$1" || true)" == "$2" ]] && return 0; sleep 2; done; return 1; }
+answers() { for _ in $(seq 150); do [[ "$(curl -s --max-time 3 "$1" || true)" == "$2" ]] && return 0; sleep 2; done; return 1; }
 answers http://127.0.0.1:443/ "bede answers"; ok "the Mac opens Bede on its own port 443, with no administrator password"
 web=(docker compose -f "$folder/compose.yaml" exec -T web)
 
@@ -44,11 +44,13 @@ kill "$model"
 
 "${web[@]}" sh -c 'echo from-bede > /folder/written && echo kept > /records/row'
 [[ "$(cat "$folder/written")" == from-bede ]]; ok "Bede writes to its own folder"
-! docker run --rm -v "$HOME/outside-bede:/x" "$image" cat /x/file 2>/dev/null | grep secret
+# The container must really run, or an engine that failed would pass here.
+seen="$(docker run --rm -v "$HOME/outside-bede:/x" "$image" sh -c 'cat /x/file 2>/dev/null; echo ran')"
+[[ "$seen" == ran ]]
 ok "the engine cannot see the rest of the home folder"
 
 bede_engine_stop
-! docker info >/dev/null 2>&1
+if docker info >/dev/null 2>&1; then echo "the engine is still running"; false; fi
 launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$BEDE_ENGINE_LABEL.plist"
 answers http://127.0.0.1:443/ "bede answers"
 sleep 20

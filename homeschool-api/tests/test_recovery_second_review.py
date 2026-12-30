@@ -206,3 +206,111 @@ def test_a_restore_clears_old_sign_ins_before_bede_is_opened(install, system):
     swapped = calls.index("RENAME TO bede\n")
     cleared = calls.index("scripts.signin_gate after-restore")
     assert swapped < cleared < calls.index("exec -T api python", swapped)
+
+
+SIGNED_IN = "COPY public.open_sessions (sid) FROM stdin;\nabc\n\\.\n"
+
+
+@pytest.mark.parametrize("system", ["Darwin", "Linux"])
+def test_a_sign_in_that_a_restore_ends_is_not_a_missing_record(install, system):
+    _, state, _, bin_dir = install
+    pretend_to_be(bin_dir, system)
+    held = state / "databases" / "bede"
+    held.write_text(held.read_text().replace("--\n-- PostgreSQL", SIGNED_IN + "--\n-- PostgreSQL", 1))
+    kit, backup = _first_backup(install)
+    result = _run(install, "restore", [str(backup), kit, "y"])
+    assert result.returncode == 0 and "Counted again" in result.stdout, result.stdout
+    assert "numbers differ" not in result.stdout and "abc\n" not in held.read_text()
+
+
+# ── Linux: the notes say how far a restore got, not whether the Kit can be read ──
+
+NEW_WORK = "-- newer work\n"
+BEFORE_OPENING = [" down ", "RENAME TO bede_before", "RENAME TO bede$", r"psql.* -f /tmp/role.sql",
+                  "signin_gate after-restore"]
+
+
+def _on_linux(install, same_computer):
+    folder, state, _, bin_dir = install
+    pretend_to_be(bin_dir, "Linux")
+    kit, backup = _first_backup(install)
+    held = state / "databases" / "bede"
+    if not same_computer:
+        (folder / ".env").write_text(OTHER.replace("abc123", "newpw"))
+        (state / "role").write_text(scram("newpw"))
+        held.write_text(held.read_text().replace("SECRET original", "SECRET another"))
+    held.write_text(held.read_text() + NEW_WORK)
+    return kit, backup
+
+
+@pytest.mark.parametrize("same_computer", [True, False])
+@pytest.mark.parametrize("cut", BEFORE_OPENING)
+def test_cut_off_before_bede_was_opened_the_newer_work_comes_back(install, cut, same_computer):
+    folder, state, _, _ = install
+    kit, backup = _on_linux(install, same_computer)
+    settings, role, records = (folder / ".env").read_text(), (state / "role").read_text(), _database(state)
+    _run(install, "restore", [str(backup), kit, "y"], FAKE_CUT=cut)
+    result = _run(install, "restore", [])
+    assert "put your records back" in result.stdout, result.stdout
+    assert _database(state) == records and (folder / ".env").read_text() == settings
+    assert (state / "role").read_text() == role
+    assert not (folder / "snapshot-interrupted").exists() and not list(folder.glob(".env.before-*"))
+
+
+def test_an_older_code_does_not_lock_a_cut_off_restore(install, tmp_path):
+    from test_snapshot import _legacy_backup
+    _, state, _, bin_dir = install
+    pretend_to_be(bin_dir, "Linux")
+    code, old = _legacy_backup(install, tmp_path)
+    _first_backup(install)
+    held = state / "databases" / "bede"
+    held.write_text(held.read_text() + NEW_WORK)
+    records = _database(state)
+    _run(install, "restore", [str(old), code, "y"], FAKE_CUT="kit_state import")
+    assert "put your records back" in _run(install, "restore", []).stdout
+    assert _database(state) == records
+    again = _run(install, "restore", [str(old), code, "y"])
+    assert again.returncode == 0, again.stdout + again.stderr
+
+
+@pytest.mark.parametrize("fails", ["", "kit_state set_up"])
+def test_work_done_after_bede_was_opened_is_never_set_aside(install, fails):
+    folder, state, _, _ = install
+    kit, backup = _on_linux(install, False)
+    _run(install, "restore", [str(backup), kit, "y"], FAKE_CUT="exec -T api python")
+    held = state / "databases" / "bede"
+    held.write_text(held.read_text() + "-- three weeks of lessons\n")
+    result = _run(install, "restore", [], **({"FAKE_FAIL": fails} if fails else {}))
+    assert "three weeks" in _database(state)
+    assert "has now finished it" in result.stdout and "before-restore-" in result.stdout, result.stdout
+    assert not (folder / "snapshot-interrupted").exists()
+
+
+def test_a_restore_that_never_opened_names_the_first_copy_when_another_one_works(install):
+    folder, state, _, _ = install
+    kit, backup = _on_linux(install, True)
+    _run(install, "restore", [str(backup), kit, "y"], FAKE_CUT="exec -T api python")
+    [first] = folder.glob("before-restore-*")
+    os.utime(first, (1, 1))
+    result = _run(install, "restore", [str(backup), kit, "y"], FAKE_FAIL="exec -T api python")
+    assert first.exists() and str(first) in result.stdout, result.stdout
+
+
+def test_a_failure_while_putting_back_is_not_taken_for_a_finished_restore(install):
+    folder, state, _, _ = install
+    kit, backup = _on_linux(install, False)
+    settings, records = (folder / ".env").read_text(), _database(state)
+    # Bede was opened and never answered; the power goes while the old records return.
+    _always_fails(install, "exec -T api python")
+    _run(install, "restore", [str(backup), kit, "y"], FAKE_CUT=r"RENAME TO bede_incoming_\d+$")
+    assert not (folder / "snapshot-opened").exists()
+    result = _run(install, "restore", [])
+    assert "put your records back" in result.stdout, result.stdout
+    assert _database(state) == records and (folder / ".env").read_text() == settings
+
+
+def test_linux_does_not_open_bede_on_a_restore_that_was_cut_off():
+    source = (ROOT / "packaging/linux/bede-installer").read_text()
+    guard = source.index('fail "$t_unfinished"')
+    assert source.index('exec bash "$source_dir/snapshot.sh"') < guard < source.index("up -d --no-build")
+    assert guard < source.index("  help_link\n  exit 0")

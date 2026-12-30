@@ -1048,27 +1048,60 @@ fi
 
 # ── Restore ─────────────────────────────────────────────────────────────────
 # Where the settings are saved before the databases are swapped (Linux, Campus), a
-# restore that was cut off can leave settings and records that do not belong
-# together, and then the Recovery Kit cannot be read. Put back what there was.
+# restore that was cut off is told apart by what it wrote down, never by whether
+# something can be read now: .env.before-<number> is written before its first
+# change, and the same number goes in snapshot-opened just before Bede is opened
+# on the restored records. Before that, put back what there was. After it, a
+# family may have worked in them: finish the restore instead.
 # Nothing is dropped: records that were in use are kept under another name.
+number="" before_env="" kept_aside=false
+last_begun() {
+  local one
+  for one in .env.before-*; do
+    if [[ "$one" =~ ^\.env\.before-([0-9]{14})$ && -s "$one" ]]; then number="${BASH_REMATCH[1]}" before_env="$one"; fi
+  done
+  [[ -n "$number" ]]
+}
 undo_cut_off() {
-  local before="" one number names
-  for one in .env.before-*; do [[ ! -s "$one" ]] || before="$one"; done  # the last one: an earlier one was over when it began
-  [[ -n "$before" ]] || return 1
-  number="${before#.env.before-}"
-  [[ "$number" =~ ^[0-9]{14}$ ]] && start_db && names="$(database_names)" || return 1
+  local names
+  start_db && names="$(database_names)" || return 1
   if has "$names" "bede_before_$number"; then
     dc down --remove-orphans && start_db || return 1
     if has "$names" bede; then sql "ALTER DATABASE bede RENAME TO bede_kept_$number" || return 1; fi
     sql "ALTER DATABASE bede_before_$number RENAME TO bede" || return 1
   elif ! has "$names" bede; then return 1; fi
-  put_settings "$before" && set_password .env && start_db && kit_state set_up </dev/null >/dev/null || return 1
+  # The settings of what is set aside: nothing else would open it.
+  cmp -s .env "$before_env" || [[ -e ".env.replaced-$number" ]] ||
+    { cp .env ".env.replaced-$number.new" && chmod 600 ".env.replaced-$number.new" &&
+      mv -f ".env.replaced-$number.new" ".env.replaced-$number" && sync; } 2>>"$log" || return 1
+  put_settings "$before_env" && set_password .env && start_db && dc run --rm -T migrate &&
+    cp .env "$work/undone.env" && [[ "$(settings_fit undone.env)" =~ ^(fits|empty)$ ]] || return 1
   sql "DROP DATABASE IF EXISTS bede_incoming_$number" || true
+  ! names="$(database_names)" || ! has "$names" "bede_kept_$number" || kept_aside=true
   dc "${up[@]}" || true
-  rm -f "$before" snapshot-interrupted
+  rm -f "$before_env" snapshot-interrupted
 }
-if ! $recoverable && [[ -f snapshot-interrupted ]] && { ! start_db || ! kit_state set_up </dev/null >/dev/null; }; then
-  if undo_cut_off; then info "$t_undone"; else info "$t_kit_unread\n$log_file"; exit 1; fi
+finish_opened() {
+  local earlier; earlier="$(sed -n 1p snapshot-interrupted)"
+  start_db && dc "${up[@]}" && wait_api || return 1
+  message="$t_finished"
+  if [[ "$earlier" == *.bedesnapshot && -s "$earlier" ]]; then
+    sql "DROP DATABASE IF EXISTS bede_before_$number" && rm -f "$before_env"
+    message="$message\n\n$t_kept_then:\n$earlier"
+  fi
+  rm -f snapshot-interrupted snapshot-opened
+  info "$message"
+}
+if ! $recoverable && [[ -f snapshot-interrupted ]]; then
+  if ! last_begun; then
+    { start_db && kit_state set_up </dev/null >/dev/null; } || { info "$t_kit_unread\n$log_file"; exit 1; }
+  elif [[ "$(cat snapshot-opened 2>/dev/null || true)" == "$number" ]]; then
+    finish_opened || true  # Bede may not start on these records: choosing a backup is the way on
+  elif undo_cut_off; then
+    message="$t_undone"
+    ! $kept_aside || message="$message\n\n$t_undone_kept"
+    info "$message"
+  else info "$t_undo_failed\n$log_file"; exit 1; fi
 fi
 
 # A computer that already has a restore code keeps it: restoring an older
@@ -1291,7 +1324,8 @@ was_broken=false
 if ! $recoverable; then
   cp .env "$work/env.before"
   # The old settings, where a power cut cannot take them, until Bede has answered.
-  cp .env ".env.before-$id" && chmod 600 ".env.before-$id" && sync || { info "$t_space"; exit 1; }
+  cp .env ".env.before-$id.new" && chmod 600 ".env.before-$id.new" && mv -f ".env.before-$id.new" ".env.before-$id" && sync ||
+    { rm -f ".env.before-$id.new"; info "$t_space"; exit 1; }
   # An earlier unfinished restore keeps its own record until one succeeds.
   $was_broken || printf '%s\n' "${safety:-$log_file}" > snapshot-interrupted
 fi
@@ -1310,7 +1344,8 @@ swap_in() {
   put_settings "$new/env" && start_db || return 1
   if exists bede; then sql "ALTER DATABASE bede RENAME TO $previous" || return 1; fi
   sql "ALTER DATABASE $incoming RENAME TO bede" && set_password "$new/env" &&
-    dc run --rm -T migrate && keep_kit && fresh_sign_ins && put_certificates "$new/caddy" && dc "${up[@]}" && wait_api
+    dc run --rm -T migrate && keep_kit && fresh_sign_ins &&
+    { printf '%s\n' "$id" > snapshot-opened && sync; } && put_certificates "$new/caddy" && dc "${up[@]}" && wait_api
 }
 put_back() {
   if $recoverable; then
@@ -1323,6 +1358,7 @@ put_back() {
     return
   fi
   dc down --remove-orphans
+  rm -f snapshot-opened && sync || return 1
   put_settings "$work/env.before" && start_db || return 1
   if exists "$previous"; then
     if exists bede; then sql "ALTER DATABASE bede RENAME TO $incoming" || return 1; fi
@@ -1332,10 +1368,11 @@ put_back() {
   set_password .env && dc run --rm -T migrate && put_certificates "$before/caddy" && dc "${up[@]}" && wait_api
 }
 # Stopped half-way (a closed window, a shutdown): put things back first.
-trap 'trap "" INT TERM HUP; put_back && ! $was_broken && rm -f snapshot-interrupted ".env.before-$id"; exit 1' INT TERM HUP
+trap 'trap "" INT TERM HUP; put_back && { rm -f ".env.before-$id"; $was_broken || rm -f snapshot-interrupted; }; exit 1' INT TERM HUP
 if ! swap_in && [[ "$(stage)" != answered ]]; then
   if put_back; then
-    $was_broken || rm -f snapshot-interrupted ".env.before-$id"
+    rm -f ".env.before-$id"
+    $was_broken || rm -f snapshot-interrupted
     if [[ -n "$lost" ]]; then info "$t_lost_rolled\n$log_file"; else info "$t_rolled\n$log_file"; fi
   elif $recoverable; then
     if [[ -e snapshot-undo ]]; then info "$t_undo_failed\n$log_file"
@@ -1347,7 +1384,7 @@ if ! swap_in && [[ "$(stage)" != answered ]]; then
   exit 1
 fi
 trap - INT TERM HUP
-no_certificate=false
+no_certificate=false earlier=""
 started=true
 if $recoverable; then
   committed=true
@@ -1357,9 +1394,10 @@ if $recoverable; then
   put_certificates "$new/caddy" || no_certificate=true
   rm -f snapshot-certificate
 else
+  ! $was_broken || earlier="$(sed -n 1p snapshot-interrupted)"
   [[ -z "$safety" ]] || { sql "DROP DATABASE IF EXISTS $previous" || true; rm -f ".env.before-$id"; }
 fi
-rm -f snapshot-interrupted
+rm -f snapshot-interrupted snapshot-opened
 key_line=""
 kit="$(kit_state public </dev/null || true)"
 if [[ "${kit%% *}" =~ ^[0-9a-f]{64}$ ]]; then
@@ -1388,4 +1426,5 @@ if gather "$work/after" && after="$(tool_run summary /work/after)"; then
 fi
 [[ -z "$key_line" ]] || message="$message\n\n$key_line"
 what_was_here
+[[ ! -s "$earlier" || "$earlier" == "$safety" ]] || message="$message\n\n$t_earlier\n$earlier"
 info "$message"

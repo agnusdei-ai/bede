@@ -164,8 +164,10 @@ if verb:
     (state / "running").write_text(" ".join(sorted(now)))
     (state / "containers").write_text(" ".join(sorted(made)))
     sys.exit(0)
-if line.endswith("run --rm -T migrate") and not accepts(env_file()):
-    sys.exit(1)
+if line.endswith("run --rm -T migrate"):
+    if not accepts(env_file()):
+        sys.exit(1)
+    (state / "app").write_text(setting(env_file(), "POSTGRES_PASSWORD"))  # the API's own database user
 if "exec -T caddy cat" in line:
     print("a certificate")
     sys.exit(0 if "caddy" in names("running") else 1)
@@ -193,6 +195,9 @@ if "scripts.settings_fit" in args:
 if "scripts.kit_state" in args and "--env-file" in args:
     # As the real one: it needs settings Bede accepts, its database and its password.
     short = (state / "real_fit.py").exists() and min(len(setting(env_file(), n)) for n in ("MASTER_SECRET", "SECRET_KEY")) < 32
+    used = state / "app"
+    if used.exists() and used.read_text() != setting(env_file(), "POSTGRES_PASSWORD"):
+        sys.exit(1)
     if short or not (databases / "bede").exists() or not accepts(env_file()):
         sys.exit(1)
 if "scripts.kit_state" in args and "backed_up" in args:
@@ -220,6 +225,8 @@ if "scripts.kit_state" in args:
         held.write_text("-- KIT " + given + chr(10) + "".join(rest))
     sys.exit(0)
 if "scripts.signin_gate" in args:
+    held = databases / "bede"
+    held.write_text(re.sub(r"(COPY public\.open_sessions [^\n]*\n).*?(\\\.\n)", r"\1\2", held.read_text(), flags=re.S))
     sys.exit(0)
 if "--entrypoint" in args:
     work = next(a for a in args if a.endswith(":/work")).rsplit(":", 1)[0]

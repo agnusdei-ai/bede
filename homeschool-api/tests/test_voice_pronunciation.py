@@ -124,7 +124,7 @@ def test_every_reading_a_rule_can_give_has_a_measured_sentence():
 def test_every_case_comes_out_with_its_reading(case):
     start, end = _span(case)
     settled = {(s, e): r for s, e, r in mod.overrides(case["text"])}
-    # A word voice-service/lexicon.json corrects (bully, Mateo) is settled there.
+    # A word voice-service/lexicon.json corrects (bully, Ximena) is settled there.
     settled.update({(s, e): r for s, e, r in mod.lexicon_spans(case["text"], "en") if (s, e) not in settled})
     if (start, end) in settled:
         assert settled[(start, end)] == case["reading"], f"{case['id']}: the rule gives the wrong reading"

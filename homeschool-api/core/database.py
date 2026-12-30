@@ -1181,6 +1181,22 @@ class ParentSecurityKey(Base):
     )
 
 
+class ReportSettings(Base):
+    """
+    Single row: which parts the parent's weekly report shows, and in what order
+    (core/report_settings.py). Section ids only; no child's data.
+    """
+    __tablename__ = "report_settings"
+
+    key: Mapped[str] = mapped_column(String(20), primary_key=True)
+    settings_enc: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
+
+
 class ParentProfile(Base):
     """
     Single row (key="profile") holding the adult's optional first name, used

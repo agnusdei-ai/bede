@@ -120,7 +120,11 @@ describe('AdultEnroll', () => {
     type('PIN', '482915')
     type('PIN again', '482915')
     fireEvent.click(button('No, or I’m not sure'))
-    expect(await screen.findByText('JBSWY3DP')).toBeTruthy()
+    // The code to scan comes first; the long key only when asked for.
+    expect(await screen.findByRole('img', { name: /QR code to scan/ })).toBeTruthy()
+    expect(screen.queryByText('JBSWY3DP')).toBeNull()
+    fireEvent.click(button('Can’t scan it? Type a key instead'))
+    expect(screen.getByText('JBSWY3DP')).toBeTruthy()
     type('Authenticator code', '123456')
     fireEvent.click(button('Confirm'))
     await next()
@@ -138,7 +142,7 @@ describe('AdultEnroll', () => {
     type('PIN', '482915')
     type('PIN again', '482915')
     fireEvent.click(button('No, or I’m not sure'))
-    await screen.findByText('JBSWY3DP')
+    await screen.findByRole('img', { name: /QR code to scan/ })
     expect(screen.getByText(/stops the first one from working for every adult/)).toBeTruthy()
   })
 

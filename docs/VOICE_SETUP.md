@@ -63,7 +63,7 @@ and then the API with the product image's own uvicorn flags (see
 `LOCAL_TTS_URL=http://127.0.0.1:5000`, so no line the demo speaks leaves that
 server. If the voice is missing or stops, the API still starts and the demo is
 text-first. Transcription and the text model stay on OpenAI for the public
-demo, which runs until its beta ends on December 31, 2026
+demo, which runs until its beta ends on January 15, 2027
 (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`). It is marked with `BEDE_DEPLOYMENT=public_demo`, a setting nothing a family installs
 from ever sets (`tests/test_product_install_local_only.py`). Its frontend has
 no browser-voice path: a line that fails or times out is silent, and the

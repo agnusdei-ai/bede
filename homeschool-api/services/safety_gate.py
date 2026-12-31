@@ -94,13 +94,13 @@ async def check(
             AuditEvent.AI_BACKEND_FAILURE, role=role, student_name=student_name, success=False,
             detail=f"cause=moderation_{reason} subject={surface}", **audit,
         )
-        if held := touch_concern.concern(text):
+        if held := await touch_concern.heard(text):
             return Gate(SAFEGUARDING, by_regex=True, held=held)
         return Gate(UNCHECKED, reason=reason, streak=streak)
     if result.get("status") != "skipped":
         moderation_fallback.note_classified(owner, text)
     categories = tuple(result.get("categories") or ())
-    held = touch_concern.concern(text)
+    held = await touch_concern.heard(text)
     if result["flagged"]:
         await log_event(
             AuditEvent.MODERATION_FLAGGED, role=role, student_name=student_name, success=True,

@@ -300,7 +300,7 @@ async def _own_passage(body: OwnPassage, auth: dict, config: SessionConfig, requ
 
     if ai_service.check_safeguarding(body.text):
         return await _safeguarding_hit(body.text, auth, config, request)
-    if touch_concern.concern(body.text):
+    if await touch_concern.heard(body.text):
         return await _safeguarding_hit(body.text, auth, config, request, hold=True)
     p = studio.own_passage(body.text, _locale(auth), faith=body.prayer_or_scripture)
     if p is None:

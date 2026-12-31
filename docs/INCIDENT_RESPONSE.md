@@ -71,9 +71,9 @@ parts being touched or shown, and secret contact (someone asking for secrecy fro
 the family, for pictures, or to meet; English and Mexican Spanish). They miss many
 wordings.
 
-A match writes a `safeguarding.alert` entry: time, the learner's name, the role and
-the kind of check (`pattern`), with no words from the child. The entry does not say
-which of the three rules matched. The classroom tutor's entry has no learner name.
+On a family or school install, a match writes a `safeguarding.alert` entry: time, the
+learner's name, the role and the kind of check (`pattern`), with no words from the child.
+The entry does not say which of the three rules matched. The classroom tutor's entry has no learner name.
 The child gets the supportive reply, and end-of-lesson notes and resume points are
 held back. The child's words can still be in the AI model, a saved conversation
 (off by default), an essay draft, backups and exports.
@@ -82,10 +82,7 @@ held back. The child's words can still be in the AI model, a saved conversation
 |---|---|---|---|
 | Family install | Only someone with access to the computer's database and keys; `GET /admin/audit` leaves it out | Nobody | Every workflow |
 | School install | The school's administrator, through `GET /admin/audit` | Older rules email `SCHOOL_SAFEGUARDING_EMAIL` if set; these three do not (`not_emailed`) | No queue or review step for any entry; the classroom tutor emails nobody |
-| Public demo | Whoever administers its server and database; `GET /admin/audit` leaves it out | Nobody, including the visitor's parent | Every workflow |
-
-The demo also writes the typed name into ordinary log entries and AI usage records
-([RETENTION_POLICY.md](RETENTION_POLICY.md), "The demo's server records").
+| Public demo | No entry is written, and the demo stores nothing ([RETENTION_POLICY.md](RETENTION_POLICY.md)). Safety entries from before December 31, 2026 are still in its old database and have not been deleted; whoever administers it can see them | Nobody, including the visitor's parent | Every workflow |
 
 ## Severity
 

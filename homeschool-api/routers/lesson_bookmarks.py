@@ -17,6 +17,7 @@ Never kept for the faith subjects or an exchange that names prayer
 (services/devotional_privacy.py), for lines that hold a safety response, or for
 a visit where the child said nothing.
 """
+import asyncio
 import re
 from typing import List, Literal
 
@@ -115,7 +116,8 @@ async def save_lesson_bookmark(
 ):
     await require_learner_access(auth, student_name, db)
     await consent.require_collection(db, student_name)
-    note = "" if is_private_subject(req.subject) else resume_note(req.messages)
+    # In a worker thread: reading a whole visit can take seconds (services/touch_concern.py).
+    note = "" if is_private_subject(req.subject) else await asyncio.to_thread(resume_note, req.messages)
     if not note or mentions_prayer(note):
         return {"saved": False}
     await _persist_lesson_bookmarks(db, student_name, {req.subject.value: note})

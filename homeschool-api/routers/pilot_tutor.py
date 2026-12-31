@@ -98,7 +98,7 @@ async def _classify_local(client, message: str, *, request: Optional[Request] = 
     """
     if message == "[START]":
         return True
-    if check_safeguarding(message) or touch_concern.concern(message):
+    if check_safeguarding(message) or await touch_concern.heard(message):
         return False
     try:
         with exempt("campus_safety_classifier"):

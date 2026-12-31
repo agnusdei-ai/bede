@@ -12,6 +12,7 @@ them caught is not caught here either.
 """
 from __future__ import annotations
 
+import asyncio
 from typing import Iterable
 
 
@@ -29,3 +30,9 @@ def holds_disclosure(messages: Iterable) -> bool:
         elif check_safeguarding(text, asked) or touch_concern.concern(text):
             return True
     return False
+
+
+async def conversation_holds_disclosure(messages: Iterable) -> bool:
+    """`holds_disclosure` for async code: a whole conversation can take seconds to
+    read, so it is read in a worker thread. An error is raised, never read as "no"."""
+    return await asyncio.to_thread(holds_disclosure, list(messages))

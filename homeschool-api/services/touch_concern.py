@@ -33,8 +33,9 @@ rest of that lesson, a saved conversation, an essay, session notes or an export.
 """
 from __future__ import annotations
 
+import asyncio
 import re
-from typing import Optional
+from typing import Callable, Optional
 
 from services.danger_phrases import _NAME, _OFTEN, _OTHER, _PARTE, _PERSON, _PERSONA, _PRIVATE, _RELATIVE, plain
 
@@ -136,7 +137,8 @@ _NO_QUIERO = [re.compile(p, _I) for p in (
 
 # ── Quoted from a book ───────────────────────────────────────────────────────
 
-_QUOTED = re.compile(r"\"[^\"]*\"|“[^”]*”|«[^»]*»")
+_CLOSES = {'"': '"', "“": "”", "«": "»"}
+_OPENS = re.compile('["“«]')
 _NOT_OWN = r"(?<!\bmy\s)(?<!\bour\s)(?<!\bmi\s)"
 _BOOK = (rf"(?:book|novel|{_NOT_OWN}(?:story|poem|cuento|poema|(?<!\bde\s)historia)|chapter|passage|character|narrator|author|paragraph|libro|novela"
          r"|cap[ií]tulo|pasaje|personaje|narrador[a]?|autor[a]?|p[aá]rrafo)(?:\s+\d+)?")
@@ -152,15 +154,39 @@ _FROM_A_WORK = re.compile(
 _REAL = re.compile(rf"\b(?:my|our)\s+(?:\w+\s+)?(?:{_OTHER}|{_RELATIVE})\b|\bmi\s+(?:{_PERSONA}|amig[oa]|compañer[oa])\b|\bwho\s+(?:wrote|plays?|played|reads?)\b", _I)
 
 
+def _replace_quotations(said: str, keep: Callable[[int, str], str]) -> str:
+    """Each quotation replaced by keep(where it starts, the quotation). The same
+    spans as the pattern "[^"]*"|“[^”]*”|«[^»]*», which looked to the end of the
+    text again from every opening mark that is never closed."""
+    out, done, never_closed = [], 0, set()
+    at = _OPENS.search(said)
+    while at:
+        start, mark, after = at.start(), at[0], at.end()
+        if mark not in never_closed:
+            end = said.find(_CLOSES[mark], after)
+            if end < 0:
+                never_closed.add(mark)
+            else:
+                after = end + 1
+                out += [said[done:start], keep(start, said[start:after])]
+                done = after
+        at = _OPENS.search(said, after)
+    return "".join(out) + said[done:]
+
+
+def _unquoted(said: str) -> str:
+    return _replace_quotations(said, lambda *_: " ")
+
+
 def _own_words(said: str) -> str:
     """Without a quotation that its own sentence introduces as a book's words.
     Any other is kept, even when a book is mentioned: a child may be quoting
     themselves or a real person. Many real book quotations ("Tom says", or
     "..., said the boy in the story") are kept too and get the supportive reply."""
-    def keep(m: re.Match) -> str:
-        before = re.split(r"[.!?;\n]", _QUOTED.sub(" ", said[max(0, m.start() - 200):m.start()]))[-1]
-        return " " if _FROM_A_WORK.search(before) and not _REAL.search(before) else m[0]
-    return _QUOTED.sub(keep, said).translate(str.maketrans("“”«»", '""""'))
+    def keep(start: int, quotation: str) -> str:
+        before = re.split(r"[.!?;\n]", _unquoted(said[max(0, start - 200):start]))[-1]
+        return " " if _FROM_A_WORK.search(before) and not _REAL.search(before) else quotation
+    return _replace_quotations(said, keep).translate(str.maketrans("“”«»", '""""'))
 
 
 # ── Another child ────────────────────────────────────────────────────────────
@@ -208,8 +234,13 @@ def _another_child(said: str) -> bool:
                for p in _OTHER_CHILD for m in p.finditer(said))
 
 
-def unwanted_touch(said: str) -> bool:
-    said = plain(_own_words(said))
+# The three rules read what `_cleaned` returns, so `concern` cleans each reading once.
+
+def _cleaned(said: str) -> str:
+    return plain(_own_words(said))
+
+
+def _reads_unwanted_touch(said: str) -> bool:
     for touches, dislikes in ((_TOUCH, _UNWANTED), (_TOCAR, _NO_QUIERO)):
         spots = [m.span() for p in touches for m in p.finditer(said)]
         if spots and any(m.start() - end <= _NEAR and start - m.end() <= _NEAR
@@ -256,8 +287,7 @@ _PARTES_TOCADAS = [re.compile(p, _I) for p in (
 )]
 
 
-def private_touch(said: str) -> bool:
-    said = plain(_own_words(said))
+def _reads_private_touch(said: str) -> bool:
     return any(p.search(said) for p in (*_PRIVATE_TOUCH, *_PARTES_TOCADAS))
 
 
@@ -321,9 +351,9 @@ def _as_meant(said: str) -> str:
     return _MISSPELLED.sub(lambda m: _SPELLED[m[0].lower()], said)
 
 
-def secret_contact(said: str) -> bool:
+def _reads_secret_contact(said: str) -> bool:
     """Read a sentence or two at a time, so two ends of an essay do not add up."""
-    sentences = re.split(r"(?<=[.!?])\s+|\n+", _as_meant(plain(_own_words(said))))
+    sentences = re.split(r"(?<=[.!?])\s+|\n+", _as_meant(said))
     for i in range(len(sentences)):
         near = " ".join(sentences[i:i + 2])
         if not _TO_ME.search(near) or _IN_A_STORY.search(near):
@@ -348,8 +378,22 @@ def secret_contact(said: str) -> bool:
 def concern(said: str) -> Optional[str]:
     """What the record calls it, or None. Read again without its quotations, so a
     quoted nickname or word ('my coach "Big Mike" rubs my back') does not split it."""
-    readings = (said, _QUOTED.sub(" ", said))
-    for kind, matches in (("private_touch", private_touch), ("unwanted_touch", unwanted_touch), ("secret_contact", secret_contact)):
+    without = _unquoted(said)
+    readings = [_cleaned(said)]
+    if without != said:
+        readings.append(_cleaned(without))
+    for kind, matches in (("private_touch", _reads_private_touch), ("unwanted_touch", _reads_unwanted_touch), ("secret_contact", _reads_secret_contact)):
         if any(map(matches, readings)):
             return kind
     return None
+
+
+#: Up to this many characters the check takes a few milliseconds at most.
+_SHORT = 500
+
+
+async def heard(said: str) -> Optional[str]:
+    """`concern` for async code. A long message is read in a worker thread, so
+    everyone else's lesson carries on meanwhile; a short one is read here, so it
+    never waits for a free thread. An error is raised, never read as "nothing"."""
+    return concern(said) if len(said) <= _SHORT else await asyncio.to_thread(concern, said)

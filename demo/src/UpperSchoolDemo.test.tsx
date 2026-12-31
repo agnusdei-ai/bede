@@ -18,7 +18,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   sessionStorage.clear()
-  localStorage.setItem('bede-demo-consent-v2', 'true')
+  localStorage.setItem('bede-demo-consent-v3', 'true')
 })
 afterEach(async () => {
   cleanup()

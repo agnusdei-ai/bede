@@ -18,7 +18,7 @@
     "currentUnit": "Lesson from home",
     "currentUnitPlaceholder": "e.g. reading Farmer Boy together, our own Ancient Egypt unit",
     "faithTradition": "Church tradition",
-    "privacyNotice": "Your conversation is never stored. <privacyLink>Privacy Notice</privacyLink>",
+    "privacyNotice": "We do not save your conversation, but AI companies receive it and may keep it. <privacyLink>Privacy Notice</privacyLink>",
     "generateCode": "Start Bede demo",
     "wakingUp": "Waking Bede up… this can take up to a minute.",
     "couldNotStartSession": "Could not start a session",
@@ -293,9 +293,9 @@
   "summary": {
     "thatsAWrap": "That's a wrap!",
     "thanksForTrying": "Thanks for trying Bede with {{name}}.",
-    "sentTo": "Sent to {{email}}. This address wasn't saved anywhere.",
+    "sentTo": "Sent to {{email}}. Bede did not save this address; the email services that carry it keep copies under their own terms.",
     "wantNotes": "Want Bede's notes from today's demo?",
-    "notesDisclaimer": "An informal impression from this one short session, not an official evaluation. Sent once to the address below. Never stored, and never shown to {{name}}.",
+    "notesDisclaimer": "An informal impression from this one short session, not an official evaluation. Sent once to the address below, and never shown to {{name}}. We do not save it; our email provider keeps a copy for up to 30 days.",
     "emailPlaceholder": "you@example.com",
     "send": "Send",
     "sessionEndedCantSend": "Your session has ended, so this could not be sent.",
@@ -382,13 +382,20 @@
   "common": {
     "networkError": "Could not reach the server. It may be waking up after being idle. Wait a few seconds and try again."
   },
+  "betaBanner": {
+    "ends": "Demo beta ends {{date}}",
+    "closes": "Access closes automatically at midnight Central Time.",
+    "onboarding": "Onboarding requests are open now.",
+    "learnMore": "Learn more",
+    "openThrough": "The public demo is open through {{date}} (Central Time)."
+  },
   "consent": {
     "beforeYouBegin": "Before you begin",
-    "betaNotice": "This is a public beta — please read this first.",
-    "bullet1": "<strong>Your conversation is never stored.</strong> Nothing you or your learner says is saved, ever.",
+    "betaNotice": "This is a public beta, open through {{date}}. Please read this first.",
+    "bullet1": "<strong>We do not save your conversation to a database, but AI companies receive it.</strong> What you or your learner types, drawings and lesson photos, and the name and grade you enter are sent to OpenAI (or, if it is unavailable, to Mistral or Anthropic) so Bede can answer. Microphone audio is sent to OpenAI to be turned into text, and Practice Coach quiz photos go only to OpenAI, after you agree. Those companies may keep what they receive for a time under their own terms. A copy of the chat stays in this browser tab until you close it or log out.",
     "bullet2": "<strong>Anonymized patterns may be reviewed</strong> — which teaching techniques were used, never what was said — to help us improve Bede.",
     "bullet2Ledger": "<strong>What your learner finishes is shown back to you during the session</strong> — which skill was worked, how much help it took, and what Bede noticed about the work. Never what was said. Like everything else here, it's kept only for this session and deleted when you log out.",
-    "bullet3": "<strong>What you tell us on the next screen personalizes this session</strong> — name, grade, anything you're already learning at home, and (if you choose to share it) your family's church tradition. Name and grade are needed to start (any first name or nickname works); the rest is optional. Bede holds it in memory only, for up to 6 hours (sooner if you log out), and never saves it to a database.",
+    "bullet3": "<strong>What you tell us on the next screen personalizes this session</strong> — name, grade, anything you're already learning at home, and (if you choose to share it) your family's church tradition. Name and grade are needed to start (any first name or nickname works); the rest is optional. Bede holds it in memory only, for up to 6 hours (sooner if you log out), and never saves it to a database. It also goes to the AI company with your conversation, and that company may keep it for a time.",
     "bullet3Faith": "<strong>Church tradition is optional and treated with extra care.</strong> It's used only so Bede frames Scripture and Saints lessons consistently with your own tradition instead of assuming one — never to categorize or profile your family. Leave it blank and the demo works exactly the same.",
     "bullet4": "<strong>Feedback is optional.</strong> Parents/guardians may leave an email for follow-up — we never ask a child for their own.",
     "readPrivacyNotice": "Read the full Privacy Notice, including our COPPA parental notice",

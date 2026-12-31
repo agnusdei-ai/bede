@@ -45,8 +45,10 @@ describe('January demo beta and available onboarding', () => {
 
   it('updates the real demo entry notice without promising future onboarding', () => {
     const app = read('demo/src/App.tsx')
-    expect(app).toContain('Demo beta ends January 15, 2027')
-    expect(app).toContain('Onboarding requests are open now.')
+    expect(app).toContain("t('betaBanner.ends'")
+    const en = JSON.parse(read('demo/src/i18n/locales/en.json')).betaBanner
+    expect(en.ends).toBe('Demo beta ends {{date}}')
+    expect(en.onboarding).toBe('Onboarding requests are open now.')
     expect(app).not.toContain('Founding Family access opening soon')
     expect(app).not.toMatch(/November 21, 2026/)
   })

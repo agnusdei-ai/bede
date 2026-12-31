@@ -18,7 +18,7 @@
     "currentUnit": "Lección de casa",
     "currentUnitPlaceholder": "p. ej. leyendo Farmer Boy juntos, nuestra propia unidad sobre el Antiguo Egipto",
     "faithTradition": "Tradición de la iglesia",
-    "privacyNotice": "Tu conversación nunca se guarda. <privacyLink>Aviso de Privacidad</privacyLink>",
+    "privacyNotice": "No guardamos su conversación, pero empresas de IA la reciben y pueden conservarla. <privacyLink>Aviso de Privacidad</privacyLink>",
     "generateCode": "Iniciar demo de Bede",
     "wakingUp": "Despertando a Bede… puede tardar hasta un minuto.",
     "couldNotStartSession": "No se pudo iniciar una sesión",
@@ -293,9 +293,9 @@
   "summary": {
     "thatsAWrap": "¡Eso es todo!",
     "thanksForTrying": "Gracias por probar a Bede con {{name}}.",
-    "sentTo": "Enviado a {{email}}. Esta dirección no fue guardada en ningún lugar.",
+    "sentTo": "Enviado a {{email}}. Bede no guardó esta dirección; los servicios de correo que la transportan conservan copias según sus propios términos.",
     "wantNotes": "¿Quieres las notas de Bede sobre la demo de hoy?",
-    "notesDisclaimer": "Una impresión informal de esta breve sesión, no una evaluación oficial. Se envía una sola vez a la dirección de abajo. Nunca se guarda, y nunca se muestra a {{name}}.",
+    "notesDisclaimer": "Una impresión informal de esta breve sesión, no una evaluación oficial. Se envía una sola vez a la dirección de abajo y nunca se muestra a {{name}}. Nosotros no la guardamos; nuestro proveedor de correo conserva una copia hasta 30 días.",
     "emailPlaceholder": "tu@ejemplo.com",
     "send": "Enviar",
     "sessionEndedCantSend": "Tu sesión ha terminado, así que esto no se pudo enviar.",
@@ -382,16 +382,23 @@
   "common": {
     "networkError": "No se pudo conectar con el servidor. Puede estar despertando después de estar inactivo. Espera unos segundos e inténtalo de nuevo."
   },
+  "betaBanner": {
+    "ends": "La demo beta termina el {{date}}",
+    "closes": "El acceso se cierra automáticamente a la medianoche, hora del Centro.",
+    "onboarding": "Ya puede solicitar su incorporación.",
+    "learnMore": "Más información",
+    "openThrough": "La demo pública está abierta hasta el {{date}} (hora del Centro)."
+  },
   "consent": {
     "beforeYouBegin": "Antes de comenzar",
-    "betaNotice": "Esta es una beta pública — por favor lee esto primero.",
-    "bullet1": "<strong>Tu conversación nunca se guarda.</strong> Nada de lo que tú o tu estudiante digan se guarda, jamás.",
+    "betaNotice": "Esta es una beta pública, abierta hasta el {{date}}. Por favor lea esto primero.",
+    "bullet1": "<strong>No guardamos su conversación en una base de datos, pero empresas de IA la reciben.</strong> Lo que usted o su estudiante escriben, los dibujos y las fotos de la lección, y el nombre y el grado que usted indique se envían a OpenAI (o, si no está disponible, a Mistral o Anthropic) para que Bede pueda responder. El audio del micrófono se envía a OpenAI para convertirlo en texto, y las fotos de exámenes de Practice Coach van solo a OpenAI, después de que usted lo acepte. Esas empresas pueden conservar lo que reciben por un tiempo, según sus propios términos. Una copia del chat queda en esta pestaña del navegador hasta que usted la cierre o cierre la sesión.",
     "bullet2": "<strong>Se pueden revisar patrones anonimizados</strong> — qué técnicas de enseñanza se usaron, nunca lo que se dijo — para ayudarnos a mejorar a Bede.",
     "bullet2Ledger": "<strong>Lo que su estudiante termina se le muestra durante la sesión</strong>: qué destreza trabajó, cuánta ayuda necesitó y qué observó Bede sobre el trabajo. Nunca lo que se dijo. Como todo lo demás aquí, se guarda solo para esta sesión y se borra al cerrarla.",
-    "bullet3": "<strong>Lo que nos digas en la siguiente pantalla personaliza esta sesión</strong> — el nombre, el grado, lo que ya estén aprendiendo en casa y (si decides compartirla) la tradición religiosa de tu familia. El nombre y el grado son necesarios para empezar (sirve cualquier nombre de pila o apodo); lo demás es opcional. Bede lo tiene solo en memoria, hasta 6 horas (antes si cierras sesión), y nunca lo guarda en una base de datos.",
-    "bullet3Faith": "<strong>La tradición religiosa es opcional y se trata con especial cuidado.</strong> Se usa únicamente para que Bede presente las lecciones de Sagrada Escritura y de los santos de forma coherente con tu propia tradición, en lugar de suponer una — nunca para clasificar ni crear un perfil de tu familia. Si lo dejas en blanco, la demo funciona exactamente igual.",
+    "bullet3": "<strong>Lo que nos diga en la siguiente pantalla personaliza esta sesión</strong> — el nombre, el grado, lo que ya estén aprendiendo en casa y (si decide compartirla) la tradición religiosa de su familia. El nombre y el grado son necesarios para empezar (sirve cualquier nombre de pila o apodo); lo demás es opcional. Bede lo tiene solo en memoria, hasta 6 horas (antes si usted cierra la sesión), y nunca lo guarda en una base de datos. También se envía a la empresa de IA junto con su conversación, y esa empresa puede conservarlo por un tiempo.",
+    "bullet3Faith": "<strong>La tradición religiosa es opcional y se trata con especial cuidado.</strong> Se usa únicamente para que Bede presente las lecciones de Sagrada Escritura y de los santos de forma coherente con su propia tradición, en lugar de suponer una — nunca para clasificar ni crear un perfil de su familia. Si lo deja en blanco, la demo funciona exactamente igual.",
     "bullet4": "<strong>Los comentarios son opcionales.</strong> Los padres o tutores pueden dejar un correo electrónico para dar seguimiento — nunca le pedimos a un niño el suyo.",
-    "readPrivacyNotice": "Lee el Aviso de Privacidad completo, incluyendo nuestro aviso parental de COPPA",
+    "readPrivacyNotice": "Lea el Aviso de Privacidad completo, incluyendo nuestro aviso parental de COPPA",
     "agree": "Entiendo y acepto — comencemos"
   },
   "workLedger": {

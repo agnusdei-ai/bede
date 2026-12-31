@@ -656,6 +656,21 @@ Everything else that holds a secret lives in `snapshot-work` (mode 700, removed 
 the end and by the next run), and `keep_log` takes every known value out of
 `snapshot.log`. `tests/test_restore_cut_off_*.py` cut every stage.
 
+**Linux, Campus and Windows keep notes instead of `snapshot-undo`.**
+`.env.before-<number>` (the old settings) and `snapshot-interrupted` are written
+before the swap, and `snapshot-opened` gets the number just before Bede is opened
+on the restored records. A cut before that is put back by the next Restore
+(records that were in use become `bede_kept_<number>`, never dropped); after it,
+the restore is finished, because a family may have worked in it. Until one of
+them is done nothing may open Bede: `snapshot.sh check` answers `start.sh` and
+the sign-in help from those notes, `bede-installer` reads them itself, and on
+Windows `Test-RestoreNeeded` (`BedeControl.ps1`) and `Install-Bede.ps1` do. A
+restore that fails gives an earlier one's `snapshot-opened` number back.
+`BedeControl.ps1`'s `Get-CutOffStep` is the Windows decision table;
+`tests/test_windows_restore_cut_off.py` runs the window's own functions under
+PowerShell 7 with the stand-in Docker. Windows PowerShell 5.1 and a real Windows
+restore have not been tried.
+
 A finished backup is noted in the database (`kit_state backed_up`,
 `core/backup_state.py`), which is all `GET /backup-status` and Parent Setup's
 `BackupNotice` know. `BACKUP_REMINDER_DAYS` is what counts as recent. Unknown is

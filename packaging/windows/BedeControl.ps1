@@ -102,6 +102,13 @@ $BedeText = @{
         kitFrom       = 'Future backups open with the Recovery Kit from this backup. Kit:'
         kitNeeded     = 'This computer has no Recovery Kit yet. Before the next backup, choose Help me sign in to Bede and set up sign-in. Keep this restore code: the backup you restored still needs it.'
         interrupted   = 'An earlier restore did not finish. Choose Restore first. What was there before it is saved here:'
+        undo          = 'A restore did not finish. Do not delete anything. Choose Restore from a backup: Bede first puts your records back the way they were.'
+        undoFailed    = 'A restore did not finish, and Bede could not put the records back the way they were. Do not delete anything. Restart this computer, open Docker Desktop, then choose Restore from a backup again. If this happens again, write to bede@agnusdei.ai. Details:'
+        undone        = 'An earlier restore had not finished. Bede put your records back the way they were before it.'
+        undoneKept    = 'If you used Bede after that restore, write to bede@agnusdei.ai before you go on: that work is kept separately.'
+        finished      = 'An earlier restore was one step from done. Bede has now finished it, and you can use Bede.'
+        keptThen      = 'What was here before that restore is saved here (it opens with what you typed for it)'
+        earlier       = 'An earlier restore had not finished. What was there before it is saved here:'
         stNever       = 'Never backed up.'
         stLast        = 'Last successful backup'
         stWhere       = 'Saved to'
@@ -121,6 +128,7 @@ $BedeText = @{
         result_download = 'Bede could not finish downloading. Your records were not changed. Check the internet connection and the free space on this computer, then try again.'
         result_records_unknown = 'Docker could not say whether this computer already has Bede records, so setup stopped. Your records were not changed. Restart Docker Desktop, then try again.'
         result_lost_settings = 'The settings file is missing, but this computer still has Bede records. Your records were not changed. Do not delete anything. Keep your backups and your Recovery Kit, and write to bede@agnusdei.ai for help.'
+        result_unfinished_restore = 'A restore did not finish, so Bede was not started. Do not delete anything. Choose Restore from a backup: Bede first puts your records back the way they were. If you need help, write to bede@agnusdei.ai.'
         result_wizard = 'The setup pages did not open, or your answers were not saved, so Bede was not started. Your records were not changed. Restart Docker Desktop, then try again.'
         result_lan_address = 'The home network address in your answers is not a private one, so Bede was not started. Your records were not changed. Write to bede@agnusdei.ai for help.'
         result_start = 'Your settings are saved, but Bede did not start. No records were deleted. Do not delete anything. Restart your computer, then choose Open Bede. If it happens again, write to bede@agnusdei.ai.'
@@ -202,6 +210,13 @@ $BedeText = @{
         kitFrom       = 'Las próximas copias se abren con el Kit de recuperación de esta copia. Kit:'
         kitNeeded     = 'Esta computadora todavía no tiene Kit de recuperación. Antes de la próxima copia, elija Ayúdame a entrar en Bede y configure la entrada. Guarde este código de restauración: la copia que restauró todavía lo necesita.'
         interrupted   = 'Una restauración anterior no terminó. Elija Restaurar primero. Lo que había antes está guardado aquí:'
+        undo          = 'Una restauración no terminó. No borre nada. Elija Restaurar desde una copia: Bede primero deja los registros como estaban.'
+        undoFailed    = 'Una restauración no terminó y Bede no pudo dejar los registros como estaban. No borre nada. Reinicie la computadora, abra Docker Desktop y elija Restaurar desde una copia otra vez. Si vuelve a pasar, escriba a bede@agnusdei.ai. Detalles:'
+        undone        = 'Una restauración anterior no había terminado. Bede dejó sus registros como estaban antes de ella.'
+        undoneKept    = 'Si usó Bede después de esa restauración, escriba a bede@agnusdei.ai antes de seguir: ese trabajo está guardado aparte.'
+        finished      = 'Una restauración anterior estaba por terminar. Bede acaba de completarla. Ya puede usar Bede.'
+        keptThen      = 'Lo que había antes de esa restauración está guardado aquí (se abre con lo que usted escribió para ella)'
+        earlier       = 'Una restauración anterior no había terminado. Lo que había antes de ella está guardado aquí:'
         stNever       = 'Nunca se ha guardado una copia.'
         stLast        = 'Última copia correcta'
         stWhere       = 'Guardada en'
@@ -221,6 +236,7 @@ $BedeText = @{
         result_download = 'Bede no terminó de descargarse. Sus registros no cambiaron. Revise la conexión a internet y el espacio libre de esta computadora, e inténtelo de nuevo.'
         result_records_unknown = 'Docker no pudo decir si esta computadora ya tiene registros de Bede, así que la configuración se detuvo. Sus registros no cambiaron. Reinicie Docker Desktop e inténtelo de nuevo.'
         result_lost_settings = 'Falta el archivo de ajustes, pero esta computadora todavía tiene registros de Bede. Sus registros no cambiaron. No borre nada. Guarde sus copias y su Kit de recuperación, y escriba a bede@agnusdei.ai para recibir ayuda.'
+        result_unfinished_restore = 'Una restauración no terminó, así que Bede no se inició. No borre nada. Elija Restaurar desde una copia: Bede primero deja los registros como estaban. Si necesita ayuda, escriba a bede@agnusdei.ai.'
         result_wizard = 'Las páginas de configuración no se abrieron o sus respuestas no se guardaron, así que Bede no se inició. Sus registros no cambiaron. Reinicie Docker Desktop e inténtelo de nuevo.'
         result_lan_address = 'La dirección de la red de su casa que indicó no es privada, así que Bede no se inició. Sus registros no cambiaron. Escriba a bede@agnusdei.ai para recibir ayuda.'
         result_start = 'Sus ajustes están guardados, pero Bede no inició. No se borró ningún registro. No borre nada. Reinicie la computadora y elija Abrir Bede. Si vuelve a pasar, escriba a bede@agnusdei.ai.'
@@ -334,6 +350,74 @@ function ConvertTo-BedeArgument {
     $escaped = $escaped -replace '(\\+)$', '$1$1'
     return '"' + $escaped + '"'
 }
+
+# A restore that was cut off is told apart by what it wrote down, never by whether
+# something can be read now (as in scripts/snapshot/snapshot.sh, Linux and Campus):
+# .env.before-<number> is written before its first change, and the same number goes
+# in snapshot-opened just before Bede is opened on the restored records. Before
+# that, put back what there was. After it, a family may have worked in them: finish
+# the restore instead. Records that were in use are renamed, never dropped.
+function Get-RestoreNotes {
+    # Begun: the number of the last restore that saved the settings, or ''.
+    param([Parameter(Mandatory)][string]$Folder)
+    $begun = @(Get-ChildItem -LiteralPath $Folder -Force -File |
+        Where-Object { $_.Length -gt 0 -and $_.Name -cmatch '^\.env\.before-[0-9]{14}$' } | Sort-Object Name)
+    $notes = @{ Interrupted = Test-Path -LiteralPath (Join-Path $Folder 'snapshot-interrupted'); Begun = ''; Opened = '' }
+    if ($begun.Count -gt 0) { $notes.Begun = $begun[-1].Name.Substring('.env.before-'.Length) }
+    $file = Join-Path $Folder 'snapshot-opened'
+    if (Test-Path -LiteralPath $file) { $notes.Opened = "$(Get-Content -LiteralPath $file -TotalCount 1)".Trim() }
+    # Until Bede was opened, what is there now is half of two things.
+    $notes.NeverOpened = $notes.Interrupted -and $notes.Begun -and $notes.Begun -cne $notes.Opened
+    return $notes
+}
+
+function Get-CutOffStep {
+    # What the next Restore does first about the one before it:
+    #   none      nothing was cut off          finish    Bede was opened on it: finish it
+    #   swap      put the records and the settings back
+    #   settings  the records are in place: put the settings back
+    #   choose    nothing says how far it got: go on to choosing a backup
+    #   stuck     no records where they should be: stop, and delete nothing
+    # An older Bede left no number, and its copy of the settings only sometimes.
+    param([hashtable]$Notes, [string[]]$Names, [bool]$OldSettings)
+    if (-not $Notes.Interrupted) { return @{ Step = 'none'; Id = '' } }
+    $here = $Names -ccontains 'bede'
+    if ($Notes.Begun) {
+        $id = $Notes.Begun
+        if (-not $Notes.NeverOpened) { return @{ Step = 'finish'; Id = $id } }
+        if ($Names -ccontains ('bede_before_' + $id)) { return @{ Step = 'swap'; Id = $id } }
+        if ($here) { return @{ Step = 'settings'; Id = $id } }
+        return @{ Step = 'stuck'; Id = $id }
+    }
+    $aside = @($Names | Where-Object { $_ -cmatch '^bede_before_[0-9]{14}$' })
+    if (-not $here) {
+        if ($aside.Count -ne 1) { return @{ Step = 'stuck'; Id = '' } }
+        return @{ Step = 'swap'; Id = $aside[0].Substring('bede_before_'.Length) }
+    }
+    if ($aside.Count -eq 0 -and $OldSettings) { return @{ Step = 'settings'; Id = '' } }
+    return @{ Step = 'choose'; Id = '' }
+}
+
+function Set-FileAtomically {
+    # All of it in place, or the old one untouched, even when the power goes.
+    param([Parameter(Mandatory)][string]$Path, [byte[]]$Bytes)
+    $new = $Path + '.new'
+    try {
+        $stream = [System.IO.File]::Open($new, 'Create', 'Write', 'None')
+        try { $stream.Write($Bytes, 0, $Bytes.Length); $stream.Flush($true) } finally { $stream.Dispose() }
+        if (Test-Path -LiteralPath $Path) { [System.IO.File]::Replace($new, $Path, [NullString]::Value, $true) }
+        else { [System.IO.File]::Move($new, $Path) }
+    } catch { Remove-Item -LiteralPath $new -Force -ErrorAction SilentlyContinue; throw }
+}
+function Copy-FileAtomically([string]$From, [string]$To) { Set-FileAtomically $To ([System.IO.File]::ReadAllBytes($From)) }
+
+# Do these settings belong to these records? RECORDS_SQL in scripts/snapshot/snapshot.sh.
+$RecordsSql = @"
+SELECT json_build_object(
+  'config', (SELECT json_object_agg(key, encode(value, 'hex')) FROM encryption_config WHERE key IN ('device_salt', 'data_key')),
+  'students', (SELECT json_agg(json_build_array(student_name, encode(config_enc, 'hex'))) FROM student_configs),
+  'keys', (SELECT json_agg(json_build_array(student_name, encode(wrapped_key, 'hex'))) FROM student_keys))
+"@
 #endregion bede-logic
 
 if (-not $Language) { $Language = Get-BedeLanguage -Culture (Get-UICulture).Name }
@@ -500,9 +584,23 @@ function Set-DatabaseNetwork($Install) {
     [System.IO.File]::AppendAllText($envPath, "`r`nBEDE_DATABASE_INTERNAL=false`r`n")
 }
 
+function Test-RestoreNeeded($Install) {
+    # Never open Bede on what a cut-off restore left in place: work done there
+    # would be set aside. $true when Bede must stay closed, and says why.
+    if (-not (Get-RestoreNotes $Install.Folder).NeverOpened) { return $false }
+    try { [System.IO.File]::Open((Join-Path $Install.Folder 'snapshot.lock'), 'OpenOrCreate', 'ReadWrite', 'None').Dispose() }
+    catch { Set-Status $T.otherRun; return $true }
+    # Docker starts by itself whatever was running before the power went.
+    Invoke-BedeCompose $Install @('stop', 'caddy', 'ui', 'api') | Out-Null
+    Set-Status $T.undo
+    $script:Failed = $true
+    return $true
+}
+
 function Start-Bede($Install) {
     Set-DatabaseNetwork $Install
     if (-not (Start-Engine)) { return $false }
+    if (Test-RestoreNeeded $Install) { return $false }
     Set-Status $T.starting
     $up = @('up', '-d')
     if ($Install.Kind -eq 'release') { $up += @('--no-build', '--pull', 'never') }
@@ -518,6 +616,7 @@ function Open-SignInHelp {
     param($Install, [switch]$FirstTime)
     if (-not $FirstTime -and -not (Ask-YesNo $T.areYouAdult)) { Set-Status $T.nothingDone; return }
     if (-not (Start-Engine)) { return }
+    if (Test-RestoreNeeded $Install) { return }
     $command = @('exec', '-T', 'api', 'python', '-m', 'scripts.adult_enrol_link')
     if ($FirstTime) { $command += '--if-needed' }
     $result = Invoke-BedeCompose $Install $command
@@ -699,17 +798,21 @@ function Get-Summary($Install, [string]$Work, [string]$Folder) {
 
 function Format-Counts($Summary) { return ('{0} {1}, {2} {3}' -f $Summary.children, $T.sumChildren, $Summary.records, $T.sumRecords) }
 
-function Save-Gathered($Install, [string]$Folder) {
-    # A readable copy of what is here now. Reads only.
-    if (Test-Path -LiteralPath $Folder) { Remove-Item -LiteralPath $Folder -Recurse -Force }
-    New-Item -ItemType Directory -Force -Path (Join-Path $Folder 'caddy') | Out-Null
-    Start-Database $Install
+function Save-Database($Install, [string]$Folder) {
     try {
         Invoke-Step $Install @('exec', '-T', 'db', 'pg_dump', '-U', 'sage', '-d', 'bede', '-f', '/tmp/bede-snapshot.sql')
         Invoke-Step $Install @('cp', 'db:/tmp/bede-snapshot.sql', (Join-Path $Folder 'db.sql'))
     } finally {
         Invoke-BedeCompose $Install @('exec', '-T', 'db', 'rm', '-f', '/tmp/bede-snapshot.sql') | Out-Null
     }
+}
+
+function Save-Gathered($Install, [string]$Folder) {
+    # A readable copy of what is here now. Reads only.
+    if (Test-Path -LiteralPath $Folder) { Remove-Item -LiteralPath $Folder -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path (Join-Path $Folder 'caddy') | Out-Null
+    Start-Database $Install
+    Save-Database $Install $Folder
     Copy-Item -LiteralPath (Join-Path $Install.Folder '.env') -Destination (Join-Path $Folder 'env')
     $release = Join-Path $Install.Folder 'RELEASE'
     if (Test-Path -LiteralPath $release) { Copy-Item -LiteralPath $release -Destination (Join-Path $Folder 'release') }
@@ -756,9 +859,18 @@ function Invoke-Snapshot {
     catch { Set-Status $T.otherRun; return }
     $work = Join-Path $Install.Folder 'snapshot-work'
     try {
+        # An older Bede kept the settings of a restore that was cut off only here.
+        $old = Join-Path $work 'env.before'
+        $aside = Join-Path $Install.Folder '.env.before-old'
+        if ((Get-RestoreNotes $Install.Folder).Interrupted -and (Test-Path -LiteralPath $old) -and
+            (Get-Item -LiteralPath $old -Force).Length -gt 0 -and -not (Test-Path -LiteralPath $aside)) { Copy-FileAtomically $old $aside }
         if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
         New-Item -ItemType Directory -Force -Path $work | Out-Null
-        if ($Restore) { Restore-Snapshot $Install $work } else { Backup-Snapshot $Install $work }
+        if (-not $Restore) { Backup-Snapshot $Install $work }
+        elseif (Resolve-CutOffRestore $Install $work) {
+            # The settings that were put back decide the private-network files to use.
+            Restore-Snapshot (Get-BedeInstall -Folder $Install.Folder) $work
+        }
     } finally {
         $env:BEDE_SNAPSHOT_CODE = $null
         Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
@@ -859,6 +971,123 @@ function Start-Restored($Install, [string]$Caddy) {
     Wait-BedeAnswer $Install
 }
 
+function Get-DatabaseNames($Install) {
+    $result = Invoke-BedeCompose $Install @('exec', '-T', 'db', 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'sage', '-d', 'postgres', '-tAc',
+        'SELECT datname FROM pg_database')
+    $names = @($result.Output | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    if ($result.Code -ne 0 -or $names.Count -eq 0) { throw 'The database could not be asked what it holds.' }
+    return $names
+}
+
+function Get-SettingsFit($Install, [string]$Work) {
+    # Do the settings in place open the records in place? fits, password, other,
+    # empty or refused (scripts/settings_fit.py); '' when that is not known.
+    $ask = @('exec', '-T', 'db', 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'sage', '-d', 'bede', '-tAc')
+    $tables = Invoke-BedeCompose $Install ($ask + "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")
+    if ($tables.Code -ne 0) { return '' }
+    if (@($tables.Output | Where-Object { $_.Trim() -eq '0' }).Count -gt 0) { return 'empty' }
+    # Written inside the container and copied out: a name passed through this
+    # window's own text would lose its accents.
+    try {
+        if ((Invoke-BedeCompose $Install ($ask + @(($RecordsSql -replace '\s+', ' '), '-o', '/tmp/bede-records.json'))).Code -ne 0) { return '' }
+        if ((Invoke-BedeCompose $Install @('cp', 'db:/tmp/bede-records.json', (Join-Path $Work 'records.json'))).Code -ne 0) { return '' }
+    } finally { Invoke-BedeCompose $Install @('exec', '-T', 'db', 'rm', '-f', '/tmp/bede-records.json') | Out-Null }
+    Copy-Item -LiteralPath (Join-Path $Install.Folder '.env') -Destination (Join-Path $Work 'undone.env')
+    $said = Invoke-BedeCompose $Install @('run', '--rm', '--no-deps', '-T', '-v', ($Work + ':/work'), '--entrypoint', 'python', 'api',
+        '-m', 'scripts.settings_fit', '/work/undone.env', '/work/records.json')
+    if ($said.Code -ne 0) { return '' }
+    return "$(@($said.Output | Where-Object { $_.Trim() }) | Select-Object -Last 1)".Trim()
+}
+
+function Undo-CutOffRestore($Install, [string]$Work, [string]$Id, [bool]$Swap) {
+    # Everything as it was before that restore. $true when records that somebody
+    # could have worked in were set aside under another name.
+    $envFile = Join-Path $Install.Folder '.env'
+    $old = Join-Path $Install.Folder '.env.before-old'
+    if (-not $Id) { $Id = Get-Date -Format 'yyyyMMddHHmmss' }
+    $settings = Join-Path $Install.Folder ('.env.before-' + $Id)
+    if (-not (Test-Path -LiteralPath $settings)) {
+        # An older Bede: its own copy, or else the settings in place, tried below.
+        if (Test-Path -LiteralPath $old) { Copy-FileAtomically $old $settings } else { Copy-FileAtomically $envFile $settings }
+    }
+    if ($Swap) {
+        Invoke-Step $Install @('down', '--remove-orphans')
+        Start-Database $Install
+        if (Test-Database $Install 'bede') { Invoke-Sql $Install "ALTER DATABASE bede RENAME TO bede_kept_$Id" }
+        Invoke-Sql $Install "ALTER DATABASE bede_before_$Id RENAME TO bede"
+    }
+    # The settings of what is set aside: nothing else would open it.
+    $replaced = Join-Path $Install.Folder ('.env.replaced-' + $Id)
+    if ((Get-FileHash -LiteralPath $envFile).Hash -ne (Get-FileHash -LiteralPath $settings).Hash -and
+        -not (Test-Path -LiteralPath $replaced)) { Copy-FileAtomically $envFile $replaced }
+    Copy-FileAtomically $settings $envFile
+    $Install = Get-BedeInstall -Folder $Install.Folder
+    Start-Database $Install
+    Set-DatabasePassword $Install $Work
+    Invoke-Step $Install @('run', '--rm', '-T', 'migrate')
+    if (@('fits', 'empty') -cnotcontains (Get-SettingsFit $Install $Work)) { throw 'The settings put back do not open the records.' }
+    Invoke-BedeCompose $Install @('exec', '-T', 'db', 'psql', '-X', '-q', '-U', 'sage', '-d', 'postgres', '-c', "DROP DATABASE IF EXISTS bede_incoming_$Id") | Out-Null
+    $kept = Test-Database $Install "bede_kept_$Id"
+    Start-Services $Install | Out-Null
+    # The marker first: without it nothing says a restore was cut off.
+    Remove-Item -LiteralPath (Join-Path $Install.Folder 'snapshot-interrupted') -Force
+    Remove-Item -LiteralPath $settings, $old -Force -ErrorAction SilentlyContinue
+    return $kept
+}
+
+function Start-Services($Install) {
+    $up = @('up', '-d')
+    if ($Install.Kind -eq 'release') { $up += @('--no-build', '--pull', 'never') }
+    return Invoke-BedeCompose $Install $up
+}
+
+function Complete-OpenedRestore($Install, [string]$Id) {
+    $marker = Join-Path $Install.Folder 'snapshot-interrupted'
+    $earlier = "$(Get-Content -LiteralPath $marker -TotalCount 1 -Encoding UTF8)".Trim()
+    Start-Database $Install
+    if ((Start-Services $Install).Code -ne 0) { throw 'Bede did not start.' }
+    Wait-BedeAnswer $Install
+    $message = $T.finished
+    $saved = $earlier -like '*.bedesnapshot' -and (Test-Path -LiteralPath $earlier) -and (Get-Item -LiteralPath $earlier).Length -gt 0
+    if ($saved) {
+        Invoke-Sql $Install "DROP DATABASE IF EXISTS bede_before_$Id"
+        $message += "`r`n`r`n" + $T.keptThen + ":`r`n" + $earlier
+    }
+    Remove-Item -LiteralPath $marker -Force
+    Remove-Item -LiteralPath (Join-Path $Install.Folder 'snapshot-opened') -Force
+    if ($saved) { Remove-Item -LiteralPath (Join-Path $Install.Folder ('.env.before-' + $Id)) -Force }
+    Show-BedeMessage $message
+}
+
+function Resolve-CutOffRestore($Install, [string]$Work) {
+    # Before anything else is restored. $false: stop here, with nothing deleted.
+    $notes = Get-RestoreNotes $Install.Folder
+    if (-not $notes.Interrupted) { return $true }
+    Set-Status $T.restoring
+    if ($notes.Begun -and -not $notes.NeverOpened) {
+        # Bede may not start on these records: choosing a backup is the way on.
+        try { Complete-OpenedRestore $Install $notes.Begun } catch { Write-BedeLog ($_ | Out-String) }
+        return $true
+    }
+    try {
+        Start-Database $Install
+        $old = Test-Path -LiteralPath (Join-Path $Install.Folder '.env.before-old')
+        $next = Get-CutOffStep -Notes $notes -Names (Get-DatabaseNames $Install) -OldSettings $old
+        if ($next.Step -eq 'choose') { return $true }
+        if ($next.Step -eq 'stuck') { throw 'The records are not where they should be.' }
+        $message = $T.undone
+        if (Undo-CutOffRestore $Install $Work $next.Id ($next.Step -eq 'swap')) { $message += "`r`n`r`n" + $T.undoneKept }
+        Show-BedeMessage $message
+        return $true
+    } catch {
+        Write-BedeLog ($_ | Out-String)
+        Set-Status ($T.undoFailed + "`r`n" + $LogPath)
+        Show-BedeMessage ($T.undoFailed + "`r`n" + $LogPath)
+        $script:Failed = $true
+        return $false
+    }
+}
+
 function Restore-Snapshot($Install, [string]$Work) {
     $dialog = New-Object System.Windows.Forms.OpenFileDialog
     $dialog.Title = $T.pickFile
@@ -912,18 +1141,36 @@ function Restore-Snapshot($Install, [string]$Work) {
     $question = @(($T.sumMade + ': ' + $made), ($T.sumFile + ': ' + (Format-Counts $inFile)), ($T.sumNow + ': ' + $nowLine), '', $T.replaceAsk) -join "`r`n"
     if (-not (Ask-YesNo $question)) { Set-Status $T.nothingDone; return }
     Set-Status $T.restoring
+    # Bede was open until now: close it, and take in what was saved since the copy.
+    # Every way out before the swap starts it again.
+    try { Invoke-Step $Install @('stop', 'caddy', 'ui', 'api') }
+    catch {
+        Write-BedeLog ($_ | Out-String)
+        Start-Services $Install | Out-Null
+        Set-Status ($T.unchanged + "`r`n" + $LogPath)
+        $script:Failed = $true
+        return
+    }
+    if ($haveBefore) { try { Save-Database $Install $before } catch { Write-BedeLog ($_ | Out-String); $haveBefore = $false } }
 
     $safety = ''
     if ($haveBefore) {
         $kept = Join-Path $Install.Folder (New-SnapshotName 'before-restore-')
         try { Protect-Snapshot $Install $Work 'before' $kept $public; $safety = $kept } catch { Write-BedeLog ($_ | Out-String) }
     }
-    if (-not $safety -and -not (Ask-YesNo $T.noSafety)) { Set-Status $T.nothingDone; return }
+    if (-not $safety -and -not (Ask-YesNo $T.noSafety)) { Start-Services $Install | Out-Null; Set-Status $T.nothingDone; return }
 
     $id = Get-Date -Format 'yyyyMMddHHmmss'
     $incoming = "bede_incoming_$id"
     $previous = "bede_before_$id"
     $envFile = Join-Path $Install.Folder '.env'
+    $envBefore = Join-Path $Install.Folder ('.env.before-' + $id)
+    $opened = Join-Path $Install.Folder 'snapshot-opened'
+    # An earlier restore that Bede was opened on, and that is still to be finished:
+    # this one writes its own number over it, and gives it back if it fails.
+    $openedBefore = (Get-RestoreNotes $Install.Folder).Opened
+    $marker = Join-Path $Install.Folder 'snapshot-interrupted'
+    $wasBroken = Test-Path -LiteralPath $marker
     # 1. Load the backup beside the current data. Any failure leaves Bede as it was.
     try {
         Start-Database $Install
@@ -931,9 +1178,19 @@ function Restore-Snapshot($Install, [string]$Work) {
         Invoke-Sql $Install "CREATE DATABASE $incoming OWNER sage"
         Invoke-Step $Install @('cp', $database, 'db:/tmp/bede-snapshot.sql')
         Invoke-Step $Install @('exec', '-T', 'db', 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'sage', '--single-transaction', '-d', $incoming, '-f', '/tmp/bede-snapshot.sql')
+        # The old settings, where a power cut cannot take them, until Bede has answered.
+        Copy-FileAtomically $envFile $envBefore
+        # An earlier unfinished restore keeps its own record until one succeeds.
+        if (-not $wasBroken) {
+            $note = $safety
+            if (-not $note) { $note = $LogPath }
+            Set-FileAtomically $marker ([System.Text.Encoding]::UTF8.GetPreamble() + [System.Text.Encoding]::UTF8.GetBytes($note + "`r`n"))
+        }
     } catch {
         Write-BedeLog ($_ | Out-String)
+        Remove-Item -LiteralPath $envBefore -Force -ErrorAction SilentlyContinue
         Invoke-BedeCompose $Install @('exec', '-T', 'db', 'psql', '-X', '-q', '-U', 'sage', '-d', 'postgres', '-c', "DROP DATABASE IF EXISTS $incoming") | Out-Null
+        Start-Services $Install | Out-Null
         Set-Status ($T.unchanged + "`r`n" + $LogPath)
         $script:Failed = $true
         return
@@ -942,18 +1199,9 @@ function Restore-Snapshot($Install, [string]$Work) {
     }
 
     # 2. Swap it in. The current database is renamed, not deleted, until Bede answers.
-    $envBefore = Join-Path $Work 'env.before'
-    Copy-Item -LiteralPath $envFile -Destination $envBefore
-    $marker = Join-Path $Install.Folder 'snapshot-interrupted'
-    $wasBroken = Test-Path -LiteralPath $marker
-    if (-not $wasBroken) {
-        $note = $safety
-        if (-not $note) { $note = $LogPath }
-        Set-Content -LiteralPath $marker -Value $note -Encoding UTF8
-    }
     try {
         Invoke-Step $Install @('down', '--remove-orphans')
-        Copy-Item -LiteralPath $newEnv -Destination $envFile -Force
+        Copy-FileAtomically $newEnv $envFile
         # The restored settings decide the private-network files to use.
         $Install = Get-BedeInstall -Folder $Install.Folder
         Start-Database $Install
@@ -966,13 +1214,16 @@ function Restore-Snapshot($Install, [string]$Work) {
         if ($setUp) { Invoke-KitState $Install 'mark_set_up' | Out-Null }
         # A backup brings back who was signed in, and any pause on sign-in, of the day it was made.
         Invoke-Step $Install @('run', '--rm', '--no-deps', '-T', '--entrypoint', 'python', 'api', '-m', 'scripts.signin_gate', 'after-restore')
+        Set-FileAtomically $opened ([System.Text.Encoding]::ASCII.GetBytes($id))
         Start-Restored $Install (Join-Path $new 'caddy')
     } catch {
         Write-BedeLog ($_ | Out-String)
         $script:Failed = $true
         try {
             Invoke-BedeCompose $Install @('down', '--remove-orphans') | Out-Null
-            Copy-Item -LiteralPath $envBefore -Destination $envFile -Force
+            if ($openedBefore) { Set-FileAtomically $opened ([System.Text.Encoding]::ASCII.GetBytes($openedBefore)) }
+            elseif (Test-Path -LiteralPath $opened) { Remove-Item -LiteralPath $opened -Force }
+            Copy-FileAtomically $envBefore $envFile
             $Install = Get-BedeInstall -Folder $Install.Folder
             Start-Database $Install
             if (Test-Database $Install $previous) {
@@ -983,6 +1234,7 @@ function Restore-Snapshot($Install, [string]$Work) {
             Set-DatabasePassword $Install $Work
             Start-Restored $Install (Join-Path $before 'caddy')
             if (-not $wasBroken) { Remove-Item -LiteralPath $marker -ErrorAction SilentlyContinue }
+            Remove-Item -LiteralPath $envBefore -Force -ErrorAction SilentlyContinue
             Set-Status ($T.rolledBack + "`r`n" + $LogPath)
         } catch {
             Write-BedeLog ($_ | Out-String)
@@ -992,8 +1244,11 @@ function Restore-Snapshot($Install, [string]$Work) {
         }
         return
     }
-    Remove-Item -LiteralPath $marker -ErrorAction SilentlyContinue
+    $earlier = ''
+    if ($wasBroken) { $earlier = "$(Get-Content -LiteralPath $marker -TotalCount 1 -Encoding UTF8)".Trim() }
     if ($safety) { Invoke-BedeCompose $Install @('exec', '-T', 'db', 'psql', '-X', '-q', '-U', 'sage', '-d', 'postgres', '-c', "DROP DATABASE IF EXISTS $previous") | Out-Null }
+    Remove-Item -LiteralPath $marker, $opened -ErrorAction SilentlyContinue
+    if ($safety) { Remove-Item -LiteralPath $envBefore, (Join-Path $Install.Folder '.env.before-old') -Force -ErrorAction SilentlyContinue }
     $keyLine = ''
     $kit = $null
     try { $kit = Get-KitPublic (Invoke-KitState $Install 'public') } catch { Write-BedeLog ($_ | Out-String) }
@@ -1019,6 +1274,7 @@ function Restore-Snapshot($Install, [string]$Work) {
     } catch { Write-BedeLog ($_ | Out-String) }
     if ($keyLine) { $message += "`r`n" + $keyLine }
     if ($safety) { $message += "`r`n" + $T.keptAt + ":`r`n" + $safety }
+    if ($earlier -and $earlier -cne $safety -and (Test-Path -LiteralPath $earlier)) { $message += "`r`n" + $T.earlier + "`r`n" + $earlier }
     [System.Windows.Forms.MessageBox]::Show($message, $T.title) | Out-Null
     Set-Status $message
 }
@@ -1038,6 +1294,7 @@ function Invoke-SourceSetup {
     $install = Find-BedeInstall -Folder $BedeFolder -ScriptRoot $PSScriptRoot -LocalAppData $env:LOCALAPPDATA
     if (-not $install -or $install.Kind -ne 'source') { Set-Status $T.notInstalled; return }
     if (-not (Start-Engine)) { return }
+    if (Test-RestoreNeeded $install) { return }
     Set-Status $T.preparing
     $build = Invoke-Hidden -Program 'docker' -Folder $install.Folder -Arguments @(
         'build', '-q', '-t', 'bede-setup-wizard', '-f', 'scripts/setup_wizard/Dockerfile', '.')

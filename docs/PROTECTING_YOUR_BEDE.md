@@ -127,8 +127,12 @@ If a restore is cut off, Bede stays closed until you choose **Restore from a
 backup…**, so nobody works in the wrong records. If Bede cannot ask its records
 whether that happened, it says so and does not start.
 
+Linux, Windows and a school's Bede do the same: choose **Restore** again. If Bede
+had not been opened yet, your records go back the way they were. If it had, Bede
+finishes that restore, so work you did since stays.
+
 This has been tested only with a stand-in for Docker. It has not yet been tried
-on a real Mac.
+on a real Mac or a real Windows computer.
 
 ## What Bede tells you in Parent Setup
 
@@ -222,7 +226,11 @@ ni con **Remove** (quitar). Cuando vuelve a ellos, los que estaba usando ocupan 
 lugar y se guardan de la misma manera. Un niño que
 usted borre después seguirá en ellos. Para borrarlos, escriba a bede@agnusdei.ai.
 Si una restauración se interrumpe, Bede sigue cerrado hasta que elija **Restore
-from a backup…**; así nadie trabaja en los registros equivocados.
+from a backup…**; así nadie trabaja en los registros equivocados. En Linux, en
+Windows y en el Bede de una escuela es igual: elija **Restaurar** otra vez. Si Bede
+aún no se había abierto, sus registros vuelven a quedar como estaban. Si ya se había
+abierto, Bede termina esa restauración y lo que hizo desde entonces se conserva.
+Tampoco se ha probado todavía en una computadora real con Windows.
 
 **Aviso en la configuración para padres.** Bede avisa a los adultos si la última
 copia completa tiene más de 14 días, si no tiene registro de ninguna, o si usted

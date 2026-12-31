@@ -1089,17 +1089,19 @@ undo_cut_off() {
   sql "DROP DATABASE IF EXISTS bede_incoming_$number" || true
   ! names="$(database_names)" || ! has "$names" "bede_kept_$number" || kept_aside=true
   dc "${up[@]}" || true
-  rm -f "$before_env" snapshot-interrupted
+  rm -f snapshot-interrupted  # first: without it nothing says a restore was cut off
+  rm -f "$before_env"
 }
 finish_opened() {
-  local earlier; earlier="$(sed -n 1p snapshot-interrupted)"
+  local earlier saved=false; earlier="$(sed -n 1p snapshot-interrupted)"
   start_db && dc "${up[@]}" && wait_api || return 1
   message="$t_finished"
   if [[ "$earlier" == *.bedesnapshot && -s "$earlier" ]]; then
-    sql "DROP DATABASE IF EXISTS bede_before_$number" && rm -f "$before_env"
+    ! sql "DROP DATABASE IF EXISTS bede_before_$number" || saved=true
     message="$message\n\n$t_kept_then:\n$earlier"
   fi
   rm -f snapshot-interrupted snapshot-opened
+  ! $saved || rm -f "$before_env"
   info "$message"
 }
 if ! $recoverable && [[ -f snapshot-interrupted ]]; then
@@ -1411,9 +1413,11 @@ if $recoverable; then
   rm -f snapshot-certificate
 else
   ! $was_broken || earlier="$(sed -n 1p snapshot-interrupted)"
-  [[ -z "$safety" ]] || { sql "DROP DATABASE IF EXISTS $previous" || true; rm -f ".env.before-$id"; }
+  [[ -z "$safety" ]] || sql "DROP DATABASE IF EXISTS $previous" || true
 fi
+# These two first: with them, an older .env.before-* would be taken for one that never opened.
 rm -f snapshot-interrupted snapshot-opened
+$recoverable || [[ -z "$safety" ]] || rm -f ".env.before-$id"
 key_line=""
 kit="$(kit_state public </dev/null || true)"
 if [[ "${kit%% *}" =~ ^[0-9a-f]{64}$ ]]; then

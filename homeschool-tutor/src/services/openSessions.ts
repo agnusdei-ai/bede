@@ -5,6 +5,8 @@ const BASE = '/api'
 
 /** Longest a sign-out waits for the answers to requests already sent. */
 export const SAVES_LEFT_MS = 10_000
+/** Longest it waits for an essay's last saves: past this the connection is dead, not slow. */
+export const SAVES_STUCK_MS = 5 * 60_000
 /** Waits before asking a busy or restarting server again. */
 export const RETRY_MS = [1_000, 5_000, 15_000]
 /** How long another tab has to say it is in use. */
@@ -47,7 +49,10 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  */
 export async function signOutOnServer(token: string, idle = false): Promise<void> {
   await pause(CLOSING_MS)
-  while (saving.size > 0) await Promise.allSettled([...saving])
+  const stuck = Date.now() + SAVES_STUCK_MS
+  while (saving.size > 0 && Date.now() < stuck) {
+    await Promise.race([Promise.allSettled([...saving]), pause(stuck - Date.now())])
+  }
   const giveUp = Date.now() + SAVES_LEFT_MS
   while (sending.size > 0 && Date.now() < giveUp) {
     await Promise.race([Promise.allSettled([...sending]), pause(giveUp - Date.now())])

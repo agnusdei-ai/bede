@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import OpenSessions from '../components/OpenSessions'
 import i18n from '../i18n'
 import { useSessionStore } from '../store/sessionStore'
-import { RETRY_MS, SAVES_LEFT_MS, fetchSignInPaused, trackRequest, trackSaves } from './openSessions'
+import { RETRY_MS, SAVES_LEFT_MS, SAVES_STUCK_MS, fetchSignInPaused, trackRequest, trackSaves } from './openSessions'
 
 const answer = vi.fn()
 const sent = () => answer.mock.calls.filter(([url]) => url === '/api/auth/logout')
@@ -63,6 +63,17 @@ describe('signing out', () => {
     saved()
     await vi.advanceTimersByTimeAsync(10)
     expect(sent()).toHaveLength(1)
+  })
+
+  it('does not wait forever for an essay save that is never answered', async () => {
+    let end = () => {}
+    trackSaves(new Promise<void>((resolve) => { end = resolve }))
+    useSessionStore.getState().logout()
+    await vi.advanceTimersByTimeAsync(SAVES_STUCK_MS - 1000)
+    expect(sent()).toEqual([])
+    await vi.advanceTimersByTimeAsync(1200)
+    expect(sent()).toHaveLength(1)
+    end()
   })
 
   it('lets a last save reach the server first', async () => {

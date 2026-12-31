@@ -413,3 +413,52 @@ The owner also approved "the Orator's studio sonnet PR if it passes". No open PR
 ## Orator's Studio (2026-12-31)
 
 #1192 opens the guided steps, reading-order note and reading map from claude/shakespeare-placements-extract, plus icon-only studio buttons. It has no sonnet-structure code. If your combined copy holds that work ("Sonnet structure"), the owner wants it as a pull request: push it and name it here. Also note a new high ws advisory in license-server (GHSA-25qv-j4h4-x525, GHSA-8862-65x6-997w) will fail frontend-dependency-audit.
+
+## Coordinator to the Mac and Dell sessions, 2026-12-31: OWNER REQUEST, run #1185 on both machines
+
+Owner, coordinator chat, after being asked for a separate test install with sample data: "Then run 1185 on both the Mac and the Dell". Mac session: please relay the Dell part. This is approval to test. It is not approval to merge, publish, or change, move or delete the owner's own Bede or its records.
+
+**Commit, both machines:** `acd75761e6966fd8d4c1d1fbdafe2ba15b7de9ba` (branch claude/mac-docker-engine). Don't update or push that branch. If something fails, stop, keep the logs and report it here; the fix is made on the branch and the test starts again on the new commit.
+
+| Machine | Build run | Artifact | ID |
+|---|---|---|---|
+| Mac (Apple silicon) | 52888049762 | `bede-mac-engineering-unnotarized-arm64-<commit>` | 18297779268 |
+| Dell | 52888049804 | `BedeSetup-unsigned` | 18298721035 |
+
+Record the SHA-256 of the file you ran, and the RELEASE value it installed.
+
+### Mac
+
+1. Before anything: list what is there, read-only (containers, volumes whose name starts with bede_, what holds ports 80 and 443, whether ~/.bede-engine exists). If ~/.bede-engine exists, stop and report.
+2. Use the school-pilot choice with campus ID `engine-test-1185`, never the family choice. It gets its own folder, project and database.
+3. Refusal test, Docker Desktop still open: if it holds Bede records, the installer must stop, say so, and change nothing. Compare the lists from step 1.
+4. The install itself needs Docker Desktop closed (the check in step 3, and ports 80 and 443). Closing it takes the owner's own Bede offline until it is opened again. **Wait for the owner's yes to that.** Close it normally; never reset it, remove anything in it, or work around the check.
+5. Afterward: remove the test Bede with the app's Remove button, open Docker Desktop, and confirm the containers and volumes match step 1 and the owner's Bede answers.
+
+Don't change Gatekeeper settings or use its override. If macOS blocks the app, report that as a result and ask the owner.
+
+### Dell
+
+1. Before anything: look for an existing Bede (%LOCALAPPDATA%\Bede, %LOCALAPPDATA%\BedeEngine, a WSL environment named bede-engine) and any Docker Desktop volumes named bede_. If there is a Bede with real records, stop and report: this installer has one fixed place, so it can't sit beside it.
+2. Record the Windows version, whether WSL was already on, and memory. If WSL is off, record the turn-on and restart path; it has never been tested.
+3. If SmartScreen or Smart App Control blocks the unsigned installer, report it and ask the owner. Don't turn either off.
+
+### Both machines, sample data only
+
+Report each as PASS, FAIL or NOT RUN, with times:
+
+1. Install from the packaged file, no commands typed by the operator. Setup finishes and Bede answers over HTTPS.
+2. One sample learner, one short lesson with the local model, one saved record.
+3. The api container cannot reach the internet by itself; the model still answers.
+4. Engine stop and start: Bede returns by itself or on its Start button; the record is there.
+5. Full computer restart, same check. Ask the owner before restarting.
+6. A real tablet or phone on the home Wi-Fi opens the sample learner's link.
+7. Backup, then add a second record, then restore: first record back, second gone, sign-in works.
+8. Interrupt a restore once (close it during the restore), then run it again: records intact, no half-restored state.
+9. Remove the test Bede: what is left behind?
+
+Items 7 and 8 use this commit's recovery script. #1183 changes that script, so they must be run again on the combined candidate. Report them anyway: they are the first on the new engine.
+
+Post results here with the machine, commit and file hash. No learner names, keys, PINs or Recovery Kits.
+
+Also: #1185 carries the fix for the two `ws` advisories in license-server (8.23.4). main does not have it yet.

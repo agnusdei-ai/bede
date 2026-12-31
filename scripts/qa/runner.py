@@ -29,6 +29,7 @@ PATTERNS = (
     ("authorization", r"forbidden|unauthorized|401|403|cross.campus|webauthn"),
     ("test_flakiness", r"timed out|TimeoutError|race condition|flaky"),
 )
+SLOW_TESTS = Path(__file__).with_name("slow_tests.json")
 SENSITIVE = re.compile(r"(?i)(api[_-]?key|password|secret|token|authorization)([=: ]+)([^ ,\n]+)")
 
 
@@ -93,15 +94,25 @@ def run_command(argv: list[str], cwd: Path, timeout: int,
 def share(argv: list[str], cwd: Path, part: int, parts: int) -> list[str]:
     """This part's share of a pytest command's test files, or [] for none.
 
-    Every file is in exactly one part. They are dealt out by size, largest
-    first, so the parts take about as long as each other."""
+    Every file is in exactly one part. They are dealt out longest first, each to
+    the part with the least to do so far, so the parts take about as long as each
+    other. How long comes from slow_tests.json (seconds, measured); a file that is
+    not in it is guessed from its size. A wrong number only makes the parts less
+    even: no file is left out."""
     names = [x for x in argv[3:] if not x.startswith("-")]
     files = {f for name in names for f in (
         [str(p.relative_to(cwd)) for p in (cwd / name).rglob("test_*.py")] if name.endswith("/") else [name])}
     if not files:
         raise ValueError("Cannot split a test command that names no files: " + repr(argv))
-    ordered = sorted(files, key=lambda f: (-(cwd / f.split("::")[0]).stat().st_size, f))
-    mine = ordered[part - 1::parts]
+    slow = json.loads(SLOW_TESTS.read_text(encoding="utf-8"))
+    seconds = {f: slow["files"].get(f.split("::")[0]) or
+               (cwd / f.split("::")[0]).stat().st_size / slow["bytes_per_second"] for f in files}
+    load, mine = [0.0] * parts, []
+    for name in sorted(files, key=lambda f: (-seconds[f], f)):
+        least = load.index(min(load))
+        load[least] += seconds[name]
+        if least == part - 1:
+            mine.append(name)
     return [*argv[:3], *mine, *[x for x in argv[3:] if x.startswith("-")]] if mine else []
 
 

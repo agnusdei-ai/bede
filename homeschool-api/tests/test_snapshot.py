@@ -14,18 +14,30 @@ import time
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "snapshot"))
 import bede_snapshot  # noqa: E402
 
-FAKE_DOCKER = r'''#!__PYTHON__
-import os, re, shutil, subprocess, sys
+# One case starts this over a hundred times, so it starts without the packages
+# (-S) and takes in what only some commands need when they need it.
+FAKE_DOCKER = r'''#!__PYTHON__ -SE
+import os, re, sys
 from pathlib import Path
+class Later:
+    def __init__(self, name):
+        self.name = name
+    def __getattr__(self, what):
+        return getattr(__import__(self.name), what)
+shutil, subprocess = Later("shutil"), Later("subprocess")
 state = Path(os.environ["FAKE_STATE"])
 databases = state / "databases"
 args = sys.argv[1:]
 line = " ".join(args)
+if args[-2:-1] == ["-o"]:  # psql writes its answer to a file in the container
+    args = args[:-2]
+    sys.stdout = open(state / "records-out", "w")
 with open(state / "calls", "a") as log:
     log.write(line + "\n")
 if (state / "running").exists() and "caddy" in (state / "running").read_text().split() and list(databases.glob("bede_before_*")):
@@ -63,6 +75,7 @@ if args[0] == "inspect" and "--format" in args and ".Name" in line:
 
 def services(settings):
     """compose.yaml's services as Compose would read them with these settings."""
+    sys.path.append(__SITE__)
     import yaml
     found = {}
     def fill(text):  # the innermost first
@@ -246,6 +259,8 @@ elif "cp" in args:
     source, target = args[-2], args[-1]
     if source == "db:/tmp/bede-snapshot.sql":
         shutil.copy(state / "dumped", target)
+    elif source == "db:/tmp/bede-records.json":
+        shutil.copy(state / "records-out", target)
     elif target == "db:/tmp/bede-snapshot.sql":
         shutil.copy(source, state / "incoming")
     elif target == "db:/tmp/role.sql":
@@ -350,7 +365,8 @@ def make_install(tmp_path):
     drive.mkdir()
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    (bin_dir / "docker").write_text(FAKE_DOCKER.replace("__PYTHON__", sys.executable))
+    (bin_dir / "docker").write_text(FAKE_DOCKER.replace("__PYTHON__", sys.executable).replace(
+        "__SITE__", repr(str(Path(yaml.__file__).parents[1]))))
     (bin_dir / "docker").chmod(0o755)
     (bin_dir / "sync").write_text(SYNC)
     (bin_dir / "sync").chmod(0o755)

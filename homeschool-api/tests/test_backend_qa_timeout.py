@@ -60,3 +60,20 @@ def test_every_test_file_is_in_exactly_one_part():
     few = ["tests/test_snapshot.py", "tests/test_open_sessions.py"]
     split = [share(["python", "-m", "pytest", *few, "-q"], api, part, len(parts)) for part in parts]
     assert sorted(x for argv in split for x in argv[3:] if x != "-q") == sorted(few) and [] in split
+
+
+def test_no_part_is_left_with_most_of_the_slow_files():
+    import importlib.util
+    import json
+
+    root = WORKFLOW.parents[2]
+    spec = importlib.util.spec_from_file_location("qa_runner", root / "scripts/qa/runner.py")
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    api = root / "homeschool-api"
+    slow = json.loads(runner.SLOW_TESTS.read_text())["files"]
+    assert [name for name in slow if not (api / name).is_file()] == [], "a slow file that is gone: take it out"
+    parts = yaml.safe_load(WORKFLOW.read_text())["jobs"]["api-tests"]["strategy"]["matrix"]["part"]
+    load = [sum(slow.get(name, 0) for name in runner.share(["python", "-m", "pytest", "tests/"], api, part, len(parts))[3:])
+            for part in parts]
+    assert max(load) < 1.3 * sum(load) / len(load), load

@@ -439,7 +439,7 @@ export function CodeScreen({ onLoggedIn, notice }: {
         className="w-full max-w-sm block rounded-xl border border-gold-300 bg-white/80 px-4 py-3 text-center shadow-sm transition-colors hover:bg-white focus:outline-none focus:ring-2 focus:ring-navy-400"
       >
         <span className="block text-xs font-semibold uppercase tracking-wide text-navy-500">
-          Demo beta ends December 31, 2026
+          Demo beta ends January 15, 2027
         </span>
         <span className="block text-xs text-navy-700">Access closes automatically at midnight Central Time.</span>
         <span className="mt-0.5 block text-xs text-navy-700">
@@ -3700,7 +3700,7 @@ export default function App() {
       <main className="min-h-screen bg-parchment-50 flex items-center justify-center p-6">
         <section className="min-w-0 w-full max-w-lg rounded-2xl border border-navy-100 bg-white p-6 text-center shadow-lg [overflow-wrap:anywhere] sm:p-8">
           <h1 className="font-display text-3xl font-bold text-navy-800">The demo beta has ended</h1>
-          <p className="mt-4 text-navy-700">The public demo closed December 31, 2026, at 11:59 p.m. Central Time.</p>
+          <p className="mt-4 text-navy-700">The public demo closed January 15, 2027, at 11:59 p.m. Central Time.</p>
           <p className="mt-3 text-navy-700">Onboarding requests are open.</p>
           <a href="/inquire/" className="mt-6 inline-block max-w-full rounded-lg bg-gold-400 px-6 py-3 font-bold text-navy-900">Request onboarding</a>
           <p className="mt-5 break-words"><a href="mailto:info@agnusdei.ai" className="text-navy-800 underline">info@agnusdei.ai</a></p>

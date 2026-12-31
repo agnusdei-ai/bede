@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 
-// Midnight after December 31 in America/Chicago. The API enforces this
+// Midnight after January 15 in America/Chicago. The API enforces this
 // independently; changing a browser clock cannot extend server access.
-export const PUBLIC_DEMO_CLOSES_AT = '2027-01-01T06:00:00Z'
+export const PUBLIC_DEMO_CLOSES_AT = '2027-01-16T06:00:00Z'
 export const publicDemoClosed = (now = Date.now()) =>
   now >= Date.parse(PUBLIC_DEMO_CLOSES_AT)
 

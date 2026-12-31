@@ -22,9 +22,9 @@ def at(monkeypatch, instant):
 
 
 @pytest.mark.parametrize("instant,closed", [
-    ("2027-01-01T05:59:59.999999+00:00", False),
-    ("2027-01-01T06:00:00+00:00", True),
-    ("2027-01-02T06:00:00+00:00", True),
+    ("2027-01-16T05:59:59.999999+00:00", False),
+    ("2027-01-16T06:00:00+00:00", True),
+    ("2027-01-17T06:00:00+00:00", True),
 ])
 def test_central_midnight_boundary(monkeypatch, instant, closed):
     at(monkeypatch, instant)
@@ -32,7 +32,7 @@ def test_central_midnight_boundary(monkeypatch, instant, closed):
 
 
 def test_new_demo_jwt_never_outlives_beta(monkeypatch):
-    at(monkeypatch, "2026-12-31T18:00:00+00:00")
+    at(monkeypatch, "2027-01-15T18:00:00+00:00")
     token = create_access_token({"role": "demo_code"}, expires_delta=timedelta(days=365))
     payload = json.loads(_b64url_decode(token.split(".")[1]))
     assert payload["exp"] == int(beta.PUBLIC_DEMO_CLOSES_AT.timestamp())
@@ -54,15 +54,15 @@ def test_existing_token_rejected_only_for_demo_at_cutoff(monkeypatch, role):
         f"{header}.{body}".encode(), hashlib.sha256,
     ).digest())
     token = f"{header}.{body}.{signature}"
-    at(monkeypatch, "2027-01-01T05:59:59+00:00")
+    at(monkeypatch, "2027-01-16T05:59:59+00:00")
     assert decode_token(token) is not None
-    at(monkeypatch, "2027-01-01T06:00:00+00:00")
+    at(monkeypatch, "2027-01-16T06:00:00+00:00")
     assert (decode_token(token) is None) is (role == "demo_code")
 
 
 @pytest.mark.asyncio
 async def test_after_cutoff_no_code_is_minted_or_redeemed(monkeypatch):
-    at(monkeypatch, "2027-01-01T06:00:00+00:00")
+    at(monkeypatch, "2027-01-16T06:00:00+00:00")
     mint, redeem = AsyncMock(), AsyncMock()
     monkeypatch.setattr(auth, "generate_code", mint)
     monkeypatch.setattr(auth, "redeem_code", redeem)
@@ -83,17 +83,17 @@ async def test_after_cutoff_no_code_is_minted_or_redeemed(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_status_is_read_only_and_exposes_fixed_deadline(monkeypatch):
-    at(monkeypatch, "2027-01-01T06:00:00+00:00")
+    at(monkeypatch, "2027-01-16T06:00:00+00:00")
     assert await auth.public_demo_status() == {
         "closed": True,
-        "closes_at": "2027-01-01T06:00:00+00:00",
+        "closes_at": "2027-01-16T06:00:00+00:00",
         "time_zone": "America/Chicago",
     }
 
 
 @pytest.mark.asyncio
 async def test_mint_still_works_before_cutoff(monkeypatch):
-    at(monkeypatch, "2027-01-01T05:59:59+00:00")
+    at(monkeypatch, "2027-01-16T05:59:59+00:00")
     mint = AsyncMock(return_value="123456")
     monkeypatch.setattr(auth, "generate_code", mint)
     assert (await auth.create_demo_code()).code == "123456"
@@ -105,7 +105,7 @@ async def test_existing_demo_bearer_is_refused_by_request_guard(monkeypatch):
     from fastapi.security import HTTPAuthorizationCredentials
     from core import deps
 
-    at(monkeypatch, "2027-01-01T05:59:59+00:00")
+    at(monkeypatch, "2027-01-16T05:59:59+00:00")
     token = create_access_token({"role": "demo_code", "code": "123456"})
     monkeypatch.setattr(deps, "demo_code_exists", AsyncMock(return_value=True))
     monkeypatch.setattr(deps, "log_event", AsyncMock())
@@ -114,9 +114,9 @@ async def test_existing_demo_bearer_is_refused_by_request_guard(monkeypatch):
         "client": ("127.0.0.1", 1234), "method": "GET", "path": "/tutor/config",
     })
     credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
-    at(monkeypatch, "2027-01-01T05:59:59+00:00")
+    at(monkeypatch, "2027-01-16T05:59:59+00:00")
     assert (await deps.require_auth(request, credentials))["role"] == "demo_code"
-    at(monkeypatch, "2027-01-01T06:00:00+00:00")
+    at(monkeypatch, "2027-01-16T06:00:00+00:00")
     with pytest.raises(HTTPException) as error:
         await deps.require_auth(request, credentials)
     assert error.value.status_code == 401
@@ -135,7 +135,7 @@ def test_http_status_and_mint_exchange_at_cutoff(monkeypatch):
     mint, redeem = AsyncMock(), AsyncMock()
     monkeypatch.setattr(auth, "generate_code", mint)
     monkeypatch.setattr(auth, "redeem_code", redeem)
-    at(monkeypatch, "2027-01-01T06:00:00+00:00")
+    at(monkeypatch, "2027-01-16T06:00:00+00:00")
     with TestClient(app) as client:
         status = client.get("/auth/demo-status")
         assert status.status_code == 200

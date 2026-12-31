@@ -8,7 +8,7 @@ it as `Settings.deployment_profile`.
 | Profile | What it is | How it is set |
 | --- | --- | --- |
 | `product` | A family's own installed Bede. | The default: `BEDE_DEPLOYMENT` unset. |
-| `public_demo` | The operator's public Render demo, until its beta ends on December 31, 2026 (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`). | `BEDE_DEPLOYMENT=public_demo` in `render.yaml`, and nowhere else. |
+| `public_demo` | The operator's public Render demo, until its beta ends on January 15, 2027 (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`). | `BEDE_DEPLOYMENT=public_demo` in `render.yaml`, and nowhere else. |
 | `school_pilot` | A school's own Bede, run for a pilot campus. | Derived: `BEDE_LOCATION_ID` set (a campus key is bound to it) or `EDUCATOR_PILOT_ENABLED=true`. |
 
 **Why `school_pilot` is derived rather than set.** A pilot is already

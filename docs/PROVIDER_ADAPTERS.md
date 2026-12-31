@@ -228,7 +228,7 @@ in the app (`core/provider_state.py`), no line Bede speaks goes to OpenAI TTS
 and no child's audio goes to OpenAI's transcription API. On an installed Bede
 `OPENAI_API_KEY` serves only the OpenAI chat adapter. Only the public demo
 (`BEDE_DEPLOYMENT=public_demo`, set in `render.yaml` alone), which runs until
-its beta ends on December 31, 2026 (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`),
+its beta ends on January 15, 2027 (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`),
 also uses the key for OpenAI TTS and transcription; forcing the local model
 (`BEDE_FORCE_ADAPTER=local` or `BEDE_OFFLINE_INSTALLATION`) refuses a cloud
 voice even there. See `docs/VOICE_SETUP.md`.

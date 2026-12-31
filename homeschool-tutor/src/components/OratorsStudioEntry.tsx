@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Drama, X } from 'lucide-react'
 
 import { fetchOratorStatus } from '../services/oratorsStudioApi'
-import { BAR_PANEL_CLASS, NARROW_BUTTON_PADDING_CLASS, ORATOR_LABEL_CLASS } from '../utils/lessonHeaderLayout'
+import { BAR_PANEL_CLASS, NARROW_BUTTON_PADDING_CLASS } from '../utils/lessonHeaderLayout'
 import { MORE_ITEM_CLASS } from './MoreMenu'
 
 type Closed = 'grade' | 'subject' | 'unavailable'
@@ -78,14 +78,11 @@ export default function OratorsStudioEntry({ token, studentName, disabled = fals
         <button
           type="button" aria-expanded={open} aria-controls={panelId} disabled={disabled}
           onClick={() => setOpen((o) => !o)} aria-label={t('oratorsStudio.title')} title={t('oratorsStudio.entryTooltip')}
-          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-navy-300 bg-white px-2.5 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50 disabled:opacity-50 ${NARROW_BUTTON_PADDING_CLASS}`}
+          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-navy-300 bg-white px-2.5 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50 disabled:opacity-50 ${NARROW_BUTTON_PADDING_CLASS}`}
         >
-          {/* Kept short: the icon alone unless the lesson bar is wide in rem
-              (utils/lessonHeaderLayout.ts; measured: at 820 px and 200% text
-              the name pushed the button off the row). The title and aria-label
-              name it, and TouchTitles shows the title on a tap. */}
-          <Drama size={16} aria-hidden="true" />
-          <span className={ORATOR_LABEL_CLASS} aria-hidden="true">{t('oratorsStudio.title')}</span>
+          {/* The icon alone at every size (owner direction 2026-12-31): the title
+              says what it is on hover, and TouchTitles shows it on a tap. */}
+          <Drama size={18} aria-hidden="true" />
         </button>
       )}
       {open && (

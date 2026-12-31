@@ -2021,7 +2021,6 @@
   "essayStudio": {
     "title": "Essay Studio",
     "entryTooltip": "Essay Studio: write your own essay, with Bede coaching beside you",
-    "shortTitle": "Essay",
     "promise": "Your ideas. Your words. Bede helps you make them stronger.",
     "entryNotReady": "A parent marks a grade 3 to 5 writer ready to write in Parent Setup. Until then, Bede keeps to telling back what you read.",
     "entryOpenSetup": "Open Parent Setup",

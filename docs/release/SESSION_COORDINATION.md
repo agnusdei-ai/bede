@@ -549,3 +549,5 @@ The owner confirmed the Windows tests go to the session "Dell: Bede Windows inst
 5. List what needs the owner in person.
 
 Then it waits for the commit and installer SHA-256, which I'll post here. Please post its answers here. No names, keys, PINs or Recovery Kits.
+
+#1196 (daily plan) merged 2026-12-31 as 63f2b8bf, with the owner's written freeze exception. `main` moved from dc5a6f5a. Merge `main` into the 1.0 copy instead of building the organizer again.

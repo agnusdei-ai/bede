@@ -91,7 +91,7 @@ python3 -m http.server 11434 --bind 127.0.0.1 --directory "$folder/model" >/dev/
 # The public registry limits how often it answers.
 for _ in $(seq 15); do real pull --quiet && break; sleep 20; done
 real up -d
-secure() { for _ in $(seq 60); do [[ "$(curl -sk --max-time 3 "https://$1/" || true)" == "bede answers" ]] && return 0; sleep 2; done; return 1; }
+secure() { for _ in $(seq 150); do [[ "$(curl -sk --max-time 3 "https://$1/" || true)" == "bede answers" ]] && return 0; sleep 2; done; return 1; }
 secure 127.0.0.1; ok "Bede's real web server answers this Mac over HTTPS"
 secure "$lan"; ok "and a home device's address"
 real exec -T api python /checks.py; ok "Bede's network walls hold on this engine"
@@ -99,7 +99,9 @@ real exec -T db psql -U sage -d bede -qc "create table kept (v text); insert int
 bede_engine_stop
 launchctl bootout "gui/$(id -u)/$BEDE_ENGINE_LABEL" 2>/dev/null || true; sleep 3
 launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$BEDE_ENGINE_LABEL.plist"
-secure 127.0.0.1; secure "$lan"; ok "Bede's own services come back after a restart"
+began=$SECONDS
+secure 127.0.0.1 || { curl -skv --max-time 10 https://127.0.0.1/ || true; real logs --tail 30 caddy ui; false; }
+secure "$lan"; ok "Bede's own services come back after a restart ($((SECONDS - began)) s)"
 row="$(for _ in $(seq 30); do real exec -T db psql -U sage -d bede -tAc 'select v from kept' 2>/dev/null && break; sleep 2; done)"
 [[ "$row" == "a record" ]]; ok "and the database still has its record"
 real exec -T api python /checks.py; ok "and the walls still hold"

@@ -21,7 +21,7 @@ with plenty of time outside.
 ## What to expect from Bede
 
 - **Bede decides whether to offer a practice round.** You can't start one or
-  schedule one yet, and a day may pass without one. Your child can say no.
+  schedule one, and a day may pass without one. Your child can say no.
 - **A round only comes up if its subject is in today's plan.**
 - **What's recorded is small.** It's Bede's own early estimate, not a test
   result. See [Sound Time](PARENT_SETUP.md#sound-time-phonics-practice-kindergarten-to-grade-2)

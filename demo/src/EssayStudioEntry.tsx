@@ -6,7 +6,7 @@ import { fetchEssayStatus } from './essayStudioApi'
 import type { Subject } from './essayShared'
 import EssayStudioCardActions from './EssayStudioCardActions'
 import {
-  BAR_PANEL_CLASS, ESSAY_FULL_LABEL_CLASS, ESSAY_SHORT_LABEL_CLASS, NARROW_BUTTON_PADDING_CLASS,
+  BAR_PANEL_CLASS, NARROW_BUTTON_PADDING_CLASS,
 } from './lessonHeaderLayout'
 
 /** The subjects an essay is written under (`ESSAY_SUBJECTS` in
@@ -83,17 +83,11 @@ export default function EssayStudioEntry({
       <button
         type="button" aria-expanded={open} aria-controls={panelId} disabled={disabled}
         onClick={() => setOpen((o) => !o)} aria-label={t('essayStudio.title')} title={t('essayStudio.entryTooltip')}
-        className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-navy-300 bg-white px-2.5 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50 disabled:opacity-50 ${NARROW_BUTTON_PADDING_CLASS}`}
+        className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-navy-300 bg-white px-2.5 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50 disabled:opacity-50 ${NARROW_BUTTON_PADDING_CLASS}`}
       >
-        {/* Kept short, by the lesson bar's width in rem, so the text size
-            counts (utils/lessonHeaderLayout.ts): the full name where the bar
-            is one row, a shorter word below that, and the icon alone where
-            even the word would push a button off a phone at 200% text. The
-            aria-label and title name it either way, and TouchTitles shows
-            the title on a tap. */}
-        <NotebookPen size={16} aria-hidden="true" />
-        <span className={ESSAY_SHORT_LABEL_CLASS} aria-hidden="true">{t('essayStudio.shortTitle')}</span>
-        <span className={ESSAY_FULL_LABEL_CLASS} aria-hidden="true">{t('essayStudio.title')}</span>
+        {/* The icon alone at every size (owner direction 2026-12-31): the title
+            says what it is on hover, and TouchTitles shows it on a tap. */}
+        <NotebookPen size={18} aria-hidden="true" />
       </button>
       {open && (
         <div

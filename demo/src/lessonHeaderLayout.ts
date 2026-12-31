@@ -56,8 +56,6 @@ export const NAME_REM = 16
  * Measured to fit one row at 36 rem with the clock, all three buttons and a
  * truncated name and subject. */
 export const WIDE_REM = 36
-/** From this content width (rem), Orator's Studio shows its name. */
-export const ORATOR_WORD_REM = 58
 
 // Tailwind only generates classes it can see written out in full, so every
 // class below is a literal; lessonHeaderLayout.test.ts checks each threshold
@@ -130,14 +128,6 @@ export const MORE_SLOT_CLASS = '[@container(max-width:11.99rem)]:order-3'
 
 /** An icon-only bar button's padding in NARROW: the 44px floor, not rem. */
 export const NARROW_BUTTON_PADDING_CLASS = '[@container(max-width:11.99rem)]:px-1.5 [@container(max-width:11.99rem)]:py-1 [@container(max-width:11.99rem)]:leading-none'
-
-/** Essay Studio's labels: none in NARROW, a short word when STACKED, the
- * full name from WIDE. */
-export const ESSAY_SHORT_LABEL_CLASS =
-  'hidden [@container(min-width:12rem)]:inline [@container(min-width:36rem)]:hidden short:!sr-only'
-export const ESSAY_FULL_LABEL_CLASS = 'hidden [@container(min-width:36rem)]:inline'
-
-export const ORATOR_LABEL_CLASS = 'hidden [@container(min-width:58rem)]:inline'
 
 /** More's word, shown at every width (owner direction 2026-12-01: the
  * button must always say what it is, phone included). It is a span inside the

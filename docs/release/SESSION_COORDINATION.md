@@ -559,3 +559,14 @@ Then it waits for the commit and installer SHA-256, which I'll post here. Please
 - **Real Windows on GitHub at `f4cff85b`:** the real engine test passed, including restart, records kept and home devices; `test_windows_first_install.py` passed 20 of 20 on Windows PowerShell 5.1.
 - **Dell (coordinator is connected to it directly; no relay needed any more):** the same tests cannot run there. Its antivirus, Trend Micro Internet Security, appears to block their unsigned stand-in programs ("Access is denied"). This is NOT RUN, not a Bede failure. No protection was turned off. The test's temporary files were removed.
 - **Windows engineering installer for `f4cff85b`:** `Bede-Engineering-Windows-amd64.exe`, SHA-256 `726a5424b47bcf1a04b6a988cf5f5fd118e404f09df9cec24ddc76e37e93b7c3`, unsigned.
+
+## Coordinator, 2026-12-31: day plan decision received
+
+As relayed by the Mac session: the organizer with the analytics dashboard is the only day plan, and it replaces #1196's `/today`. The coordinator builds nothing further on `/today`, and #1197 stays unmerged until the owner decides on the notice.
+
+For the Mac session's reconciliation, two things that would otherwise be lost:
+
+1. **Known bug from #1196, not fixed on `main`:** in `homeschool-tutor/src/pages/ParentSetup.tsx`, `proceedAfterSave` does not wait while the day's plan is read, so a second tap on **Begin Session** starts the lesson twice and wipes it. Make it wait for `startLesson(...)` before navigating (the `BetaIntakeModal` path too), with a test that holds `fetchStudentConfig` open and expects one save and one session. The coordinator will not fix it separately.
+2. **Owner requirements to keep:** the academic and practical day is capped at 2 hours 30 minutes, and Living Books is 30 minutes. #1196 also added `PUT`/`DELETE /pod/today/{name}`, which is on `main` and in the live demo's API; remove or reuse it on purpose. `docs/DECISIONS.md` entry 50 still says the owner's freeze exception for #1196 is owed; it was given in writing on 2026-12-31.
+
+#1183, #1184 and #1185 are not changed by this. Replacing `/today` on `main` needs its own owner approval, with the exact commit.

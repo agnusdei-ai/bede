@@ -1,5 +1,7 @@
 # Bede Demo Script
 
+The public demo is open through January 15, 2027 (US Central).
+
 A guide for walking a new person through the demo build — what to show, what to say,
 and what to be upfront about. This demo snapshot reflects the app as of **July 2026**;
 the real production app is under active development and typically updated weekly, so
@@ -8,7 +10,7 @@ specific wording, subjects, or behavior may have moved on since.
 ## Before you start
 
 - One click gets you in — "Generate my code" mints a one-time 6-digit code (no key
-  ever pasted into the browser), no message cap, no time limit.
+  ever pasted into the browser), and the code lasts several hours.
 - Voice output can use OpenAI TTS (see `docs/VOICE_SETUP.md` in the main repo) if the
   backend has it configured, falling back to the browser's own voice automatically if
   not.
@@ -23,8 +25,8 @@ specific wording, subjects, or behavior may have moved on since.
 *"This is Bede — a Socratic AI tutor with the voice and character of the Venerable
 Bede, an 8th-century Benedictine monk-scholar. It teaches through questions, not
 answers, using a classical, living-books approach. What you're about to see is a demo
-build — the same persona and core teaching loop as the real app, running entirely in
-this browser instead of on a home server. I'll point out exactly where it differs as
+build — the same persona and core teaching loop as the real app, running in the cloud, with
+outside AI companies, instead of on a home server. I'll point out exactly where it differs as
 we go."*
 
 ## Walkthrough

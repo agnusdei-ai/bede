@@ -289,6 +289,7 @@ ${input.body}
   <nav class="footer-links" aria-label="Footer navigation">
         ${footer}
   </nav>
+  <p class="footer-demo-date">Public demo open through January 15, 2027 (Central Time).</p>
   <p class="footer-copyright">&copy; 2026 Agnus Dei Technologies, LLC. All rights reserved.</p>
 </footer>
 ${input.script ? `<script>${input.script}</script>` : ""}

@@ -61,6 +61,14 @@ describe('studio buttons in the top bar', () => {
     expect(orator.getAttribute('aria-label')).toBe(en.oratorsStudio.title)
   })
 
+  it('shows each studio as an icon alone, at every screen size', () => {
+    const { essay, orator } = renderBoth()
+    for (const button of [essay, orator]) {
+      expect(button.querySelector('svg')).toBeTruthy()
+      expect(button.textContent).toBe('')
+    }
+  })
+
   it('uses two different icons, neither of them the writing pad pen', () => {
     const { essay, orator } = renderBoth()
     const essayIcon = iconOf(essay)

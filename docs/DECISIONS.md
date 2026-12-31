@@ -4001,7 +4001,9 @@ while the release freeze stands. Entry 50 is not lifted by this entry.
   12); any second capability, each of which needs its own spec on Locuto's side
   and its own entry. Three guard tests that pinned the registry empty now pin it
   to exactly this one capability.
-- **The demo preview** calls no server, model, or Locuto. It says so on screen.
+- **The demo preview is removed (amended 2026-12-31, owner).** The static
+  "Locuto preview" this entry added to the public demo is no longer part of it.
+  The capability and the listener are unchanged.
 - **Rollback.** Remove the registry entry and `draft_capability.py`, and restore
   the three guard tests to assert an empty registry. The listener being off
   means nothing needs migrating.

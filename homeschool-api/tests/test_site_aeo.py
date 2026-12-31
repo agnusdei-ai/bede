@@ -158,7 +158,9 @@ def test_streamlined_inquiry_navigation_and_demo_beta_dates_remain_current():
     assert "not a confirmed public launch date" in launch
     assert "September 30" not in launch
     demo = (SITE.parent / "demo" / "src" / "App.tsx").read_text(encoding="utf-8")
-    assert "Demo beta ends January 15, 2027" in demo
+    assert "t('betaBanner.ends', { date: publicDemoLastDay(i18n.language) })" in demo
+    english = (SITE.parent / "demo" / "src" / "i18n" / "locales" / "en.json").read_text(encoding="utf-8")
+    assert '"ends": "Demo beta ends {{date}}"' in english
     faq = (SITE / "faq" / "index.html").read_text(encoding="utf-8")
     assert "The demo beta ends January 15, 2027. This date marks the end of the demo period, not a confirmed public launch date." in faq
     assert "October 31" not in faq

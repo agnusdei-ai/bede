@@ -36,7 +36,7 @@
 <body>
 
 <h1>Privacy Notice — Public Beta Demo</h1>
-<p class="sub">Applies only to the free public demo at this domain. Last updated 2026-12-30.</p>
+<p class="sub">Applies only to the free public demo at this domain, open through January 15, 2027 (Central Time). Last updated 2026-12-31.</p>
 
 <p>
   This page covers the <strong>public beta demo</strong> only — the version anyone can try
@@ -48,11 +48,10 @@
 </p>
 
 <div class="callout">
-  <strong>In short:</strong> we never store the conversation itself. We do store, briefly,
+  <strong>In short:</strong> we do not save the conversation to a database or a disk, but the AI companies that answer it receive it and may keep it for a time. We do store, briefly,
   the name (any first name or nickname) and grade you provide and anonymized structural signals about how the
   session went (which tools were used, how many turns, which subjects) — never what was
-  actually said. If you use the microphone, your audio is sent to OpenAI to be transcribed
-  into text for that turn only, and is not stored by us or by them. Feedback is entirely optional, and we never ask a child
+  actually said. If you use the microphone, your audio is sent to OpenAI to be transcribed into text for that turn only. We do not store the audio. OpenAI's published page lists its transcription service with no retention; we have not confirmed our account's settings. Feedback is entirely optional, and we never ask a child
   for their own email address.
 </div>
 
@@ -61,7 +60,7 @@
   <tr><th>Data</th><th>Why</th><th>Retention</th></tr>
   <tr>
     <td>Learner's name and grade <em>(needed to start; any first name or nickname works)</em></td>
-    <td>Personalizes this one session's tone and content</td>
+    <td>Personalizes this one session's tone and content. Sent to the AI provider with the conversation, which may keep it.</td>
     <td>Up to 6 hours, or immediately if you log out. Never added to a permanent record.</td>
   </tr>
   <tr>
@@ -70,41 +69,44 @@
     <td>Up to 6 hours, or immediately if you log out. Never added to a permanent record.</td>
   </tr>
   <tr>
-    <td>The conversation itself</td>
+    <td>The conversation itself, including drawings and lesson photos, the name and grade, and what you entered on the setup screen</td>
     <td>Sent in real time to OpenAI, our primary AI provider for this demo, so Bede can generate its responses. If OpenAI is briefly unavailable, the same turn is automatically retried with our configured backup provider instead &mdash; Mistral by default, or Claude (Anthropic) if we've configured that as the backup instead.</td>
-    <td><strong>Never stored by us, under any circumstance.</strong> It exists on our side only for the
-      length of the live session. Each provider processes it as our service provider to power Bede's replies
-      and does not use it to train its models.</td>
+    <td><strong>Not saved by us to a database or a disk.</strong> A copy stays in your browser tab until you close it or log out. The provider that answers may keep it: OpenAI up to 30 days to check for misuse; Anthropic up to 30 days, longer for content flagged under its usage policy; Mistral states no period. OpenAI and Anthropic say they do not train on this data by default. Mistral's pages do not say plainly what its default is, and we have not confirmed our account settings.</td>
   </tr>
   <tr>
     <td>Your voice, if you use the microphone <em>(optional)</em></td>
     <td>Sent to OpenAI's transcription service to be turned into text so Bede can respond to what you said. Bede's own spoken voice is now hosted by Bede itself, inside its own server. Lines Bede has spoken are kept in your browser's memory only, so a line said twice plays again at once. They are gone when the session ends or the tab closes, and are never saved to your device or sent anywhere.</td>
-    <td><strong>Never stored</strong>, by us or by OpenAI. It passes through our server to OpenAI for the live turn and is then discarded. OpenAI processes it as our service provider and does not use it to train its models.</td>
+    <td><strong>Not stored by us.</strong> It passes through our server to OpenAI for the live turn, and we then discard it. OpenAI's published page lists its transcription service with no retention; we have not confirmed this for our account. OpenAI says it does not use API data to train its models unless an account opts in.</td>
   </tr>
   <tr>
     <td>A topic or quiz you type or paste into Practice Coach to draft a quiz <em>(optional)</em></td>
     <td>Sent to OpenAI only after you tick the box agreeing to it, to draft the quiz and check its answers. It is never sent to a backup provider.</td>
-    <td><strong>Never stored by us.</strong> It is used for that one request and then discarded.</td>
+    <td><strong>Never stored by us.</strong> It is used for that one request and then discarded. OpenAI may keep it for up to 30 days to check for misuse.</td>
   </tr>
   <tr>
     <td>What your child writes in Essay Studio <em>(optional)</em>: the essay, its plan and notes, and Bede's reading of the finished piece</td>
     <td>Sent to the same AI provider as the conversation (OpenAI, or the backup provider if OpenAI is unavailable) when your child asks Bede for a note and when they finish, so Bede can coach and read it. Credential-shaped text is removed first.</td>
-    <td><strong>Never stored in a database.</strong> The writing and Bede's reading are held in our server's memory for this demo session only and are gone when it ends or you log out. A copy of writing not yet saved is kept in this browser tab until it saves. Accepting, editing or rejecting a reading changes no record.</td>
+    <td><strong>Never stored in a database.</strong> The writing and Bede's reading are held in our server's memory for this demo session only and are gone when it ends or you log out. A copy of writing not yet saved is kept in this browser tab until it saves. The AI provider may keep what it receives, as for the conversation. Accepting, editing or rejecting a reading changes no record.</td>
   </tr>
   <tr>
     <td>Lines your child says or types in Orator's Studio <em>(optional)</em>, to check the words of a passage they are learning by heart</td>
     <td>Sent to our own server only, which lines them up with the passage and sends back which words were said, missed or came out differently. No AI provider receives typed lines. Spoken lines go through the same transcription as the microphone, above. A passage your child types, or a text file or PDF they add, is read on our own server. A photo they add is checked, virus-scanned when a scanner is set up, and rebuilt as a plain image with its metadata removed, then sent to the same AI provider as the conversation for the content check every lesson photo gets and to copy out its words.</td>
-    <td><strong>Never stored.</strong> Compared in our server's memory and discarded straight away. No rehearsal is recorded in the demo.</td>
+    <td><strong>Not stored by us.</strong> Compared in our server's memory and discarded straight away. A spoken line or a photo sent to an AI provider may be kept by it under its terms. No rehearsal is recorded in the demo.</td>
   </tr>
   <tr>
     <td>Photos or a PDF of a quiz you upload to Practice Coach <em>(optional)</em></td>
     <td>Rebuilt on our server as plain images, with the photo's location, camera details and other metadata removed, then sent to OpenAI only after you tick the box agreeing to it, so it can read the page. Nothing else goes with the images: no name you typed, no learner ID. It is never sent to a backup provider. A page may show your child's handwritten name; you can crop it out first, and we suggest cropping out a full name or a student number.</td>
-    <td><strong>Never stored by us.</strong> The images are held in memory for that one request and then discarded. OpenAI does not use API data to train its models, and may keep it for up to 30 days to check for misuse, under its API terms.</td>
+    <td><strong>Never stored by us.</strong> The images are held in memory for that one request and then discarded. OpenAI says it does not use API data to train its models unless an account opts in, and may keep it for up to 30 days to check for misuse, under its API terms.</td>
   </tr>
   <tr>
     <td>Anonymized interaction-pattern signals — which tutoring tools fired, turn counts, which subjects were visited/completed</td>
     <td>Helps us see which teaching patterns lead to better sessions</td>
     <td>30 days, then automatically deleted. Keyed to a one-way cryptographic hash of your session code, not the code itself — we can't reverse it back to identify you.</td>
+  </tr>
+  <tr>
+    <td>Session notes by email <em>(optional; this option is currently switched off)</em></td>
+    <td>If it is offered again: the AI provider writes notes from the conversation, and our provider Resend sends them once to the address you type.</td>
+    <td>Not saved by us to a database or a log. Resend keeps the email, including the address and the notes, for 30 days; the service that receives it keeps its own copy.</td>
   </tr>
   <tr>
     <td>Feedback message <em>(optional)</em></td>
@@ -133,9 +135,7 @@
   bede&trade; ("we," "us," or "our") operates this online demo, which may be used by children
   under 13 with a parent or guardian present. Because a child may use this service, the
   Children's Online Privacy Protection Act ("COPPA") requires us to give you this notice
-  and, where we collect personal information from your child, to obtain your consent first —
-  which is why the demo's entry screen gates access behind the consent step described above
-  before any of this is collected.
+  and, where we collect personal information from your child, to obtain your verifiable consent first. The demo's entry screen asks you to agree before this is collected, but that step is one button: it does not check that the person pressing it is a parent, and it is not a verified parental consent method under the rule.
 </p>
 
 <h3 style="font-size:15px;margin-top:20px;">Operator contact information</h3>
@@ -195,14 +195,12 @@
     includes anything that was said, it is kept for the same at-most-6-hours window as the fields
     above, and it is deleted immediately if you log out. It is never built into a persistent
     profile, and it is never a grade, a score, or a judgment about your child.</li>
-  <li><strong>The conversation itself</strong>, transmitted in real time to our AI providers,
+  <li><strong>The conversation itself</strong>, including drawings and lesson photos, with the name, grade and setup details above, transmitted in real time to our AI providers,
     OpenAI (primary) and, only if OpenAI is briefly unavailable, our configured backup — Mistral
     by default, or Claude (Anthropic) if we've configured that as the backup instead — so Bede
-    can generate its tutoring responses. Never stored by us and never used by any of these
-    providers to train their models, per their own terms.</li>
+    can generate its tutoring responses. We do not save it to a database. The provider may keep it for a time, and on training see the table above.</li>
   <li><strong>Your voice, if you use the microphone</strong> <em>(optional)</em> — the audio
-    passes through our server to OpenAI's transcription service to be turned into text, and is
-    not stored beyond that one turn by us or by OpenAI. Bede's own spoken voice is now hosted by
+    passes through our server to OpenAI's transcription service to be turned into text, and is not stored by us beyond that one turn. We have not confirmed what our OpenAI account keeps. Bede's own spoken voice is now hosted by
     Bede itself, inside its own server. Lines Bede has spoken are kept in your browser's memory only, so a line said twice plays again at once. They are gone when the session ends or the tab closes, and are never saved to your device or sent anywhere. Bede's text responses and this transcription stay on
     OpenAI until January 15, 2027.</li>
   <li><strong>A topic or quiz typed or pasted into Practice Coach</strong> <em>(optional)</em>
@@ -232,7 +230,7 @@
   We do not require your child to provide more information than is reasonably necessary to
   try the demo. A name and grade are needed to start, and the name can be any first name or
   nickname; every other field above is optional except the conversation itself, which is
-  inherent to how a tutoring session works and is not retained afterward.
+  inherent to how a tutoring session works. We do not save it afterward; the AI companies may keep it as described above.
 </p>
 
 <h3 style="font-size:15px;margin-top:20px;">Information we collect only from a parent or guardian</h3>
@@ -264,8 +262,7 @@
   responses and transcribe microphone audio), our configured backup text provider (Mistral by
   default, or Claude/Anthropic if we've configured that instead, used only if OpenAI is briefly
   unavailable), and Resend (to deliver an optional feedback
-  email) — each of whom is contractually and technically limited to using it for that
-  purpose. We may also disclose information if required by law or to protect someone's
+  email, and session notes by email if that option, now switched off, is offered again) — each of which receives it under its own published terms. We have not confirmed our account settings with them. We may also disclose information if required by law or to protect someone's
   safety.
 </p>
 
@@ -278,7 +275,7 @@
 </ul>
 <p>
   In practice there is very little to review or delete once a session ends — name/grade
-  expire automatically within 6 hours and the conversation itself is never stored — but if
+  expire automatically within 6 hours and we do not save the conversation, though the AI companies may keep it for a time — but if
   you'd like to exercise these rights, or believe your child shared more than described
   here, contact us at <a href="mailto:info@agnusdei.ai">info@agnusdei.ai</a> with your
   child's session details and we'll act on it promptly.
@@ -295,8 +292,7 @@
 <h3 style="font-size:15px;margin-top:20px;">What happens if you do not consent</h3>
 <p>
   If you do not agree at the consent step, your child will not be able to use this demo.
-  Nothing else on this page requires consent beyond that single gate — there is no
-  further, separate collection hidden inside the session itself.
+  Nothing else on this page requires consent beyond that single gate — apart from the separate boxes you tick before Practice Coach sends anything to OpenAI.
 </p>
 
 <h2>What we don't do</h2>
@@ -306,7 +302,7 @@
   <li>No advertising trackers, no third-party analytics pixels, no ad networks.</li>
   <li>We never sell your data or use it for advertising.</li>
   <li>No persistent account or profile is created from a demo session — a session code
-    is discarded (or expires) and that's the end of it.</li>
+    is discarded (or expires). The anonymized pattern signals above are kept for up to 30 days, and the AI companies may keep what they received.</li>
 </ul>
 
 <h2>Who's behind this</h2>

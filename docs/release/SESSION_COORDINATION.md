@@ -537,3 +537,15 @@ Report each as PASS, FAIL or NOT RUN, with the commit, file hash, Windows versio
 5. **Leaks:** leave Bede open for an hour; note memory, disk and process count at the start and end.
 
 Item 4 runs on a commit holding both #1183 and #1185.
+
+## Mac session: please relay to the Dell session now (owner request, 2026-12-31)
+
+The owner confirmed the Windows tests go to the session "Dell: Bede Windows install checks" (session_01AoU51aLn4BEq7XriCn3Jgo). The coordinator can't message it directly. Please send it this preparation, **read-only: install, remove and change nothing**:
+
+1. Read the "Owner request for the Dell" entry above; that is the test list.
+2. Report Windows version and build, PowerShell version, free disk and memory, WSL on or off, Docker Desktop installed or not, and whether `%LOCALAPPDATA%\Bede`, `%LOCALAPPDATA%\BedeEngine` or a WSL environment `bede-engine` exists. Open no learner records; if unsure whether records are real, treat them as real.
+3. Report any #1185 (`acd75761`) results already gathered there.
+4. Say whether git and Python can run `packaging/tests/test_windows_first_install.py`.
+5. List what needs the owner in person.
+
+Then it waits for the commit and installer SHA-256, which I'll post here. Please post its answers here. No names, keys, PINs or Recovery Kits.

@@ -1,0 +1,34 @@
+# Laid over the real docker-compose.yml to test Bede's own engines on a
+# throwaway Mac or Windows computer: the real networks, powers, database, gate
+# (core/egress_gate.py) and web server, with small stand-ins for the images
+# Bede builds itself. Used by mac_engine_boot.sh and windows_engine_boot.ps1.
+x-python: &python
+  build: !reset null
+  image: public.ecr.aws/docker/library/python:3.12-alpine
+  command: ["sleep", "infinity"]
+  healthcheck: !reset null
+services:
+  api:
+    <<: *python
+    volumes: ["./checks.py:/checks.py:ro"]
+  voice: *python
+  trust: *python
+  migrate:
+    <<: *python
+    command: ["true"]
+  egress:
+    build: !reset null
+    image: public.ecr.aws/docker/library/python:3.12-alpine
+    working_dir: /app
+    volumes: ["./core:/app/core:ro"]
+  ui:
+    build: !reset null
+    image: public.ecr.aws/docker/library/python:3.12-alpine
+    working_dir: /page
+    command: ["python", "-m", "http.server", "80"]
+    volumes: ["./page:/page:ro"]
+    healthcheck: !reset null
+  caddy:
+    image: public.ecr.aws/docker/library/caddy:2-alpine
+  db:
+    image: public.ecr.aws/docker/library/postgres:16-alpine

@@ -112,6 +112,47 @@ Check 'Bede comes back by itself' (Wait-For { (Get-Page '127.0.0.1') -eq 'bede' 
 Check 'home devices come back too' (Wait-For { (Get-Page $lan) -eq 'bede' })
 Check 'and so does the model' (Wait-For $ask)
 
+# Bede's real compose file, networks, gate, database and web server, with
+# stand-ins for the images Bede builds (engine_layout/stand-ins.yaml).
+Docker @('compose', 'stop') | Out-Null
+$install = Join-Path $BedeEngineShared 'Layout'
+New-Item -ItemType Directory -Force -Path (Join-Path $install 'page') | Out-Null
+$parts = Join-Path $root 'packaging\tests\engine_layout'
+Copy-Item (Join-Path $root 'docker-compose.yml'), (Join-Path $root 'Caddyfile'), (Join-Path $parts 'stand-ins.yaml'), (Join-Path $parts 'checks.py') -Destination $install
+Copy-Item (Join-Path $parts 'sample.env') (Join-Path $install '.env')
+Copy-Item (Join-Path $root 'homeschool-api\core') -Destination $install -Recurse
+# Git writes Windows line endings here; the installers carry the originals.
+foreach ($name in '.env', 'Caddyfile', 'docker-compose.yml', 'stand-ins.yaml') {
+    $at = Join-Path $install $name
+    [IO.File]::WriteAllText($at, [IO.File]::ReadAllText($at).Replace("`r`n", "`n"))
+}
+[IO.File]::WriteAllText((Join-Path $install 'page\index.html'), 'bede answers')
+New-Item -ItemType File -Path (Join-Path $install '.bede-engine') | Out-Null
+$env:COMPOSE_PROJECT_NAME = 'bede-layout'
+function Real([string[]]$Arguments) { return Docker (@('compose', '-f', 'docker-compose.yml', '-f', 'stand-ins.yaml') + $Arguments) }
+function Test-Secure([string]$Address) { return "$(& curl.exe -sk --max-time 5 ('https://' + $Address + '/'))" -eq 'bede answers' }
+$up = Real @('up', '-d')
+Check 'Bede''s real services start' ($up.Code -eq 0) $up.Output
+Check 'its real web server answers this computer over HTTPS' (Wait-For { Test-Secure '127.0.0.1' })
+Check 'and a home device''s address' (Wait-For { Test-Secure $lan })
+function Check-Walls([string]$When) {
+    $walls = Real @('exec', '-T', 'api', 'python', '/checks.py')
+    $walls.Output | ForEach-Object { Write-Host ('      ' + $_) }
+    Check ('Bede''s network walls hold on this engine' + $When) ($walls.Code -eq 0)
+}
+Check-Walls ''
+$made = Real @('exec', '-T', 'db', 'psql', '-U', 'sage', '-d', 'bede', '-qc', 'create table kept (v text); insert into kept select 1')
+Check 'the database takes a record' ($made.Code -eq 0) $made.Output
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $app 'BedeEngine.ps1') -EngineAction Stop
+Start-Sleep 5
+Check 'the engine starts again under the real services' ((Start-BedeEngine $install 'auto') -eq 'ready')
+Check 'they come back by themselves' (Wait-For { Test-Secure '127.0.0.1' } 120)
+Check 'home devices too' (Wait-For { Test-Secure $lan })
+Check 'the model too' (Wait-For { (Real @('exec', '-T', 'api', 'python', '/checks.py')).Code -eq 0 })
+Check-Walls ' after a restart'
+$row = Real @('exec', '-T', 'db', 'psql', '-U', 'sage', '-d', 'bede', '-tAc', 'select v from kept')
+Check 'and the database still has its record' ("$($row.Output)".Trim() -eq '1') $row.Output
+
 Get-Content (Join-Path $BedeEngineHome 'engine.log'), (Join-Path $BedeEngineHome 'tunnel.log') -ErrorAction SilentlyContinue
 Write-Host ([string]$script:bad + ' failed')
 exit [int]($script:bad -gt 0)

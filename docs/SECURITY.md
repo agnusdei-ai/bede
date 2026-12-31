@@ -282,6 +282,26 @@ list as items are closed.
 
 ## Closed gaps
 
+- **Containers could reach the internet, and Bede answered it (2026-12-30).**
+  Every service but the voice shared one network with a route out, so the web
+  server, the certificate page, Caddy and the database could all open
+  connections to anywhere, and all of them could reach the database. Caddy
+  also answered a request from any address that could reach the computer. Now
+  each part is on closed networks (`docker-compose.yml`'s `networks:`), and
+  only `egress` has a way out. It is a small proxy
+  (`homeschool-api/core/egress_gate.py`) that passes a connection on only to
+  the host and port of a service this `.env` sets up, and only when the name
+  resolves to the right kind of address: public for a cloud service, home for
+  the family's own model. It is told whether a key exists, never given it.
+  Caddy drops any request that is not from a private, link-local or
+  100.64.0.0/10 (home VPN) address. Every service now also drops all Linux
+  capabilities except the few it names, runs on a read-only filesystem and
+  has a process limit. Limits: a hosted database needs its network opened
+  (`BEDE_DATABASE_INTERNAL=false`), which also gives the API a way out on
+  that install; and a device arriving over public IPv6 looks local to Caddy,
+  because Docker hides its address. `tests/test_network_walls.py`; the real
+  stack is checked by `production-regression.yml`.
+
 - **Bede's constitution is checked on every session and every model call, and
   nothing can turn that off — closed in code 2026-12-13 (owner requirement).**
   Before this, the constitution was verified once, at process start, and the

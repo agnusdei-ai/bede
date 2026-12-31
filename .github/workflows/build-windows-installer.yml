@@ -23,6 +23,10 @@ on:
       - 'packaging/bundle/Install-Bede.ps1'
       - 'packaging/tests/test_windows_first_install.py'
       - 'packaging/tests/windows_engine_boot.ps1'
+      - 'packaging/tests/engine_layout/**'
+      - 'docker-compose.yml'
+      - 'Caddyfile'
+      - 'homeschool-api/core/egress_gate.py'
       - '.github/workflows/build-bede-operator.yml'
       # BedeSetup.iss shows the repository LICENSE as its license page.
       - 'LICENSE'
@@ -35,6 +39,10 @@ on:
       - 'packaging/bundle/Install-Bede.ps1'
       - 'packaging/tests/test_windows_first_install.py'
       - 'packaging/tests/windows_engine_boot.ps1'
+      - 'packaging/tests/engine_layout/**'
+      - 'docker-compose.yml'
+      - 'Caddyfile'
+      - 'homeschool-api/core/egress_gate.py'
       - '.github/workflows/build-bede-operator.yml'
       # BedeSetup.iss shows the repository LICENSE as its license page.
       - 'LICENSE'

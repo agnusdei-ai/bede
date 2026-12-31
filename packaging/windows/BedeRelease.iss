@@ -52,6 +52,7 @@ Source: "BedeEngine.ps1"; DestDir: "{app}"; Flags: ignoreversion
 ; Bede's engine, built by engine\build.sh in the same workflow run.
 Source: "engine-build\bede-engine.tar.gz"; DestDir: "{app}"; Flags: ignoreversion nocompression
 Source: "engine-build\bede-engine.sha256"; DestDir: "{app}"; Flags: ignoreversion
+Source: "engine-build\engine-licenses.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "assets\bede.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]

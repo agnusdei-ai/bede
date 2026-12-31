@@ -22,7 +22,9 @@ a write that lands between the check and the update is caught too.
 """
 
 import hashlib
+import ipaddress
 import logging
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse, Response
@@ -97,6 +99,31 @@ def _config_aad(student_name: str) -> bytes:
     """Tier 3 (child session content) — docs/DATA_CLASSIFICATION.md."""
     return student_aad("student_configs", "config_enc", student_name)
 
+
+
+def tablet_origin() -> str | None:
+    """Bede's address for other devices in the home, as setup recorded it in
+    CORS_ORIGINS, or None. Never localhost, which only this computer opens."""
+    for origin in settings.cors_origins_list:
+        parts = urlsplit(origin)
+        host = parts.hostname or ""
+        if parts.scheme != "https" or host == "localhost" or host.endswith(".localhost"):
+            continue
+        try:
+            if ipaddress.ip_address(host).is_loopback:
+                continue
+        except ValueError:
+            pass  # a name, not an address
+        if host:
+            return f"https://{parts.netloc}"
+    return None
+
+
+@router.get("/tablet-address")
+async def get_tablet_address(_: dict = Depends(require_parent)) -> dict:
+    """What a child's tablet should open. A parent sitting at the Bede
+    computer is on localhost, so the page cannot work this out itself."""
+    return {"origin": tablet_origin()}
 
 
 @router.get("/roster-capacity")

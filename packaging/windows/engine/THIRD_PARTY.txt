@@ -1,0 +1,15 @@
+What Bede's engine for Windows is made of
+
+Bede runs on Docker Engine in a small Linux environment. It is not Docker
+Desktop, and none of these projects makes or endorses Bede.
+
+Docker Engine, the Docker command, containerd, runc and the Docker Compose and
+Buildx plugins come from the official "docker" image and are under the Apache
+License 2.0. https://www.apache.org/licenses/LICENSE-2.0
+
+The rest is Alpine Linux. Each line below gives a package, its version, its
+license, its home page and the Alpine source revision it was built from
+(https://gitlab.alpinelinux.org/alpine/aports). Some, such as BusyBox, are
+under the GNU General Public License: you may have, change and share their
+source code.
+

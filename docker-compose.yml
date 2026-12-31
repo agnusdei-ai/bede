@@ -58,6 +58,8 @@ services:
     # (DB_SCHEMA_MANAGED_BY_MIGRATOR=true) and, on local Postgres, connects
     # as bede_app, which has no right to.
     depends_on:
+      egress:
+        condition: service_healthy
       db:
         condition: service_healthy
         required: false
@@ -294,6 +296,11 @@ services:
       - DEMO_CODE_TOKEN_EXPIRE_MINUTES=${DEMO_CODE_TOKEN_EXPIRE_MINUTES:-120}
       - INTERACTION_SIGNAL_LOGGING_ENABLED=${INTERACTION_SIGNAL_LOGGING_ENABLED:-true}
       - CORS_ORIGINS=${CORS_ORIGINS:-https://localhost,http://ui:80}
+      # The only way out of this container (the `egress` service below).
+      - BEDE_EGRESS_PROXY=http://egress:3128
+      - HTTPS_PROXY=http://egress:3128
+      - HTTP_PROXY=http://egress:3128
+      - NO_PROXY=localhost,127.0.0.1,voice
       - DISABLE_API_DOCS=true
       - PRODUCTION=true
       # Pinned: in this deployment the `migrate` service always runs first and
@@ -327,19 +334,15 @@ services:
     # Pi-specific cgroup-memory-accounting gotcha this limit depends on
     # actually being enforced.
     mem_limit: ${API_MEM_LIMIT:-1024m}
+    pids_limit: 512
     read_only: true                    # stateless container — all state in Postgres
     tmpfs:
       - /tmp:size=64m,mode=1777       # audio processing temp files only
-    # host.docker.internal is the computer Bede runs on — needed when
-    # LOCAL_LLM_BASE_URL points at a locally-installed Ollama (the
-    # packaging/windows and packaging/unix installers' "run AI on this
-    # computer" option writes exactly that URL). Docker Engine has no such
-    # name by default; host-gateway is the documented way to add it.
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     networks:
-      - internal
+      - front
+      - data
       - voice
+      - gate
     restart: unless-stopped
     # Longer than the watchdog's 20 s SIGTERM-to-SIGKILL wait
     # (BEDE_WATCHDOG_TERM_GRACE_SECONDS), so a stop that arrives while the
@@ -347,6 +350,53 @@ services:
     # Docker killing it mid-recovery. Docker's default is 10 s.
     # tests/test_api_watchdog.py pins the relation.
     stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  # ── The one way out (homeschool-api/core/egress_gate.py) ────────────────
+  # The only container that can reach anything outside this computer. It
+  # passes a connection on only to the services this .env sets up: the
+  # family's model, the AI providers with a key, email, the license server
+  # and a parent's own tool servers. It is told whether each is configured,
+  # never given a key, and sees host names and encrypted bytes, not lessons.
+  # `docker compose run --rm --no-deps egress ...` is also where a model
+  # update runs (docs/LOCAL_MODEL_UPDATES.md), since it needs the outside.
+  egress:
+    build:
+      context: ./homeschool-api
+      dockerfile: Dockerfile
+    command: ["python", "-m", "core.egress_gate"]
+    environment:
+      - BEDE_OFFLINE_INSTALLATION=${BEDE_OFFLINE_INSTALLATION:-false}
+      - LOCAL_LLM_BASE_URL=${LOCAL_LLM_BASE_URL:-}
+      - LOCAL_LLM_ALLOW_REMOTE=${LOCAL_LLM_ALLOW_REMOTE:-false}
+      - EGRESS_ANTHROPIC=${ANTHROPIC_API_KEY:+configured}
+      - EGRESS_OPENAI=${OPENAI_API_KEY:+configured}
+      - EGRESS_MISTRAL=${MISTRAL_API_KEY:+configured}
+      - EGRESS_EMAIL=${RESEND_API_KEY:+configured}
+      - LICENSE_SERVER_URL=${LICENSE_SERVER_URL:-}
+      - MCP_EXTERNAL_ENABLED=${MCP_EXTERNAL_ENABLED:-false}
+      - MCP_EXTERNAL_SERVERS=${MCP_EXTERNAL_SERVERS:-}
+    healthcheck:
+      test: ["CMD", "python", "-I", "-c", "import socket; socket.create_connection(('127.0.0.1', 3128), 2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # This computer, by the name setup writes for a model running on it.
+    # Docker Engine does not provide the name on its own.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    mem_limit: ${EGRESS_MEM_LIMIT:-128m}
+    pids_limit: 64
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    networks:
+      - gate
+      - outside
+    restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -371,6 +421,7 @@ services:
     # characters, spoken a sentence at a time). See `api`'s own mem_limit
     # comment above for why every service has one.
     mem_limit: ${VOICE_MEM_LIMIT:-1536m}
+    pids_limit: 256
     read_only: true
     # phonemizer loads espeak-ng from a private copy it makes in /tmp for each
     # line and removes afterwards, so /tmp must allow exec (Docker mounts a
@@ -465,6 +516,10 @@ services:
       - CHILD_PIN=${CHILD_PIN:?CHILD_PIN is required}
       - DATABASE_URL=${DATABASE_URL:?DATABASE_URL is required}
       - LICENSE_KEY=${LICENSE_KEY:?LICENSE_KEY is required}
+      - BEDE_EGRESS_PROXY=http://egress:3128
+      - HTTPS_PROXY=http://egress:3128
+      - HTTP_PROXY=http://egress:3128
+      - NO_PROXY=localhost,127.0.0.1
       - DISABLE_API_DOCS=true
       - PRODUCTION=true
     # See `api`'s own mem_limit comment above for why this key (not
@@ -474,6 +529,7 @@ services:
     # real caller yet) — 256m gives real headroom above an ordinary
     # Python/asyncio/FastAPI baseline.
     mem_limit: ${LOCUTO_IPC_MEM_LIMIT:-256m}
+    pids_limit: 128
     read_only: true
     # A bind-mount, not a tmpfs — deliberately. tmpfs (what `api`'s own
     # /tmp uses) is container-internal-only memory, invisible from the
@@ -496,7 +552,7 @@ services:
       # itself always starts.
       - ${LOCUTO_IPC_HOST_DIR:-./locuto-ipc}:/tmp/bede-locuto
     networks:
-      - internal
+      - gate
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -543,11 +599,12 @@ services:
     healthcheck:
       disable: true
     mem_limit: ${MIGRATE_MEM_LIMIT:-256m}
+    pids_limit: 128
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777
     networks:
-      - internal
+      - data
     restart: "no"
     security_opt:
       - no-new-privileges:true
@@ -577,11 +634,12 @@ services:
       - PGUSER=${BEDE_BACKUP_DB_USER:-bede_backup}
       - PGPASSWORD=${BEDE_BACKUP_DB_PASSWORD:-}
     mem_limit: ${BACKUP_MEM_LIMIT:-256m}
+    pids_limit: 64
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777
     networks:
-      - internal
+      - data
     restart: "no"
     security_opt:
       - no-new-privileges:true
@@ -615,7 +673,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks:
-      - internal
+      - data
     restart: unless-stopped
     # See `api`'s own mem_limit comment above. This is the service the OOM
     # killer would be worst to pick without a limit — it holds the only
@@ -623,8 +681,23 @@ services:
     # is exactly the class of SD-card/database corruption
     # docs/PRODUCTION_SETUP.md's Raspberry Pi section warns about.
     mem_limit: ${DB_MEM_LIMIT:-384m}
+    pids_limit: 256
+    # The volume is its only lasting storage. The capabilities are the ones
+    # the image's own start-up uses to hand its folder to the postgres user.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /var/run/postgresql:size=1m,mode=1777
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U sage -d bede"]
       interval: 10s
@@ -649,11 +722,12 @@ services:
     depends_on:
       - api
     networks:
-      - internal
+      - front
     restart: unless-stopped
     # See `api`'s own mem_limit comment above. nginx serving a static
     # build is light; 128m is generous headroom, not a tight fit.
     mem_limit: ${UI_MEM_LIMIT:-128m}
+    pids_limit: 128
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777
@@ -696,11 +770,12 @@ services:
     volumes:
       - caddy_data:/data:ro
     networks:
-      - internal
+      - front
     restart: unless-stopped
     # See `api`'s own mem_limit comment above. A tiny static-file/QR-code
     # service; 128m is generous headroom.
     mem_limit: ${TRUST_MEM_LIMIT:-128m}
+    pids_limit: 64
     read_only: true
     tmpfs:
       - /tmp:size=8m,mode=1777
@@ -721,7 +796,8 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
     networks:
-      - internal
+      - front
+      - edge
     depends_on:
       - ui
       - trust
@@ -730,17 +806,41 @@ services:
     # cert/ACME handling; 256m is comfortable headroom for a LAN deployment
     # (no high connection volume to size for).
     mem_limit: ${CADDY_MEM_LIMIT:-256m}
+    pids_limit: 256
+    read_only: true
+    tmpfs:
+      - /config:size=4m
+      - /tmp:size=16m,mode=1777
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
 
 volumes:
   caddy_data:     # persists Caddy's local CA and issued certs across restarts
   pgdata:         # local Postgres data — only used when COMPOSE_PROFILES=local-db
 
+# Walls between the parts. An `internal` network has no route to the internet,
+# so of everything here only `egress` can open a connection to the outside.
+# homeschool-api/tests/test_network_walls.py pins who is on which.
 networks:
-  internal:
+  front:               # what a tablet's request passes through
     driver: bridge
-    internal: false    # api needs outbound for Claude API + managed DB
-  voice:
+    internal: true
+  data:                # the database. A hosted one is on the internet, so
+    driver: bridge     # setup writes BEDE_DATABASE_INTERNAL=false for it.
+    internal: ${BEDE_DATABASE_INTERNAL:-true}
+  voice:               # Bede's local voice: api <-> voice only
     driver: bridge
-    internal: true     # Bede's local voice: api <-> voice only, no internet
+    internal: true
+  gate:                # the API to its one way out
+    driver: bridge
+    internal: true
+  outside:
+    driver: bridge
+  edge:                # where tablets come in. Caddy answers them but, with
+    driver: bridge     # masquerading off, cannot itself reach the internet.
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"

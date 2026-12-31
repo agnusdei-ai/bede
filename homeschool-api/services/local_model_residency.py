@@ -58,9 +58,9 @@ async def stay_for_lesson(http: Optional[httpx.AsyncClient] = None) -> None:
     _asked_at = now
     root = server_root(settings.local_llm_base_url)
     keep = int(lesson_seats.SEAT_HOLD_SECONDS)
-    # A local server: never through a proxy, never follow a redirect.
+    # A local server: through no proxy but Bede's own gate, and no redirect.
     client = http or httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0), trust_env=False,
-                                       follow_redirects=False)
+                                       proxy=settings.bede_egress_proxy or None, follow_redirects=False)
     try:
         loaded = await client.get(f"{root}/api/ps")
         if loaded.status_code != 200:

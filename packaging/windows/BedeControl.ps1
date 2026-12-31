@@ -485,7 +485,20 @@ function Wait-BedeHealthy {
     return $false
 }
 
+function Set-DatabaseNetwork($Install) {
+    # A hosted database is outside this computer and needs a way out of
+    # docker-compose.yml's `data` network. An older .env says nothing about it
+    # (scripts/db_runtime_role_env.sh does the same on Mac and Linux).
+    $envPath = Join-Path $Install.Folder '.env'
+    if (-not (Test-Path -LiteralPath $envPath)) { return }
+    $lines = @(Get-Content -LiteralPath $envPath)
+    if (@($lines | Where-Object { $_ -cmatch '^BEDE_DATABASE_INTERNAL=' }).Count -gt 0) { return }
+    if (@($lines | Where-Object { $_ -cmatch '^DATABASE_URL=.*@[^/?:]+\.[^/?:]+' }).Count -eq 0) { return }
+    [System.IO.File]::AppendAllText($envPath, "`r`nBEDE_DATABASE_INTERNAL=false`r`n")
+}
+
 function Start-Bede($Install) {
+    Set-DatabaseNetwork $Install
     if (-not (Start-Engine $Install)) { return $false }
     Set-Status $T.starting
     $up = @('up', '-d')

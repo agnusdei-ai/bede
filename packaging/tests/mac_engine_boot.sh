@@ -77,6 +77,32 @@ sed -i '' "s/127.0.0.1:443:8080/0.0.0.0:443:8080/" "$folder/compose.yaml"
 docker compose -f "$folder/compose.yaml" up -d
 answers "http://$lan:443/" "bede answers"; ok "a home install answers the family's tablets"
 
+docker compose -f "$folder/compose.yaml" stop
+
+# Bede's real compose file, networks, gate, database and web server, with
+# stand-ins for the images Bede builds (engine_layout/stand-ins.yaml).
+layout="$HOME/Library/Application Support/Bede/layout"
+mkdir -p "$layout/page"; printf 'bede answers' > "$layout/page/index.html"
+cp "$root/docker-compose.yml" "$root/Caddyfile" "$root/packaging/tests/engine_layout/"{stand-ins.yaml,checks.py} "$layout"
+cp "$root/packaging/tests/engine_layout/sample.env" "$layout/.env"
+cp -R "$root/homeschool-api/core" "$layout/core"
+real() { (cd "$layout" && docker compose -p bede_layout -f docker-compose.yml -f stand-ins.yaml "$@"); }
+python3 -m http.server 11434 --bind 127.0.0.1 --directory "$folder/model" >/dev/null 2>&1 & model=$!
+real up -d
+secure() { for _ in $(seq 60); do [[ "$(curl -sk --max-time 3 "https://$1/" || true)" == "bede answers" ]] && return 0; sleep 2; done; return 1; }
+secure 127.0.0.1; ok "Bede's real web server answers this Mac over HTTPS"
+secure "$lan"; ok "and a home device's address"
+real exec -T api python /checks.py; ok "Bede's network walls hold on this engine"
+real exec -T db psql -U sage -d bede -qc "create table kept (v text); insert into kept values ('a record')"
+bede_engine_stop
+launchctl bootout "gui/$(id -u)/$BEDE_ENGINE_LABEL" 2>/dev/null || true; sleep 3
+launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$BEDE_ENGINE_LABEL.plist"
+secure 127.0.0.1; secure "$lan"; ok "Bede's own services come back after a restart"
+row="$(for _ in $(seq 30); do real exec -T db psql -U sage -d bede -tAc 'select v from kept' 2>/dev/null && break; sleep 2; done)"
+[[ "$row" == "a record" ]]; ok "and the database still has its record"
+real exec -T api python /checks.py; ok "and the walls still hold"
+kill "$model"; real down --volumes
+
 docker compose -f "$folder/compose.yaml" down
 rc=0; bede_engine_remove || rc=$?
 [[ "$rc" == 4 && -d "$HOME/.bede-engine" ]]; ok "the engine is not removed while it holds records"

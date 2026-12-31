@@ -8,6 +8,10 @@ on:
       - 'packaging/bundle/bede-engine.sh'
       - 'packaging/bundle/engine.lock'
       - 'packaging/tests/mac_engine_boot.sh'
+      - 'packaging/tests/engine_layout/**'
+      - 'docker-compose.yml'
+      - 'Caddyfile'
+      - 'homeschool-api/core/egress_gate.py'
       - 'scripts/release/scan_engine.sh'
       - '.github/workflows/mac-engine.yml'
   workflow_dispatch:

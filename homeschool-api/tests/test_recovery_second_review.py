@@ -333,6 +333,40 @@ def test_a_failure_while_putting_back_is_not_taken_for_a_finished_restore(instal
     assert _database(state) == records and (folder / ".env").read_text() == settings
 
 
+@pytest.mark.parametrize("cut", ["", r"RENAME TO bede$"])
+def test_a_second_restore_that_fails_keeps_the_note_that_the_first_was_opened(install, cut):
+    folder, state, _, bin_dir = install
+    (bin_dir / "date").write_text("""#!/bin/bash
+# Two restores in one second would share a number; a family's never do.
+if [[ "$*" == +%Y%m%d%H%M%S ]]; then n=$(($(cat "$FAKE_STATE/n" 2>/dev/null || echo 0) + 1)); echo $n > "$FAKE_STATE/n"; printf '20260101%06d\\n' $n
+else exec /bin/date "$@"; fi
+""")
+    (bin_dir / "date").chmod(0o755)
+    kit, backup = _on_linux(install, False)
+    _run(install, "restore", [str(backup), kit, "y"], FAKE_CUT="exec -T api python")
+    held = state / "databases" / "bede"
+    held.write_text(held.read_text() + "-- three weeks of lessons\n")
+    settings, opened = (folder / ".env").read_text(), (folder / "snapshot-opened").read_text()
+    # Bede is slow to answer, so the first is not finished; the next one fails
+    # too, and what was here is put back and answers.
+    first = 'if args == ["info"]:'
+    docker = (bin_dir / "docker").read_text()
+    (bin_dir / "docker").write_text(docker.replace(first, """if "exec -T api python" in line:
+    asked = int((state / "asked").read_text()) + 1 if (state / "asked").exists() else 1
+    (state / "asked").write_text(str(asked))
+    if asked <= 2:
+        sys.exit(1)
+""" + first, 1))
+    _run(install, "restore", [str(backup), kit, "y"], **({"FAKE_CUT": cut} if cut else {}))
+    if not cut:
+        assert (folder / "snapshot-opened").read_text() == opened and (folder / "snapshot-interrupted").exists()
+        assert "three weeks" in _database(state) and (folder / ".env").read_text() == settings
+    result = _run(install, "restore", [])
+    assert "three weeks" in _database(state), result.stdout
+    assert ("has now finished it" if not cut else "put your records back") in result.stdout, result.stdout
+    assert not (folder / "snapshot-interrupted").exists()
+
+
 def test_linux_does_not_open_bede_on_a_restore_that_was_cut_off():
     source = (ROOT / "packaging/linux/bede-installer").read_text()
     guard = source.index('fail "$t_unfinished"')

@@ -119,11 +119,11 @@ def test_the_records_are_asked_before_bede_starts_and_a_refusal_is_always_said(t
     assert result.returncode and said in shown and "up -d" not in calls and "check " in calls
 
 
-@pytest.mark.parametrize("context, campus, system, asked", [
-    ("homeschool", "", "Darwin", True), ("homeschool", "", "Linux", False), ("campus", "north-1", "Darwin", False)])
-def test_records_that_are_all_right_let_bede_start(tmp_path, context, campus, system, asked):
+@pytest.mark.parametrize("context, campus, system", [
+    ("homeschool", "", "Darwin"), ("homeschool", "", "Linux"), ("campus", "north-1", "Darwin")])
+def test_records_that_are_all_right_let_bede_start(tmp_path, context, campus, system):
     _, _, calls = _start(tmp_path, env_file="A=1\n", check="exit 0", context=context, campus=campus, system=system)
-    assert "up -d" in calls and ("check " in calls) is asked
+    assert "up -d" in calls and "check " in calls
 
 
 @pytest.mark.parametrize("env_file", ["A=1", "A=1\nBACKUPS_RECORDED=true\n"])

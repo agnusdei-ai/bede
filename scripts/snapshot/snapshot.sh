@@ -2,7 +2,7 @@
 # One-click full snapshot and restore of a Bede installation (macOS, Linux).
 #   snapshot.sh backup|restore|status|check [installation folder]
 # "check" is for whatever is about to start Bede: it succeeds, saying nothing,
-# unless the records in place may not be the family's own.
+# unless the records in place may not be the family's or the school's own.
 # Every question is a dialog, in English or Spanish; a terminal is used only
 # where there is no desktop. Windows: packaging/windows/BedeControl.ps1.
 set -euo pipefail
@@ -329,7 +329,7 @@ lost=""
 if [[ ! -f compose.yaml || "$(uname -s)" != Darwin || "$folder" == */Campus/* ]]; then recoverable=false; else recoverable=true; fi
 was_set_up() { [[ -f bede-root-ca.crt || -f snapshot-status || -e snapshot-undo ]]; }
 if [[ -z "$folder" || ! -d "$folder" ]] ||
-  { [[ "$lost" == missing ]] && { ! $recoverable || { [[ "$action" != restore && "$action" != check ]] && ! was_set_up; }; }; }; then
+  { [[ "$lost" == missing && "$action" != check ]] && { ! $recoverable || { [[ "$action" != restore ]] && ! was_set_up; }; }; }; then
   # The Mac app asks for the status by itself: that must never open a dialog.
   [[ "$action" == status ]] || info "$t_none"
   exit 1
@@ -347,6 +347,27 @@ running() {  # [lock folder]: is the run that holds the lock still alive?
   # The number of a run that was cut off can belong to another program now.
   [[ -n "$holder" ]] && ps -ww -o command= -p "$holder" 2>/dev/null | grep -F snapshot.sh >/dev/null
 }
+# Where the settings are saved before the databases are swapped (Linux, Campus), a
+# restore that was cut off is told apart by what it wrote down, never by whether
+# something can be read now: .env.before-<number> is written before its first
+# change, and the same number goes in snapshot-opened just before Bede is opened
+# on the restored records. Before that, put back what there was. After it, a
+# family may have worked in them: finish the restore instead.
+number="" before_env=""
+last_begun() {
+  local one
+  for one in .env.before-*; do
+    if [[ "$one" =~ ^\.env\.before-([0-9]{14})$ && -s "$one" ]]; then number="${BASH_REMATCH[1]}" before_env="$one"; fi
+  done
+  [[ -n "$number" ]]
+}
+opened_number() { cat snapshot-opened 2>/dev/null || true; }
+never_opened() { [[ -f snapshot-interrupted ]] && last_begun && [[ "$(opened_number)" != "$number" ]]; }
+if [[ "$action" == check ]] && ! $recoverable; then
+  never_opened || exit 0
+  if running; then info "$t_busy"; else info "$t_undo"; fi
+  exit 1
+fi
 # snapshot-undo: a change to the records, or to the database's password, that is
 # not finished, and how to put it back. It is written before the change, and its
 # last line says it is whole. stage=started: put things back. stage=answered:
@@ -442,7 +463,7 @@ if [[ "$action" == backup ]]; then
   [[ -z "$lost" ]] || { info "$t_lost"; exit 1; }
 fi
 if [[ "$action" == check ]]; then
-  $recoverable && local_db || exit 0
+  local_db || exit 0
   ! running || { info "$t_busy"; exit 1; }
   # Not only an unfinished one: "answered" still has its last step to do.
   [[ ! -e snapshot-undo ]] || { info "$(undo_text)"; exit 1; }
@@ -1047,21 +1068,10 @@ if [[ "$action" == backup ]]; then
 fi
 
 # ── Restore ─────────────────────────────────────────────────────────────────
-# Where the settings are saved before the databases are swapped (Linux, Campus), a
-# restore that was cut off is told apart by what it wrote down, never by whether
-# something can be read now: .env.before-<number> is written before its first
-# change, and the same number goes in snapshot-opened just before Bede is opened
-# on the restored records. Before that, put back what there was. After it, a
-# family may have worked in them: finish the restore instead.
+# A restore that was cut off where the settings are saved before the databases are
+# swapped (never_opened, above): put back what there was, or finish it.
 # Nothing is dropped: records that were in use are kept under another name.
-number="" before_env="" kept_aside=false
-last_begun() {
-  local one
-  for one in .env.before-*; do
-    if [[ "$one" =~ ^\.env\.before-([0-9]{14})$ && -s "$one" ]]; then number="${BASH_REMATCH[1]}" before_env="$one"; fi
-  done
-  [[ -n "$number" ]]
-}
+kept_aside=false
 undo_cut_off() {
   local names
   start_db && names="$(database_names)" || return 1
@@ -1095,7 +1105,7 @@ finish_opened() {
 if ! $recoverable && [[ -f snapshot-interrupted ]]; then
   if ! last_begun; then
     { start_db && kit_state set_up </dev/null >/dev/null; } || { info "$t_kit_unread\n$log_file"; exit 1; }
-  elif [[ "$(cat snapshot-opened 2>/dev/null || true)" == "$number" ]]; then
+  elif ! never_opened; then
     finish_opened || true  # Bede may not start on these records: choosing a backup is the way on
   elif undo_cut_off; then
     message="$t_undone"
@@ -1318,6 +1328,9 @@ if ! load_incoming; then
 fi
 dc exec -T db rm -f /tmp/bede-snapshot.sql
 
+# An earlier restore that Bede was opened on, and that is still to be finished:
+# this one writes its own number over it, and gives it back if it fails.
+opened_before="$(opened_number)"
 # 2. Swap it in. The current database is renamed, not deleted, until Bede answers.
 was_broken=false
 [[ ! -f snapshot-interrupted ]] || was_broken=true
@@ -1358,7 +1371,10 @@ put_back() {
     return
   fi
   dc down --remove-orphans
-  rm -f snapshot-opened && sync || return 1
+  if [[ -n "$opened_before" ]]; then
+    printf '%s\n' "$opened_before" > snapshot-opened.new && mv -f snapshot-opened.new snapshot-opened || return 1
+  else rm -f snapshot-opened || return 1; fi
+  sync || return 1
   put_settings "$work/env.before" && start_db || return 1
   if exists "$previous"; then
     if exists bede; then sql "ALTER DATABASE bede RENAME TO $incoming" || return 1; fi

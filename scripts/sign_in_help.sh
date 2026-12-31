@@ -79,7 +79,7 @@ confirmed() {
 # Never on records that a cut-off restore left in place, nor without the settings
 # they need: snapshot.sh knows, and says so in the family's language.
 stop_if_restore_is_needed() {
-  [ "$(uname -s)" = "Darwin" ] && [ -f compose.yaml ] && grep -q '== check' snapshot.sh 2>/dev/null || return 0
+  [ -f compose.yaml ] && grep -q '== check' snapshot.sh 2>/dev/null || return 0
   records="$(LC_ALL="$language" bash ./snapshot.sh check "$folder" 2>/dev/null)" && return 0
   say "${records:-$not_running}"
   exit 1

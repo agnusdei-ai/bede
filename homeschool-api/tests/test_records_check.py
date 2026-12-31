@@ -126,6 +126,36 @@ def test_a_database_that_never_answers_is_given_up_on(mac):
     assert result.returncode == 1 and "could not ask its records" in result.stdout and time.monotonic() - began < 45
 
 
+@pytest.mark.parametrize("how", ["Install", "sign-in help"])
+@pytest.mark.parametrize("kind", ["campus", "Linux"])
+def test_a_restore_cut_off_before_it_opened_bede_stops_a_school_and_linux_too(mac, tmp_path, kind, how):
+    if kind == "campus":  # a school's Bede on a Mac
+        folder, state, drive, bin_dir = mac
+        shutil.move(folder, tmp_path / "Bede/Campus/north-1/bede-operator")
+        mac = (tmp_path / "Bede/Campus/north-1/bede-operator", state, drive, bin_dir)
+    else:
+        pretend_to_be(mac[3], "Linux")
+    folder, state, _, _ = mac
+    kit, backup = _first_backup(mac)
+    records = _database(state)
+    _run(mac, "restore", [str(backup), kit, "y"], FAKE_CUT="signin_gate after-restore")
+    assert [d for d in (state / "databases").glob("bede_before_*")]
+    code, said = start_normally(mac, how)
+    assert code and "A restore did not finish. Do not delete anything. Choose Restore" in said, said
+    assert "caddy" not in (state / "running").read_text().split()
+    assert "put your records back" in _run(mac, "restore", []).stdout
+    assert _database(state) == records and start_normally(mac, how)[0] == 0
+
+
+@pytest.mark.parametrize("cut", ["", "exec -T api python"])
+def test_a_restore_that_was_opened_does_not_stop_linux(mac, cut):
+    pretend_to_be(mac[3], "Linux")
+    kit, backup = _first_backup(mac)
+    _run(mac, "restore", [str(backup), kit, "y"], **({"FAKE_CUT": cut} if cut else {}))
+    assert (mac[0] / "snapshot-interrupted").exists() is bool(cut)
+    assert _run(mac, "check", []).returncode == 0
+
+
 def test_a_backup_or_restore_in_progress_is_waited_for_by_the_sign_in_help(mac):
     import subprocess
     folder, state, _, _ = mac

@@ -483,3 +483,12 @@ This replaces the entry above wherever they differ.
 - Both: the point is the new engine. The refusal test (Mac step 3) stays skipped.
 
 #1192 merged 2026-12-31 as 48986155 (Orator's Studio aids, icon-only studio buttons, ws 8.23.4). All checks on main passed. Merge main into your combined copy to pick up the ws patch.
+
+## Coordinator to the Mac and Dell sessions, 2026-12-31: Windows findings, check before #1185 merges
+
+The owner named Windows as the priority platform. From a read of the code (nothing run on Windows):
+
+1. **#1185 locks out an existing Windows Bede.** `packaging/windows/BedeEngine.ps1` `Start-BedeEngine` returns `other_engine` when `.env` exists without `.bede-engine`, and Open, Backup, Restore and sign-in help all start the engine first. A family set up with Docker Desktop could not even back up in order to move, and moving records isn't built. Don't merge #1185 until such installs keep using Docker Desktop, or the installer refuses to overwrite them and leaves the old app working.
+2. **The Windows interrupted-restore fix is on no branch.** #1183 fixes `snapshot.sh` only. In `BedeControl.ps1` a cut between the two database renames leaves no `bede` database and no way out in the app. Tell the coordinator whether you are taking this; if not, say so and the coordinator will.
+3. Windows never imports Bede's local certificate (`Install-Bede.ps1` saves it for curl only), so expect browser warnings on the Dell. Please record what Edge and Chrome show.
+4. The signed Windows installer workflow has no runs yet; signing needs the owner's Azure identity.

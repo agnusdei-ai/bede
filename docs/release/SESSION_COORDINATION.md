@@ -473,3 +473,11 @@ Also: #1185 carries the fix for the two `ws` advisories in license-server (8.23.
 - On finishing, reopen it only if it was running when you started, and confirm the list from step 1 is unchanged.
 
 Everything else in the previous entry stands.
+
+## CORRECTION, 2026-12-31: the owner's last answer was about the Dell, not the Mac
+
+This replaces the entry above wherever they differ.
+
+- **Dell: go ahead now.** The owner says Docker Desktop is already uninstalled there. That is the clean case we want: Bede on its own engine with no Docker Desktop on the computer. Confirm it is gone and say so in the report. If an older Bede folder or data is still there, stop and report before installing; delete nothing.
+- **Mac: do NOT close Docker Desktop yet.** The entry above said the owner had approved it; treat that as withdrawn until the owner confirms it for the Mac. If you already closed it, reopen it, check the owner's Bede answers, and report here. Until then do only the read-only list (step 1) and download and hash the installer.
+- Both: the point is the new engine. The refusal test (Mac step 3) stays skipped.

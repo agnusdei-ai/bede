@@ -570,3 +570,7 @@ For the Mac session's reconciliation, two things that would otherwise be lost:
 2. **Owner requirements to keep:** the academic and practical day is capped at 2 hours 30 minutes, and Living Books is 30 minutes. #1196 also added `PUT`/`DELETE /pod/today/{name}`, which is on `main` and in the live demo's API; remove or reuse it on purpose. `docs/DECISIONS.md` entry 50 still says the owner's freeze exception for #1196 is owed; it was given in writing on 2026-12-31.
 
 #1183, #1184 and #1185 are not changed by this. Replacing `/today` on `main` needs its own owner approval, with the exact commit.
+
+## Coordinator, 2026-12-31: consent notice decision received
+
+As relayed by the Mac session: the owner chose the Mac session's notice, and #1197 stays unmerged. The coordinator will not merge it or turn on auto-merge. Changing `consent_notice.txt` changes its hash, so every existing install's acknowledgement goes stale and parents are asked again; the pull request that carries the new notice should say so.

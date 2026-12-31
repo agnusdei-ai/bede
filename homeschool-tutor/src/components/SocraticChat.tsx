@@ -1,5 +1,6 @@
 import { MIC_GETTING_READY, micStatusClass, micStatusFor } from '../utils/micStatus'
 import { CHAT_AVATAR_HIDE, CHAT_BAR, CHAT_HINT_HIDE, CHAT_ROW, CHAT_TARGET, TEXT_BOX_WIDTH, TEXT_GROUP } from '../utils/chatBarLayout'
+import { CARD_ASIDE, CARD_ROW_ASIDE, THIN_CHAT_BAR } from '../utils/moveOnLayout'
 import { useState, useRef, useEffect, useCallback, useMemo, memo, lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Send, Loader2, Mic, Radio, Volume2, VolumeX, PenLine, FileUp, ImagePlus, X, Sparkles, Drama, Pause, Play } from 'lucide-react'
@@ -104,10 +105,6 @@ function turnOwnerKey(): string {
   return `${token ?? ''}|${sessionConfig?.student_name ?? ''}|${sessionId ?? ''}`
 }
 
-// While `makeRoom`: a size container for the cards that step aside, and a
-// thinner chat bar at very large text.
-const ROOMY = '[container-type:inline-size] [&>[data-chat-bar]]:[@container(max-width:16rem)]:!py-[6px]'
-
 export default function SocraticChat({
   breakActive = false,
   gradeStage,
@@ -115,7 +112,7 @@ export default function SocraticChat({
   makeRoom = false,
 }: {
   breakActive?: boolean; gradeStage?: string; remainingSecs?: number | null
-  /** The "move on" row is showing under the chat: at very large text the
+  /** The "move on" row is showing under the chat: on a small screen the
    *  extra cards step aside so the conversation stays readable. */
   makeRoom?: boolean
 }) {
@@ -1300,10 +1297,10 @@ export default function SocraticChat({
   const bubbleStudentName = displayNameOf(sessionConfig) || t('chat.youFallback')
 
   // Hidden, not removed, so a half-typed answer is still there afterwards.
-  const aside = makeRoom ? 'contents [@container(max-width:16rem)]:hidden' : 'contents'
+  const aside = makeRoom ? CARD_ASIDE : 'contents'
 
   return (
-    <div className={`flex flex-col h-full ${makeRoom ? ROOMY : ''}`}>
+    <div className={`flex flex-col h-full ${makeRoom ? THIN_CHAT_BAR : ''}`}>
       {role === 'child' && token && sessionConfig && practiceCoachEnabled === true && (
         <div className={aside} data-testid="chat-aside">
           <PracticeDelivery
@@ -1320,7 +1317,7 @@ export default function SocraticChat({
           phone, where the header's own button can run off the row. */}
       {(currentSubject === 'art_music' || (currentSubject === 'language_arts' && oratorGrade))
         && token && sessionConfig?.student_name && (
-        <div className={`flex flex-wrap gap-2 border-b border-sage-200 bg-parchment-50 px-4 py-2 ${makeRoom ? '[@container(max-width:16rem)]:hidden' : ''}`} data-testid="recitation-entry">
+        <div className={`flex flex-wrap gap-2 border-b border-sage-200 bg-parchment-50 px-4 py-2 ${makeRoom ? CARD_ROW_ASIDE : ''}`} data-testid="recitation-entry">
           {currentSubject === 'art_music' && (
             <button
               type="button" disabled={breakActive || isStreaming}

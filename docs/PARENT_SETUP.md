@@ -2116,8 +2116,12 @@ lines, your activities, and the unit and faith focus from Setup. A list of
 your other notes is not shown, but Bede reads your lesson notes and may bring
 them up. Your child can tick an activity off. The tick stays on that device
 only, records nothing, and nothing waits for it. When a subject's time is up,
-Bede's screen offers to move on; it never moves on by itself. On a phone
-that offer is a small row of buttons under the chat.
+Bede's screen offers to move on; it never moves on by itself. On a small
+screen (a phone either way up, a short laptop window or large text) the offer
+is one line of short buttons under the chat. Until your child moves on or
+chooses **Keep going**, the practice card and the recitation and Orator's
+Studio buttons under the lesson title are tucked away, so the lesson stays
+readable. A half-typed practice answer is still there afterwards.
 
 **Good to know:**
 

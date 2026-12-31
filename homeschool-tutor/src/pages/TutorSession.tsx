@@ -42,17 +42,11 @@ import { useLessonSaving } from '../hooks/useLessonSaving'
 import { Coffee, Eye, Footprints } from 'lucide-react'
 import { subjectLabel } from '../utils/subjectLabel'
 import { fetchSavedToday, todayItems } from '../utils/todayPlan'
+import {
+  LESSON_BOX, MOVE_ON_BAR, MOVE_ON_BUTTON, MOVE_ON_LIST, MOVE_ON_LIST_WORDS, MOVE_ON_LONG,
+  MOVE_ON_SHORT, MOVE_ON_WORDS,
+} from '../utils/moveOnLayout'
 import type { Subject } from '../types'
-
-// The "move on" row. Sizes are container queries in rem, so they follow the
-// text size (utils/chatBarLayout.ts does the same).
-const MOVE_ON_BAR = 'shrink-0 border-t border-sage-200 bg-white px-[8px] py-[6px] shadow-lg [container-type:inline-size]'
-const MOVE_ON_WORDS = 'w-full [@container(max-width:30rem)]:sr-only'
-const MOVE_ON_BUTTON = 'inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-xl px-[10px] text-sm font-medium'
-const MOVE_ON_LONG = '[@container(max-width:16rem)]:hidden'
-const MOVE_ON_SHORT = 'hidden [@container(max-width:16rem)]:inline'
-const MOVE_ON_LIST = '[@container(max-width:16rem)]:hidden'
-const MOVE_ON_LIST_WORDS = '[@container(max-width:30rem)]:hidden'
 
 // A break screen tells the child to step away from the device — if nobody
 // comes back to it (taps, types, or otherwise touches the page) for this
@@ -801,6 +795,9 @@ export default function TutorSession() {
           the demo applies the equivalent style at <html> instead, because its
           control is global and it has no chrome/lesson split worth keeping;
           what a user can see and do is the same either way. */}
+      {/* The chat and the "move on" row under it, measured together so the
+          layout can tell a small screen (utils/moveOnLayout.ts). */}
+      <div data-testid="lesson-box" className={`flex min-h-0 flex-1 flex-col ${showMoveOn ? LESSON_BOX : ''}`}>
       <main className="flex-1 overflow-hidden relative" style={readingStyle(readingPresentation)}>
         {showIntro ? (
           <MeetBede
@@ -950,10 +947,9 @@ export default function TutorSession() {
       </main>
 
       {/* Today's time for this subject is up. A row under the chat, so it
-          takes height from the conversation and has to stay small: on a phone
-          it is one row of buttons, and at very large text they get shorter
-          words (SocraticChat also makes room then). The sentences are still
-          read out. Measured in a real browser, not by the tests. */}
+          takes height from the conversation: in a small lesson box it is one
+          line of short buttons and SocraticChat hides its extra cards. The
+          sentences are still read out. */}
       {showMoveOn && (
         <div data-testid="move-on" className={MOVE_ON_BAR}>
           <div className="mx-auto flex max-w-md flex-wrap items-center justify-center gap-[8px]">
@@ -992,6 +988,8 @@ export default function TutorSession() {
           </div>
         </div>
       )}
+
+      </div>
 
       {/* ── Subject drawer ── */}
       <SubjectDrawer

@@ -193,13 +193,24 @@ describe("time on an item of today's plan", () => {
     fireEvent.click(screen.getByRole('button', { name: en.tutorSession.breakSuggestionKeepGoing }))
     const banner = screen.getByTestId('move-on')
     expect(banner.textContent).toContain('Next on your list: Sample walk')
-    // The classes a real browser needs (jsdom lays nothing out): the words
-    // hide on a phone, the buttons get short words at very large text, and the
-    // chat's extra cards step aside while the row is up.
+    // The classes a real browser needs (jsdom lays nothing out): the chat and
+    // the row share one measured box, and in a small one the words hide, the
+    // buttons get short words and the chat's extra cards step aside.
+    const SMALL = '[@container_lesson_(max-width:30rem)_or_(max-height:44rem)]'
+    const box = screen.getByTestId('lesson-box')
+    expect(box.className).toContain('[container-type:size] [container-name:lesson]')
+    expect(box.contains(banner)).toBe(true)
+    expect(box.contains(document.querySelector('[data-chat-messages]'))).toBe(true)
     const next = screen.getByRole('button', { name: en.today.moveOnNext })
     expect(next.textContent).toContain(en.today.moveOnNextShort)
-    expect(screen.getByRole('status', { name: '' }).className).toContain('max-width:30rem)]:sr-only')
-    expect(document.querySelector('[data-chat-messages]')!.parentElement!.className).toContain('[container-type:inline-size]')
+    expect(next.firstElementChild!.className).toBe(`${SMALL}:hidden`)
+    expect(next.lastElementChild!.className).toBe(`hidden ${SMALL}:inline`)
+    expect(screen.getByRole('status', { name: '' }).className).toContain(`${SMALL}:sr-only`)
+    // Hidden, never removed: a half-typed practice answer survives.
+    const asides = screen.getAllByTestId('chat-aside')
+    for (const card of asides) expect(card.className).toBe(`contents ${SMALL}:hidden`)
+    expect(document.querySelector('[data-chat-messages]')!.parentElement!.className)
+      .toContain('(max-width:16rem)_or_(max-height:20rem)]:!py-[4px]')
     expect((await say('one more thought')).time_remaining_seconds).toBe(0)
     await minutes(11)
     expect(store().currentSubject).toBe('mathematics')
@@ -212,6 +223,18 @@ describe("time on an item of today's plan", () => {
     expect((await say('thank you')).time_remaining_seconds).toBeGreaterThan(0)
     await minutes(3)
     expect(screen.queryByTestId('move-on')).toBeNull()
+  })
+
+  it('hides the recitation row in a small box while the move-on row is up', async () => {
+    items = [subject('art_music', 5), subject('mathematics', 15)]
+    await begin()
+    closeDrawer()
+    const row = () => screen.getByTestId('recitation-entry').className
+    expect(row()).not.toContain(':hidden')
+    await minutes(6)
+    expect(row()).toContain('[@container_lesson_(max-width:30rem)_or_(max-height:44rem)]:hidden')
+    fireEvent.click(screen.getByRole('button', { name: en.today.moveOnStay }))
+    expect(row()).not.toContain(':hidden')
   })
 
   it('moves on when the child chooses to', async () => {

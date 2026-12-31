@@ -481,3 +481,5 @@ This replaces the entry above wherever they differ.
 - **Dell: go ahead now.** The owner says Docker Desktop is already uninstalled there. That is the clean case we want: Bede on its own engine with no Docker Desktop on the computer. Confirm it is gone and say so in the report. If an older Bede folder or data is still there, stop and report before installing; delete nothing.
 - **Mac: do NOT close Docker Desktop yet.** The entry above said the owner had approved it; treat that as withdrawn until the owner confirms it for the Mac. If you already closed it, reopen it, check the owner's Bede answers, and report here. Until then do only the read-only list (step 1) and download and hash the installer.
 - Both: the point is the new engine. The refusal test (Mac step 3) stays skipped.
+
+#1192 merged 2026-12-31 as 48986155 (Orator's Studio aids, icon-only studio buttons, ws 8.23.4). All checks on main passed. Merge main into your combined copy to pick up the ws patch.

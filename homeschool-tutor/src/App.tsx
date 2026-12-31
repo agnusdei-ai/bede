@@ -23,6 +23,7 @@ const EducatorEnroll = lazy(() => import('./pages/EducatorEnroll'))
 const ClassroomSetup = lazy(() => import('./pages/ClassroomSetup'))
 const AdultEnroll = lazy(() => import('./pages/AdultEnroll'))
 const AdultRecover = lazy(() => import('./pages/AdultRecover'))
+const TodayPlan = lazy(() => import('./pages/TodayPlan'))
 
 function RouteFallback() {
   return (
@@ -88,6 +89,7 @@ export default function App() {
                   </RequireAuth>
                 }
               />
+              <Route path="/today" element={<RequireAuth allowedRole="parent"><TodayPlan /></RequireAuth>} />
               <Route
                 path="/progress"
                 element={

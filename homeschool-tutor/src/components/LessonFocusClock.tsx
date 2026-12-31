@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Clock3, Pause } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { effectiveSessionCap } from '../utils/gradeTimer'
+import { TODAY_CLOCK_KEY } from '../store/sessionStore'
 
 type Mode = 'elapsed' | 'remaining'
 const MODE_KEY = 'bede.instructor.lesson-clock-mode'
@@ -11,19 +12,32 @@ function readInstructorMode(): Mode {
   catch { return 'elapsed' }
 }
 
+function readSaved(id: string | undefined): number {
+  if (!id) return 0
+  try {
+    const d = JSON.parse(window.sessionStorage.getItem(TODAY_CLOCK_KEY) ?? 'null') as { id?: unknown; ms?: unknown } | null
+    return d && d.id === id && typeof d.ms === 'number' && Number.isFinite(d.ms) && d.ms > 0 ? d.ms : 0
+  } catch { return 0 }
+}
+
 /** Instruction-time display; enforcement remains on the existing wall-clock timers. */
 export default function LessonFocusClock({
-  paused, instructor = false, capMinutes,
+  paused, instructor = false, capMinutes, persistKey,
 }: {
   paused: boolean
   instructor?: boolean
   capMinutes?: number | null
+  /** A today session's id: the reading then survives a reload. */
+  persistKey?: string
 }) {
   const { t } = useTranslation()
-  const accruedMs = useRef(0)
+  // Read in the initializer: the sampling effect below would otherwise have
+  // written 0 before a later effect could read.
+  const [saved] = useState(() => readSaved(persistKey))
+  const accruedMs = useRef(saved)
   const lastSampleMs = useRef(Date.now())
   const pausedRef = useRef(paused)
-  const [elapsedMs, setElapsedMs] = useState(0)
+  const [elapsedMs, setElapsedMs] = useState(saved)
   const [mode, setMode] = useState<Mode>(() => instructor ? readInstructorMode() : 'elapsed')
 
   useEffect(() => {
@@ -32,12 +46,17 @@ export default function LessonFocusClock({
       if (!pausedRef.current) accruedMs.current += Math.max(0, now - lastSampleMs.current)
       lastSampleMs.current = now
       setElapsedMs(accruedMs.current)
+      if (persistKey && accruedMs.current >= readSaved(persistKey)) {
+        try {
+          window.sessionStorage.setItem(TODAY_CLOCK_KEY, JSON.stringify({ id: persistKey, ms: accruedMs.current }))
+        } catch { /* blocked storage: a reload starts the reading again */ }
+      }
     }
     sample()
     pausedRef.current = paused
     const id = window.setInterval(sample, 1000)
     return () => window.clearInterval(id)
-  }, [paused])
+  }, [paused, persistKey])
 
   const remaining = instructor && mode === 'remaining'
   const seconds = Math.floor(elapsedMs / 1000)

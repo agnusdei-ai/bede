@@ -2080,6 +2080,59 @@ not generate student records, use the separate Parent Sandbox.
 See [Bede Classical Core](BEDE_CLASSICAL_CORE.md) for the narrow
 supported first-release workflow and its limits.
 
+### Plan today
+
+Some days need a different shape: a shorter morning, another order, a nature
+walk in the middle. **Plan today** changes one day and leaves your usual plan
+alone.
+
+**Open it** with **Change just today** at the top of Parent Setup, or on a
+child's card on **Today's Pod**. Pick the child if you have more than one.
+
+- **Start quickly** with **Start with a full day (2 hours 30 minutes)** or
+  **Start with a shorter day**, then change what you like. The full day is
+  Morning Time 20, Mathematics 20, Language Arts 20, Living Books 30, Art &
+  Music 15, "Practical skills" 30 and "Time together away from the screen" 15.
+- **A day holds up to 2 hours 30 minutes** of subjects and activities, plus
+  breaks. Bede won't save a longer one.
+- **Order and time.** Move things up or down, take one out, or add or remove 5
+  minutes. Art & Music stays in every day.
+- **Book, page or focus.** Write a line under a subject, such as "Farmer Boy,
+  page 40", or pick a book from this year's list where there is one. Bede
+  teaches from it in that subject, today only. It goes ahead of an older
+  "where we left off" note.
+- **Add a subject** that isn't in the usual plan. A child on the grade 8 or
+  grades 9-12 course can only reorder, shorten and focus the subjects already
+  in their plan.
+- **Add an activity of your own**, such as a walk or copywork. Bede doesn't
+  see these; they're for you and your child.
+- **A note for your child** to read. Bede doesn't see it.
+
+Save it. The screen says which day the plan is for.
+
+**What your child sees:** today's list in order, your note, the book or focus
+lines, your activities, and the unit and faith focus from Setup. A list of
+your other notes is not shown, but Bede reads your lesson notes and may bring
+them up. Your child can tick an activity off. The tick stays on that device
+only, records nothing, and nothing waits for it. When a subject's time is up,
+Bede's screen offers to move on; it never moves on by itself.
+
+**Good to know:**
+
+- **Tomorrow your usual plan comes back by itself.** To go back sooner, choose
+  **Use the usual plan today**.
+- The plan follows the tablet's date. A tablet with a different date or time
+  zone shows the usual plan.
+- If you save a plan after midnight, a lesson started the day before only
+  picks it up after signing in again.
+- **The time limit still ends the lesson.** A today plan never raises or
+  lowers it. A 2 hour 30 minute day takes 2 hours 50 minutes with its two
+  breaks, so raise **the time limit in Setup** first. The screen warns you if
+  the day is longer than the limit.
+- Saving in Setup doesn't change today's plan. A Setup page left open on
+  another device will ask you to reload before it saves.
+- Nothing about a today plan is scored or recorded as your child's work.
+
 ### Keep lesson conversations to read later (optional, off by default)
 
 Bede does not keep your child's lesson conversations unless you ask it to

@@ -144,7 +144,7 @@ below, and `services/student_deletion.py` must cascade to it.
 
 | # | Table / store | Personal information | Purpose | Lawful basis / notice | Recipients | Retention | Deleted by | Encrypted |
 |---|---|---|---|---|---|---|---|---|
-| 1 | `student_configs` | Student name, grade, subjects, context | Lesson plan | `[COUNSEL]` | none | until student deleted | Delete all data | Yes (student key) |
+| 1 | `student_configs` | Student name, grade, subjects, context; today's plan, its focus lines, parent activities and the note to the child | Lesson plan | `[COUNSEL]` | none | until student deleted | Delete all data | Yes (student key) |
 | 2 | `voice_profiles` | Voice embedding | Voice sign-in | `[COUNSEL — biometric]` | none | until deleted | Delete all data; `DELETE /voice/profiles/{s}` | Yes |
 | 3 | `narration_assessments` | Rubric scores | Feedback | `[COUNSEL]` | none | until student deleted | Delete all data | Yes |
 | 4 | `learner_profiles` | Learner-type read | Adaptation | `[COUNSEL]` | none | until student deleted | Delete all data | Yes |

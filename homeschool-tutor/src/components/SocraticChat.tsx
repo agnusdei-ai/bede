@@ -920,6 +920,10 @@ export default function SocraticChat({
   useEffect(() => {
     if (!sessionConfig || !token) return
     if (openerFiredRef.current.has(currentSubject)) return
+    // A finished day brought back after a reload has nothing to open.
+    if (useSessionStore.getState().subjectsCompleted.includes(currentSubject)) return
+    // A day brought back inside a break: Bede opens when the break ends.
+    if (breakActive) return
     openerFiredRef.current.add(currentSubject)
     consecutiveContinuesRef.current = 0  // fresh subject, fresh idle-continue budget
     // A new subject opens only by the child's choice or Bede's own
@@ -928,7 +932,7 @@ export default function SocraticChat({
     setLessonPaused(false)
     sendOpener()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentSubject, !!sessionConfig, !!token, turnOwner])
+  }, [currentSubject, !!sessionConfig, !!token, turnOwner, breakActive])
 
   // The live interim transcript, the "transcribing…" indicator, and the
   // voice-review confirm/cancel card (below) are all rendered inside this

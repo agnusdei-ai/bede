@@ -441,6 +441,19 @@ is between you and God. Then we can go back to the lesson, or stop for the
 night. These are in English only for now; in Spanish I'll pray the Our Father
 and the Hail Mary with you, and your family's prayer book has the rest.
 
+## Today's list
+
+Some days your grown-up plans the day just for you. When you start, I'll show
+you **Today's Plan**: what we're doing, in order, and maybe a note for you.
+
+Some things on the list happen away from the screen, like a walk or some
+drawing. When you've done one, you can tick its box. The tick is only there to
+help you keep your place.
+
+When the time for a subject is up, I'll let you know we can go on **whenever
+you're ready**. Finish your thought first. If you want to stay a little longer,
+tap **Keep going**. Tomorrow we're back to the usual plan.
+
 ## If the page reloads
 
 Sometimes the screen reloads by itself, or you press refresh by mistake. If you

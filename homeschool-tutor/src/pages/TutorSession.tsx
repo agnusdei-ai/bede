@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { LogOut, FileText, ChevronDown, Loader2, AlertCircle, PenLine, Mail, Check, MessageSquare, HelpCircle, Bug } from 'lucide-react'
@@ -41,6 +41,8 @@ import { pausedLessonSleeps } from '../utils/idleTimeout'
 import { useLessonSaving } from '../hooks/useLessonSaving'
 import { Coffee, Eye, Footprints } from 'lucide-react'
 import { subjectLabel } from '../utils/subjectLabel'
+import { fetchSavedToday, todayItems } from '../utils/todayPlan'
+import type { Subject } from '../types'
 
 // A break screen tells the child to step away from the device — if nobody
 // comes back to it (taps, types, or otherwise touches the page) for this
@@ -67,6 +69,7 @@ export default function TutorSession() {
     token, role, sessionConfig, currentSubject, subjectsCompleted,
     sessionStartedAt, subjectStartedAt, isStreaming, sessionId,
     nextSubject, endSession, setSessionConfig, startSession, logout, setEssayDraftId, setOratorsStudioOpen,
+    itemSpentMs, showPlanOnStart, lessonPaused,
   } = useSessionStore(useShallow((s) => ({
     token: s.token, role: s.role, sessionConfig: s.sessionConfig, currentSubject: s.currentSubject,
     subjectsCompleted: s.subjectsCompleted, sessionStartedAt: s.sessionStartedAt,
@@ -74,6 +77,7 @@ export default function TutorSession() {
     nextSubject: s.nextSubject, endSession: s.endSession, setSessionConfig: s.setSessionConfig,
     startSession: s.startSession, logout: s.logout, setEssayDraftId: s.setEssayDraftId,
     setOratorsStudioOpen: s.setOratorsStudioOpen,
+    itemSpentMs: s.itemSpentMs, showPlanOnStart: s.showPlanOnStart, lessonPaused: s.lessonPaused,
   })))
 
   // Opt-in lesson saving (utils/lessonSaving.ts): saves each subject as the
@@ -148,6 +152,50 @@ export default function TutorSession() {
     if (token) isSessionNotesEmailEnabled(token).then(setNotesEmailEnabled)
   }, [token])
 
+  // Subjects the child chose to stay in past today's time for them.
+  const [keptSubjects, setKeptSubjects] = useState<ReadonlySet<Subject>>(new Set())
+
+  // Reads today's saved plan again. Every failure is silent: the last plan stays.
+  const loadToday = useCallback(async () => {
+    const before = useSessionStore.getState()
+    const config = before.sessionConfig
+    if (!before.token || !config || config.focused_lesson) return
+    if (before.role !== 'parent' && before.role !== 'child') return
+    const today = await fetchSavedToday(before.token, config.student_name)
+    if (today === undefined) return
+    const now = useSessionStore.getState()
+    if (now.token !== before.token || now.sessionConfig?.student_name !== config.student_name) return
+    now.applyFetchedToday(today)
+  }, [])
+  // While a lesson runs: not while paused, since a sleeping screen sends
+  // nothing, and a rejected token there would sign the child out.
+  const refreshToday = useCallback(() => {
+    const s = useSessionStore.getState()
+    if (s.sessionStartedAt && !s.lessonPaused) loadToday()
+  }, [loadToday])
+  useEffect(() => {
+    if (drawerOpen) refreshToday()
+  }, [drawerOpen, refreshToday])
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === 'visible') refreshToday() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [refreshToday])
+  const lastSubjectRef = useRef<Subject | null>(null)
+  useEffect(() => {
+    if (!sessionStartedAt) { lastSubjectRef.current = null; return }
+    const changed = lastSubjectRef.current !== null && lastSubjectRef.current !== currentSubject
+    lastSubjectRef.current = currentSubject
+    if (changed) refreshToday()
+  }, [currentSubject, sessionStartedAt, refreshToday])
+
+  const startingRef = useRef(false)
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
+
   useEffect(() => {
     if (!token) { navigate('/'); return }
     // A reload keeps the saved plan (sessionStorage) but not the session
@@ -155,20 +203,32 @@ export default function TutorSession() {
     // lesson sat on the store's default subject (Morning Time, even when the
     // plan never included it) and with no start time the session cap and the
     // mandatory hourly break never ran. Start a fresh session from the plan.
-    if (sessionConfig && !sessionStartedAt) { startSession(); return }
+    // Today's plan is read first, so the first lesson is the right one.
+    if (sessionConfig && !sessionStartedAt) {
+      if (startingRef.current) return
+      startingRef.current = true
+      loadToday().finally(() => {
+        startingRef.current = false
+        const s = useSessionStore.getState()
+        if (mountedRef.current && s.token === token && s.sessionConfig && !s.sessionStartedAt) {
+          s.startSession({ resume: true })
+        }
+      })
+      return
+    }
     if (!sessionConfig) {
       if (studentParam && token) {
         setConfigLoading(true)
         setConfigError('')
         fetchStudentConfig(token, studentParam)
-          .then((config) => { setSessionConfig(config); startSession() })
+          .then((config) => { setSessionConfig(config); startSession({ resume: true }) })
           .catch((err) => setConfigError(err instanceof Error ? err.message : t('tutorSession.couldNotLoadSession')))
           .finally(() => setConfigLoading(false))
       } else if (role === 'parent') {
         navigate('/setup')
       }
     }
-  }, [token, sessionConfig, sessionStartedAt, role, studentParam, navigate, setSessionConfig, startSession])
+  }, [token, sessionConfig, sessionStartedAt, role, studentParam, navigate, setSessionConfig, startSession, loadToday])
 
   // The session-level cap — every grade, by design: the session concludes
   // at session_cap_minutes (2-hour default, 4-hour ceiling, enforced by
@@ -199,6 +259,33 @@ export default function TutorSession() {
     const id = setInterval(() => setCapTick((n) => n + 1), 15000)
     return () => clearInterval(id)
   }, [sessionConfig, sessionStartedAt])
+
+  // Today's plan: time on the current item is active time. No break, pause
+  // (which covers the sleep screen) or wrap-up counts toward it.
+  const planApplied = !!todayItems(sessionConfig)
+  const itemStoppedRef = useRef(false)
+  useEffect(() => {
+    if (!planApplied || !sessionStartedAt) return
+    let last = Date.now()
+    const id = setInterval(() => {
+      const now = Date.now()
+      // A tablet that slept counts one tick, not the hours it was away.
+      const elapsed = Math.min(now - last, 10_000)
+      last = now
+      const s = useSessionStore.getState()
+      if (!itemStoppedRef.current && !s.lessonPaused) s.addItemTime(elapsed)
+    }, 5000)
+    return () => clearInterval(id)
+  }, [planApplied, sessionStartedAt])
+
+  // The day's list opens once by itself, after Meet Bede, so the child sees
+  // the parent's note without tapping.
+  const introPending = role === 'child' && (!introSeen || introReopened)
+  useEffect(() => {
+    if (!showPlanOnStart || !sessionConfig || introPending) return
+    setDrawerOpen(true)
+    useSessionStore.getState().clearShowPlanOnStart()
+  }, [showPlanOnStart, sessionConfig, introPending])
 
   // Break-inactivity auto-logout. isOnBreak itself isn't computed until
   // after the sessionConfig-null guard below, but hooks must run
@@ -378,13 +465,33 @@ export default function TutorSession() {
   // alone would be wrong for a child two minutes from the session cap.
   // Sent to the backend so Bede can decline to open a narration or a drawing
   // it cannot finish — see api.ts's time_remaining_seconds.
-  const taskBudgetSecs = Math.max(0, Math.min(
-    remainingSecs,
+  // With a today plan the item's own minutes replace K-3's fixed 20-minute
+  // block; "Keep going" lifts that limit for the subject.
+  itemStoppedRef.current = isPaused || showConcludedMessage
+  const planList = todayItems(sessionConfig)
+  const planIndex = planList?.findIndex((i) => i.kind === 'subject' && i.subject === currentSubject) ?? -1
+  const planItem = planList && planIndex >= 0 ? planList[planIndex] : null
+  const itemRemaining = planItem && !keptSubjects.has(currentSubject)
+    ? planItem.minutes * 60 - itemSpentMs / 1000
+    : Number.POSITIVE_INFINITY
+  const taskBudgetSecs = Math.max(0, Math.floor(Math.min(
+    planList ? itemRemaining : remainingSecs,
     sessionPhase.remainingSecs,
     screenPhase ? screenPhase.remainingSecs : Number.POSITIVE_INFINITY,
-  ))
+  )))
 
-  const isWarning = !isOnBreak && remainingSecs > 0 && remainingSecs <= timerCfg.warningMinutes * 60
+  // No red countdown on a K-3 item of today's plan; older grades keep the
+  // break countdown.
+  const isWarning = !(planList && timerCfg.isYounger)
+    && !isOnBreak && remainingSecs > 0 && remainingSecs <= timerCfg.warningMinutes * 60
+
+  const allDone = sessionConfig.subjects.every((s) => subjectsCompleted.includes(s))
+  const anotherOpen = sessionConfig.subjects.some((s) => s !== currentSubject && !subjectsCompleted.includes(s))
+  const nextOnList = planList && planIndex >= 0 ? planList[planIndex + 1] : undefined
+  // Offered, never done for the child.
+  const showMoveOn = !!planItem && itemRemaining <= 0 && !!sessionStartedAt
+    && !isPaused && !lessonPaused && !showConcludedMessage && !isStreaming && !allDone
+    && !showBreakSuggestion && !introPending
 
   const handleEndSession = async () => {
     // Ending by hand inside the cap's wrapping-up pause: the pending timer
@@ -433,7 +540,7 @@ export default function TutorSession() {
     <SessionSummaryView
       summary={summary}
       loading={summaryLoading}
-      onDone={() => { logout(); navigate('/') }}
+      onDone={() => { logout({ forgetPlace: true }); navigate('/') }}
       onEmail={notesEmailEnabled ? (email) => emailSessionSummary(
         token!, email, sessionConfig, getSummaryMessages(useSessionStore.getState().displayMessages), subjectsCompleted, summaryDurationMin
       ) : undefined}
@@ -503,7 +610,8 @@ export default function TutorSession() {
             <div className={STATUS_CLASS}>
               {/* Quiet focus-time indicator; the separate safety clocks below
                   still enforce wall-clock caps and mandatory break duration. */}
-              <LessonFocusClock paused={isPaused} instructor={role === 'parent' || role === 'educator'} capMinutes={sessionCapMin} />
+              <LessonFocusClock key={sessionId ?? 'starting'} persistKey={planApplied ? sessionId ?? undefined : undefined}
+                paused={isPaused} instructor={role === 'parent' || role === 'educator'} capMinutes={sessionCapMin} />
 
               {/* Timer — only visible in warning zone or on break */}
               {(isWarning || isOnBreak) && (
@@ -639,7 +747,7 @@ export default function TutorSession() {
                         everyone; the debug panel sits beneath it, muted. */}
                     <div className="mt-1 border-t border-sage-100 pt-1">
                       <button type="button" data-more-item="" className={MORE_ITEM_CLASS}
-                        onClick={() => { flushLessonSaving([currentSubject]); logout(); navigate('/') }}>
+                        onClick={() => { flushLessonSaving([currentSubject]); logout({ forgetPlace: true }); navigate('/') }}>
                         <LogOut size={16} aria-hidden="true" /> {t('tutorSession.logoutTooltip')}
                       </button>
                     </div>
@@ -811,6 +919,12 @@ export default function TutorSession() {
             </div>
           </div>
         )}
+        {!sessionStartedAt ? (
+          <div role="status" className="h-full flex flex-col items-center justify-center gap-4">
+            <Loader2 size={28} className="text-navy-500 animate-spin" />
+            <p className="text-sm text-gray-500">{t('tutorSession.loadingSession')}</p>
+          </div>
+        ) : (
         <SocraticChat
           breakActive={isPaused || showConcludedMessage}
           gradeStage={sessionConfig.grade_stage}
@@ -819,9 +933,48 @@ export default function TutorSession() {
              Bede wind down a thread nobody is on. */
           remainingSecs={isPaused || showConcludedMessage ? null : taskBudgetSecs}
         />
+        )}
         </>
         )}
       </main>
+
+      {/* Today's time for this subject is up. A row under the chat, so it
+          never covers the box or the mic. */}
+      {showMoveOn && (
+        <div role="status" data-testid="move-on" className="shrink-0 border-t border-sage-200 bg-white px-3 py-3 shadow-lg">
+          {/* The buttons come first, so large text on a phone never pushes
+              them below the screen. */}
+          <div className="mx-auto max-w-md max-h-[60dvh] overflow-y-auto">
+            <p className="text-sm font-medium text-gray-800">{t('today.moveOnTitle')}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" onClick={() => {
+                  nextSubject()
+                  // Finishing with an activity still on the list: show it.
+                  if (!anotherOpen && planList?.some((i) => i.kind === 'activity')) setDrawerOpen(true)
+                }}
+                className="min-h-[44px] min-w-[44px] rounded-xl bg-sage-600 px-3 py-2 text-sm font-medium text-white hover:bg-sage-700">
+                {t(anotherOpen ? 'today.moveOnNext' : 'today.moveOnFinish')}
+              </button>
+              <button type="button" onClick={() => setKeptSubjects((kept) => new Set(kept).add(currentSubject))}
+                className="min-h-[44px] min-w-[44px] rounded-xl border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                {t('today.moveOnStay')}
+              </button>
+              {nextOnList?.kind === 'activity' && (
+                <button type="button" onClick={() => setDrawerOpen(true)}
+                  className="min-h-[44px] min-w-[44px] rounded-xl border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                  {t('today.moveOnShowList')}
+                </button>
+              )}
+            </div>
+            <p className="mt-2 text-xs text-gray-500">{t('today.moveOnBody')}</p>
+            {nextOnList?.kind === 'activity' && (
+              <p className="mt-1 text-sm text-gray-700 break-words">
+                {t('today.moveOnNextActivity', { title: nextOnList.title, interpolation: { escapeValue: false } })}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ── Subject drawer ── */}
       <SubjectDrawer

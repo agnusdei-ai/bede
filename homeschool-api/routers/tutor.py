@@ -326,6 +326,8 @@ async def chat(
     from services.grade8_curriculum_service import enabled as grade8_enabled, authoritative_config
     from services.upper_curriculum_service import enabled as upper_enabled
     upper_turn = bool(req.session_config.upper_curriculum)
+    # Asked before the block below, which replaces the config.
+    tablet_has_plan = role in ("child", "parent") and req.session_config.today is not None
     grade8_turn = (bool(req.session_config.grade8_curriculum) or upper_turn
                    or req.current_subject in _GRADE8_ONLY_SUBJECTS)
     if role in ("child", "parent") and (grade8_enabled() or upper_enabled()) and grade8_turn:
@@ -354,6 +356,20 @@ async def chat(
         raise HTTPException(status_code=409, detail="The Grade 8 curriculum has not been activated by the operator.")
     if req.session_config.upper_curriculum and not upper_enabled():
         raise HTTPException(status_code=409, detail="The Grades 9-12 curriculum has not been activated by the operator.")
+
+    # Today's plan: after the course checks, which are against the standing
+    # subjects. What Bede is told "the parent chose" always comes from the
+    # SAVED row, never from the request, so a stale tablet cannot teach from
+    # an old focus; today's order also decides the opening and closing prayer.
+    if tablet_has_plan:
+        from routers.k2_practice import saved_today
+        req.session_config = req.session_config.model_copy(update={
+            "today": await saved_today(db, req.session_config.student_name),
+        }).for_today(req.local_date)
+    elif role in ("child", "parent"):
+        # A request with no plan (a focused lesson is its own plan) gets none,
+        # even where the course check above loaded the saved config.
+        req.session_config = req.session_config.model_copy(update={"today": None})
 
     if role in ("child", "parent") and req.session_config.grade_stage == GradeStage.foundations:
         # K-2 practice: the per-child setting comes from the SAVED config,

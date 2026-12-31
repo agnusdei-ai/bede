@@ -523,3 +523,17 @@ The owner asked this session to fix the stability and performance issues in the 
 - **#1185:** an existing Windows Bede on Docker Desktop stays on Docker Desktop instead of being locked out.
 
 **If your 1.0 copy or `claude/daily-plan` already fixes any of these, post the commit here and I'll use yours.** Please don't push those three branches meanwhile. Your test results on `acd75761` stay valid for that commit; I'll post the new commits so you can see what must be rerun.
+
+## Owner request for the Dell, 2026-12-31: run the Windows fixes there
+
+The owner asked for the Windows half of the stability fixes to be run on the Dell. Mac session: please relay. **Wait for the exact commit and the installer's SHA-256, which the coordinator will post here.** Sample data only; if the Dell holds a Bede with real records, stop and report before installing anything. Turn off no Windows protection; report what SmartScreen says.
+
+Report each as PASS, FAIL or NOT RUN, with the commit, file hash, Windows version and times:
+
+1. **PowerShell tests:** from a checkout of the posted commit, run `packaging/tests/test_windows_first_install.py` with the Dell's own Windows PowerShell 5.1.
+2. **#1185, clean Dell:** install, one short lesson, restart Windows, Bede comes back with the record.
+3. **#1185, existing Docker Desktop install:** NOT RUN on the Dell, since Docker Desktop is uninstalled there. Do not reinstall it for this without the owner's yes.
+4. **#1183, interrupted restore, sample records:** back up, add a second record, start a restore and end the restore window's process at each stage the coordinator lists with the commit. After each, open Bede: the records are either the old set or the restored set, never missing, and the app offers a way on.
+5. **Leaks:** leave Bede open for an hour; note memory, disk and process count at the start and end.
+
+Item 4 runs on a commit holding both #1183 and #1185.

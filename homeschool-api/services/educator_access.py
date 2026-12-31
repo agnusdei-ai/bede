@@ -116,12 +116,13 @@ async def roster_configs(db, token: dict) -> list:
         ).where(EducatorRosterAssignment.educator_id == account.id)
         .order_by(StudentConfig.student_name)
     )).scalars().all()
+    # The home's plan for today is not an educator's to see.
     return [
         SessionConfig(**decrypt_json(
             row.config_enc,
             _config_aad(row.student_name),
             await student_keys.get_existing(db, row.student_name),
-        )) for row in rows
+        )).model_copy(update={"today": None}) for row in rows
     ]
 
 

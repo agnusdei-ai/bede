@@ -79,7 +79,7 @@ export function draftOwnerFor(
 /** FNV-1a, 32 bits, as hex. Only tells two sign-ins apart; it protects
  *  nothing and the token it is taken from already sits in this tab's
  *  storage. */
-function fingerprint(text: string): string {
+export function fingerprint(text: string): string {
   let h = 0x811c9dc5
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i)

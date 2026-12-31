@@ -17,8 +17,12 @@ export function prepareFocusedLesson(
   if (!existing.subjects.includes(subject)) return null
 
   const focus = parentFocus.trim().slice(0, 300)
+  const { usual_subjects: _usual, ...standing } = existing
   return {
-    ...existing,
+    ...standing,
+    // A focused lesson is its own plan: today's list never reshapes it.
+    today: null,
+    focused_lesson: true,
     subjects: [subject],
     lesson_focus: focus || undefined,
     lesson_resume: existing.lesson_resume?.filter((note) => note.subject === subject),

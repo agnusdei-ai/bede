@@ -175,6 +175,8 @@ GUARDS = {
     # English Drama recitation: the passage list is the parent's; a child
     # reads and recites only their own learner's passage.
     ('GET', '/recitation/passages'): 'require_parent',
+    ('PUT', '/pod/today/{student_name}'): 'require_parent',
+    ('DELETE', '/pod/today/{student_name}'): 'require_parent',
     ('GET', '/recitation/{student_name}/passage'): 'require_real_user',
     ('POST', '/recitation/{student_name}/attempts'): 'require_family_data_write',
     ('GET', '/recitation/{student_name}/history'): 'require_parent',

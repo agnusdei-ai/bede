@@ -3,6 +3,7 @@ from pydantic import model_validator, field_validator, BaseModel, EmailStr, Fiel
 from typing import Dict, List, Optional, Literal
 from enum import Enum
 from datetime import date
+from uuid import uuid4
 
 from core.grades import UPPER_SCHOOL_GRADES
 
@@ -490,6 +491,119 @@ class OratorPassage(BaseModel):
         return value if value in ("recitation", "prayer_or_scripture") else "recitation"
 
 
+# ── Today's plan ─────────────────────────────────────────────────────────────
+# A dated, optional change to one day: subjects in today's order, a focus line
+# per subject, the parent's own off-screen activities and a note the child
+# reads. It is stored inside the learner's saved plan and only applies on its
+# own date. It never changes the parent's time limit, and nothing about it is
+# scored or recorded. Activities and the note never reach a prompt.
+TODAY_MAX_ITEMS = 16
+TODAY_TITLE_MAX = 120
+TODAY_FOCUS_MAX = 300
+TODAY_NOTE_MAX = 500
+TODAY_MIN_MINUTES, TODAY_MAX_MINUTES = 5, 60
+TODAY_ACTIVITY_MINUTES = 15
+# Subjects and activities together; breaks are extra. The route refuses more.
+TODAY_MAX_TOTAL_MINUTES = 150
+_TODAY_ID = re.compile(r"[A-Za-z0-9_-]{1,32}")
+_TODAY_COURSE_SUBJECTS = (Subject.spanish, Subject.computing, Subject.movement_health)
+
+
+def _clean_today_text(value, cap: int) -> str:
+    """Clean, never reject (the same shape as clean_display_name)."""
+    spaced = "".join(" " if ch.isspace() else ch for ch in str(value or ""))
+    kept = "".join(ch for ch in spaced if ch.isprintable() and ch not in "<>{}[]`\\")
+    return " ".join(kept.split())[:cap].strip()
+
+
+def _clean_today_items(value) -> list[dict]:
+    items: list[dict] = []
+    subjects: set[Subject] = set()
+    ids: set[str] = set()
+
+    def minutes(raw, default: int) -> int:
+        if not isinstance(raw, int) or isinstance(raw, bool):
+            raw = default
+        return min(TODAY_MAX_MINUTES, max(TODAY_MIN_MINUTES, raw))
+
+    for raw in value if isinstance(value, list) else []:
+        if isinstance(raw, BaseModel):
+            raw = raw.model_dump()
+        if not isinstance(raw, dict):
+            continue
+        if raw.get("kind") == "subject":
+            try:
+                subject = Subject(raw.get("subject"))
+            except ValueError:
+                continue
+            if subject in subjects:
+                continue
+            subjects.add(subject)
+            items.append({
+                "kind": "subject", "subject": subject,
+                "focus": _clean_today_text(raw.get("focus"), TODAY_FOCUS_MAX),
+                "minutes": minutes(raw.get("minutes"), SUBJECT_DURATIONS.get(subject, TODAY_ACTIVITY_MINUTES)),
+            })
+        elif raw.get("kind") == "activity":
+            title = _clean_today_text(raw.get("title"), TODAY_TITLE_MAX)
+            if not title:
+                continue
+            item_id = raw.get("id")
+            if not isinstance(item_id, str) or not _TODAY_ID.fullmatch(item_id) or item_id in ids:
+                item_id = uuid4().hex[:12]
+            ids.add(item_id)
+            items.append({
+                "kind": "activity", "title": title, "id": item_id,
+                "minutes": minutes(raw.get("minutes"), TODAY_ACTIVITY_MINUTES),
+            })
+    items = items[:TODAY_MAX_ITEMS]
+    # Art & Music is part of every day (the same owner ruling as a saved plan).
+    if not any(i.get("subject") == Subject.art_music for i in items):
+        items = items[:TODAY_MAX_ITEMS - 1] + [{
+            "kind": "subject", "subject": Subject.art_music, "focus": "",
+            "minutes": TODAY_ACTIVITY_MINUTES,
+        }]
+    return items
+
+
+class TodayItem(BaseModel):
+    model_config = {"extra": "ignore"}
+    kind: Literal["subject", "activity"]
+    subject: Optional[Subject] = None   # subject items only
+    focus: str = ""                     # subject items only; the child sees it
+    title: str = ""                     # activity items only
+    id: str = ""                        # activity items only; key for the device tick
+    minutes: int = TODAY_ACTIVITY_MINUTES
+
+
+class TodayPlan(BaseModel):
+    model_config = {"extra": "ignore"}
+    date: str                           # "YYYY-MM-DD", the parent's device date
+    items: List[TodayItem] = Field(default_factory=list, validate_default=True)
+    child_note: str = ""
+
+    @field_validator("date", mode="before")
+    @classmethod
+    def _iso_date(cls, value):
+        return date.fromisoformat(str(value)).isoformat()
+
+    @field_validator("items", mode="before")
+    @classmethod
+    def _clean_items(cls, value):
+        return _clean_today_items(value)
+
+    @field_validator("child_note", mode="before")
+    @classmethod
+    def _clean_note(cls, value):
+        return _clean_today_text(value, TODAY_NOTE_MAX)
+
+
+class TodayPlanRequest(BaseModel):
+    date: date                 # a malformed date may 422; it is not free text
+    items: list = Field(default_factory=list)   # cleaned through TodayPlan
+    child_note: str = ""
+
+
 class SessionConfig(BaseModel):
     student_name: str = Field(..., min_length=1, max_length=50)
     # What an adult wants the learner called: a corrected spelling or a
@@ -573,6 +687,48 @@ class SessionConfig(BaseModel):
     current_unit: Optional[str] = None       # e.g. "Ancient Egypt", "Fractions"
     grade8_curriculum: Optional[Grade8CurriculumSelection] = None
     upper_curriculum: Optional[UpperCurriculumSelection] = None
+    # Today's plan (see TodayPlan above). Written only by PUT/DELETE
+    # /pod/today/{student}; a Setup save never writes it.
+    today: Optional[TodayPlan] = None
+
+    @field_validator("today", mode="before")
+    @classmethod
+    def _clean_today(cls, value):
+        """A stored plan never fails to load: an unusable value is no plan."""
+        if isinstance(value, TodayPlan):
+            return value
+        if not isinstance(value, dict):
+            return None
+        try:
+            date.fromisoformat(str(value.get("date")))
+        except ValueError:
+            return None
+        return value
+
+    def today_for(self, day: Optional[date]) -> Optional[TodayPlan]:
+        if day is None or self.today is None or self.today.date != day.isoformat():
+            return None
+        return self.today
+
+    def today_focus(self, subject: Subject, day: Optional[date]) -> str:
+        plan = self.today_for(day)
+        return next((i.focus for i in plan.items if i.subject == subject), "") if plan else ""
+
+    def for_today(self, day: Optional[date]) -> "SessionConfig":
+        """This plan with today's subjects, in today's order, on today's date."""
+        plan = self.today_for(day)
+        subjects = [i.subject for i in plan.items if i.kind == "subject"] if plan else []
+        return self.model_copy(update={"subjects": subjects}) if subjects else self
+
+    def with_today_subjects_added(self, day: date) -> "SessionConfig":
+        """The standing subjects plus any added for today, so a practice round
+        opened in one of them is served. One day either way on purpose: in a
+        US evening the server's UTC date is a day ahead of the family's."""
+        if self.today is None or abs((date.fromisoformat(self.today.date) - day).days) > 1:
+            return self
+        added = [i.subject for i in self.today.items
+                 if i.kind == "subject" and i.subject not in self.subjects]
+        return self.model_copy(update={"subjects": [*self.subjects, *added]}) if added else self
 
     @model_validator(mode="after")
     def _validate_grade8_curriculum(self):
@@ -585,13 +741,16 @@ class SessionConfig(BaseModel):
         if self.upper_curriculum is not None:
             from services.upper_curriculum_service import validate_selection as validate_upper, lesson as upper_lesson
             validate_upper(self.upper_curriculum, self.grade)
-            if self.upper_curriculum.lesson_id:
+            # A tablet's `subjects` is today's list on a today day, which may
+            # leave the selected lesson's subject out; a Setup save carries no
+            # `today`, so it is checked as before.
+            if self.upper_curriculum.lesson_id and self.today is None:
                 if upper_lesson(self.upper_curriculum.lesson_id)["subject"] not in {s.value for s in self.subjects}:
                     raise ValueError("Enable the selected lesson's subject in the adult plan")
         if self.grade8_curriculum is not None:
             from services.grade8_curriculum_service import validate_selection, load, STRAND_SUBJECT
             validate_selection(self.grade8_curriculum, self.grade)
-            if self.grade8_curriculum.lesson_id:
+            if self.grade8_curriculum.lesson_id and self.today is None:
                 lesson = load()["lessons"][self.grade8_curriculum.lesson_id]
                 if STRAND_SUBJECT[lesson["strand"]] not in {s.value for s in self.subjects}:
                     raise ValueError("Enable the selected lesson's subject in the adult plan")
@@ -1021,6 +1180,29 @@ class SessionConfig(BaseModel):
         return self
 
     @model_validator(mode="after")
+    def _validate_today_subjects(self):
+        """Today's plan keeps to what this learner can be taught: no Logic in
+        K-2, course subjects only where the usual plan has them, and a course
+        learner can reorder, shorten and focus today but not add a subject
+        (clearing the plan mid-lesson would otherwise strand them in one)."""
+        if self.today is None:
+            return self
+        course_learner = self.grade8_curriculum is not None or self.upper_curriculum is not None
+
+        def allowed(item: TodayItem) -> bool:
+            s = item.subject
+            if s is None:
+                return True
+            if s == Subject.logic and self.grade_stage == GradeStage.foundations:
+                return False
+            return s in self.subjects or not (course_learner or s in _TODAY_COURSE_SUBJECTS)
+
+        kept = [i for i in self.today.items if allowed(i)]
+        if len(kept) != len(self.today.items):
+            self.today = self.today.model_copy(update={"items": kept})
+        return self
+
+    @model_validator(mode="after")
     def _validate_lesson_resume(self):
         """One resume note per scheduled subject.
 
@@ -1058,6 +1240,15 @@ class PodConfigsRequest(BaseModel):
     # brand-new student has no entry. Absent altogether (an older client):
     # saved as before, with no check, and logged.
     config_versions: Optional[Dict[str, str]] = Field(default=None)
+
+    @field_validator("configs", mode="before")
+    @classmethod
+    def _setup_never_carries_today(cls, value):
+        """Setup never writes today's plan, so it is dropped before the plan
+        is checked (the selected-lesson check runs as it always has)."""
+        if not isinstance(value, list):
+            return value
+        return [{**c, "today": None} if isinstance(c, dict) else c for c in value]
 
     @field_validator("config_versions")
     @classmethod

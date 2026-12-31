@@ -24,6 +24,7 @@ a write that lands between the check and the update is caught too.
 import hashlib
 import ipaddress
 import logging
+from datetime import date, timedelta
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -46,6 +47,9 @@ from models.schemas import (
     SessionConfig,
     StoredSessionConfig,
     Subject,
+    TODAY_MAX_TOTAL_MINUTES,
+    TodayPlan,
+    TodayPlanRequest,
     VoiceNarrationPreferenceRequest,
 )
 from services.student_deletion import delete_all_student_data
@@ -138,6 +142,21 @@ async def get_roster_capacity(
     """
     from services.roster_capacity import snapshot
     return await snapshot(db)
+
+
+def _stored_today(config_enc: bytes | None, student_name: str, key: bytes) -> TodayPlan | None:
+    """The today plan in a stored row, for a Setup save to put back. Dropped
+    once it is older than yesterday; an unreadable row has none."""
+    if config_enc is None:
+        return None
+    try:
+        stored = SessionConfig(**decrypt_json(config_enc, _config_aad(student_name), key)).today
+    except Exception as exc:
+        log.warning("stored plan unreadable during save: %s", type(exc).__name__)
+        return None
+    if stored is None or date.fromisoformat(stored.date) < date.today() - timedelta(days=1):
+        return None
+    return stored
 
 
 @router.post("/configs", status_code=200)
@@ -269,6 +288,14 @@ async def save_pod_configs(
         if Subject.art_music not in config.subjects:
             config.subjects = [*config.subjects, Subject.art_music]
         name = config.student_name
+        # Setup never writes today's plan: put back the stored one.
+        if versions is not None:
+            current = stored.get(name)
+        else:
+            current = (await db.execute(
+                select(StudentConfig.config_enc).where(StudentConfig.student_name == name)
+            )).scalar_one_or_none()
+        config.today = _stored_today(current, name, keys[name])
         enc = encrypt_json(config.model_dump(), _config_aad(name), keys[name])
         if versions is not None:
             if name in stored:
@@ -374,22 +401,104 @@ async def update_voice_narration_preference(
     that should stay parent-controlled.
     """
     await require_learner_access(auth, student_name, db)
-    result = await db.execute(
-        select(StudentConfig).where(StudentConfig.student_name == student_name)
+    await _require_saved_plan(db, student_name)
+    key = await student_keys.get_or_create(db, student_name)
+
+    def mute(config: dict) -> None:
+        config["voice_narration_enabled"] = req.voice_narration_enabled
+
+    # A second miss is left alone: the tablet treats this save as best-effort.
+    await _rewrite_plan(db, student_name, key, mute)
+
+
+async def _require_saved_plan(db: AsyncSession, student_name: str) -> None:
+    found = await db.execute(
+        select(StudentConfig.student_name).where(StudentConfig.student_name == student_name)
     )
-    row = result.scalar_one_or_none()
-    if row is None:
+    if found.scalar_one_or_none() is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"No configuration found for '{student_name}'",
         )
-    _key = await student_keys.get_existing(db, student_name)
-    config = decrypt_json(row.config_enc, _config_aad(student_name), _key)
-    config["voice_narration_enabled"] = req.voice_narration_enabled
-    row.config_enc = encrypt_json(
-        config, _config_aad(student_name), _key or await student_keys.get_or_create(db, student_name)
-    )
-    await db.commit()
+
+
+async def _rewrite_plan(db: AsyncSession, student_name: str, key: bytes, change) -> str | None:
+    """Change one stored plan without writing over another save: the write
+    only lands over the bytes that were read, and is retried once. Returns the
+    new config_version, or None when both attempts lost. `key` is fetched by
+    the caller first, since creating one commits."""
+    for _attempt in range(2):
+        read = (await db.execute(
+            select(StudentConfig.config_enc).where(StudentConfig.student_name == student_name)
+        )).scalar_one_or_none()
+        if read is None:
+            return None
+        config = decrypt_json(read, _config_aad(student_name), key)
+        change(config)
+        enc = encrypt_json(config, _config_aad(student_name), key)
+        result = await db.execute(
+            update(StudentConfig)
+            .where(StudentConfig.student_name == student_name, StudentConfig.config_enc == read)
+            .values(config_enc=enc)
+            .execution_options(synchronize_session=False)
+        )
+        if result.rowcount == 1:
+            await db.commit()
+            return config_version(enc)
+        await db.rollback()
+    return None
+
+
+@router.put("/today/{student_name}")
+async def save_today_plan(
+    student_name: str,
+    req: TodayPlanRequest,
+    _: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """A parent sets one day's plan. Only `today` changes in the saved plan.
+    It is cleaned against that plan (stage, course subjects); the one refusal
+    is a day longer than TODAY_MAX_TOTAL_MINUTES."""
+    await _require_saved_plan(db, student_name)
+    await consent.require_collection(db, student_name)
+    key = await student_keys.get_or_create(db, student_name)
+    saved: dict = {}
+
+    def set_today(config: dict) -> None:
+        plan = SessionConfig(**{**config, "today": {
+            "date": req.date.isoformat(), "items": req.items, "child_note": req.child_note,
+        }}).today
+        total = sum(item.minutes for item in plan.items)
+        if total > TODAY_MAX_TOTAL_MINUTES:
+            raise HTTPException(status_code=422, detail={
+                "error": "today_too_long", "minutes": total, "max": TODAY_MAX_TOTAL_MINUTES,
+            })
+        config["today"] = saved["today"] = plan.model_dump(mode="json")
+
+    version = await _rewrite_plan(db, student_name, key, set_today)
+    if version is None:
+        raise _changed_elsewhere([student_name])
+    return {"today": saved["today"], "config_version": version}
+
+
+@router.delete("/today/{student_name}")
+async def clear_today_plan(
+    student_name: str,
+    _: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Back to the usual plan. Removes data, so it needs no consent."""
+    await _require_saved_plan(db, student_name)
+    key = (await student_keys.get_existing(db, student_name)
+           or await student_keys.get_or_create(db, student_name))
+
+    def clear(config: dict) -> None:
+        config["today"] = None
+
+    version = await _rewrite_plan(db, student_name, key, clear)
+    if version is None:
+        raise _changed_elsewhere([student_name])
+    return {"config_version": version}
 
 
 @router.delete("/configs/{student_name}", status_code=204)

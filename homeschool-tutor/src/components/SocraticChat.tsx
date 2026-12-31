@@ -1,5 +1,6 @@
 import { MIC_GETTING_READY, micStatusClass, micStatusFor } from '../utils/micStatus'
 import { CHAT_AVATAR_HIDE, CHAT_BAR, CHAT_HINT_HIDE, CHAT_ROW, CHAT_TARGET, TEXT_BOX_WIDTH, TEXT_GROUP } from '../utils/chatBarLayout'
+import { CARD_ASIDE, CARD_ROW_ASIDE, THIN_CHAT_BAR } from '../utils/moveOnLayout'
 import { useState, useRef, useEffect, useCallback, useMemo, memo, lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Send, Loader2, Mic, Radio, Volume2, VolumeX, PenLine, FileUp, ImagePlus, X, Sparkles, Drama, Pause, Play } from 'lucide-react'
@@ -108,7 +109,13 @@ export default function SocraticChat({
   breakActive = false,
   gradeStage,
   remainingSecs = null,
-}: { breakActive?: boolean; gradeStage?: string; remainingSecs?: number | null }) {
+  makeRoom = false,
+}: {
+  breakActive?: boolean; gradeStage?: string; remainingSecs?: number | null
+  /** The "move on" row is showing under the chat: on a small screen the
+   *  extra cards step aside so the conversation stays readable. */
+  makeRoom?: boolean
+}) {
   const { t, i18n } = useTranslation()
   // Read through a ref rather than the prop inside the send callbacks below.
   // They are useCallback-memoized and deliberately read live store state via
@@ -920,6 +927,10 @@ export default function SocraticChat({
   useEffect(() => {
     if (!sessionConfig || !token) return
     if (openerFiredRef.current.has(currentSubject)) return
+    // A finished day brought back after a reload has nothing to open.
+    if (useSessionStore.getState().subjectsCompleted.includes(currentSubject)) return
+    // A day brought back inside a break: Bede opens when the break ends.
+    if (breakActive) return
     openerFiredRef.current.add(currentSubject)
     consecutiveContinuesRef.current = 0  // fresh subject, fresh idle-continue budget
     // A new subject opens only by the child's choice or Bede's own
@@ -928,7 +939,7 @@ export default function SocraticChat({
     setLessonPaused(false)
     sendOpener()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentSubject, !!sessionConfig, !!token, turnOwner])
+  }, [currentSubject, !!sessionConfig, !!token, turnOwner, breakActive])
 
   // The live interim transcript, the "transcribing…" indicator, and the
   // voice-review confirm/cancel card (below) are all rendered inside this
@@ -1285,15 +1296,20 @@ export default function SocraticChat({
   )
   const bubbleStudentName = displayNameOf(sessionConfig) || t('chat.youFallback')
 
+  // Hidden, not removed, so a half-typed answer is still there afterwards.
+  const aside = makeRoom ? CARD_ASIDE : 'contents'
+
   return (
-    <div className="flex flex-col h-full">
+    <div className={`flex flex-col h-full ${makeRoom ? THIN_CHAT_BAR : ''}`}>
       {role === 'child' && token && sessionConfig && practiceCoachEnabled === true && (
-        <PracticeDelivery
-          token={token}
-          studentName={sessionConfig.student_name}
-          busy={isStreaming}
-          onAnswer={(prompt, response) => send(`${t('practiceDelivery.questionContext', { prompt })}\n${t('practiceDelivery.answerContext', { response })}`)}
-        />
+        <div className={aside} data-testid="chat-aside">
+          <PracticeDelivery
+            token={token}
+            studentName={sessionConfig.student_name}
+            busy={isStreaming}
+            onAnswer={(prompt, response) => send(`${t('practiceDelivery.questionContext', { prompt })}\n${t('practiceDelivery.answerContext', { response })}`)}
+          />
+        </div>
       )}
       {/* Shakespeare recitation, Art & Music's third strand, and Orator's
           Studio in the two lessons it belongs to (grades 3-12; the server
@@ -1301,7 +1317,7 @@ export default function SocraticChat({
           phone, where the header's own button can run off the row. */}
       {(currentSubject === 'art_music' || (currentSubject === 'language_arts' && oratorGrade))
         && token && sessionConfig?.student_name && (
-        <div className="flex flex-wrap gap-2 border-b border-sage-200 bg-parchment-50 px-4 py-2" data-testid="recitation-entry">
+        <div className={`flex flex-wrap gap-2 border-b border-sage-200 bg-parchment-50 px-4 py-2 ${makeRoom ? CARD_ROW_ASIDE : ''}`} data-testid="recitation-entry">
           {currentSubject === 'art_music' && (
             <button
               type="button" disabled={breakActive || isStreaming}
@@ -1413,7 +1429,7 @@ export default function SocraticChat({
           strip: at 200% text its two-line field was 175 px of a 320 px
           screen, which left the conversation 64 px (short:, see
           lessonHeaderLayout.ts). */}
-      <div className={CHAT_BAR}>
+      <div className={CHAT_BAR} data-chat-bar>
         {/* Paused: Bede waits for the child. Always mounted so a screen
             reader hears the change; empty and without height otherwise. */}
         <p aria-live="polite" data-testid="paused-notice" className={pausedNoticeClass(lessonPaused && !breakActive)}>

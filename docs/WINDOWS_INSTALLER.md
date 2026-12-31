@@ -160,6 +160,9 @@ SHA-256 before using it.
   Docker Desktop, so Bede stops, changes nothing and gives the address to
   write to. **Do not uninstall Docker Desktop from such a computer**: that
   deletes the records. Moving them is not built.
+- **Updating it.** Installing a newer Bede updates Bede, not the engine already
+  on the computer. Replacing that is not built (docs/DECISIONS.md entry 75).
+- **What it is made of** is in `engine-licenses.txt`, installed beside Bede.
 - **When it does not start**, the reason is in
   `%LOCALAPPDATA%\BedeEngine\engine.log` and `tunnel.log`.
 

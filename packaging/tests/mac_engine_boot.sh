@@ -88,6 +88,8 @@ cp "$root/packaging/tests/engine_layout/sample.env" "$layout/.env"
 cp -R "$root/homeschool-api/core" "$layout/core"
 real() { (cd "$layout" && docker compose -p bede_layout -f docker-compose.yml -f stand-ins.yaml "$@"); }
 python3 -m http.server 11434 --bind 127.0.0.1 --directory "$folder/model" >/dev/null 2>&1 & model=$!
+# The public registry limits how often it answers.
+for _ in $(seq 15); do real pull --quiet && break; sleep 20; done
 real up -d
 secure() { for _ in $(seq 60); do [[ "$(curl -sk --max-time 3 "https://$1/" || true)" == "bede answers" ]] && return 0; sleep 2; done; return 1; }
 secure 127.0.0.1; ok "Bede's real web server answers this Mac over HTTPS"

@@ -4883,6 +4883,29 @@ may need one restart, to turn WSL on. It needs Windows 10 version 2004 or later.
 cannot run Windows programs. Home devices reach Bede on the computer's one home address; the firewall rule admits
 the local network only.
 
+**What was checked** (2026-12-30). On throwaway computers in CI, the engines run Bede's real compose file, networks,
+egress gate, database and web server, with stand-ins for the images Bede builds: HTTPS from the computer and from its
+home address, the model reached only through the gate, the app shut off from the internet, and all of it again after
+the engine is stopped and started. The Mac run is on an Intel Mac.
+
+**Updates to the engine itself, open.** A new Bede brings a new `docker` command and Compose to a Mac, and carries a new
+engine file on Windows, but **neither replaces the Docker Engine already running**: that lives on the same disk as the
+records. Until a tested replacement exists, a security fix to Docker Engine reaches new installations only. The
+replacement is the same step as the move below: seal a backup, make a new engine beside the old one, restore, compare,
+and only then switch.
+
+**Moving a Bede off Docker Desktop, proposed and not built.** Nothing is moved without the family starting it. (1) With
+the old Bede running, make a sealed backup and check it opens. (2) Start Bede's own engine with an empty Bede in it,
+leaving the old one alone. (3) Restore the backup there and compare the count of every kind of record and open every
+learner's plan. (4) Switch the home address over only if all of it matches; otherwise stop the new one and start the
+old. (5) Leave the old records where they are until the parent chooses to remove them. Until this is built, a release may
+be called free of Docker Desktop for **new** installations only.
+
+**Licenses.** The Windows installer carries the engine, so it also carries `engine-licenses.txt`: every package in it,
+with its version, license and source revision, written when the engine is built. Some are under the GPL, whose source
+has to be offered by whoever ships them; how Bede offers it is the owner's to settle, with counsel, before release. On a
+Mac the parts are downloaded from their own projects and are not shipped by Bede.
+
 **Not covered.** Linux already used Docker Engine. Release 1.0's frozen build is unchanged; this applies to the
 next one, after a run on a real Apple silicon Mac and a real family Windows computer.
 ---

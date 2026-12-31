@@ -179,6 +179,9 @@ never opened.
   `.bede-engine` in Bede's folder marks a Bede that uses its own engine;
   without it, a finished setup is never pointed at the new, empty one. **Don't
   uninstall Docker Desktop from such a Mac**: that deletes the records.
+- **Updating it.** A newer Bede updates the `docker` command and Compose the next
+  time the engine is stopped. The Docker Engine inside the virtual machine is not
+  replaced; that is not built (docs/DECISIONS.md entry 75).
 - **Removing it.** Removing the last school Bede removes the engine. A family's
   Remove keeps the records, so the engine stays, stopped.
 - **If it doesn't start**, `~/.bede-engine/engine.log` says why.

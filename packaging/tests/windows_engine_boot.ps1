@@ -131,6 +131,9 @@ New-Item -ItemType File -Path (Join-Path $install '.bede-engine') | Out-Null
 $env:COMPOSE_PROJECT_NAME = 'bede-layout'
 function Real([string[]]$Arguments) { return Docker (@('compose', '-f', 'docker-compose.yml', '-f', 'stand-ins.yaml') + $Arguments) }
 function Test-Secure([string]$Address) { return "$(& curl.exe -sk --max-time 5 ('https://' + $Address + '/'))" -eq 'bede answers' }
+# The public registry limits how often it answers; that is not the engine's fault.
+$pulled = Wait-For { $got = Real @('pull', '--quiet'); if ($got.Code -ne 0) { Start-Sleep 20 }; $got.Code -eq 0 } 15
+Check 'the stand-in images download' $pulled
 $up = Real @('up', '-d')
 Check 'Bede''s real services start' ($up.Code -eq 0) $up.Output
 Check 'its real web server answers this computer over HTTPS' (Wait-For { Test-Secure '127.0.0.1' })

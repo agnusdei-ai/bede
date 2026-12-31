@@ -71,6 +71,22 @@ jobs:
           name: bede-windows-engine
           path: engine-build
           if-no-files-found: error
+      # The boot test's stand-in images, so the Windows computer never waits on
+      # a public registry that limits how often it answers.
+      - name: Save the boot test's images
+        run: |
+          set -euo pipefail
+          images=$(sed -n 's/^ *image: *//p' packaging/tests/engine_layout/stand-ins.yaml | sort -u)
+          for image in $images; do
+            for wait in 10 30 60 90 0; do docker pull --quiet "$image" && break; sleep "$wait"; done
+          done
+          docker save $images -o layout-images.tar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: engine-test-images
+          path: layout-images.tar
+          if-no-files-found: error
+          retention-days: 1
 
   # The real engine on a throwaway Windows computer: WSL 2, the real
   # BedeEngine.ps1, no stand-ins. windows-2022 runners cannot run WSL 2.
@@ -88,6 +104,10 @@ jobs:
         with:
           name: bede-windows-engine
           path: engine-build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v7
+        with:
+          name: engine-test-images
+          path: test-images
       - shell: powershell
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File packaging/tests/windows_engine_boot.ps1
 

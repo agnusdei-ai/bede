@@ -61,7 +61,7 @@ import hmac
 import logging
 import secrets
 import time
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -207,9 +207,20 @@ async def _saved_config(db: AsyncSession, student_name: str) -> SessionConfig:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     from routers.pod import _config_aad
 
-    return SessionConfig(**decrypt_json(
+    config = SessionConfig(**decrypt_json(
         row.config_enc, _config_aad(student_name), await student_keys.get_existing(db, student_name)
     ))
+    # A subject added for today can open its practice round too.
+    return config.with_today_subjects_added(date.today())
+
+
+async def saved_today(db: AsyncSession, student_name: str):
+    """Today's plan as the parent saved it, never the copy a tablet sent. Any
+    failure is no plan."""
+    try:
+        return (await _saved_config(db, student_name)).today
+    except Exception:
+        return None
 
 
 async def saved_practice_offers(db: AsyncSession, student_name: str) -> str:

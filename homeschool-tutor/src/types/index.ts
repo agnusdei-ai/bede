@@ -194,6 +194,31 @@ export interface SessionConfig {
   // above — the backend drops anything else (models/schemas.py's
   // SessionConfig._validate_lesson_resume).
   lesson_resume?: LessonResume[]
+  // The parent's plan for one dated day (routers/pod.py's /pod/today routes).
+  // It applies only on `today.date`; utils/todayPlan.ts's planFor derives the
+  // day's subjects from it on this device.
+  today?: TodayPlan | null
+  // Client-only, ignored by the server: the usual subjects while a today plan
+  // is applied, and the mark of a parent-led one-subject lesson.
+  usual_subjects?: Subject[]
+  focused_lesson?: boolean
+}
+
+export type TodayItem =
+  | { kind: 'subject'; subject: Subject; focus: string; minutes: number }
+  | { kind: 'activity'; id: string; title: string; minutes: number }
+
+export interface TodayPlan {
+  date: string  // YYYY-MM-DD, the parent's device date
+  items: TodayItem[]
+  child_note: string
+}
+
+export interface CatalogBook {
+  id: string
+  title: string
+  author: string
+  subject: string
 }
 
 // Mirrors homeschool-api/models/schemas.py's LessonResume. `subject` is a

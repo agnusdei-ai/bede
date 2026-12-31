@@ -2989,6 +2989,11 @@ Use it the way you'd use any record of completed work on a team: to spot
 that one of your children has finished something another is just starting,
 and ask the first to show the second. Your children never see either card.
 
+## A short day for kindergarten to grade 2
+
+For a suggested daily routine, with what you do, what your child does and what
+Bede does today, see [A short day for kindergarten to grade 2](K2_DAILY_ROUTINE.md).
+
 ## Map practice (kindergarten to grade 2)
 
 During History, Nature Study or Living Books, Bede may offer a K-2 child a

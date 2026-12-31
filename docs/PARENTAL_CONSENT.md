@@ -14,12 +14,12 @@ parent records and refuses methods that are not wired.
 
 ## What happens by default
 
-A child's information is not collected until a parent has given consent.
-Collection means: a tutoring turn, a saved transcript, a narration profile,
-and a voice enrollment. Until consent is recorded, those routes refuse with
+The server-side consent gate refuses covered collection routes until a parent
+has given consent. Covered routes include a tutoring turn, a saved transcript,
+a narration profile, voice enrollment, and household parent assessment import. Until consent is recorded, those routes refuse with
 HTTP 403 and the error `parental_consent_required`. The gate runs before the
 collection route stores anything, so a refused request writes no transcript,
-narration, profile, or voiceprint. Saving a student's name and grade is a
+narration, profile, voiceprint, or imported assessment. Saving a student's name and grade is a
 separate route and requires a current consent basis before writing any configuration.
 
 The public demo is a separate, pseudonymous role with its own retention
@@ -37,7 +37,7 @@ child who is not covered by one of the two ways below.
    `parent_attested_checkbox`.
 2. **The person who installed Bede acknowledged the family notice at install
    time.** The installers read the shared notice (`data/consent_notice.txt`),
-   ask the person installing to confirm they are the operator and custodian of
+   ask the person installing to confirm they are the custodian of
    the children's records and are the parent or legal guardian (or are acting
    with their authority), and write `CONSENT_INSTALL_ACK_HASH` and
    `CONSENT_INSTALL_ACK_AT` to `.env`. The acknowledgement is valid only if the
@@ -179,9 +179,10 @@ for done.
   send the child's speech to transcription before any tutoring turn. The
   stream route does not know which student a child's token is for, so it needs
   the client to send the student name. Only voice enrollment is gated today.
-- **Direct assessment entry is not gated.** `POST /diagnostic/{student}/assessment-records`
-  lets a parent record an externally administered result. It is outside this
-  change's file list and needs the same one-line gate.
+- **Household parent assessment entry is gated.** `POST /diagnostic/{student}/assessment-records`
+  requires an existing household student and current consent; paused collection
+  is refused. Parent read and delete access remain available. Educator/pilot
+  assessment routes have separate authorization and are unchanged.
 - **Pilot and campus learners have no consent record.** Institutional learners
   are not `StudentConfig` households. Their consent is a school-authorization
   question for counsel (see `COPPA_PROVIDER_NO_TRAINING_GATE.md`).

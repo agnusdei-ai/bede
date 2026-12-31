@@ -991,7 +991,9 @@ def test_first_page_is_the_notice_not_the_setup_form(fresh_wizard):
     assert "Notice version:" in body
     assert "Parental Notice and Consent" in body
     assert "I Consent and Continue" in body
-    assert "does not transmit a child" in body
+    assert "In a genuinely local configuration" in body
+    assert "Review the actual configuration and enabled connections described in Section 5." in body
+    assert "does not transmit a child" not in body
     assert 'name="anthropic_key"' not in body
 
 

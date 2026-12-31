@@ -401,7 +401,14 @@ async def create_educator_assessment_record(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Record an independently administered result. Never score DIBELS."""
+    from core import consent
+    from core.database import StudentConfig
     from services.assessment_interop import record_assessment
+
+    # Do not create an install-ack ledger row for a nonexistent student.
+    if await db.get(StudentConfig, student_name) is None:
+        raise HTTPException(status_code=404, detail="Student not found")
+    await consent.require_collection(db, student_name)
     try:
         return await record_assessment(db, student_name, payload)
     except LookupError as exc:

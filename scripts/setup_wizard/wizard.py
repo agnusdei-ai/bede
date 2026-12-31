@@ -801,13 +801,14 @@ def validate_lan_fields(fields: dict) -> str:
 
 CONSENT_HEADING = "Parental Notice and Consent"
 CONSENT_ASSURANCE = (
-    "A self-hosted installation does not transmit a child's personal information "
-    "to the Provider. Personal information is held on equipment under your control."
+    "In a genuinely local configuration, information that stays on the device is not "
+    "transmitted to the Provider. Review the actual configuration and enabled "
+    "connections described in Section 5."
 )
 CONSENT_CHECKBOX = (
     "I am the parent or legal guardian of each child who will use Bede. I have read "
     "this Notice, I consent to the collection, use and maintenance of the child's "
-    "personal information as described in it, and I accept the responsibilities of "
+    "personal information as described in it, and I acknowledge the responsibilities of "
     "custodian set out in Section 2."
 )
 CONSENT_DECLINED = (

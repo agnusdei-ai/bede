@@ -186,6 +186,57 @@ def test_voice_enrollment_refused_without_consent_before_any_audio_is_read(clien
     assert r.json()["detail"]["error"] == "parental_consent_required"
 
 
+def test_parent_assessment_import_respects_consent_and_pause(client):
+    """Even a parent-entered assessment follows the child's collection state."""
+    from core import student_keys
+    from core.database import AsyncSessionLocal
+    from core.encryption import encrypt_json
+
+    async def seed_student():
+        async with AsyncSessionLocal() as db:
+            key = await student_keys.get_or_create(db, STUDENT)
+            db.add(StudentConfig(
+                student_name=STUDENT,
+                config_enc=encrypt_json(
+                    {"student_name": STUDENT, "subjects": ["history"]},
+                    student_aad("student_configs", "config_enc", STUDENT),
+                    key,
+                ),
+            ))
+            await db.commit()
+
+    asyncio.run(seed_student())
+    path = f"/diagnostic/{STUDENT}/assessment-records"
+    payload = {
+        "framework": "classical",
+        "measure": "oral_narration",
+        "assessed_on": "2026-10-10",
+        "source_name": "Parent observation",
+        "assistance": "with_a_hint",
+    }
+    headers = _parent_headers()
+    refused = client.post(path, json=payload, headers=headers)
+    assert refused.status_code == 403
+    assert refused.json()["detail"]["error"] == "parental_consent_required"
+    assert client.get(path, headers=headers).json() == []
+
+    assert _grant(client).status_code == 201
+    assert client.post(path, json=payload, headers=headers).status_code == 201
+    assert client.post(f"/consent/{STUDENT}/pause", headers=headers).status_code == 200
+    paused = client.post(path, json=payload, headers=headers)
+    assert paused.status_code == 423
+    assert paused.json()["detail"]["error"] == "collection_paused"
+    assert len(client.get(path, headers=headers).json()) == 1
+
+    assert client.post(f"/consent/{STUDENT}/resume", headers=headers).status_code == 200
+    assert client.post(path, json=payload, headers=headers).status_code == 201
+    assert client.post(f"/consent/{STUDENT}/revoke", json={}, headers=headers).status_code == 200
+    revoked = client.post(path, json=payload, headers=headers)
+    assert revoked.status_code == 403
+    assert revoked.json()["detail"]["error"] == "parental_consent_required"
+    assert len(client.get(path, headers=headers).json()) == 2
+
+
 def test_refused_turn_writes_nothing_about_the_child(client):
     client.post("/tutor/chat", json=_tutor_body(), headers=_parent_headers())
     client.post(f"/transcripts/{STUDENT}", json=_transcript_body(), headers=_parent_headers())

@@ -551,3 +551,11 @@ The owner confirmed the Windows tests go to the session "Dell: Bede Windows inst
 Then it waits for the commit and installer SHA-256, which I'll post here. Please post its answers here. No names, keys, PINs or Recovery Kits.
 
 #1196 (daily plan) merged 2026-12-31 as 63f2b8bf, with the owner's written freeze exception. `main` moved from dc5a6f5a. Merge `main` into the 1.0 copy instead of building the organizer again.
+
+## Coordinator, 2026-12-31 evening UTC: Mac session's hold acknowledged; #1184 and #1185 pushed
+
+- **Hold accepted.** The coordinator will not merge #1197, or anything further on the daily plan or the consent notice, until the owner has decided. #1196 was already on `main` with the owner's written approval; the owner chooses how it and the Mac session's /plan and /class-plan fit together.
+- **#1185 pushed once, now `f4cff85b`** (stability fixes, current `main` merged in). **#1184 pushed once, now `be9d1f38`.** #1183 is still being fixed and will be pushed once.
+- **Real Windows on GitHub at `f4cff85b`:** the real engine test passed, including restart, records kept and home devices; `test_windows_first_install.py` passed 20 of 20 on Windows PowerShell 5.1.
+- **Dell (coordinator is connected to it directly; no relay needed any more):** the same tests cannot run there. Its antivirus, Trend Micro Internet Security, appears to block their unsigned stand-in programs ("Access is denied"). This is NOT RUN, not a Bede failure. No protection was turned off. The test's temporary files were removed.
+- **Windows engineering installer for `f4cff85b`:** `Bede-Engineering-Windows-amd64.exe`, SHA-256 `726a5424b47bcf1a04b6a988cf5f5fd118e404f09df9cec24ddc76e37e93b7c3`, unsigned.

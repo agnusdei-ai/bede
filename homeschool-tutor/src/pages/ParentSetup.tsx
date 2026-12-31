@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation, Trans } from 'react-i18next'
-import { BarChart2, Plus, Trash2, Mic, CheckCircle, ChevronDown, ChevronUp, Database, Shield, Users, Loader2, DollarSign, KeyRound, AlertTriangle, BookMarked, X } from 'lucide-react'
+import { CalendarDays, BarChart2, Plus, Trash2, Mic, CheckCircle, ChevronDown, ChevronUp, Database, Shield, Users, Loader2, DollarSign, KeyRound, AlertTriangle, BookMarked, X } from 'lucide-react'
+import { startLesson } from '../utils/todayPlan'
 import { useSessionStore } from '../store/sessionStore'
 import type { Subject, GradeStage, SessionConfig, TermSchedule, CoreArea, CompanionMode, LessonResume, PracticeOffers, HandwritingScript, OratorPassage } from '../types'
 import { DEFAULT_HANDWRITING_SCRIPT, DEFAULT_PRACTICE_OFFERS, HANDWRITING_SCRIPTS, PRACTICE_OFFERS } from '../types'
@@ -376,7 +377,7 @@ const HEADER_LINK = 'flex items-center gap-1.5 px-3 py-2 touch:min-h-[44px] text
 export default function ParentSetup() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { setSessionConfig, startSession, podStudents, setPodStudents, logout, token } = useSessionStore()
+  const { podStudents, setPodStudents, logout, token } = useSessionStore()
   const [parentName, setParentName] = useParentName(token)
 
   const [students, setStudents] = useState<StudentForm[]>([blankStudent()])
@@ -680,9 +681,7 @@ export default function ParentSetup() {
   const proceedAfterSave = (configs: SessionConfig[]) => {
     // students, not configs: a sibling left out of the save is still here.
     if (students.length === 1) {
-      setSessionConfig(configs[0])
-      startSession()
-      navigate('/session')
+      void startLesson(configs[0]).then(() => navigate('/session'))
     } else {
       navigate('/pod')
     }
@@ -705,6 +704,9 @@ export default function ParentSetup() {
           </div>
           {savedNames.length > 0 && (
             <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
+              <button type="button" onClick={() => leaveTo('/today')} className={HEADER_LINK}>
+                <CalendarDays size={14} /> {t('today.open')}
+              </button>
               <button type="button" onClick={() => leaveTo('/pod')} className={HEADER_LINK}>
                 <Users size={14} /> {t('parentSetup.podDashboard')}
               </button>
@@ -713,7 +715,7 @@ export default function ParentSetup() {
               </button>
             </div>
           )}
-          <button onClick={logout} className="text-xs text-gray-500 hover:text-gray-700 underline touch:min-h-[44px] touch:px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 rounded">
+          <button onClick={() => logout()} className="text-xs text-gray-500 hover:text-gray-700 underline touch:min-h-[44px] touch:px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 rounded">
             {t('parentSetup.logOut')}
           </button>
         </div>

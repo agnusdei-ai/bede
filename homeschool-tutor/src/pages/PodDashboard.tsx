@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useTranslation, Trans } from 'react-i18next'
-import { Copy, Check, ExternalLink, Settings, BarChart2, Sparkles, FlaskConical, Trash2, AlertTriangle, BookOpen, QrCode as QrIcon } from 'lucide-react'
+import { CalendarDays, Copy, Check, ExternalLink, Settings, BarChart2, Sparkles, FlaskConical, Trash2, AlertTriangle, BookOpen, QrCode as QrIcon } from 'lucide-react'
 import { useSessionStore } from '../store/sessionStore'
 import { fetchNarrationAssessments, fetchLearnerProfile, deleteStudentData, fetchRosterCapacity, fetchTabletAddress } from '../services/api'
 import type { RosterCapacity } from '../services/api'
@@ -170,7 +170,7 @@ export default function PodDashboard() {
               <FlaskConical size={14} /> {t('podDashboard.sandbox')}
             </button>
             <button
-              onClick={logout}
+              onClick={() => logout()}
               className="text-xs text-gray-500 hover:text-gray-700 underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 rounded"
             >
               {t('podDashboard.logOut')}
@@ -216,6 +216,7 @@ export default function PodDashboard() {
               tabletOrigin={tabletOrigin}
               onStartLesson={(subject, focus) => startParentLedLesson(student, subject, focus)}
               onViewEvidence={() => navigate(`/progress?student=${encodeURIComponent(student.student_name)}`)}
+              onPlanToday={() => navigate(`/today?student=${encodeURIComponent(student.student_name)}`)}
               onRequestDelete={() => setDeleteTarget(student.student_name)}
             />
           ))}
@@ -332,12 +333,14 @@ function StudentPodCard({
   tabletOrigin,
   onStartLesson,
   onViewEvidence,
+  onPlanToday,
   onRequestDelete,
 }: {
   student: SessionConfig
   tabletOrigin: string | null | undefined
   onStartLesson: (subject: Subject, focus: string) => void
   onViewEvidence: () => void
+  onPlanToday: () => void
   onRequestDelete: () => void
 }) {
   const { t } = useTranslation()
@@ -473,6 +476,13 @@ function StudentPodCard({
             </button>
           </form>
         )}
+        <button
+          type="button"
+          onClick={onPlanToday}
+          className="flex items-center justify-center gap-2 w-full min-h-[44px] py-2 border-2 border-navy-200 text-navy-700 rounded-xl text-sm font-medium hover:bg-navy-50"
+        >
+          <CalendarDays size={14} /> {t('today.open')}
+        </button>
         <button
           type="button"
           onClick={onViewEvidence}

@@ -48,6 +48,20 @@ creates: a demo visitor has no child PIN.
 | Diagnostic-preview rate-limit record (hashed visitor IP) | Prevent abuse of a public preview feature | Rolling 30-day window | Read-time filtering plus opportunistic cleanup (`diagnostic_preview_uses`, `core/diagnostic_preview_quota.py`) |
 | Feedback message + optional reply email | Read and, if requested, reply to the feedback | **Never persisted to any database.** Exists only as one outbound email via Resend to the operator's own inbox | Nothing to delete — no row is ever created |
 
+## The demo stores nothing (2026-12-30)
+
+The public demo's database is a file in memory (`core/database.py`), not the
+database server: a restart empties it, and nothing in it is backed up. It
+writes no audit entry and no AI usage record, so **a safety match in the demo
+leaves no record**, and its web server keeps no access log. The timeframes
+above are the longest anything stays in memory. The hosting provider's own
+network logs and the AI provider's retention are outside this.
+
+Records written before this change stay in the demo's Postgres database
+(`bede-demo-db`): audit entries and usage records with the typed name, safety
+entries, and any session rows not yet cleared. Nothing deletes them, and the
+demo's cleanup no longer runs there. Deleting them is a separate decision.
+
 ## What "deletion timeframe" means for a field with no database row
 
 Several categories above are marked "never stored." That is a stronger

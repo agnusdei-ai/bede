@@ -4,7 +4,7 @@ Product installs are local-only for Bede's voice and for transcription.
 Owner ruling 2026-11-30 (docs/DECISIONS.md entry 46): no product install
 sends a line Bede speaks to a cloud voice, or a child's audio to a cloud
 transcription service, whether or not BEDE_FORCE_ADAPTER is set. The public
-demo, which runs until its beta ends on December 31, 2026
+demo, which runs until its beta ends on January 15, 2027
 (docs/marketing/PUBLIC_DEMO_CLOSURE.md), is the only exception, and it is
 marked explicitly: BEDE_DEPLOYMENT=public_demo, set in render.yaml and
 nowhere else.
@@ -479,8 +479,9 @@ def test_decision_46_records_the_ruling_and_the_demo_exception():
     register = " ".join((REPO / "docs/DECISIONS.md").read_text().split())
     assert re.search(r"Amended \(2026-11-30, owner ruling\): product installs are local-only", register)
     assert "the public demo, which runs until its beta ends on December 31, 2026" in register
+    assert "the demo now closes at the end of January 15, 2027; see entry 78" in register
     voice = " ".join((REPO / "docs/VOICE_SETUP.md").read_text().split())
-    assert "the public demo, which runs until its beta ends on December 31, 2026" in voice
+    assert "the public demo, which runs until its beta ends on January 15, 2027" in voice
     assert "text-first" in voice
 
 

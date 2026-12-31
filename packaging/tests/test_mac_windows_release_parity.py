@@ -89,7 +89,7 @@ class MacWindowsCandidateContract(unittest.TestCase):
         self.assertNotIn("git clone", script)
         self.assertNotIn("git pull", script)
         self.assertNotIn("docker build", script)
-        self.assertIn("if ($entries.Count -ne 6)", script)
+        self.assertIn("if ($entries.Count -ne ($components.Count + $allowedThirdParty.Count))", script)
         self.assertIn("sha256:[0-9a-f]{64}", script)
         self.assertIn("Start-Process 'https://localhost'", script)
 

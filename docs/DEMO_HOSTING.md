@@ -1,5 +1,8 @@
 # Hosting the public demo's backend
 
+The public demo is open through January 15, 2027 (US Central); see
+[marketing/PUBLIC_DEMO_CLOSURE.md](marketing/PUBLIC_DEMO_CLOSURE.md).
+
 The demo's self-service "Get your own code" flow (see `demo/README.md`)
 needs a real `homeschool-api` backend to talk to. There's no fully-static,
 key-in-the-browser path anymore; the operator's Anthropic key always stays
@@ -689,7 +692,7 @@ service:
   `RATE_LIMIT_SPEAK_PER_MINUTE` (default 240 a minute per IP), separate from
   the general `api` bucket the lesson's own turns use.
 - **Transcription and the text model are unchanged**: both stay on OpenAI
-  until the demo's beta ends on December 31, 2026.
+  until the demo's beta ends on January 15, 2027.
 
 **Reverting the demo's voice is one setting.** Set `TTS_PROVIDER=openai` on
 `bede-demo-api` (in `render.yaml` or the dashboard's **Environment** tab) and

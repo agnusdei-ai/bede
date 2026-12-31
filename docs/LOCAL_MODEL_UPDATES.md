@@ -40,10 +40,12 @@ tool), with `homeschool-api/tests/test_model_release.py`.
    the installed release change. The family then sets `LOCAL_LLM_MODEL` to
    the name printed and restarts Bede.
 
-Run it in the Bede api image, which already carries the signature library:
+Run it as the `egress` service: the Bede api image, which already carries the
+signature library, on the one network that can reach Ollama and the release
+server.
 
 ```bash
-docker compose run --rm --no-deps -v /Volumes/BEDE:/release:ro api \
+docker compose run --rm --no-deps -v /Volumes/BEDE:/release:ro egress \
     python scripts/model_update.py --from-dir /release
 ```
 

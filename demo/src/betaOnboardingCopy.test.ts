@@ -9,14 +9,14 @@ const mount = (path: string) => {
   return document.body.textContent!.replace(/\s+/g, ' ')
 }
 
-describe('December demo beta and available onboarding', () => {
+describe('January demo beta and available onboarding', () => {
   it.each([
     'site/index.html', 'site/homeschool/index.html', 'site/faq/index.html',
     'demo/public/launch.html', 'docs/marketing/membership-pricing.html',
     'docs/marketing/one-environment.html',
-  ])('%s names the December 31 endpoint without an expired beta date', path => {
+  ])('%s names the January 15 endpoint without an expired beta date', path => {
     const text = mount(path)
-    expect(text).toMatch(/demo beta ends December 31, 2026/i)
+    expect(text).toMatch(/demo beta ends January 15, 2027/i)
     expect(text).not.toMatch(/(?:October 31|November 21|August 31)/)
   })
 
@@ -45,8 +45,10 @@ describe('December demo beta and available onboarding', () => {
 
   it('updates the real demo entry notice without promising future onboarding', () => {
     const app = read('demo/src/App.tsx')
-    expect(app).toContain('Demo beta ends December 31, 2026')
-    expect(app).toContain('Onboarding requests are open now.')
+    expect(app).toContain("t('betaBanner.ends'")
+    const en = JSON.parse(read('demo/src/i18n/locales/en.json')).betaBanner
+    expect(en.ends).toBe('Demo beta ends {{date}}')
+    expect(en.onboarding).toBe('Onboarding requests are open now.')
     expect(app).not.toContain('Founding Family access opening soon')
     expect(app).not.toMatch(/November 21, 2026/)
   })

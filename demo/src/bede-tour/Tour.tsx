@@ -1,3 +1,4 @@
+import { publicDemoLastDay } from "../publicDemoBeta";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, RotateCcw, SkipForward } from "lucide-react";
 import { overviewSegments } from "./overview-script";
@@ -170,7 +171,7 @@ function TourFooter() {
         <a href="https://www.youtube.com/watch?v=M7OV1-RrK2M" target="_blank" rel="noreferrer" data-testid="link-meet-bede">Meet Bede on YouTube</a>
         <a href="mailto:info@agnusdei.ai?subject=Bede%20onboarding%20request" data-testid="link-onboarding">Onboarding request</a>
       </div>
-      <p>Demo and onboarding are separate from this walkthrough.</p>
+      <p>Demo and onboarding are separate from this walkthrough. The public demo is open through {publicDemoLastDay()} (Central Time).</p>
     </footer>
   );
 }

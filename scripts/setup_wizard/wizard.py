@@ -860,7 +860,7 @@ _DECIDED_BY_THE_WIZARD = frozenset({
     "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "MISTRAL_API_KEY", "BEDE_ADAPTER_ORDER",
     "LOCAL_LLM_BASE_URL", "LOCAL_LLM_MODEL", "COMPOSE_PROFILES", "POSTGRES_PASSWORD",
     "BEDE_APP_DB_PASSWORD", "BEDE_BACKUP_DB_PASSWORD", "MIGRATOR_DATABASE_URL",
-    "DATABASE_URL", "TTS_PROVIDER", "PRACTICE_COACH_ENABLED", "CURRICULUM_ENGINE_ENABLED",
+    "DATABASE_URL", "BEDE_DATABASE_INTERNAL", "TTS_PROVIDER", "PRACTICE_COACH_ENABLED", "CURRICULUM_ENGINE_ENABLED",
     "RETAIN_MASTERY_PROFILES", "SECRET_KEY", "MASTER_SECRET", "PARENT_PASSWORD", "CHILD_PIN",
     "CORS_ORIGINS", "WEBAUTHN_RP_ID", "WEBAUTHN_ORIGIN", "WEBAUTHN_RP_NAME",
     "BEDE_LAN_ENABLED", "BEDE_LAN_BIND_IP", "CONSENT_INSTALL_ACK_HASH", "CONSENT_INSTALL_ACK_AT",
@@ -904,7 +904,8 @@ def build_env_file(fields: dict) -> str:
         )
     else:
         database_url = fields["database_url"]
-        db_lines = ""
+        # Outside this computer, so the database network needs a way out.
+        db_lines = "BEDE_DATABASE_INTERNAL=false\n"
 
     lan_enabled = fields.get("lan_mode") == "yes"
     lan_host = fields.get("lan_host", "").strip().lower() if lan_enabled else ""

@@ -91,7 +91,8 @@ _PROVIDER_VARS = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "MISTRAL_API_KEY", "LOC
 def _settings_kwargs(service: str) -> dict[str, str]:
     env = _compose_env(service)
     known = set(Settings.model_fields)
-    unknown = {k for k in env if k.lower() not in known}
+    # The standard proxy names point at the outbound gate (test_network_walls.py).
+    unknown = {k for k in env if k.lower() not in known} - {"HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY"}
     assert not unknown, (
         f"docker-compose.yml's {service} block names {sorted(unknown)}, which "
         "are not real settings. `extra = 'ignore'` means a typo here is "

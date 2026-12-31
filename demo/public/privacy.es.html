@@ -36,23 +36,23 @@
 <body>
 
 <h1>Aviso de Privacidad — Demo Pública Beta</h1>
-<p class="sub">Aplica únicamente a la demo pública gratuita de este dominio. Última actualización: 2026-11-30.</p>
+<p class="sub">Aplica únicamente a la demo pública gratuita de este dominio, abierta hasta el 15 de enero de 2027 (hora del Centro). Última actualización: 2026-12-31.</p>
 
 <p>
   Esta página cubre únicamente la <strong>demo pública beta</strong> — la versión que cualquiera
   puede probar con un código de un solo uso de 6 dígitos, sin necesidad de una cuenta. Es una
   implementación completamente distinta a Bede en sí, que las familias reales ejecutan
-  enteramente en su propio equipo, sin enviarnos nada. Si estás evaluando Bede para el uso de
-  tu propia familia, el modelo de privacidad del producto autoalojado es más estricto que todo
-  lo descrito a continuación — consulta la documentación del proyecto principal para eso.
+  enteramente en su propio equipo, sin enviarnos nada. Si está evaluando Bede para el uso de
+  su propia familia, el modelo de privacidad del producto autoalojado es más estricto que todo
+  lo descrito a continuación — consulte la documentación del proyecto principal para eso.
 </p>
 
 <div class="callout">
-  <strong>En resumen:</strong> nunca almacenamos la conversación en sí. Sí almacenamos, brevemente,
-  el nombre (cualquier nombre de pila o apodo) y el grado que proporciones y señales estructurales anonimizadas sobre
+  <strong>En resumen:</strong> no guardamos la conversación en una base de datos ni en un disco, pero las empresas de IA que la responden la reciben y pueden conservarla por un tiempo. Sí almacenamos, brevemente,
+  el nombre (cualquier nombre de pila o apodo) y el grado que proporcione y señales estructurales anonimizadas sobre
   cómo se desarrolló la sesión (qué herramientas se usaron, cuántos turnos, qué materias) — nunca
-  lo que realmente se dijo. Si usas el micrófono, tu audio se envía a OpenAI para transcribirlo
-  a texto solo para ese turno, y no lo almacenamos nosotros ni ellos. Los comentarios son completamente opcionales, y nunca le pedimos a un
+  lo que realmente se dijo. Si usa el micrófono, su audio se envía a OpenAI para transcribirlo
+  a texto solo para ese turno. Nosotros no almacenamos el audio. La página publicada de OpenAI indica que su servicio de transcripción no conserva datos; no hemos confirmado la configuración de nuestra cuenta. Los comentarios son completamente opcionales, y nunca le pedimos a un
   niño su propio correo electrónico.
 </div>
 
@@ -61,22 +61,8 @@
   <tr><th>Dato</th><th>Por qué</th><th>Retención</th></tr>
   <tr>
     <td>Nombre y grado del estudiante <em>(necesarios para empezar; sirve cualquier nombre de pila o apodo)</em></td>
-    <td>Personaliza el tono y contenido de esta sesión</td>
-    <td>La copia de la sesión: hasta 6 horas, o de inmediato si cierra la sesión. El nombre también se escribe en los registros del servidor de las dos filas siguientes, que cerrar la sesión <strong>no</strong> borra.</td>
-  </tr>
-  <tr>
-    <td>Registro de seguridad y actividad: el nombre que escribió, la hora, el tipo de evento, y su dirección de red y tipo de navegador</td>
-    <td>Seguridad, detección de fallas y revisiones de protección. Normalmente no contiene palabras de la conversación.</td>
-    <td>Entradas comunes: 365 días de forma predeterminada; después de 30 días la dirección de red se sustituye por un código y se quita el tipo de navegador. Las <strong>entradas de protección</strong>, que se escriben cuando un mensaje o una imagen puede indicar que alguien está en peligro, <strong>no tienen fecha de fin</strong>; contienen el nombre, la hora y el tipo de revisión, con un código en lugar de la dirección de red. Las anteriores al 22 de diciembre de 2026 pueden contener hasta los primeros 80 caracteres del mensaje.</td>
-  </tr>
-  <tr>
-    <td>Registros de uso de la IA: el nombre que escribió, el modelo de IA, cuánto texto se procesó y la hora</td>
-    <td>Llevar la cuenta del costo del servicio de IA. Sin palabras de la conversación.</td>
-    <td><strong>Sin fecha de fin.</strong></td>
-  </tr>
-  <tr>
-    <td>Quién ve estos registros</td>
-    <td colspan="2">Pueden verlos quienes administran el servidor y la base de datos de la demostración; se guardan con nuestro proveedor de alojamiento, Render. <strong>Nadie vigila la demostración, y una entrada de protección no avisa a nadie</strong>, tampoco a usted. No es una forma de pedir ayuda. Si alguien está en peligro, llame al 911 o a su número local de emergencias.</td>
+    <td>Personaliza el tono y contenido de esta sesión. Se envía al proveedor de IA junto con la conversación, y este puede conservarlo.</td>
+    <td>Hasta 6 horas, o de inmediato si cierra la sesión. Nunca se agrega a un registro permanente.</td>
   </tr>
   <tr>
     <td>Un registro del trabajo terminado durante esta sesión</td>
@@ -84,41 +70,44 @@
     <td>Hasta 6 horas, o de inmediato si cierra la sesión. Nunca se añade a un registro permanente.</td>
   </tr>
   <tr>
-    <td>La conversación en sí</td>
+    <td>La conversación en sí, incluidos los dibujos y las fotos de la lección, el nombre y el grado, y lo que usted indicó en la pantalla de configuración</td>
     <td>Se envía en tiempo real a OpenAI, nuestro proveedor principal de IA para esta demo, para que Bede pueda generar sus respuestas. Si OpenAI no está disponible brevemente, el mismo turno se reintenta automáticamente con nuestro proveedor de respaldo configurado &mdash; Mistral por defecto, o Claude (Anthropic) si hemos configurado ese como respaldo en su lugar.</td>
-    <td><strong>Nunca almacenada por nosotros, bajo ninguna circunstancia.</strong> Existe de nuestro lado
-      solo mientras dura la sesión en vivo. Cada proveedor la procesa como nuestro proveedor de servicios
-      para generar las respuestas de Bede y no la utiliza para entrenar sus modelos.</td>
+    <td><strong>No la guardamos en una base de datos ni en un disco.</strong> Una copia queda en la pestaña de su navegador hasta que usted la cierre o cierre la sesión. El proveedor que responde puede conservarla: OpenAI hasta 30 días para revisar usos indebidos; Anthropic hasta 30 días, y más tiempo el contenido marcado por su política de uso; Mistral no indica un plazo. OpenAI y Anthropic dicen que de forma predeterminada no entrenan con estos datos. Las páginas de Mistral no dicen con claridad cuál es su opción predeterminada, y no hemos confirmado la configuración de nuestras cuentas.</td>
   </tr>
   <tr>
-    <td>Tu voz, si usas el micrófono <em>(opcional)</em></td>
-    <td>Se envía al servicio de transcripción de OpenAI para convertirla en texto, de modo que Bede pueda responder a lo que dijiste. La voz hablada de Bede ahora la aloja Bede por sí mismo, dentro de su propio servidor. Las líneas que Bede ya dijo se guardan solo en la memoria de tu navegador, para que una línea repetida suene de inmediato. Desaparecen cuando termina la sesión o se cierra la pestaña, y nunca se guardan en tu dispositivo ni se envían a ningún lado.</td>
-    <td><strong>Nunca almacenada</strong>, ni por nosotros ni por OpenAI. Pasa por nuestro servidor hacia OpenAI solo para ese turno y luego se descarta. OpenAI la procesa como nuestro proveedor de servicios y no la utiliza para entrenar sus modelos.</td>
+    <td>Su voz, si usa el micrófono <em>(opcional)</em></td>
+    <td>Se envía al servicio de transcripción de OpenAI para convertirla en texto, de modo que Bede pueda responder a lo que usted dijo. La voz hablada de Bede ahora la aloja Bede por sí mismo, dentro de su propio servidor. Las líneas que Bede ya dijo se guardan solo en la memoria de su navegador, para que una línea repetida suene de inmediato. Desaparecen cuando termina la sesión o se cierra la pestaña, y nunca se guardan en su dispositivo ni se envían a ningún lado.</td>
+    <td><strong>No la almacenamos.</strong> Pasa por nuestro servidor hacia OpenAI solo para ese turno y luego la descartamos. La página publicada de OpenAI indica que su servicio de transcripción no conserva datos; no lo hemos confirmado para nuestra cuenta. OpenAI dice que no usa los datos de su API para entrenar sus modelos, salvo que la cuenta lo autorice.</td>
   </tr>
   <tr>
-    <td>Un tema o examen que escribes o pegas en Practice Coach para preparar un examen <em>(opcional)</em></td>
-    <td>Se envía a OpenAI solo después de que marques la casilla aceptándolo, para preparar el examen y revisar sus respuestas. Nunca se envía a un proveedor de respaldo.</td>
-    <td><strong>Nunca lo almacenamos.</strong> Se usa para esa sola solicitud y luego se descarta.</td>
+    <td>Un tema o examen que usted escribe o pega en Practice Coach para preparar un examen <em>(opcional)</em></td>
+    <td>Se envía a OpenAI solo después de que usted marque la casilla aceptándolo, para preparar el examen y revisar sus respuestas. Nunca se envía a un proveedor de respaldo.</td>
+    <td><strong>Nunca lo almacenamos.</strong> Se usa para esa sola solicitud y luego se descarta. OpenAI puede conservarlo hasta 30 días para revisar usos indebidos.</td>
   </tr>
   <tr>
-    <td>Lo que tu hijo escribe en el Estudio de Ensayo <em>(opcional)</em>: el ensayo, su plan y sus notas, y la lectura de Bede del texto terminado</td>
-    <td>Se envía al mismo proveedor de IA que la conversación (OpenAI, o el proveedor de respaldo si OpenAI no está disponible) cuando tu hijo le pide una nota a Bede y cuando termina, para que Bede pueda orientarlo y leerlo. Antes se quita cualquier texto con forma de credencial.</td>
-    <td><strong>Nunca se almacena en una base de datos.</strong> El texto y la lectura de Bede se mantienen en la memoria de nuestro servidor solo durante esta sesión de demostración y desaparecen al terminar o al cerrar sesión. Una copia del texto aún no guardado se mantiene en esta pestaña del navegador hasta que se guarda. Aceptar, editar o rechazar una lectura no cambia ningún registro.</td>
+    <td>Lo que su hijo escribe en el Estudio de Ensayo <em>(opcional)</em>: el ensayo, su plan y sus notas, y la lectura de Bede del texto terminado</td>
+    <td>Se envía al mismo proveedor de IA que la conversación (OpenAI, o el proveedor de respaldo si OpenAI no está disponible) cuando su hijo le pide una nota a Bede y cuando termina, para que Bede pueda orientarlo y leerlo. Antes se quita cualquier texto con forma de credencial.</td>
+    <td><strong>Nunca se almacena en una base de datos.</strong> El texto y la lectura de Bede se mantienen en la memoria de nuestro servidor solo durante esta sesión de demostración y desaparecen al terminar o al cerrar sesión. Una copia del texto aún no guardado se mantiene en esta pestaña del navegador hasta que se guarda. El proveedor de IA puede conservar lo que recibe, igual que la conversación. Aceptar, editar o rechazar una lectura no cambia ningún registro.</td>
   </tr>
   <tr>
-    <td>Las líneas que tu hijo dice o escribe en el Estudio del Orador <em>(opcional)</em>, para revisar las palabras de un texto que está aprendiendo de memoria</td>
-    <td>Se envían solo a nuestro propio servidor, que las compara con el texto y devuelve qué palabras se dijeron, cuáles faltaron y cuáles salieron distintas. Ningún proveedor de IA recibe las líneas escritas. Las líneas dichas en voz alta pasan por la misma transcripción que el micrófono, arriba. Un pasaje que tu hijo escribe, o un archivo de texto o PDF que agrega, se lee en nuestro propio servidor. Una foto que agrega se revisa, se analiza en busca de virus cuando hay un analizador configurado y se reconstruye como una imagen simple sin sus metadatos; luego se envía al mismo proveedor de IA que la conversación para la revisión de contenido que recibe toda foto de una lección y para copiar sus palabras.</td>
-    <td><strong>Nunca se almacenan.</strong> Se comparan en la memoria de nuestro servidor y se descartan de inmediato. En la demostración no se registra ningún ensayo.</td>
+    <td>Las líneas que su hijo dice o escribe en el Estudio del Orador <em>(opcional)</em>, para revisar las palabras de un texto que está aprendiendo de memoria</td>
+    <td>Se envían solo a nuestro propio servidor, que las compara con el texto y devuelve qué palabras se dijeron, cuáles faltaron y cuáles salieron distintas. Ningún proveedor de IA recibe las líneas escritas. Las líneas dichas en voz alta pasan por la misma transcripción que el micrófono, arriba. Un pasaje que su hijo escribe, o un archivo de texto o PDF que agrega, se lee en nuestro propio servidor. Una foto que agrega se revisa, se analiza en busca de virus cuando hay un analizador configurado y se reconstruye como una imagen simple sin sus metadatos; luego se envía al mismo proveedor de IA que la conversación para la revisión de contenido que recibe toda foto de una lección y para copiar sus palabras.</td>
+    <td><strong>No las almacenamos.</strong> Se comparan en la memoria de nuestro servidor y se descartan de inmediato. Una línea hablada o una foto enviada a un proveedor de IA puede ser conservada por este según sus términos. En la demostración no se registra ningún ensayo.</td>
   </tr>
   <tr>
-    <td>Fotos o un PDF de un examen que subes a Practice Coach <em>(opcional)</em></td>
-    <td>Se reconstruyen en nuestro servidor como imágenes simples, sin la ubicación de la foto, los datos de la cámara ni otros metadatos, y se envían a OpenAI solo después de que marques la casilla aceptándolo, para que lea la página. Con las imágenes no va nada más: ni el nombre que escribiste ni un identificador del alumno. Nunca se envían a un proveedor de respaldo. Una página puede mostrar el nombre escrito a mano de tu hijo; puedes recortarlo antes, y te sugerimos recortar un nombre completo o un número de alumno.</td>
-    <td><strong>Nunca las almacenamos.</strong> Las imágenes se mantienen en memoria durante esa solicitud y luego se descartan. OpenAI no usa los datos de su API para entrenar sus modelos y puede conservarlos hasta 30 días para revisar usos indebidos, según sus condiciones de API.</td>
+    <td>Fotos o un PDF de un examen que usted sube a Practice Coach <em>(opcional)</em></td>
+    <td>Se reconstruyen en nuestro servidor como imágenes simples, sin la ubicación de la foto, los datos de la cámara ni otros metadatos, y se envían a OpenAI solo después de que usted marque la casilla aceptándolo, para que lea la página. Con las imágenes no va nada más: ni el nombre que usted escribió ni un identificador del alumno. Nunca se envían a un proveedor de respaldo. Una página puede mostrar el nombre escrito a mano de su hijo; puede recortarlo antes, y le sugerimos recortar un nombre completo o un número de alumno.</td>
+    <td><strong>Nunca las almacenamos.</strong> Las imágenes se mantienen en memoria durante esa solicitud y luego se descartan. OpenAI dice que no usa los datos de su API para entrenar sus modelos, salvo que la cuenta lo autorice, y puede conservarlos hasta 30 días para revisar usos indebidos, según sus condiciones de API.</td>
   </tr>
   <tr>
     <td>Señales anonimizadas de patrones de interacción — qué herramientas de enseñanza se activaron, número de turnos, qué materias se visitaron/completaron</td>
     <td>Nos ayuda a ver qué patrones de enseñanza generan mejores sesiones</td>
-    <td>30 días, y luego se eliminan automáticamente. Vinculadas a un hash criptográfico unidireccional de tu código de sesión, no al código en sí — no podemos revertirlo para identificarte.</td>
+    <td>30 días, y luego se eliminan automáticamente. Vinculadas a un hash criptográfico unidireccional de su código de sesión, no al código en sí — no podemos revertirlo para identificarlo.</td>
+  </tr>
+  <tr>
+    <td>Notas de la sesión por correo electrónico <em>(opcional; esta opción está desactivada por ahora)</em></td>
+    <td>Si se vuelve a ofrecer: el proveedor de IA redacta notas a partir de la conversación, y nuestro proveedor Resend las envía una sola vez a la dirección que usted escriba.</td>
+    <td>No las guardamos en una base de datos ni en un registro. Resend conserva el correo, con la dirección y las notas, durante 30 días; el servicio que lo recibe conserva su propia copia.</td>
   </tr>
   <tr>
     <td>Mensaje de comentarios <em>(opcional)</em></td>
@@ -127,18 +116,18 @@
   </tr>
   <tr>
     <td>Correo electrónico de contacto <em>(opcional, solo padre/tutor)</em></td>
-    <td>Para dar seguimiento si nos lo has pedido</td>
-    <td>Solo se recopila si decides compartirlo activamente — nunca se escribe en ninguna base de datos, se usa una sola vez para responder.</td>
+    <td>Para dar seguimiento si usted nos lo ha pedido</td>
+    <td>Solo se recopila si usted decide compartirlo activamente — nunca se escribe en ninguna base de datos, se usa una sola vez para responder.</td>
   </tr>
   <tr>
     <td>Una obra de arte para el estudio de imágenes <em>(solo Arte y Música)</em></td>
     <td>Para mostrar la pintura de la que Bede está hablando</td>
-    <td>No se recopila ni se almacena nada. Esto es lo único que tu navegador solicita fuera de nuestros propios servidores: cuando Bede muestra una pintura, o una imagen real en una prueba del Practice Coach de Historia y Geografía o de Arte y Música (un lugar, un acontecimiento o una obra que menciona la prueba), tu navegador le pide a Wikipedia el resumen de ese artículo y carga la imagen desde Wikimedia. No se envía nada de lo que tú o tu hijo hayan escrito, ni nada sobre la sesión — pero, como al visitar cualquier sitio web, Wikipedia y Wikimedia pueden ver tu dirección IP y qué artículo se solicitó. Guardamos el título de la obra en lugar de una copia de la imagen, por eso se solicita en el momento de mostrarla.</td>
+    <td>No se recopila ni se almacena nada. Esto es lo único que su navegador solicita fuera de nuestros propios servidores: cuando Bede muestra una pintura, o una imagen real en una prueba del Practice Coach de Historia y Geografía o de Arte y Música (un lugar, un acontecimiento o una obra que menciona la prueba), su navegador le pide a Wikipedia el resumen de ese artículo y carga la imagen desde Wikimedia. No se envía nada de lo que usted o su hijo hayan escrito, ni nada sobre la sesión — pero, como al visitar cualquier sitio web, Wikipedia y Wikimedia pueden ver su dirección IP y qué artículo se solicitó. Guardamos el título de la obra en lugar de una copia de la imagen, por eso se solicita en el momento de mostrarla.</td>
   </tr>
   <tr>
     <td>Un enlace a una grabación gratuita <em>(solo Arte y Música)</em></td>
     <td>Para que la familia pueda escuchar la obra del compositor de esta semana</td>
-    <td>No se recopila ni se almacena nada, y Bede no envía nada. Es solo un enlace: se abre en una pestaña nueva y sale de Bede, como cualquier enlace que sigues, de modo que ese sitio (Wikimedia Commons, Internet Archive u otro archivo gratuito) puede ver tu visita y tu dirección IP. Nada se reproduce solo, y no se incrusta nada en Bede.</td>
+    <td>No se recopila ni se almacena nada, y Bede no envía nada. Es solo un enlace: se abre en una pestaña nueva y sale de Bede, como cualquier enlace que usted sigue, de modo que ese sitio (Wikimedia Commons, Internet Archive u otro archivo gratuito) puede ver su visita y su dirección IP. Nada se reproduce solo, y no se incrusta nada en Bede.</td>
   </tr>
 </table>
 
@@ -147,10 +136,8 @@
   bede&trade; ("nosotros" o "nuestro") opera esta demo en línea, que puede ser usada por niños
   menores de 13 años con un padre o tutor presente. Debido a que un niño puede usar este
   servicio, la Ley de Protección de la Privacidad Infantil en Línea ("COPPA", por sus siglas en
-  inglés) nos exige darte este aviso y, cuando recopilamos información personal de tu hijo o
-  hija, obtener tu consentimiento primero — por eso la pantalla de entrada de la demo bloquea el
-  acceso detrás del paso de consentimiento descrito arriba antes de que se recopile cualquiera
-  de estos datos.
+  inglés) nos exige darle este aviso y, cuando recopilamos información personal de su hijo o
+  hija, obtener primero su consentimiento verificable. La pantalla de entrada de la demo le pide aceptar antes de que se recopilen estos datos, pero ese paso es un solo botón: no comprueba que quien lo presiona sea el padre o la madre, y no es un método de consentimiento parental verificado según la norma.
 </p>
 
 <h3 style="font-size:15px;margin-top:20px;">Información de contacto del operador</h3>
@@ -160,31 +147,31 @@
   Correo electrónico: <a href="mailto:info@agnusdei.ai">info@agnusdei.ai</a>
 </p>
 
-<h3 style="font-size:15px;margin-top:20px;">Información que recopilamos de tu hijo o hija</h3>
+<h3 style="font-size:15px;margin-top:20px;">Información que recopilamos de su hijo o hija</h3>
 <p>
   Esta demo no utiliza cuentas — no se recopila nombre de usuario, contraseña, número de
-  teléfono ni información de pago de tu hijo o hija en ningún momento. Lo que recopilamos,
-  solo con tu consentimiento, se limita a:
+  teléfono ni información de pago de su hijo o hija en ningún momento. Lo que recopilamos,
+  solo con su consentimiento, se limita a:
 </p>
 <ul>
   <li><strong>Nombre y nivel de grado</strong> <em>(necesarios para empezar)</em> — sirve cualquier
     nombre de pila o apodo, así que nunca hace falta dar el nombre real de un niño. Usado únicamente para
-    personalizar la sesión en curso. La copia de la sesión se conserva por un máximo de 6 horas, pero
-    el nombre también permanece en los registros del servidor descritos en la tabla anterior, algunos sin fecha de fin.</li>
-  <li><strong>El plan que configuras para la sesión</strong> <em>(opcional)</em>: qué materias
-    cubrir, cuánto quieres que Bede dirija, una nota sobre en qué enfocarse hoy, el currículo que
-    ya usas, las virtudes que tu familia nombra y lo que le ayuda a tu hijo (por ejemplo, «más
+    personalizar la sesión en curso, se conserva por un máximo de 6 horas, y nunca se incorpora
+    a un perfil persistente.</li>
+  <li><strong>El plan que usted configura para la sesión</strong> <em>(opcional)</em>: qué materias
+    cubrir, cuánto quiere que Bede dirija, una nota sobre en qué enfocarse hoy, el currículo que
+    ya usa, las virtudes que su familia nombra y lo que le ayuda a su hijo (por ejemplo, «más
     tiempo para responder» o «pasajes más cortos a la vez»). Es la misma configuración que llena
-    una familia con una cuenta real, ofrecida aquí para que veas cómo es Bede siguiendo tu propio
+    una familia con una cuenta real, ofrecida aquí para que vea cómo es Bede siguiendo su propio
     plan y no una demostración fija. Se conserva durante el mismo plazo máximo de 6 horas que los
     campos anteriores, luego se elimina automáticamente, y nunca se incorpora a un perfil
     permanente.
     <br>
     <strong>Lo último merece la misma franqueza que la tradición religiosa:</strong> lo que le
-    ayuda a tu hijo es tu propia descripción de cómo aprende mejor, no un diagnóstico; Bede nunca
-    pide uno, nunca lo supone y nunca se lo dice a tu hijo. Es totalmente opcional, la demo
-    funciona igual si lo dejas en blanco, y se usa para esta sesión y nada más: nunca para
-    clasificar, segmentar, dirigir publicidad ni perfilar a tu familia, y nunca se comparte con
+    ayuda a su hijo es su propia descripción de cómo aprende mejor, no un diagnóstico; Bede nunca
+    pide uno, nunca lo supone y nunca se lo dice a su hijo. Es totalmente opcional, la demo
+    funciona igual si lo deja en blanco, y se usa para esta sesión y nada más: nunca para
+    clasificar, segmentar, dirigir publicidad ni perfilar a su familia, y nunca se comparte con
     nadie.</li>
   <li><strong>Un registro del trabajo terminado durante la sesión</strong>: qué destreza se
     trabajó, cuánta ayuda necesitó y qué observó Bede sobre el trabajo en sí (por ejemplo, que una
@@ -193,26 +180,23 @@
     incluye nada de lo que se dijo, se guarda durante el mismo plazo de un máximo de 6 horas que
     los campos anteriores y se borra de inmediato si cierra la sesión. Nunca se convierte en un
     perfil permanente, y nunca es una nota, una puntuación ni un juicio sobre su hijo.</li>
-  <li><strong>La conversación en sí</strong>, transmitida en tiempo real a nuestros proveedores de
+  <li><strong>La conversación en sí</strong>, incluidos los dibujos y las fotos de la lección, junto con el nombre, el grado y los datos de configuración anteriores, transmitida en tiempo real a nuestros proveedores de
     IA, OpenAI (principal) y, solo si OpenAI no está disponible brevemente, nuestro respaldo
     configurado — Mistral por defecto, o Claude (Anthropic) si hemos configurado ese en su lugar —
-    para que Bede pueda generar sus respuestas de tutoría. Nunca almacenada por nosotros y nunca
-    utilizada por ninguno de estos proveedores para entrenar sus modelos, según sus propios
-    términos.</li>
-  <li><strong>Tu voz, si usas el micrófono</strong> <em>(opcional)</em> — el audio pasa por
-    nuestro servidor hacia el servicio de transcripción de OpenAI para convertirlo en texto, y no
-    se almacena más allá de ese turno ni por nosotros ni por OpenAI. La voz hablada de Bede ahora
-    la aloja Bede por sí mismo, dentro de su propio servidor. Las líneas que Bede ya dijo se guardan solo en la memoria de tu navegador, para que una línea repetida suene de inmediato. Desaparecen cuando termina la sesión o se cierra la pestaña, y nunca se guardan en tu dispositivo ni se envían a ningún lado. Las respuestas de texto de Bede y
-    esta transcripción siguen en OpenAI hasta el 31 de diciembre de 2026.</li>
+    para que Bede pueda generar sus respuestas de tutoría. No la guardamos en una base de datos. El proveedor puede conservarla por un tiempo; sobre el entrenamiento, vea la tabla de arriba.</li>
+  <li><strong>Su voz, si usa el micrófono</strong> <em>(opcional)</em> — el audio pasa por
+    nuestro servidor hacia el servicio de transcripción de OpenAI para convertirlo en texto, y nosotros no lo almacenamos más allá de ese turno. No hemos confirmado qué conserva nuestra cuenta de OpenAI. La voz hablada de Bede ahora
+    la aloja Bede por sí mismo, dentro de su propio servidor. Las líneas que Bede ya dijo se guardan solo en la memoria de su navegador, para que una línea repetida suene de inmediato. Desaparecen cuando termina la sesión o se cierra la pestaña, y nunca se guardan en su dispositivo ni se envían a ningún lado. Las respuestas de texto de Bede y
+    esta transcripción siguen en OpenAI hasta el 15 de enero de 2027.</li>
   <li><strong>Un tema o examen escrito o pegado en Practice Coach</strong> <em>(opcional)</em>
-    — se envía a OpenAI solo después de que marques la casilla aceptándolo, para preparar un
+    — se envía a OpenAI solo después de que usted marque la casilla aceptándolo, para preparar un
     examen y revisar sus respuestas, y nunca a un proveedor de respaldo. No lo almacenamos.</li>
-  <li><strong>Lo que tu hijo escribe en el Estudio de Ensayo</strong> <em>(opcional)</em> — se
+  <li><strong>Lo que su hijo escribe en el Estudio de Ensayo</strong> <em>(opcional)</em> — se
     envía al mismo proveedor de IA que la conversación cuando le pide una nota a Bede y cuando
     termina, para que Bede pueda orientarlo y leerlo. Se mantiene en la memoria de nuestro servidor
     solo durante esta sesión de demostración, nunca en una base de datos, y desaparece al terminar o
     al cerrar sesión.</li>
-  <li><strong>Las líneas que tu hijo dice o escribe en el Estudio del Orador</strong> <em>(opcional)</em> —
+  <li><strong>Las líneas que su hijo dice o escribe en el Estudio del Orador</strong> <em>(opcional)</em> —
     se envían solo a nuestro propio servidor, que las compara con el texto para mostrar qué palabras
     se dijeron, faltaron o salieron distintas, y se descartan de inmediato. Ningún proveedor de IA
     recibe las líneas escritas; las dichas en voz alta pasan por la misma transcripción que el
@@ -221,27 +205,27 @@
     lee en nuestro propio servidor. En la demostración no se registra nada.</li>
   <li><strong>Fotos o un PDF de un examen subidos a Practice Coach</strong>
     <em>(opcional)</em> — se reconstruyen como imágenes simples sin metadatos y se envían a
-    OpenAI solo después de que marques la casilla aceptándolo, para que lea la página, y nunca a
+    OpenAI solo después de que usted marque la casilla aceptándolo, para que lea la página, y nunca a
     un proveedor de respaldo. No las almacenamos. OpenAI puede conservar los datos de su API
     hasta 30 días para revisar usos indebidos, según sus condiciones. Una página puede mostrar el
-    nombre escrito a mano de tu hijo; puedes recortarlo antes.</li>
+    nombre escrito a mano de su hijo; puede recortarlo antes.</li>
   <li><strong>Señales anonimizadas de patrones de interacción</strong> (qué herramientas de
     enseñanza se usaron, cuántos turnos, qué materias) — vinculadas de forma criptográfica para
-    que no puedan rastrearse hasta tu hijo o hija, y que nunca incluyen lo que realmente se
+    que no puedan rastrearse hasta su hijo o hija, y que nunca incluyen lo que realmente se
     dijo.</li>
 </ul>
 <p>
-  No exigimos que tu hijo o hija proporcione más información de la razonablemente necesaria
+  No exigimos que su hijo o hija proporcione más información de la razonablemente necesaria
   para probar la demo. Para empezar hacen falta un nombre y un grado, y el nombre puede ser
   cualquier nombre de pila o apodo; todos los demás campos anteriores son opcionales excepto la conversación en sí, que es
-  inherente al funcionamiento de una sesión de tutoría y no se conserva después.
+  inherente al funcionamiento de una sesión de tutoría. Nosotros no la guardamos después; las empresas de IA pueden conservarla como se describe arriba.
 </p>
 
 <h3 style="font-size:15px;margin-top:20px;">Información que recopilamos únicamente de un padre o tutor</h3>
 <p>
   Al final de una sesión, mostramos una pregunta opcional sobre "¿cómo podría mejorar esto?".
   Nunca le pedimos a un niño o niña su propia información de contacto. Si se proporciona un
-  correo electrónico de seguimiento, nuestra interfaz requiere que primero confirmes que eres
+  correo electrónico de seguimiento, nuestra interfaz requiere que primero confirme que es
   el padre, madre o tutor antes de que ese campo siquiera aparezca, y la dirección se usa una
   sola vez, para responder, y nunca se escribe en una base de datos.
 </p>
@@ -255,7 +239,7 @@
     disponible brevemente).</li>
   <li>Producir la voz hablada de Bede, que ahora Bede aloja por sí mismo dentro de su propio
     servidor.</li>
-  <li>Transcribir el audio de tu micrófono a texto, a través de OpenAI, para que Bede
+  <li>Transcribir el audio de su micrófono a texto, a través de OpenAI, para que Bede
     pueda responder a él.</li>
   <li>Entender, de forma agregada y anonimizada, qué patrones de enseñanza funcionan bien, para
     poder mejorar a Bede.</li>
@@ -264,36 +248,41 @@
 
 <h3 style="font-size:15px;margin-top:20px;">Divulgación a terceros</h3>
 <p>
-  No vendemos la información de tu hijo o hija, y no la usamos para publicidad. La compartimos
+  No vendemos la información de su hijo o hija, y no la usamos para publicidad. La compartimos
   únicamente con los proveedores de servicios que hacen posible la demo — OpenAI (para generar
   las respuestas de Bede y transcribir el audio del micrófono), nuestro proveedor de respaldo de texto configurado
   (Mistral por defecto, o Claude/Anthropic si hemos configurado ese en su lugar, usado solo si
   OpenAI no está disponible brevemente) y Resend (para enviar un correo de comentarios
-  opcional) — cada uno de los cuales está limitado contractual y técnicamente a usarla solo para
-  ese propósito. También podríamos divulgar información si la ley lo exige o para proteger la
+  opcional y, si se vuelve a ofrecer esa opción, hoy desactivada, las notas de la sesión) — cada uno de los cuales la recibe según sus propios términos publicados. No hemos confirmado la configuración de nuestras cuentas con ellos. También podríamos divulgar información si la ley lo exige o para proteger la
   seguridad de alguien.
 </p>
 
-<h3 style="font-size:15px;margin-top:20px;">Tus derechos parentales bajo COPPA</h3>
-<p>En cualquier momento, puedes:</p>
+<h3 style="font-size:15px;margin-top:20px;">Sus derechos parentales bajo COPPA</h3>
+<p>En cualquier momento, puede:</p>
 <ul>
-  <li>Preguntar qué información personal conservamos relacionada con la sesión de tu hijo o hija.</li>
+  <li>Preguntar qué información personal conservamos relacionada con la sesión de su hijo o hija.</li>
   <li>Pedirnos que la eliminemos.</li>
-  <li>Retirar tu consentimiento y terminar la sesión de tu hijo o hija.</li>
+  <li>Retirar su consentimiento y terminar la sesión de su hijo o hija.</li>
 </ul>
 <p>
-  El nombre y el grado de la propia sesión expiran en un máximo de 6 horas, pero los registros del
-  servidor descritos arriba (que incluyen el nombre que escribió) permanecen después. Bede no tiene
-  ningún botón ni paso automático que borre las entradas de protección o los registros de uso. Si deseas ejercer estos derechos, o crees que tu hijo o hija compartió más de
-  lo descrito aquí, contáctanos en <a href="mailto:info@agnusdei.ai">info@agnusdei.ai</a> con
-  los detalles de la sesión de tu hijo o hija y actuaremos con prontitud.
+  En la práctica hay muy poco que revisar o eliminar una vez que termina una sesión — el
+  nombre/grado expira automáticamente dentro de 6 horas y no guardamos la conversación, aunque las empresas de IA pueden conservarla por un tiempo — pero si desea ejercer estos derechos, o cree que su hijo o hija compartió más de
+  lo descrito aquí, contáctenos en <a href="mailto:info@agnusdei.ai">info@agnusdei.ai</a> con
+  los detalles de la sesión de su hijo o hija y actuaremos con prontitud.
 </p>
 
-<h3 style="font-size:15px;margin-top:20px;">Qué sucede si no das tu consentimiento</h3>
 <p>
-  Si no aceptas en el paso de consentimiento, tu hijo o hija no podrá usar esta demo. Nada más
-  en esta página requiere consentimiento más allá de ese único paso — no hay ninguna
-  recopilación adicional oculta dentro de la sesión misma.
+  <strong>La demostración no guarda nada en una base de datos ni en un disco.</strong> Lo que tiene mientras
+  la usa está solo en la memoria de nuestro servidor y desaparece cuando el servidor se reinicia, si no antes.
+  Nuestro proveedor de alojamiento puede conservar sus propios registros de red. Las sesiones anteriores al
+  31 de diciembre de 2026 también se escribieron en registros de seguridad y de uso del servidor que incluían
+  el nombre escrito, algunos sin fecha de fin; esos registros no se han borrado. Escríbanos para preguntar por ellos.
+</p>
+
+<h3 style="font-size:15px;margin-top:20px;">Qué sucede si no da su consentimiento</h3>
+<p>
+  Si no acepta en el paso de consentimiento, su hijo o hija no podrá usar esta demo. Nada más
+  en esta página requiere consentimiento más allá de ese único paso — aparte de las casillas que usted marca antes de que Practice Coach envíe algo a OpenAI.
 </p>
 
 <h2>Lo que no hacemos</h2>
@@ -301,21 +290,21 @@
   <li>Sin cuentas, nombres de usuario ni contraseñas — no hay nada que crear o recordar.</li>
   <li>Nunca se recopilan números de teléfono ni información de pago en esta demo.</li>
   <li>Sin rastreadores publicitarios, sin píxeles de análisis de terceros, sin redes publicitarias.</li>
-  <li>Nunca vendemos tus datos ni los usamos para publicidad.</li>
+  <li>Nunca vendemos sus datos ni los usamos para publicidad.</li>
   <li>No se crea ninguna cuenta o perfil persistente a partir de una sesión de demo — un código
-    de sesión se descarta (o expira). Los registros del servidor descritos arriba no forman parte de eso y permanecen.</li>
+    de sesión se descarta (o expira). Las señales anonimizadas de patrones descritas arriba se conservan hasta 30 días, y las empresas de IA pueden conservar lo que recibieron.</li>
 </ul>
 
 <h2>Quién está detrás de esto</h2>
 <p>
   Esta demo es operada por Agnus Dei Technologies, LLC, 112 Civita Rd., Liberty Hill, TX 78642,
-  EE. UU. Las preguntas sobre este aviso, o sobre tus datos (o los de tu hijo o hija)
+  EE. UU. Las preguntas sobre este aviso, o sobre sus datos (o los de su hijo o hija)
   específicamente, pueden enviarse a <a href="mailto:info@agnusdei.ai">info@agnusdei.ai</a>.
 </p>
 <p>
   Para el inventario técnico detrás de este aviso — cada cookie, cada dato de
   almacenamiento del navegador, y cada servicio externo que contacta este dominio,
-  incluyendo el sitio de mercadeo fuera de esta demo — consulta
+  incluyendo el sitio de mercadeo fuera de esta demo — consulte
   <a href="/privacy/">Privacidad y Divulgación de Datos</a> (en inglés).
 </p>
 

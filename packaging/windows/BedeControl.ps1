@@ -46,7 +46,7 @@ $BedeText = @{
         preparing    = 'Getting this computer ready. The first time can take a while...'
         restart      = 'Restart your computer to finish, then open "Bede Setup" again.'
         browser      = 'Answer the questions in your web browser. This window continues when you finish.'
-        declined     = 'Setup was not completed. Consent was not given or setup was cancelled. Nothing was started.'
+        declined     = 'Setup was not completed. Consent was not given or setup was canceled. Nothing was started. To continue later, choose Set up Bede.'
         starting     = 'Starting Bede. The first time can take several minutes...'
         notStarted   = 'Bede did not start. Restart your computer and try again.'
         ready        = 'Bede is ready.'
@@ -97,8 +97,8 @@ $BedeText = @{
         kitPassword   = 'Setting up sign-in replaces your parent password.'
         kitKeepOld    = 'Keep your restore code: backups made with it still need it.'
         kitMoved      = 'Your Recovery Kit replaces your restore code. New backups open with your Kit, not the restore code. Keep the old restore code: backups made with it still need it. Kit:'
-        kitUnread     = 'Bede could not read this computer''s Recovery Kit, so the restore stopped before replacing anything. Check that Bede is running, then try again. If its records are damaged, install Bede fresh, then restore.'
-        kitLost       = 'This computer''s records no longer hold its Recovery Kit, so only a backup made with that Kit can be restored here. Nothing was changed. For another backup, install Bede fresh, then restore. Kit:'
+        kitUnread     = 'Bede could not read this computer''s Recovery Kit, so the restore stopped before replacing anything. Check that Bede is running, then try again. If its records are damaged, do not delete anything, and write to bede@agnusdei.ai.'
+        kitLost       = 'This computer''s records no longer hold its Recovery Kit, so only a backup made with that Kit can be restored here. Nothing was changed. For another backup, restore on another computer with a new Bede, or write to bede@agnusdei.ai. Kit:'
         kitFrom       = 'Future backups open with the Recovery Kit from this backup. Kit:'
         kitNeeded     = 'This computer has no Recovery Kit yet. Before the next backup, choose Help me sign in to Bede and set up sign-in. Keep this restore code: the backup you restored still needs it.'
         interrupted   = 'An earlier restore did not finish. Choose Restore first. What was there before it is saved here:'
@@ -111,6 +111,25 @@ $BedeText = @{
         stAway        = 'The drive with it is not connected now.'
         stFailed      = 'The last try did not work'
         stRestored    = 'Last restore on this computer'
+        details       = 'Details for a helper:'
+        # What Install-Bede.ps1 reports, by name.
+        result_engine = 'Docker Desktop is not answering, so setup did not finish. Your records were not changed. Open Docker Desktop, wait until it says it is running, then try again.'
+        result_engine_type = 'Docker on this computer is for a different kind of processor than this Bede, so setup stopped. Your records were not changed. Write to bede@agnusdei.ai for help.'
+        result_package = 'This copy of Bede is damaged or incomplete, so setup stopped before changing anything. Your records were not changed. Download the installer again, then run it.'
+        result_other_version = 'Another version of Bede is already set up on this computer, so setup stopped and left it as it is. Your records were not changed. Do not delete anything. To change versions, write to bede@agnusdei.ai.'
+        result_unknown_settings = 'This computer has Bede settings that this installer does not recognize, so setup stopped and left them as they are. Your records were not changed. Do not delete anything, and write to bede@agnusdei.ai.'
+        result_download = 'Bede could not finish downloading. Your records were not changed. Check the internet connection and the free space on this computer, then try again.'
+        result_records_unknown = 'Docker could not say whether this computer already has Bede records, so setup stopped. Your records were not changed. Restart Docker Desktop, then try again.'
+        result_lost_settings = 'The settings file is missing, but this computer still has Bede records. Your records were not changed. Do not delete anything. Keep your backups and your Recovery Kit, and write to bede@agnusdei.ai for help.'
+        result_wizard = 'The setup pages did not open, or your answers were not saved, so Bede was not started. Your records were not changed. Restart Docker Desktop, then try again.'
+        result_lan_address = 'The home network address in your answers is not a private one, so Bede was not started. Your records were not changed. Write to bede@agnusdei.ai for help.'
+        result_start = 'Your settings are saved, but Bede did not start. No records were deleted. Do not delete anything. Restart your computer, then choose Open Bede. If it happens again, write to bede@agnusdei.ai.'
+        result_health = 'Bede was started, but it is not answering securely yet. No records were deleted. Do not delete anything. Wait a few minutes, then choose Open Bede. If it happens again, write to bede@agnusdei.ai.'
+        result_backup_model_missing = 'Bede is ready, but the AI model it was set up with is not on this computer''s model server, so lessons are using the backup provider you set up.'
+        result_backup_model = 'Bede is ready, but the AI model on this computer is not answering, so lessons are using the backup provider you set up. Make sure Ollama is open.'
+        result_model_missing = 'Bede is running, but the AI model it was set up with is not on the model server, so lessons will not start until it is.'
+        result_model_quiet = 'Bede is running, but it cannot reach its AI model, so lessons will not start yet. Make sure Ollama is open; Bede will keep trying on its own.'
+        result_model_unknown = 'Bede is running, but it could not yet confirm it can reach its AI model.'
     }
     es = @{
         title        = 'Bede'
@@ -127,7 +146,7 @@ $BedeText = @{
         preparing    = 'Preparando esta computadora. La primera vez puede tardar...'
         restart      = 'Reinicie la computadora para terminar y vuelva a abrir "Bede Setup".'
         browser      = 'Conteste las preguntas en su navegador. Esta ventana continúa cuando termine.'
-        declined     = 'La configuración no se completó. No se dio el consentimiento o se canceló. No se inició nada.'
+        declined     = 'La configuración no se completó. No se dio el consentimiento o se canceló. No se inició nada. Para continuar después, elija Configurar Bede.'
         starting     = 'Iniciando Bede. La primera vez puede tardar varios minutos...'
         notStarted   = 'Bede no inició. Reinicie la computadora e inténtelo de nuevo.'
         ready        = 'Bede está listo.'
@@ -178,8 +197,8 @@ $BedeText = @{
         kitPassword   = 'Al configurar la entrada, se reemplaza su contraseña de padre o madre.'
         kitKeepOld    = 'Guarde su código de restauración: las copias hechas con él todavía lo necesitan.'
         kitMoved      = 'Su Kit de recuperación reemplaza a su código de restauración. Las copias nuevas se abren con su Kit, no con el código. Guarde el código anterior: las copias hechas con él todavía lo necesitan. Kit:'
-        kitUnread     = 'Bede no pudo leer el Kit de recuperación de esta computadora, así que la restauración se detuvo antes de reemplazar nada. Compruebe que Bede esté funcionando y vuelva a intentarlo. Si sus registros están dañados, instale Bede de nuevo y luego restaure.'
-        kitLost       = 'Los registros de esta computadora ya no tienen su Kit de recuperación, así que aquí solo se puede restaurar una copia hecha con ese Kit. No se cambió nada. Para otra copia, instale Bede de nuevo y luego restaure. Kit:'
+        kitUnread     = 'Bede no pudo leer el Kit de recuperación de esta computadora, así que la restauración se detuvo antes de reemplazar nada. Compruebe que Bede esté funcionando y vuelva a intentarlo. Si sus registros están dañados, no borre nada y escriba a bede@agnusdei.ai.'
+        kitLost       = 'Los registros de esta computadora ya no tienen su Kit de recuperación, así que aquí solo se puede restaurar una copia hecha con ese Kit. No se cambió nada. Para otra copia, restaure en otra computadora con un Bede nuevo, o escriba a bede@agnusdei.ai. Kit:'
         kitFrom       = 'Las próximas copias se abren con el Kit de recuperación de esta copia. Kit:'
         kitNeeded     = 'Esta computadora todavía no tiene Kit de recuperación. Antes de la próxima copia, elija Ayúdame a entrar en Bede y configure la entrada. Guarde este código de restauración: la copia que restauró todavía lo necesita.'
         interrupted   = 'Una restauración anterior no terminó. Elija Restaurar primero. Lo que había antes está guardado aquí:'
@@ -192,6 +211,25 @@ $BedeText = @{
         stAway        = 'Su memoria no está conectada ahora.'
         stFailed      = 'El último intento no funcionó'
         stRestored    = 'Última restauración en esta computadora'
+        details       = 'Detalles para quien le ayude:'
+        # Lo que informa Install-Bede.ps1, por nombre.
+        result_engine = 'Docker Desktop no responde, así que la configuración no terminó. Sus registros no cambiaron. Abra Docker Desktop, espere a que diga que está funcionando e inténtelo de nuevo.'
+        result_engine_type = 'Docker en esta computadora es para otro tipo de procesador que este Bede, así que la configuración se detuvo. Sus registros no cambiaron. Escriba a bede@agnusdei.ai para recibir ayuda.'
+        result_package = 'Esta copia de Bede está dañada o incompleta, así que la configuración se detuvo antes de cambiar nada. Sus registros no cambiaron. Descargue el instalador otra vez y ábralo.'
+        result_other_version = 'Ya hay otra versión de Bede configurada en esta computadora, así que la configuración se detuvo y la dejó como está. Sus registros no cambiaron. No borre nada. Para cambiar de versión, escriba a bede@agnusdei.ai.'
+        result_unknown_settings = 'Esta computadora tiene ajustes de Bede que este instalador no reconoce, así que la configuración se detuvo y los dejó como están. Sus registros no cambiaron. No borre nada y escriba a bede@agnusdei.ai.'
+        result_download = 'Bede no terminó de descargarse. Sus registros no cambiaron. Revise la conexión a internet y el espacio libre de esta computadora, e inténtelo de nuevo.'
+        result_records_unknown = 'Docker no pudo decir si esta computadora ya tiene registros de Bede, así que la configuración se detuvo. Sus registros no cambiaron. Reinicie Docker Desktop e inténtelo de nuevo.'
+        result_lost_settings = 'Falta el archivo de ajustes, pero esta computadora todavía tiene registros de Bede. Sus registros no cambiaron. No borre nada. Guarde sus copias y su Kit de recuperación, y escriba a bede@agnusdei.ai para recibir ayuda.'
+        result_wizard = 'Las páginas de configuración no se abrieron o sus respuestas no se guardaron, así que Bede no se inició. Sus registros no cambiaron. Reinicie Docker Desktop e inténtelo de nuevo.'
+        result_lan_address = 'La dirección de la red de su casa que indicó no es privada, así que Bede no se inició. Sus registros no cambiaron. Escriba a bede@agnusdei.ai para recibir ayuda.'
+        result_start = 'Sus ajustes están guardados, pero Bede no inició. No se borró ningún registro. No borre nada. Reinicie la computadora y elija Abrir Bede. Si vuelve a pasar, escriba a bede@agnusdei.ai.'
+        result_health = 'Bede se inició, pero todavía no responde de forma segura. No se borró ningún registro. No borre nada. Espere unos minutos y elija Abrir Bede. Si vuelve a pasar, escriba a bede@agnusdei.ai.'
+        result_backup_model_missing = 'Bede está listo, pero el modelo de IA que eligió no está en el servidor de modelos de esta computadora; las lecciones usan el proveedor de respaldo que se configuró.'
+        result_backup_model = 'Bede está listo, pero el modelo de IA de esta computadora no responde; las lecciones usan el proveedor de respaldo que se configuró. Asegúrese de que Ollama esté abierto.'
+        result_model_missing = 'Bede está funcionando, pero el modelo de IA que eligió no está instalado en el servidor de modelos. Las lecciones no empezarán hasta que lo esté.'
+        result_model_quiet = 'Bede está funcionando, pero no puede comunicarse con su modelo de IA, así que las lecciones no empezarán todavía. Asegúrese de que Ollama esté abierto; Bede lo volverá a intentar por sí solo.'
+        result_model_unknown = 'Bede está funcionando, pero todavía no se pudo confirmar que alcance su modelo de IA.'
     }
 }
 
@@ -261,6 +299,33 @@ function Get-EnrolLink {
     return $links[-1]
 }
 
+function Get-InstallMessage {
+    # The wording for the result Install-Bede.ps1 named, or $null when it
+    # stopped without naming one.
+    param([string[]]$Output, [hashtable]$Text)
+    $names = @($Output | ForEach-Object { if ($_ -cmatch '^BEDE_RESULT\|([a-z_]+)\s*$') { $Matches[1] } })
+    if ($names.Count -eq 0) { return $null }
+    switch -CaseSensitive ($names[-1]) {
+        'ready'      { return $Text.ready }
+        'canceled'   { return $Text.declined }
+        'bad_campus' { return $Text.badCampus }
+    }
+    return $Text['result_' + $names[-1]]
+}
+
+function Find-DockerDesktop {
+    # Docker Desktop's two default folders: all users, and per user (which
+    # Docker recommends). $null when it is in neither.
+    param([string]$ProgramFiles, [string]$LocalAppData)
+    $folders = @()
+    if ($ProgramFiles) { $folders += (Join-Path $ProgramFiles 'Docker/Docker') }
+    if ($LocalAppData) { $folders += (Join-Path $LocalAppData 'Programs/DockerDesktop') }
+    foreach ($folder in $folders) {
+        if (Test-Path -LiteralPath (Join-Path $folder 'Docker Desktop.exe') -PathType Leaf) { return $folder }
+    }
+    return $null
+}
+
 function ConvertTo-BedeArgument {
     # Windows command-line quoting: a profile folder often has a space in it.
     param([string]$Value)
@@ -283,6 +348,9 @@ $LogPath = Join-Path $LogDir 'bede-window.log'
 $WizardName = 'bede-setup-wizard-run'
 $script:Busy = $false
 $script:Failed = $false
+$script:CloseWhenDone = $false
+$script:wizardOpened = $false
+$script:nextLook = Get-Date
 
 function Write-BedeLog([string]$Message) {
     New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
@@ -292,6 +360,10 @@ function Write-BedeLog([string]$Message) {
 function Ask-YesNo([string]$Question) {
     $answer = [System.Windows.Forms.MessageBox]::Show($Question, $T.title, 'YesNo', 'Question', 'Button2')
     return $answer -eq [System.Windows.Forms.DialogResult]::Yes
+}
+
+function Show-BedeMessage([string]$Message) {
+    [System.Windows.Forms.MessageBox]::Show($Message, $T.title) | Out-Null
 }
 
 # ── The window ───────────────────────────────────────────────────────────────
@@ -380,14 +452,21 @@ function Test-Engine {
 }
 
 function Start-Engine {
+    $desktop = Find-DockerDesktop -ProgramFiles $env:ProgramFiles -LocalAppData $env:LOCALAPPDATA
     if (-not (Get-Command docker.exe -ErrorAction SilentlyContinue)) {
+        # Installed while this window was open, or per user: not on this
+        # process's PATH yet.
+        $env:Path += ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+        if ($desktop) { $env:Path += ';' + (Join-Path $desktop 'resources/bin') }
+    }
+    if (-not (Get-Command docker.exe -ErrorAction SilentlyContinue)) {
+        if ($desktop) { Set-Status $T.engineStuck; return $false }
         if (Ask-YesNo $T.noEngine) { Start-Process 'https://www.docker.com/products/docker-desktop/' }
         return $false
     }
     if (Test-Engine) { return $true }
     Set-Status $T.startEngine
-    $desktop = Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
-    if (Test-Path -LiteralPath $desktop) { Start-Process -FilePath $desktop }
+    if ($desktop) { Start-Process -FilePath (Join-Path $desktop 'Docker Desktop.exe') }
     $deadline = (Get-Date).AddMinutes(5)
     while ((Get-Date) -lt $deadline) {
         if (Test-Engine) { return $true }
@@ -409,7 +488,20 @@ function Wait-BedeHealthy {
     return $false
 }
 
+function Set-DatabaseNetwork($Install) {
+    # A hosted database is outside this computer and needs a way out of
+    # docker-compose.yml's `data` network. An older .env says nothing about it
+    # (scripts/db_runtime_role_env.sh does the same on Mac and Linux).
+    $envPath = Join-Path $Install.Folder '.env'
+    if (-not (Test-Path -LiteralPath $envPath)) { return }
+    $lines = @(Get-Content -LiteralPath $envPath)
+    if (@($lines | Where-Object { $_ -cmatch '^BEDE_DATABASE_INTERNAL=' }).Count -gt 0) { return }
+    if (@($lines | Where-Object { $_ -cmatch '^DATABASE_URL=.*@[^/?:]+\.[^/?:]+' }).Count -eq 0) { return }
+    [System.IO.File]::AppendAllText($envPath, "`r`nBEDE_DATABASE_INTERNAL=false`r`n")
+}
+
 function Start-Bede($Install) {
+    Set-DatabaseNetwork $Install
     if (-not (Start-Engine)) { return $false }
     Set-Status $T.starting
     $up = @('up', '-d')
@@ -441,9 +533,34 @@ function Open-SignInHelp {
     Start-Process $link
 }
 
-function Invoke-ChildScript([string]$Script, [string[]]$Arguments) {
+function Invoke-ChildScript([string]$Script, [string[]]$Arguments, [scriptblock]$WhileRunning) {
     $all = @('-NoLogo', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', $Script) + $Arguments
-    return Invoke-Hidden -Program 'powershell.exe' -Arguments $all -Folder $PSScriptRoot
+    return Invoke-Hidden -Program 'powershell.exe' -Arguments $all -Folder $PSScriptRoot -WhileRunning $WhileRunning
+}
+
+function Watch-Wizard {
+    # Opens the setup page once it answers, and says when it has finished.
+    if ((Get-Date) -lt $script:nextLook) { return }
+    $script:nextLook = (Get-Date).AddSeconds(1)
+    & curl.exe -sf --max-time 1 -o NUL 'http://127.0.0.1:8765/' 2>$null
+    if ($LASTEXITCODE -eq 0) {
+        if ($script:wizardOpened) { return }
+        $script:wizardOpened = $true
+        Set-Status $T.browser
+        Start-Process 'http://127.0.0.1:8765/'
+    } elseif ($script:wizardOpened -and $status.Text -eq $T.browser) {
+        Set-Status $T.starting
+    }
+}
+
+function Stop-Wizard {
+    # The browser questions can be abandoned; nothing else is interrupted.
+    # $true when the setup page was running and has been stopped.
+    try {
+        $running = Invoke-Hidden -Program 'docker' -Arguments @('ps', '-q', '--filter', ('name=' + $WizardName))
+        if ($running.Code -ne 0 -or -not ($running.Output -join '').Trim()) { return $false }
+        return (Invoke-Hidden -Program 'docker' -Arguments @('rm', '-f', $WizardName)).Code -eq 0
+    } catch { Write-BedeLog ($_ | Out-String); return $false }
 }
 
 # ── Full snapshot and restore (the Mac/Linux twin is scripts/snapshot/snapshot.sh) ──
@@ -933,18 +1050,9 @@ function Invoke-SourceSetup {
 
     Set-Status $T.browser
     Invoke-Hidden -Program 'docker' -Arguments @('rm', '-f', $WizardName) | Out-Null
-    $script:opened = $false
-    $openWhenReady = {
-        if (-not $script:opened) {
-            & curl.exe -sf --max-time 1 -o NUL 'http://127.0.0.1:8765/' 2>$null
-            if ($LASTEXITCODE -eq 0) {
-                $script:opened = $true
-                Start-Process 'http://localhost:8765'
-            }
-        }
-    }
+    $script:wizardOpened = $false
     try {
-        $wizard = Invoke-Hidden -Program 'docker' -Folder $install.Folder -WhileRunning $openWhenReady -Arguments @(
+        $wizard = Invoke-Hidden -Program 'docker' -Folder $install.Folder -WhileRunning { Watch-Wizard } -Arguments @(
             'run', '--rm', '--name', $WizardName, '-p', '127.0.0.1:8765:8765',
             '-e', ('HOST_LAN_IP=' + $address), '-v', ($install.Folder + ':/repo'), 'bede-setup-wizard')
     } finally {
@@ -975,10 +1083,21 @@ function Invoke-ReleaseInstall {
         $context = @('-Context', 'campus', '-CampusId', $campus)
     }
     if (-not (Start-Engine)) { return }
-    Set-Status ($T.preparing + ' ' + $T.browser)
-    $result = Invoke-ChildScript (Join-Path $PSScriptRoot 'Install-Bede.ps1') $context
-    if ($result.Code -ne 0) { throw 'The installation did not finish.' }
-    Set-Status $T.ready
+    Set-Status $T.preparing
+    # A setup page left from an earlier try must not be opened or reused.
+    Invoke-Hidden -Program 'docker' -Arguments @('rm', '-f', $WizardName) | Out-Null
+    $script:wizardOpened = $false
+    $result = Invoke-ChildScript (Join-Path $PSScriptRoot 'Install-Bede.ps1') $context { Watch-Wizard }
+    $message = Get-InstallMessage -Output $result.Output -Text $T
+    if (-not $message) { throw 'The installation did not finish.' }
+    if ($result.Code -ne 0 -and $message -cne $T.declined) {
+        $script:Failed = $true
+        $message += "`r`n`r`n" + $T.details + "`r`n" + $LogPath
+    }
+    Set-Status $message
+    # The label is short; a dialog shows all of it.
+    $closing = $script:CloseWhenDone -and $message -ceq $T.declined
+    if ($message -cne $T.ready -and -not $closing) { Show-BedeMessage $message }
 }
 
 function Invoke-BedeAction([string]$Name) {
@@ -1017,6 +1136,7 @@ function Invoke-BedeAction([string]$Name) {
         $progress.Visible = $false
         Update-Buttons
     }
+    if ($script:CloseWhenDone) { $form.Close() }
 }
 
 function Update-Buttons {
@@ -1041,9 +1161,8 @@ $closeButton.Add_Click({ $form.Close() })
 $form.Add_FormClosing({
     if ($script:Busy) {
         $_.Cancel = $true
-        # The browser questions can be abandoned; nothing else is interrupted.
-        if ($status.Text -eq $T.browser) { Invoke-Hidden -Program 'docker' -Arguments @('rm', '-f', $WizardName) | Out-Null }
-        else { [System.Windows.Forms.MessageBox]::Show($T.busy, $T.title) | Out-Null }
+        if (Stop-Wizard) { $script:CloseWhenDone = $true }
+        elseif (-not $script:CloseWhenDone) { Show-BedeMessage $T.busy }
     }
 })
 

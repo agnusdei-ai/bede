@@ -2967,6 +2967,7 @@ an operational step, not a switch in code. The ruling began the same day as
 "local means local" (no cloud voice when the local model is forced) and was
 widened before it shipped; forcing the local model still refuses a cloud
 voice on any deployment, the demo included.
+(2026-12-30: the demo now closes at the end of January 15, 2027; see entry 78.)
 
 - **The demo is marked, not inferred.** `BEDE_DEPLOYMENT=public_demo` is set
   in `render.yaml` and nowhere else; every other deployment is a product
@@ -3539,6 +3540,11 @@ subject's opening line. Nothing else new is added; a later feature needs a
 pilot's request. What is still missed is listed in
 `docs/release/KNOWN_LIMITATIONS_1_0.md`.
 
+**Freeze lifted for two items (owner, 2026-12-30, in writing):** page uploads in
+Ask Bede, reusing Practice Coach's upload checks, and a weekly parent report in
+Progress that the parent adjusts through Ask Bede ("First in the next PR" and
+"part of Progress/Diagnostic measurement now"). Everything else stays frozen.
+
 ## 51. `[PRODUCT]` The moderation check fails closed
 
 **Status:** closed
@@ -3861,6 +3867,7 @@ instance is the public demo, an evaluation that keeps a visitor's entries for
 at most 6 hours and closes on 2026-12-31 (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`).
 There is no online version a family can keep its records in, and
 `docs/DEPLOYMENT_PROFILES.md` (entry 49) has no profile for one.
+(2026-12-30: that date is now January 15, 2027; see entry 78.)
 
 **What stands in the way, as built.**
 1. **A standing ruling.** Entry 46 makes every product install local-only for
@@ -3994,7 +4001,9 @@ while the release freeze stands. Entry 50 is not lifted by this entry.
   12); any second capability, each of which needs its own spec on Locuto's side
   and its own entry. Three guard tests that pinned the registry empty now pin it
   to exactly this one capability.
-- **The demo preview** calls no server, model, or Locuto. It says so on screen.
+- **The demo preview is removed (amended 2026-12-31, owner).** The static
+  "Locuto preview" this entry added to the public demo is no longer part of it.
+  The capability and the listener are unchanged.
 - **Rollback.** Remove the registry entry and `draft_capability.py`, and restore
   the three guard tests to assert an empty registry. The listener being off
   means nothing needs migrating.
@@ -4851,3 +4860,58 @@ working until its signed date after a refund.
 **Ships closed.** Production lists no plan to sell, so checkout answers 503. The settings that open it are in
 [`LICENSE_SERVER_SETUP.md`](LICENSE_SERVER_SETUP.md), "Open the $2,599 checkout". It has been tested against a
 mock Stripe only.
+
+---
+
+## 76. `[PRODUCT]` The public demo stores nothing
+
+**Status:** closed
+
+**Decided** 2026-12-30 by the owner: "The demo must not store any data", and it
+operates differently from the core product. The public demo's database is held
+in memory only, it writes no audit entry or AI usage record (so a safety match
+there is not recorded), and it keeps no web access log. The child still gets
+the supportive reply. Family and school installs are unchanged.
+
+Records written before this stay in the demo's Postgres database until a
+separate decision; nothing deletes them.
+
+---
+
+## 77. `[DESIGN]` Only one part of Bede can reach the internet
+
+**Status:** closed
+
+**Decided** 2026-12-30 by the owner: harden the containers "so it avoids any non local internet threats and
+vulnerabilities". An installed Bede's containers have no route to the internet, except one small gate that passes
+connections only to the services that family set up. Bede also answers only devices on the home network.
+
+**A family configures nothing (owner, 2026-12-30).** What the gate opens follows from what the family already set up,
+so there is no firewall, port or allow list for a parent to fill in. Bede stays an open ecosystem: Locuto's listener
+and a tool server the parent names work from behind the walls with nothing else to open
+(`homeschool-api/tests/test_network_walls.py`). Both stay off until turned on, as before (entry 60 for Locuto).
+
+**Chosen here, for the owner to change.** The gate (`homeschool-api/core/egress_gate.py`) uses the API's own image
+rather than a third-party proxy. It is never given a key. A family's own VPN addresses (100.64.0.0/10) count as home.
+Only the API and the database jobs can find the database.
+
+**Limits.** A hosted database needs its network opened (`BEDE_DATABASE_INTERNAL=false`, written by setup and by
+`make start`), and on that install the API can reach the internet through it. A device that arrives by a public IPv6
+address looks local to Caddy, because Docker hides it. A child's tablet still fetches picture-study images from
+Wikimedia itself. The public demo runs elsewhere and is unchanged.
+
+---
+
+## 78. `[PRODUCT]` The public demo stays open through January 15, 2027
+
+**Status:** closed
+
+**Decided (2026-12-30, owner):** "extend the demo to January 15th". The demo closes at the end of that day in
+Central time (`2027-01-16T06:00:00Z`), as it was going to on December 31, 2026.
+
+**Supersedes** the December 31, 2026 closing date wherever this register gives it (entries 46 and 58). Those entries
+keep their original words as the record. Nothing else about the demo changes.
+
+**Still open.** Zero data retention and the Mistral training switch were to be confirmed before the demo closed. No
+confirmation is recorded, and two more weeks of the demo do not settle it
+([`VENDOR_DATA_FLOW.md`](VENDOR_DATA_FLOW.md)).

@@ -68,7 +68,7 @@ def test_the_demo_selects_the_local_voice_and_keeps_the_openai_voice_for_a_rever
     env = {e["key"]: e.get("value") for e in _demo_service()["envVars"] if "key" in e}
     assert env["TTS_PROVIDER"] == "local" and env["LOCAL_TTS_URL"] == "http://127.0.0.1:5000"
     assert env["OPENAI_TTS_MODEL"] and env["OPENAI_TTS_VOICE"]
-    # Transcription and the text model stay on OpenAI until 2026-12-31.
+    # Transcription and the text model stay on OpenAI until 2027-01-15.
     assert env["TRANSCRIPTION_PROVIDER"] == "openai"
     assert env["BEDE_ADAPTER_ORDER"].startswith("openai")
 
@@ -89,7 +89,11 @@ def test_the_demo_image_runs_the_product_api_unchanged():
     # with the same flags.
     cmd = cmd[cmd.index("--") + 1:] if "--" in cmd else cmd
     start = START.read_text()
-    assert f"exec {' '.join(cmd)}" in start, "the demo's uvicorn flags differ from the product image's"
+    # One difference on purpose: the demo keeps no access log, since it stores
+    # nothing about a visitor (docs/DECISIONS.md).
+    exec_line = next(x for x in start.splitlines() if x.startswith("exec uvicorn"))
+    assert exec_line.replace("--no-access-log ", "") == f"exec {' '.join(cmd)}", \
+        "the demo's uvicorn flags differ from the product image's"
     assert 'CMD ["/opt/demo/start.sh"]' in final
 
 

@@ -108,7 +108,7 @@ and Resend's is pre-signed for every account.
 this anywhere. The public demo sends lessons, including any drawing or worksheet
 photo a visitor attaches, to OpenAI (primary) and Mistral (backup). OpenAI's and
 Mistral's terms above put conditions on processing children's personal data, so
-before the demo closes on December 31, 2026, confirm zero data retention and the
+before the demo closes on January 15, 2027 (moved from December 31, 2026), confirm zero data retention and the
 Mistral training switch in those accounts, or keep children's data out of the
 demo.
 
@@ -130,7 +130,7 @@ on a setting:
   synthesize the audio the child hears. Nothing the child said is ever
   part of this payload. **Nothing sends this today.** It can apply only to
   the public demo (`BEDE_DEPLOYMENT=public_demo`, `render.yaml`), which runs
-  until its beta ends on December 31, 2026
+  until its beta ends on January 15, 2027
   (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`), and since 2026-11-30 (owner
   direction, entry 46) the demo speaks in the same local voice as an installed
   Bede, run inside its own Render service (`deploy/demo/`,
@@ -248,6 +248,11 @@ The image diagram (`Diagram.tsx`, `WIKI_SUMMARY`) holds only the
 article title, and only a picture hosted on Wikimedia Commons (freely
 licensed) is shown, with a credit line. No quiz text, answer or learner
 detail goes with the request; the article title is the only thing sent.
+
+Pages a parent adds to Ask Bede follow the same rules as Practice Coach: the
+local model when one is configured, otherwise the one cloud provider the parent
+ticks, with no failover. The text copied from those pages goes with each later
+message in that conversation to the same place, and is never stored.
 
 `data/visual_aids.json` stores a Wikipedia article title (`wiki_title`),
 never an image URL or a copy of the image — deliberately, so the catalog

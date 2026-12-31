@@ -23,7 +23,7 @@ doc = yaml.safe_load((root / "docker-compose.yml").read_text())
 # (build-bede-operator.yml builds it with the pinned voice files, publishes it
 # and embeds it in images.tar), so the pilot Mac speaks in Bede's voice.
 for name, image in {"api": "api", "migrate": "api", "locuto-ipc": "api", "ui": "ui",
-                    "trust": "trust", "voice": "voice"}.items():
+                    "trust": "trust", "voice": "voice", "egress": "api"}.items():
     svc = doc["services"][name]
     if "build" not in svc:
         raise SystemExit(f"Missing image build context for {name}")

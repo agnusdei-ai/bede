@@ -70,7 +70,8 @@
         at <a href="/inquire/">/inquire/</a>, share feedback at
         <a href="/survey/">/survey/</a>, or use an email link.
         The interactive demo under <code>/bede/</code> is a different thing
-        entirely: a separate, time-limited online demo
+        entirely: a separate, time-limited online demo, open through
+        January 15, 2027 (Central Time),
         that runs in the cloud, on our own servers, so you can try Bede
         without installing anything. It is not the product a family
         actually buys.
@@ -149,7 +150,7 @@
       <table class="tracker-table privacy-storage" role="table" aria-label="Demo browser storage">
         <tr role="row"><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Category</th><th scope="col">Purpose</th><th scope="col">Lifetime</th></tr>
         <tr>
-          <td><code>bede-demo-consent-v2</code></td>
+          <td><code>bede-demo-consent-v3</code></td>
           <td>localStorage</td>
           <td>Functional</td>
           <td>Remembers that this browser already acknowledged the demo's data-use notice, so it is not shown again on this device.</td>
@@ -208,7 +209,7 @@
           <td><code>bede-demo-chat-&lt;code&gt;</code></td>
           <td>sessionStorage</td>
           <td>Strictly necessary</td>
-          <td>The in-progress chat, kept only in the browser tab so a reload does not lose it. Never written to our servers.</td>
+          <td>The in-progress chat, kept only in the browser tab so a reload does not lose it. Sent to our server to get each reply, and not saved there to a database.</td>
           <td>Tab close / logout</td>
         </tr>
         <tr>
@@ -295,7 +296,7 @@
         <tr role="row"><th scope="col">Service</th><th scope="col">What reaches it</th><th scope="col">Purpose</th></tr>
         <tr>
           <td>OpenAI</td>
-          <td>The conversation text, to generate Bede's replies; and your microphone audio, if you use the mic, to transcribe it into text. Bede's spoken voice is now hosted by Bede itself, inside its own server, and lines it has spoken are held in your browser's memory (not storage) until the session ends or the tab closes; the text model and transcription stay on OpenAI until December 31, 2026</td>
+          <td>The conversation text, to generate Bede's replies; and your microphone audio, if you use the mic, to transcribe it into text. Bede's spoken voice is now hosted by Bede itself, inside its own server, and lines it has spoken are held in your browser's memory (not storage) until the session ends or the tab closes; the text model and transcription stay on OpenAI until January 15, 2027</td>
           <td>Primary AI tutoring &amp; transcription provider for this demo</td>
         </tr>
         <tr>
@@ -363,6 +364,7 @@
         <a href="/survey/">Share your experience</a>
         <a href="/inquire/">Plan your engagement</a>
       </nav>
+      <p class="footer-demo-date">Public demo open through January 15, 2027 (Central Time).</p>
       <p class="footer-copyright">&copy; 2026 Agnus Dei Technologies, LLC. All rights reserved.</p>
     </footer>
 </body>

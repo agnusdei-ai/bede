@@ -15,6 +15,7 @@ import re
 
 import httpx
 
+from core.public_demo_beta import PUBLIC_DEMO_LAST_DAY_TEXT
 from core.config import DEFAULT_RESEND_FROM_ADDRESS, settings
 
 log = logging.getLogger(__name__)
@@ -75,7 +76,7 @@ def _summary_to_html_paragraphs(summary_text: str) -> str:
     return "\n".join(html_paragraphs)
 
 
-def build_summary_email_html(student_name: str, summary_text: str) -> str:
+def build_summary_email_html(student_name: str, summary_text: str, public_demo: bool = False) -> str:
     """
     Wraps Bede's session summary in a plain, honest email template — the
     disclaimer is not boilerplate, it's the whole point: this is Bede's
@@ -84,6 +85,11 @@ def build_summary_email_html(student_name: str, summary_text: str) -> str:
     """
     safe_name = html.escape(student_name)
     body = _summary_to_html_paragraphs(summary_text)
+    demo_line = (
+        f"<p style=\"font-size: 12px; color: #6b7280;\">The Bede public demo is open through "
+        f"{PUBLIC_DEMO_LAST_DAY_TEXT} (Central Time).</p>"
+        if public_demo else ""
+    )
     return f"""\
 <!DOCTYPE html>
 <html>
@@ -99,9 +105,10 @@ def build_summary_email_html(student_name: str, summary_text: str) -> str:
   </div>
   <p style="font-size: 12px; color: #9ca3af; margin-top: 32px; border-top: 1px solid #e5e7eb; padding-top: 16px;">
     You're receiving this because you asked Bede to send it, once, to this address.
-    It isn't stored anywhere — not in a database, not in a log — and nothing here was ever
-    shown to {safe_name}.
+    We don't save it in a database or a log; the email services that carry it keep copies
+    under their own terms. Nothing here was ever shown to {safe_name}.
   </p>
+  {demo_line}
 </body>
 </html>"""
 

@@ -8,14 +8,14 @@ beforeEach(() => vi.useFakeTimers())
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
 describe('public beta deadline', () => {
-  it('allows the whole December 31 Central day and closes at midnight', () => {
-    expect(publicDemoClosed(Date.parse('2027-01-01T05:59:59.999Z'))).toBe(false)
-    expect(publicDemoClosed(Date.parse('2027-01-01T06:00:00Z'))).toBe(true)
-    expect(publicDemoClosed(Date.parse('2027-01-02T00:00:00Z'))).toBe(true)
+  it('allows the whole January 15 Central day and closes at midnight', () => {
+    expect(publicDemoClosed(Date.parse('2027-01-16T05:59:59.999Z'))).toBe(false)
+    expect(publicDemoClosed(Date.parse('2027-01-16T06:00:00Z'))).toBe(true)
+    expect(publicDemoClosed(Date.parse('2027-01-17T00:00:00Z'))).toBe(true)
   })
 
   it('closes an already-open tab without requiring a reload', () => {
-    vi.setSystemTime(new Date('2027-01-01T05:59:59Z'))
+    vi.setSystemTime(new Date('2027-01-16T05:59:59Z'))
     const { result } = renderHook(usePublicDemoClosed)
     expect(result.current).toBe(false)
     act(() => { vi.advanceTimersByTime(1000) })
@@ -23,9 +23,9 @@ describe('public beta deadline', () => {
   })
 
   it.each(['focus', 'visibilitychange'])('checks again when a suspended tab resumes via %s', event => {
-    vi.setSystemTime(new Date('2026-12-31T18:00:00Z'))
+    vi.setSystemTime(new Date('2027-01-15T18:00:00Z'))
     const { result } = renderHook(usePublicDemoClosed)
-    vi.setSystemTime(new Date('2027-01-01T07:00:00Z'))
+    vi.setSystemTime(new Date('2027-01-16T07:00:00Z'))
     act(() => (event === 'focus' ? window : document).dispatchEvent(new Event(event)))
     expect(result.current).toBe(true)
   })

@@ -150,7 +150,7 @@
       <table class="tracker-table privacy-storage" role="table" aria-label="Demo browser storage">
         <tr role="row"><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Category</th><th scope="col">Purpose</th><th scope="col">Lifetime</th></tr>
         <tr>
-          <td><code>bede-demo-consent-v2</code></td>
+          <td><code>bede-demo-consent-v3</code></td>
           <td>localStorage</td>
           <td>Functional</td>
           <td>Remembers that this browser already acknowledged the demo's data-use notice, so it is not shown again on this device.</td>
@@ -209,7 +209,7 @@
           <td><code>bede-demo-chat-&lt;code&gt;</code></td>
           <td>sessionStorage</td>
           <td>Strictly necessary</td>
-          <td>The in-progress chat, kept only in the browser tab so a reload does not lose it. Never written to our servers.</td>
+          <td>The in-progress chat, kept only in the browser tab so a reload does not lose it. Sent to our server to get each reply, and not saved there to a database.</td>
           <td>Tab close / logout</td>
         </tr>
         <tr>

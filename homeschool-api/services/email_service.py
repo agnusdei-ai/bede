@@ -105,8 +105,8 @@ def build_summary_email_html(student_name: str, summary_text: str, public_demo: 
   </div>
   <p style="font-size: 12px; color: #9ca3af; margin-top: 32px; border-top: 1px solid #e5e7eb; padding-top: 16px;">
     You're receiving this because you asked Bede to send it, once, to this address.
-    It isn't stored anywhere — not in a database, not in a log — and nothing here was ever
-    shown to {safe_name}.
+    We don't save it in a database or a log; the email services that carry it keep copies
+    under their own terms. Nothing here was ever shown to {safe_name}.
   </p>
   {demo_line}
 </body>

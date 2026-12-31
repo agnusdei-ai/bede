@@ -55,7 +55,7 @@ describe('CodeScreen privacy notice link', () => {
   })
 
   it('opens the consent modal for review when pressed, even after consent was already given', async () => {
-    localStorage.setItem('bede-demo-consent-v2', 'true')
+    localStorage.setItem('bede-demo-consent-v3', 'true')
 
     await act(async () => {
       render(<CodeScreen onLoggedIn={vi.fn()} />)
@@ -87,7 +87,7 @@ describe('ConsentModal localization', () => {
     // above, guarded here since these bullets also use Trans with a custom
     // components map.
     expect(
-      screen.getByText((_, node) => node?.textContent === 'Tu conversación nunca se guarda. Nada de lo que tú o tu estudiante digan se guarda, jamás.')
+      screen.getByText((_, node) => node?.textContent === 'No guardamos su conversación en una base de datos, pero empresas de IA la reciben. Lo que usted o su estudiante escriben se envía a OpenAI (o, si no está disponible, a Mistral o Anthropic) para que Bede pueda responder, y el audio del micrófono se envía a OpenAI para convertirlo en texto. Esas empresas pueden conservar lo que reciben por un tiempo, según sus propios términos. Una copia del chat queda en esta pestaña del navegador hasta que usted la cierre o cierre la sesión.')
     ).toBeTruthy()
 
     const privacyLink = screen.getByRole('link', { name: /Aviso de Privacidad/ })

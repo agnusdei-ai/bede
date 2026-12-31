@@ -3,7 +3,8 @@
 
 Every case runs the real shell with stand-in `docker`, `colima`, `uname`,
 `sysctl` and `curl`, in a throwaway home folder. The real engine is booted by
-.github/workflows/mac-engine.yml, not here.
+.github/workflows/mac-engine.yml, not here. CI runs this file through
+homeschool-api/tests/test_bede_engine.py.
 """
 import hashlib
 import io
@@ -76,6 +77,7 @@ class World:
             case "$2" in hw.optional.arm64) echo 1 ;; hw.ncpu) echo 10 ;; hw.memsize) echo 17179869184 ;; esac
             """)
         self.stub("curl", f"""\
+            echo "$*" >> $S/curl-asked
             while [[ $# -gt 0 ]]; do case "$1" in -o) out="$2"; shift ;; https://*) url="$1" ;; esac; shift; done
             echo "$url" >> $S/curl
             [[ -f $S/offline ]] && exit 6
@@ -208,6 +210,92 @@ def test_a_lock_left_by_a_power_cut_does_not_block_the_next_start(mac):
     assert mac.ensure()[0] == 0
 
 
+def _update(mac):
+    """A newer Bede pins another Colima; the Mac is then restarted."""
+    (mac.site / "colima").write_text(_script(COLIMA, mac.state) + "# newer\n")
+    lines = (mac.app / "engine.lock").read_text().splitlines()
+    sha = hashlib.sha256((mac.site / "colima").read_bytes()).hexdigest()
+    lines[1] = " ".join(lines[1].split()[:3] + [sha])
+    (mac.app / "engine.lock").write_text("\n".join(lines) + "\n")
+    (mac.state / "own-up").unlink()
+    (mac.state / "curl").unlink()
+
+
+def test_an_update_without_the_internet_still_starts_the_engine_already_here(mac):
+    assert mac.ensure()[0] == 0
+    before = (mac.engine / "tools/installed").read_text()
+    _update(mac)
+    (mac.state / "offline").touch()
+    rc, problem, _, _ = mac.ensure()
+    assert (rc, problem) == (0, "") and (mac.state / "own-up").exists()
+    assert (mac.engine / "tools/installed").read_text() == before
+    # With the network back, the next start takes the update, and not the disk
+    # image, which only ever makes a new virtual machine.
+    (mac.state / "offline").unlink()
+    (mac.state / "own-up").unlink()
+    (mac.state / "curl").unlink()
+    assert mac.ensure()[0] == 0
+    assert "# newer" in (mac.engine / "tools/bin/colima").read_text()
+    assert not any("image" in url for url in mac.log("curl"))
+
+
+def test_a_download_that_stops_moving_is_given_up_and_tried_again(mac):
+    assert mac.ensure()[0] == 0
+    asked = mac.log("curl-asked")
+    assert asked and all("--speed-time 60" in a and "--speed-limit" in a and "--retry 3" in a for a in asked)
+
+
+def test_an_engine_that_accepts_the_question_and_never_answers_is_restarted(mac):
+    assert mac.ensure()[0] == 0
+    (mac.state / "own-hangs").touch()
+    # A full stop clears it, as a virtual machine that is stopped does.
+    colima = mac.engine / "tools/bin/colima"
+    colima.write_text(colima.read_text().replace("stop) rm -f $S/own-up", "stop) rm -f $S/own-up $S/own-hangs"))
+    out = mac.bash("source ./bede-engine.sh; bede_engine_start; echo rc=$?", BEDE_DOCKER_INFO_SECONDS="1")
+    assert "rc=0" in out.stdout, out.stderr
+    assert [l.split()[0] for l in mac.log("colima")][-3:] == ["start", "stop", "start"]
+    (mac.state / "own-hangs").touch()
+    began = time.monotonic()
+    assert mac.bash("bash ./bede-engine.sh status", BEDE_DOCKER_INFO_SECONDS="1").returncode != 0
+    assert time.monotonic() - began < 10
+    assert not (mac.engine / "starting").exists()
+
+
+@pytest.mark.parametrize("name", ["setup-gui.command", "piped"])
+def test_a_start_waits_for_another_whatever_that_one_is_called(mac, name):
+    """Two starts at once must never both drive the one virtual machine."""
+    assert mac.ensure()[0] == 0
+    (mac.state / "own-up").unlink()
+    colima = mac.engine / "tools/bin/colima"
+    colima.write_text(colima.read_text().replace("  start)\n", "  start)\n    echo in >> $S/order; /bin/sleep 3; echo out >> $S/order\n"))
+    script = 'source ./bede-engine.sh; bede_engine_start\n'
+    env = {"PATH": f"{mac.bin}:/usr/bin:/bin", "HOME": str(mac.home)}
+    if name == "piped":
+        first = subprocess.Popen(["/bin/bash"], cwd=mac.app, env=env, stdin=subprocess.PIPE, text=True)
+        first.stdin.write(script)
+        first.stdin.close()
+    else:
+        (mac.app / name).write_text(script)
+        first = subprocess.Popen(["/bin/bash", name], cwd=mac.app, env=env)
+    while not (mac.state / "order").exists():
+        time.sleep(0.05)
+    (mac.app / "other.sh").write_text(script)
+    assert mac.bash("bash other.sh").returncode == 0
+    assert first.wait(20) == 0
+    assert mac.log("order") == ["in", "out"]
+
+
+def test_a_number_given_out_again_after_a_restart_does_not_hold_the_lock(mac):
+    assert mac.ensure()[0] == 0
+    (mac.state / "own-up").unlink()
+    (mac.engine / "starting").mkdir()
+    # This very test's process, but begun at another time.
+    (mac.engine / "starting/pid").write_text(f"{os.getpid()}|Mon Jan  1 00:00:00 2024")
+    began = time.monotonic()
+    assert mac.ensure()[0] == 0 and time.monotonic() - began < 10
+    assert not list(mac.engine.glob("starting*"))
+
+
 @pytest.mark.parametrize("running", [True, False])
 def test_a_bede_set_up_on_docker_desktop_is_never_given_an_empty_new_engine(tmp_path, running):
     mac = World(tmp_path, desktop=True)
@@ -288,6 +376,27 @@ def test_the_sign_in_item_reopens_classroom_access(mac):
     (mac.engine / "classroom").write_text("192.168.1.50\n")
     assert _classroom(mac, 'bash "$BEDE_ENGINE_HOME/bede-engine.sh" start').returncode == 0
     assert len(mac.log("listening")) == 2
+
+
+def test_classroom_access_turned_off_while_the_mac_waits_for_its_network_stays_off(mac):
+    assert mac.ensure()[0] == 0
+    (mac.engine / "classroom").write_text("192.168.1.50\n")
+    # The address comes back only after access was turned off.
+    mac.stub("ifconfig", '[[ -f $S/network ]] && echo "  inet 192.168.1.50 netmask 0xffffff00"; true\n')
+    mac.stub("launchctl", LAUNCHD)
+    mac.stub("netstat", "cat $S/listening 2>/dev/null; true\n")
+    out = mac.bash('source ./bede-engine.sh; bede_engine_env "$PWD"; bash "$BEDE_ENGINE_HOME/bede-engine.sh" start & waiting=$!; '
+                   f'source ./bede-engine.sh; bede_engine_env "$PWD"; /bin/sleep 3; bede_engine_classroom off; touch {mac.state}/network; wait $waiting')
+    assert out.returncode == 0, out.stderr
+    assert mac.log("listening") == [] and not list(mac.engine.glob("classroom*"))
+
+
+def test_turning_classroom_access_off_closes_it_even_when_nothing_was_remembered(mac):
+    assert mac.ensure()[0] == 0
+    assert _classroom(mac, 'bede_engine_classroom 192.168.1.50; rm "$BEDE_ENGINE_HOME/classroom"').returncode == 0
+    assert len(mac.log("listening")) == 2
+    assert _classroom(mac, "bede_engine_classroom off").returncode == 0
+    assert mac.log("listening") == []
 
 
 def test_inside_the_engine_bede_is_only_ever_published_on_loopback(mac):

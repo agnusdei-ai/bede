@@ -162,11 +162,19 @@ stand-ins; `mac-engine.yml` boots the real engine on an Intel Mac.
 It is Docker Engine in a WSL 2 environment named `bede-engine` that sees only
 `%LOCALAPPDATA%\Bede` (as `/bede`) and cannot run Windows programs; its disk,
 which holds the records, is `%LOCALAPPDATA%\BedeEngine\disk`. Every docker
-command goes through `Get-EngineArguments` (never `docker.exe`), settings
+command goes through `Invoke-BedeDocker` (the window) or `Invoke-EngineDocker`
+(`Install-Bede.ps1`), which use `Get-EngineArguments`, settings
 through `WSLENV`. One hidden keeper process holds an SSH connection over a
 local pipe: it keeps WSL awake, carries this computer's Ollama in, and opens
-the home address on ports 80 and 443 (firewall rule: local network only). A finished
-setup without `.bede-engine` is refused, never given an empty engine.
+the home address on ports 80 and 443 (firewall rule: local network only). It
+backs off when it keeps failing, restarts a stopped dockerd without closing
+the connection, and moves to a new address only after seeing it twice. Only
+one `bede-engine start` runs at a time (`flock`) and a slow dockerd is never
+joined by a second. A finished setup without `.bede-engine` was made on Docker
+Desktop: `Test-OnDockerDesktop` sends all its commands to `docker.exe` with
+the real folder, and it is never marked, moved or given an empty engine.
+`homeschool-api/tests/test_bede_engine.py` runs these scripts with stand-ins
+under `pwsh`, and runs the Mac's `test_docker_ready.py` in CI.
 `build-windows-installer.yml`'s `engine-boot` job runs
 `packaging/tests/windows_engine_boot.ps1` against the real engine.
 

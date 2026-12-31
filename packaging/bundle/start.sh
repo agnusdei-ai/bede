@@ -48,7 +48,7 @@ diagnose_exit() {
     printf 'docker_available=%s\n' "$(if phase="docker-preflight"
 command -v docker >/dev/null 2>&1; then echo yes; else echo no; fi)"
     printf 'compose_available=%s\n' "$(if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then echo yes; else echo no; fi)"
-    printf 'docker_running=%s\n' "$(if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then echo yes; else echo no; fi)"
+    printf 'docker_running=%s\n' "$(if declare -F bede_docker_usable >/dev/null && bede_docker_usable; then echo yes; else echo no; fi)"
     printf 'model_state=%s\n' "${BEDE_MODEL_STATE:-not_checked_yet}"
     printf 'model_reason=%s\n' "${BEDE_MODEL_REASON:-none}"
     printf 'result=%s\n' "$(if [[ "$status" != 0 ]]; then echo setup_incomplete; elif [[ "${BEDE_MODEL_STATE:-}" = ready || "${BEDE_MODEL_STATE:-}" = not_checked ]]; then echo ready_for_operator_verification; elif [[ "${BEDE_MODEL_STATE:-}" = fallback ]]; then echo ready_on_backup_provider; else echo services_started_model_not_ready; fi)"

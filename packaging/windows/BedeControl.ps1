@@ -45,7 +45,7 @@ $BedeText = @{
         engine_virtualization = 'This computer has "virtualization" turned off, and Bede needs it. It is a setting in the computer''s start-up menu (BIOS). Write to bede@agnusdei.ai and we will help you turn it on.'
         engine_damaged        = 'A file that came with Bede is missing or damaged, so nothing was changed. Download the Bede installer again and run it.'
         engine_failed         = 'The program Bede runs on did not start. Restart this computer, then open Bede again. If it happens again, write to bede@agnusdei.ai.'
-        engine_other_engine   = 'This Bede was set up by an earlier installer, and its records are where that one keeps them. Nothing was changed. Do not delete anything, and write to bede@agnusdei.ai to move them.'
+        engine_other_engine   = 'This Bede was set up on Docker Desktop, and its records are still there. Nothing was changed. Open Docker Desktop from the Start menu, wait until it says it is running, then try again. Do not uninstall it or delete anything. If it does not open, write to bede@agnusdei.ai.'
         startEngine  = 'Starting the program Bede runs on. This can take a few minutes...'
         preparing    = 'Getting this computer ready. The first time can take a while...'
         restart      = 'Restart your computer to finish, then open "Bede Setup" again.'
@@ -149,7 +149,7 @@ $BedeText = @{
         engine_virtualization = 'Esta computadora tiene desactivada la "virtualización", y Bede la necesita. Es un ajuste del menú de arranque de la computadora (BIOS). Escriba a bede@agnusdei.ai y le ayudaremos a activarla.'
         engine_damaged        = 'Falta un archivo que venía con Bede o está dañado, así que no se cambió nada. Descargue de nuevo el instalador de Bede y ejecútelo.'
         engine_failed         = 'El programa en el que funciona Bede no se inició. Reinicie esta computadora y vuelva a abrir Bede. Si ocurre otra vez, escriba a bede@agnusdei.ai.'
-        engine_other_engine   = 'Este Bede se configuró con un instalador anterior, y sus registros están donde aquel los guarda. No se cambió nada. No borre nada y escriba a bede@agnusdei.ai para trasladarlos.'
+        engine_other_engine   = 'Este Bede se configuró con Docker Desktop, y sus registros siguen ahí. No se cambió nada. Abra Docker Desktop desde el menú Inicio, espere a que diga que está funcionando e inténtelo de nuevo. No lo desinstale ni borre nada. Si no se abre, escriba a bede@agnusdei.ai.'
         startEngine  = 'Iniciando el programa en el que funciona Bede. Puede tardar unos minutos...'
         preparing    = 'Preparando esta computadora. La primera vez puede tardar...'
         restart      = 'Reinicie la computadora para terminar y vuelva a abrir "Bede Setup".'
@@ -321,6 +321,28 @@ function Get-InstallMessage {
     return $Text['result_' + $names[-1]]
 }
 
+function Find-DockerDesktop {
+    # Docker Desktop's two default folders: all users, and per user. $null
+    # when it is in neither.
+    param([string]$ProgramFiles, [string]$LocalAppData)
+    $folders = @()
+    if ($ProgramFiles) { $folders += (Join-Path $ProgramFiles 'Docker/Docker') }
+    if ($LocalAppData) { $folders += (Join-Path $LocalAppData 'Programs/DockerDesktop') }
+    foreach ($folder in $folders) {
+        if (Test-Path -LiteralPath (Join-Path $folder 'Docker Desktop.exe') -PathType Leaf) { return $folder }
+    }
+    return $null
+}
+
+function Test-BedeVolume {
+    # Whether <Volumes> hold the records of the Bede in <Folder>. A source
+    # copy's own name is the folder's ("app"), so it needs both of Bede's.
+    param([string[]]$Volumes, [string]$Folder, [string]$Project)
+    if ($Project) { return $Volumes -ccontains ($Project + '_pgdata') }
+    $name = (Split-Path -Leaf $Folder).ToLowerInvariant()
+    return ($Volumes -ccontains ($name + '_pgdata')) -and ($Volumes -ccontains ($name + '_caddy_data'))
+}
+
 function ConvertTo-BedeArgument {
     # Windows command-line quoting: a profile folder often has a space in it.
     param([string]$Value)
@@ -413,7 +435,9 @@ function Set-Status([string]$Text) {
 function Invoke-Hidden {
     # Runs a program with no console, keeping the window responsive. Only the
     # error stream is logged: the output can carry a one-time sign-in link.
-    param([string]$Program, [string[]]$Arguments, [string]$Folder, [string]$Project, [scriptblock]$WhileRunning, [string]$InputText)
+    # <Seconds> is the longest to wait, 0 for as long as it takes: only checks
+    # and starting an engine have a limit, never setup, a backup or a restore.
+    param([string]$Program, [string[]]$Arguments, [string]$Folder, [string]$Project, [scriptblock]$WhileRunning, [string]$InputText, [int]$Seconds = 0)
     $info = New-Object System.Diagnostics.ProcessStartInfo
     $info.FileName = $Program
     $info.Arguments = (@($Arguments | ForEach-Object { ConvertTo-BedeArgument $_ }) -join ' ')
@@ -428,7 +452,13 @@ function Invoke-Hidden {
     if ($InputText) { $process.StandardInput.WriteLine($InputText); $process.StandardInput.Close() }
     $out = $process.StandardOutput.ReadToEndAsync()
     $err = $process.StandardError.ReadToEndAsync()
+    $end = (Get-Date).AddSeconds($Seconds)
     while (-not $process.HasExited) {
+        if ($Seconds -gt 0 -and (Get-Date) -ge $end) {
+            try { $process.Kill() } catch { }
+            Write-BedeLog ($Program + ' ' + $Arguments[0] + ' gave no answer in ' + $Seconds + ' seconds')
+            return @{ Code = 124; Output = @() }
+        }
         [System.Windows.Forms.Application]::DoEvents()
         if ($WhileRunning) { & $WhileRunning }
         Start-Sleep -Milliseconds 150
@@ -445,7 +475,12 @@ function Invoke-BedeCompose($Install, [string[]]$Arguments) {
 }
 
 function Invoke-BedeDocker {
+    # On the engine that holds this Bede's records (Start-Engine).
     param([string[]]$Arguments, [string]$Folder, [string]$Project, [scriptblock]$WhileRunning, [string]$InputText)
+    if ($script:BedeOnDockerDesktop) {
+        return Invoke-Hidden -Program 'docker.exe' -Arguments $Arguments -Folder $Folder `
+            -Project $Project -WhileRunning $WhileRunning -InputText $InputText
+    }
     return Invoke-Hidden -Program 'wsl.exe' -Arguments (Get-EngineArguments $Folder $Arguments) `
         -Project $Project -WhileRunning $WhileRunning -InputText $InputText
 }
@@ -463,9 +498,57 @@ function Get-HomeDevices($Install) {
     return $bind[0].Substring(17).Trim()
 }
 
+function Find-DockerCommand($Desktop) {
+    # docker.exe, when Docker Desktop is on this computer.
+    if (-not (Get-Command docker.exe -ErrorAction SilentlyContinue) -and $Desktop) { $env:Path += ';' + (Join-Path $Desktop 'resources/bin') }
+    return [bool](Get-Command docker.exe -ErrorAction SilentlyContinue)
+}
+
+function Test-DockerDesktop { return (Invoke-Hidden -Program 'docker.exe' -Arguments @('info') -Seconds 20).Code -eq 0 }
+
+function Start-DockerDesktop {
+    # Only for a Bede that was set up on Docker Desktop, whose records are in
+    # it. It is opened if it is closed, and never installed or replaced.
+    $desktop = Find-DockerDesktop -ProgramFiles $env:ProgramFiles -LocalAppData $env:LOCALAPPDATA
+    if (Find-DockerCommand $desktop) {
+        if (Test-DockerDesktop) { return $true }
+        if ($desktop) {
+            Start-Process -FilePath (Join-Path $desktop 'Docker Desktop.exe')
+            $deadline = (Get-Date).AddMinutes(5)
+            while ((Get-Date) -lt $deadline) {
+                Start-Sleep -Seconds 2
+                [System.Windows.Forms.Application]::DoEvents()
+                if (Test-DockerDesktop) { return $true }
+            }
+        }
+    }
+    return $false
+}
+
+function Test-RecordsInDockerDesktop($Install) {
+    # The settings file is gone but an earlier Bede's records may still be in
+    # Docker Desktop. It is only asked, never opened.
+    if (-not (Find-DockerCommand (Find-DockerDesktop -ProgramFiles $env:ProgramFiles -LocalAppData $env:LOCALAPPDATA))) { return $false }
+    $volumes = Invoke-Hidden -Program 'docker.exe' -Arguments @('volume', 'ls', '-q') -Seconds 20
+    if ($volumes.Code -ne 0) { Write-BedeLog 'Docker Desktop is here but not answering, so it could not be checked for Bede records.'; return $false }
+    return Test-BedeVolume -Volumes @($volumes.Output | ForEach-Object { $_.Trim() }) -Folder $Install.Folder -Project $Install.Project
+}
+
 function Start-Engine($Install) {
     Set-Status $T.startEngine
-    $script:BedeEngineRunner = { param([string[]]$Arguments) Invoke-Hidden -Program 'wsl.exe' -Arguments $Arguments }
+    $script:BedeOnDockerDesktop = Test-OnDockerDesktop $Install.Folder
+    if ($script:BedeOnDockerDesktop) {
+        if (Start-DockerDesktop) { return $true }
+        $script:Failed = $true
+        Set-Status $T.engine_other_engine
+        return $false
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $Install.Folder '.bede-engine')) -and (Test-RecordsInDockerDesktop $Install)) {
+        $script:Failed = $true
+        Set-Status $T.result_lost_settings
+        return $false
+    }
+    $script:BedeEngineRunner = { param([string[]]$Arguments, [int]$Seconds = 0) Invoke-Hidden -Program 'wsl.exe' -Arguments $Arguments -Seconds $Seconds }
     $said = Start-BedeEngine -InstallFolder $Install.Folder -HomeDevices (Get-HomeDevices $Install)
     if ($said -eq 'ready') { return $true }
     Write-BedeLog ('engine: ' + $said)
@@ -1034,6 +1117,7 @@ function Invoke-SourceSetup {
     }
     $install = Find-BedeInstall -Folder $BedeFolder -ScriptRoot $PSScriptRoot -LocalAppData $env:LOCALAPPDATA
     if (-not $install -or $install.Kind -ne 'source') { Set-Status $T.notInstalled; return }
+    Reset-HomeDevicesQuestion
     if (-not (Start-Engine $install)) { return }
     Set-Status $T.preparing
     $build = Invoke-BedeDocker -Folder $install.Folder -Arguments @(
@@ -1081,8 +1165,10 @@ function Invoke-ReleaseInstall {
         $context = @('-Context', 'campus', '-CampusId', $campus)
     }
     $runtime = 'Bede\Homeschool\local\bede-operator'
-    if ($campus) { $runtime = 'Bede\Campus\' + $campus + '\bede-operator' }
-    if (-not (Start-Engine @{ Kind = 'release'; Folder = (Join-Path $env:LOCALAPPDATA $runtime) })) { return }
+    $project = 'bede_homeschool_local'
+    if ($campus) { $runtime = 'Bede\Campus\' + $campus + '\bede-operator'; $project = 'bede_campus_' + $campus.Replace('-', '_') }
+    Reset-HomeDevicesQuestion
+    if (-not (Start-Engine @{ Kind = 'release'; Folder = (Join-Path $env:LOCALAPPDATA $runtime); Project = $project })) { return }
     Set-Status $T.preparing
     # A setup page left from an earlier try must not be opened or reused.
     Invoke-BedeDocker -Arguments @('rm', '-f', $WizardName) | Out-Null

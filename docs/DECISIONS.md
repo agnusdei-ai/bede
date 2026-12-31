@@ -4881,6 +4881,10 @@ firewall rule.
 never started in front of them, and Docker Desktop must not be uninstalled until they are moved. Moving them
 automatically is not built.
 
+**On Windows that was not true at first, and is now** (2026-12-31). The window refused such a Bede altogether, so a
+family could not open it or even back it up. It now keeps using Docker Desktop for a Bede set up on it, opening it when
+it is closed, as the Mac does. Bede still never installs or downloads it.
+
 **On Windows** the engine is the official Docker Engine image, pinned by digest, run by Windows' own WSL 2 and
 packed inside the installer (about 115 MB), so nothing is downloaded for it. Windows may ask for approval once, and
 may need one restart, to turn WSL on. It needs Windows 10 version 2004 or later. It sees only Bede's folder and

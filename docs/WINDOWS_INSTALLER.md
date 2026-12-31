@@ -129,7 +129,7 @@ plus the marker file again afterward as a belt-and-suspenders pass (in case
 the browser tab was closed before the wizard could clean up after itself) —
 a family should never find installer leftovers to clean up themselves.
 
-## Bede's own engine (Docker Desktop is not used)
+## Bede's own engine (a new Bede doesn't use Docker Desktop)
 
 Bede runs on Docker Engine, which comes inside the installer (about 115 MB)
 and is run by WSL, a part of Windows. `BedeEngine.ps1` puts it in place the
@@ -140,7 +140,7 @@ SHA-256 before using it.
 - **What a parent sees.** Usually nothing. If WSL is off, Windows asks for
   approval once and may need a restart. Windows also asks once before home
   tablets are let through its firewall; saying No leaves Bede on this
-  computer only.
+  computer only, and Windows isn't asked again until setup is run again.
 - **What it needs.** 64-bit Windows 10 version 2004 or later, or Windows 11,
   with virtualization on. Bede says so plainly when it is off.
 - **What it can see.** One folder, `%LOCALAPPDATA%\Bede`. It has no other
@@ -155,16 +155,25 @@ SHA-256 before using it.
   pipe: this computer's Ollama, which stays on its own address, and home
   devices, on the computer's one home address, ports 80 and 443. The
   firewall rule admits the local network only. Bede is not up until someone
-  signs in to Windows.
-- **An earlier Bede on Docker Desktop is left alone.** Its records are inside
-  Docker Desktop, so Bede stops, changes nothing and gives the address to
-  write to. **Do not uninstall Docker Desktop from such a computer**: that
-  deletes the records. Moving them is not built.
+  signs in to Windows. Once a minute the keeper checks that Docker and both
+  doors still answer, and starts Docker again if it stopped. A brief network
+  change doesn't close the pipe, so a lesson isn't cut off; a new home
+  address is picked up in about a minute.
+- **An earlier Bede stays on Docker Desktop.** Its records are inside Docker
+  Desktop, so opening, backing up, restoring, signing in and setting up again
+  all keep running there, and Bede opens Docker Desktop when it is closed. A
+  finished setup without the file `.bede-engine` in its folder is such a Bede.
+  Its files are never marked or moved, and the new engine is never started
+  for it. **Do not uninstall Docker Desktop from such a computer**: that
+  deletes the records. Moving them is not built. If its settings file is lost
+  but its records are still in Docker Desktop, setup stops and says so.
 - **Updating it.** Installing a newer Bede updates Bede, not the engine already
   on the computer. Replacing that is not built (docs/DECISIONS.md entry 75).
 - **What it is made of** is in `engine-licenses.txt`, installed beside Bede.
 - **When it does not start**, the reason is in
-  `%LOCALAPPDATA%\BedeEngine\engine.log` and `tunnel.log`.
+  `%LOCALAPPDATA%\BedeEngine\engine.log` (one older file is kept) and
+  `tunnel.log`. If WSL itself stops answering, Bede gives up after a few
+  minutes and says to restart the computer.
 
 `build-windows-installer.yml` starts the real engine on a throwaway Windows
 computer (`packaging/tests/windows_engine_boot.ps1`). It has not yet been run

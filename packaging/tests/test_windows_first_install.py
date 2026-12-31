@@ -1,7 +1,7 @@
 """A first install on Windows, driven through the real scripts.
 
 The behavior tests run Install-Bede.ps1 and BedeControl.ps1 in Windows
-PowerShell 5.1 with stand-in wsl.exe, ssh-keygen.exe and curl.exe, so they run only on
+PowerShell 5.1 with stand-in wsl.exe, docker.exe, ssh-keygen.exe and curl.exe, so they run only on
 Windows (build-windows-installer.yml). They use no container engine, network
 or browser. The rest reads the files and runs anywhere.
 
@@ -29,7 +29,7 @@ ENGINE = ROOT / "packaging/windows/BedeEngine.ps1"
 SHA = "a" * 40
 WIZARD = "bede-setup-wizard-run"
 
-# One program, copied to wsl.exe, ssh-keygen.exe and curl.exe. Files
+# One program, copied to wsl.exe, docker.exe, ssh-keygen.exe and curl.exe. Files
 # in %BEDE_TEST_STATE% say how it should answer; `calls` records what it was asked.
 STAND_IN = r"""
 using System; using System.IO; using System.Threading;
@@ -52,7 +52,13 @@ public static class StandIn {
     S = Environment.GetEnvironmentVariable("BEDE_TEST_STATE");
     string me = Path.GetFileNameWithoutExtension(Environment.GetCommandLineArgs()[0]).ToLowerInvariant();
     string line = string.Join(" ", a);
-    Log(me + " " + line);
+    // docker.exe is Docker Desktop's, and answers only with `desktop-up`.
+    Log((me == "docker" ? "desktop" : me) + " " + line);
+    if (me == "docker") {
+      if (!Has("desktop-up")) return Fail(1, "error during connect");
+      if (a[0] == "volume") { Console.WriteLine(Read("desktop-volumes")); return 0; }
+      return Docker(a, line);
+    }
     if (me == "ssh-keygen") { File.WriteAllText(a[a.Length - 1], "k"); File.WriteAllText(a[a.Length - 1] + ".pub", "ssh-ed25519 AAAA"); return 0; }
     return me == "curl" ? Curl(line) : Wsl(a);
   }
@@ -173,10 +179,12 @@ class TheFilesAgree(unittest.TestCase):
                 self.assertRegex(wording[name], r"Do not delete|[Nn]o borre")
                 self.assertIn("bede@agnusdei.ai", wording[name])
 
-    def test_nothing_on_windows_uses_docker_desktop(self):
+    def test_nothing_on_windows_brings_or_installs_docker_desktop(self):
         folder = ROOT / "packaging/windows"
         for path in [INSTALL, *folder.glob("*.ps1"), *folder.glob("*.iss")]:
-            self.assertNotRegex(_read(path), r"docker\.exe|DockerDesktop|Docker Desktop(?! is not)", path.name)
+            self.assertNotRegex(_read(path), r"docker\.com|Docker Desktop Installer|Install-DockerDesktop", path.name)
+        for path in [folder / "Setup-Bede.ps1", *folder.glob("*.iss")]:
+            self.assertNotRegex(_read(path), r"docker\.exe|DockerDesktop", path.name)
 
     def test_every_engine_answer_has_wording_in_both_languages(self):
         said = set(re.findall(r"return '(\w+)'", _read(ENGINE))) - {"ready"}
@@ -228,7 +236,7 @@ class FirstInstall(unittest.TestCase):
         self.bin, self.programs, self.window = base / "bin", base / "Program Files", base / "window"
         for folder in (self.state, self.payload, self.local, self.bin, self.programs, self.window):
             folder.mkdir()
-        for name in ("wsl.exe", "ssh-keygen.exe", "curl.exe"):
+        for name in ("wsl.exe", "docker.exe", "ssh-keygen.exe", "curl.exe"):
             shutil.copy(self.program, self.bin / name)
         self.runtime = self.local / "Bede/Homeschool/local/bede-operator"
         images = _images_the_build_writes()
@@ -395,6 +403,24 @@ $answer = @{ status = $said; shown = @($script:shown); closed = $script:closed; 
                     self.assertFalse([c for c in self.calls() if c.startswith("docker ")])
                     if name == "other_engine":
                         self.assertFalse((self.runtime / ".bede-engine").exists())
+
+    def test_a_bede_on_docker_desktop_is_set_up_again_there(self):
+        self.runtime.mkdir(parents=True)
+        (self.runtime / ".env").write_text("A=1\n", encoding="ascii")
+        (self.runtime / "RELEASE").write_text(SHA, encoding="ascii")
+        self.say(desktop_up="")
+        self.assertEqual(self.through_the_window()["status"], self.wording("ready"))
+        calls = self.calls()
+        self.assertTrue([c for c in calls if c.startswith("desktop compose ") and " up -d" in c], calls)
+        self.assertFalse([c for c in calls if c.startswith(("wsl ", "docker "))], calls)
+        self.assertFalse((self.runtime / ".bede-engine").exists())
+        self.assertEqual((self.runtime / ".env").read_text(encoding="ascii"), "A=1\n")
+
+    def test_records_in_docker_desktop_without_their_settings_stop_setup(self):
+        self.say(desktop_up="", desktop_volumes="bede_homeschool_local_pgdata")
+        answer = self.through_the_window()
+        self.assertEqual((answer["status"], answer["failed"]), (self.wording("result_lost_settings"), True))
+        self.assertFalse([c for c in self.calls() if c.startswith("wsl ")])
 
     # A3
     def test_the_parent_reads_what_stopped_the_install(self):

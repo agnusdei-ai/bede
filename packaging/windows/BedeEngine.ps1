@@ -1,8 +1,9 @@
 #Requires -Version 5.1
 # Bede's own container engine on Windows: Docker Engine in a small Linux
-# environment that belongs to Bede alone, run by Windows' WSL 2. Docker
-# Desktop is not used, opened or needed. packaging/windows/engine/ builds it
-# and the installer carries it, so nothing is downloaded.
+# environment that belongs to Bede alone, run by Windows' WSL 2.
+# packaging/windows/engine/ builds it and the installer carries it, so nothing
+# is downloaded. A Bede set up earlier on Docker Desktop has its records there
+# and stays there (Test-OnDockerDesktop); every other Bede uses this engine.
 #
 # BedeControl.ps1 and Install-Bede.ps1 load this file. `-EngineAction Run` is
 # the hidden process that keeps the engine awake and carries two things over
@@ -21,6 +22,9 @@ $BedeEngineFolder = $PSScriptRoot
 $BedeFirewallRule = 'Bede (home devices)'
 # BedeControl.ps1 sets this to run programs without freezing its window.
 $script:BedeEngineRunner = $null
+# True while the Bede in hand is one that Docker Desktop holds. Set for each
+# action from the files in its folder, never written to disk.
+$script:BedeOnDockerDesktop = $false
 $env:WSL_UTF8 = '1'
 # Names of the settings that travel into the engine, never their values on a
 # command line.
@@ -46,6 +50,15 @@ function Get-EngineArguments {
         @($Arguments | ForEach-Object { ConvertTo-EngineArgument $_ })
 }
 
+function Test-OnDockerDesktop {
+    # A finished setup without the engine's mark was made on Docker Desktop,
+    # and its records are there.
+    param([string]$InstallFolder)
+    $settings = Join-Path $InstallFolder '.env'
+    return (Test-Path -LiteralPath $settings) -and (Get-Item -LiteralPath $settings -Force).Length -gt 0 -and
+        -not (Test-Path -LiteralPath (Join-Path $InstallFolder '.bede-engine'))
+}
+
 function Test-HomeAddress {
     param([string]$Address)
     return $Address -cmatch '^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)\d{1,3}(\.\d{1,3}){1,2}$'
@@ -64,43 +77,92 @@ function Get-TunnelArguments {
 #endregion engine-logic
 
 function Write-EngineLog([string]$Message) {
+    # A line that can't be kept never stops Bede. One earlier file is kept.
     New-Item -ItemType Directory -Force -Path $BedeEngineHome | Out-Null
-    Add-Content -Encoding UTF8 -LiteralPath (Join-Path $BedeEngineHome 'engine.log') -Value ((Get-Date -Format s) + ' ' + $Message)
+    $log = Join-Path $BedeEngineHome 'engine.log'
+    if ((Test-Path -LiteralPath $log) -and (Get-Item -LiteralPath $log).Length -gt 1MB) {
+        Move-Item -LiteralPath $log -Destination ($log + '.1') -Force -ErrorAction SilentlyContinue
+    }
+    Add-Content -Encoding UTF8 -LiteralPath $log -Value ((Get-Date -Format s) + ' ' + $Message) -ErrorAction SilentlyContinue
 }
 
-function Invoke-Wsl([string[]]$Arguments) {
-    if ($script:BedeEngineRunner) { return & $script:BedeEngineRunner $Arguments }
-    $ErrorActionPreference = 'Continue'
-    $out = @(& wsl.exe @Arguments 2>&1 | ForEach-Object { "$_" })
-    return @{ Code = $LASTEXITCODE; Output = $out }
+function Invoke-Wsl([string[]]$Arguments, [int]$Seconds = 0) {
+    # <Seconds> is the longest to wait, 0 for as long as it takes. WSL can stop
+    # answering, and a hidden program must not wait on it forever. Code 124
+    # means it was stopped.
+    if ($script:BedeEngineRunner) { return & $script:BedeEngineRunner $Arguments $Seconds }
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.FileName = 'wsl.exe'
+    $info.Arguments = @($Arguments | ForEach-Object {
+        if ($_ -ne '' -and $_ -notmatch '[\s"]') { $_ } else { '"' + (($_ -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"' }
+    }) -join ' '
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $process = [System.Diagnostics.Process]::Start($info)
+    $reads = @($process.StandardOutput.ReadToEndAsync(), $process.StandardError.ReadToEndAsync())
+    $limit = if ($Seconds -gt 0) { $Seconds * 1000 } else { -1 }
+    if (-not $process.WaitForExit($limit)) {
+        try { $process.Kill() } catch { }
+        return @{ Code = 124; Output = @('no answer in ' + $Seconds + ' seconds') }
+    }
+    $text = ''
+    foreach ($read in $reads) { if ($read.Wait(5000)) { $text += $read.Result + "`n" } }
+    return @{ Code = $process.ExitCode; Output = @($text -split "`r?`n" | Where-Object { $_ }) }
 }
 
 function Invoke-EngineDocker {
     # `docker <arguments>` in the current folder; read $LASTEXITCODE after.
+    if ($script:BedeOnDockerDesktop) { $all = @($args | ForEach-Object { $_ }); & docker.exe @all; return }
     $all = Get-EngineArguments -Folder (Get-Location).ProviderPath -Arguments @($args | ForEach-Object { $_ })
     & wsl.exe @all
 }
 
-function Test-BedeEngine { return (Invoke-Wsl (Get-EngineArguments '' @('info'))).Code -eq 0 }
-
 function Test-EngineInstalled {
-    $names = (Invoke-Wsl @('-l', '-q')).Output | ForEach-Object { $_.Replace("`0", '').Trim() }
-    return @($names) -ccontains $BedeEngineName
+    # $null when WSL did not answer. Two minutes: without WSL, Windows itself
+    # offers to install it and waits one minute for a key nobody can press.
+    $list = Invoke-Wsl @('-l', '-q') 120
+    if ($list.Code -eq 124) { return $null }
+    return @($list.Output | ForEach-Object { $_.Replace("`0", '').Trim() }) -ccontains $BedeEngineName
 }
 
 function Start-Elevated([string]$Program, [string[]]$Arguments) {
-    # Windows asks for approval. $false when it was refused.
-    try { $process = Start-Process -FilePath $Program -ArgumentList $Arguments -Verb RunAs -WindowStyle Hidden -PassThru -Wait } catch { return $false }
+    # Windows asks for approval. Its exit code, or $null when it was refused.
+    try { $process = Start-Process -FilePath $Program -ArgumentList $Arguments -Verb RunAs -WindowStyle Hidden -PassThru -Wait } catch { return $null }
     Write-EngineLog ($Program + ' (elevated) exited ' + $process.ExitCode)
-    return $true
+    return $process.ExitCode
+}
+
+function Enable-Wsl {
+    # One word: restart, declined or failed. 3010 means a restart is needed.
+    $code = Start-Elevated 'wsl.exe' @('--install', '--no-distribution')
+    if ($null -eq $code) { return 'declined' }
+    if ($code -ne 0 -and $code -ne 3010) { return 'failed' }
+    return 'restart'
+}
+
+function Get-RestartAnswer {
+    # 'restart' the first time. If this computer has restarted since that was
+    # said and it still doesn't work, saying it again would never end.
+    $said = Join-Path $BedeEngineHome 'restart-asked'
+    if ((Test-Path -LiteralPath $said) -and
+        (Get-CimInstance Win32_OperatingSystem).LastBootUpTime -gt (Get-Item -LiteralPath $said).LastWriteTime) {
+        Remove-Item -LiteralPath $said
+        return 'failed'
+    }
+    if (-not (Test-Path -LiteralPath $said)) { New-Item -ItemType File -Force -Path $said | Out-Null }
+    return 'restart'
 }
 
 function Install-BedeEngine {
     # One word: ready, restart, declined, virtualization, damaged or failed.
-    $asked = $false
-    if ((Invoke-Wsl @('--version')).Code -ne 0) {
-        if (-not (Start-Elevated 'wsl.exe' @('--install', '--no-distribution'))) { return 'declined' }
-        $asked = $true
+    $asked = ''
+    $version = (Invoke-Wsl @('--version') 120).Code
+    if ($version -eq 124) { return 'failed' }
+    if ($version -ne 0) {
+        $asked = Enable-Wsl
+        if ($asked -ne 'restart') { return $asked }
     }
     $file = Join-Path $BedeEngineFolder 'bede-engine.tar.gz'
     $expected = Join-Path $BedeEngineFolder 'bede-engine.sha256'
@@ -108,41 +170,68 @@ function Install-BedeEngine {
         (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne (Get-Content -LiteralPath $expected -Raw).Trim()) { return 'damaged' }
     New-Item -ItemType Directory -Force -Path $BedeEngineHome | Out-Null
     $import = @('--import', $BedeEngineName, (Join-Path $BedeEngineHome 'disk'), $file, '--version', '2')
-    $result = Invoke-Wsl $import
-    if ($result.Code -eq 0) { return 'ready' }
+    $result = Invoke-Wsl $import 1800
+    if ($result.Code -eq 0) {
+        Remove-Item -LiteralPath (Join-Path $BedeEngineHome 'restart-asked') -ErrorAction SilentlyContinue
+        return 'ready'
+    }
     Write-EngineLog ('import exited ' + $result.Code + ' ' + ($result.Output -join ' '))
     if (-not (Get-CimInstance Win32_ComputerSystem).HypervisorPresent -and
         -not @(Get-CimInstance Win32_Processor)[0].VirtualizationFirmwareEnabled) { return 'virtualization' }
     # The Windows part that runs it is off, or waiting for a restart.
-    if (-not $asked -and -not (Start-Elevated 'wsl.exe' @('--install', '--no-distribution'))) { return 'declined' }
-    return 'restart'
+    if (-not $asked) {
+        $asked = Enable-Wsl
+        if ($asked -ne 'restart') { return $asked }
+    }
+    return Get-RestartAnswer
 }
 
-function Allow-HomeDevices {
+function Allow-HomeDevices([string]$Address) {
     # Windows Firewall lets devices on this network, and no others, reach the
-    # two web ports. Asked once; refusing leaves Bede on this computer only.
+    # two web ports. Asked once for each choice made in setup; refusing leaves
+    # Bede on this computer only. Setup itself asks again (Reset-HomeDevicesQuestion).
     if (Get-NetFirewallRule -DisplayName $BedeFirewallRule -ErrorAction SilentlyContinue) { return }
+    $asked = Join-Path $BedeEngineHome 'firewall-asked'
+    if ((Test-Path -LiteralPath $asked) -and "$(Get-Content -LiteralPath $asked -Raw)".Trim() -ceq $Address) { return }
+    Set-Content -LiteralPath $asked -Value $Address -NoNewline
     $ssh = (Get-Command ssh.exe).Source
     $rule = "New-NetFirewallRule -DisplayName '$BedeFirewallRule' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 80,443 -RemoteAddress LocalSubnet -Program '$ssh'"
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($rule))
     Start-Elevated 'powershell.exe' @('-NoProfile', '-EncodedCommand', $encoded) | Out-Null
 }
 
+function Reset-HomeDevicesQuestion { Remove-Item -LiteralPath (Join-Path $BedeEngineHome 'firewall-asked') -ErrorAction SilentlyContinue }
+
+function Get-HomeSetting {
+    # What Set-HomeDevices was last given; '' for this computer only, $null
+    # when the file is being written at this moment.
+    $file = Join-Path $BedeEngineHome 'home-devices'
+    if (-not (Test-Path -LiteralPath $file)) { return '' }
+    $text = Get-Content -LiteralPath $file -Raw -ErrorAction SilentlyContinue
+    if ($text) { return $text.Trim() }
+    return $null
+}
+
 function Set-HomeDevices([string]$Address) {
     # 'auto' (this computer's home address), one address, or '' for this
     # computer only. The keeper reads it within a few seconds.
     New-Item -ItemType Directory -Force -Path $BedeEngineHome | Out-Null
-    Set-Content -LiteralPath (Join-Path $BedeEngineHome 'home-devices') -Value ($Address + ' ') -NoNewline
-    if ($Address) { Allow-HomeDevices }
+    if ((Get-HomeSetting) -cne $Address) {
+        Set-Content -LiteralPath (Join-Path $BedeEngineHome 'home-devices') -Value ($Address + ' ') -NoNewline
+    }
+    if ($Address) { Allow-HomeDevices $Address }
 }
 
-function Get-HomeAddress {
-    $file = Join-Path $BedeEngineHome 'home-devices'
-    $address = if (Test-Path -LiteralPath $file) { (Get-Content -LiteralPath $file -Raw).Trim() } else { '' }
+function Get-HomeAddress([string]$Setting = (Get-HomeSetting), [string]$Open = '') {
+    # The address to open now, or '' when this computer does not have it (yet).
+    # <Open> stays while this computer still has it, so a VPN that connects
+    # does not take the home's address away.
+    $address = $Setting
     if ($address -eq 'auto') {
-        $network = Get-NetIPConfiguration -ErrorAction SilentlyContinue | Where-Object { $_.IPv4DefaultGateway } | Select-Object -First 1
-        $address = if ($network) { @($network.IPv4Address)[0].IPAddress } else { '' }
-    }
+        $have = @(Get-NetIPConfiguration -ErrorAction SilentlyContinue | Where-Object { $_.IPv4DefaultGateway } |
+            ForEach-Object { @($_.IPv4Address)[0].IPAddress })
+        $address = if ($Open -and $have -ccontains $Open) { $Open } elseif ($have.Count) { $have[0] } else { '' }
+    } elseif ($address -and -not (Get-NetIPAddress -IPAddress $address -ErrorAction SilentlyContinue)) { $address = '' }
     if (Test-HomeAddress $address) { return $address }
     return ''
 }
@@ -151,26 +240,27 @@ function Invoke-EngineStart {
     $key = Join-Path $BedeEngineHome 'key'
     if (-not (Test-Path -LiteralPath $key)) { & cmd.exe /c ('ssh-keygen.exe -q -t ed25519 -N "" -f "' + $key + '"') | Out-Null }
     $public = (Get-Content -LiteralPath ($key + '.pub') -Raw).Trim()
-    return Invoke-Wsl @('-d', $BedeEngineName, '--exec', $BedeEngineCommand, 'start', $BedeEngineShared, $public)
+    $started = Invoke-Wsl @('-d', $BedeEngineName, '--exec', $BedeEngineCommand, 'start', $BedeEngineShared, $public) 300
+    if ($started.Code -ne 0) { Write-EngineLog ('start exited ' + $started.Code + ' ' + ($started.Output -join ' ')) }
+    return $started
 }
 
 function Start-BedeEngine {
     # <InstallFolder> is the Bede about to run; <HomeDevices> as Set-HomeDevices.
     param([string]$InstallFolder, [string]$HomeDevices)
-    # A finished setup without the mark was made on another engine and its
-    # records are there. An empty engine is never put in front of them.
+    # An empty engine is never put in front of a family's records. The callers
+    # use Docker Desktop for such a Bede; this is the last line.
+    if (Test-OnDockerDesktop $InstallFolder) { return 'other_engine' }
     $mark = Join-Path $InstallFolder '.bede-engine'
-    $settings = Join-Path $InstallFolder '.env'
-    if ((Test-Path -LiteralPath $settings) -and (Get-Item -LiteralPath $settings).Length -gt 0 -and
-        -not (Test-Path -LiteralPath $mark)) { return 'other_engine' }
-    if (-not (Test-EngineInstalled)) {
+    $there = Test-EngineInstalled
+    if ($null -eq $there) { Write-EngineLog 'WSL is not answering'; return 'failed' }
+    if (-not $there) {
         $installed = Install-BedeEngine
         if ($installed -ne 'ready') { return $installed }
     }
     New-Item -ItemType Directory -Force -Path $InstallFolder, $BedeEngineHome | Out-Null
     Set-Content -LiteralPath $mark -Value '' -NoNewline
-    $started = Invoke-EngineStart
-    if ($started.Code -ne 0) { Write-EngineLog ('start exited ' + $started.Code + ' ' + ($started.Output -join ' ')); return 'failed' }
+    if ((Invoke-EngineStart).Code -ne 0) { return 'failed' }
 
     Set-HomeDevices $HomeDevices
     Remove-Item -LiteralPath (Join-Path $BedeEngineHome 'stop') -ErrorAction SilentlyContinue
@@ -187,6 +277,68 @@ function Start-BedeEngine {
     return 'ready'
 }
 
+# Run in the engine once a minute: 0 is well, 3 Docker is not answering, 4 the
+# door to this computer's AI model did not open.
+$BedeEngineLook = 'timeout 20 docker info >/dev/null 2>&1 || exit 3; netstat -ltn | grep -qF 172.17.0.1:11434 || exit 4'
+$script:Reopened = 0
+
+function Get-TunnelState([string]$Address) {
+    $code = (Invoke-Wsl @('-d', $BedeEngineName, '--exec', 'sh', '-c', $BedeEngineLook) 60).Code
+    if ($code -eq 0 -and $Address -and
+        -not (Get-NetTCPConnection -State Listen -LocalAddress $Address -LocalPort 443 -ErrorAction SilentlyContinue)) { return 4 }
+    return $code
+}
+
+function Watch-Tunnel($Tunnel, [string]$Setting, [string]$Address) {
+    # Returns once this tunnel has ended, or was closed so a new one is made.
+    # It carries lessons to the AI model, so a passing change never closes it.
+    $moved = 0
+    $quiet = 0
+    for ($turn = 1; -not $Tunnel.WaitForExit(10000); $turn++) {
+        if (Test-Path -LiteralPath (Join-Path $BedeEngineHome 'stop')) { Stop-Tunnel; return }
+        # A choice made in setup counts at once.
+        $now = Get-HomeSetting
+        if ($null -ne $now -and $now -cne $Setting) { $script:Reopened = 0; Stop-Tunnel; return }
+        # Another network, seen twice in a row half a minute apart.
+        if ($turn % 3) { continue }
+        if ((Get-HomeAddress $Setting $Address) -ceq $Address) { $moved = 0 } else { $moved++ }
+        if ($moved -ge 2) { $script:Reopened = 0; Stop-Tunnel; return }
+        if ($turn % 6) { continue }
+        $state = Get-TunnelState $Address
+        if ($state -eq 0) { $quiet = 0; $script:Reopened = 0 }
+        elseif ($state -eq 4) {
+            # Tried three times. Another program may own the port for good.
+            $quiet = 0
+            if ($script:Reopened -lt 3) { $script:Reopened++; Write-EngineLog 'a door did not open; trying again'; Stop-Tunnel; return }
+        } else {
+            # Docker stopped. It is started again with the tunnel left open.
+            $quiet++
+            if ($quiet -ge 2) { $quiet = 0; Invoke-EngineStart | Out-Null }
+        }
+    }
+}
+
+function Invoke-Keeper {
+    $wait = 3
+    while (-not (Test-Path -LiteralPath (Join-Path $BedeEngineHome 'stop')) -and (Test-Path -LiteralPath $BedeEngineHome)) {
+        $began = Get-Date
+        if ((Invoke-EngineStart).Code -eq 0) {
+            $setting = "$(Get-HomeSetting)"
+            $address = Get-HomeAddress $setting
+            try {
+                $tunnel = Start-Process -FilePath 'ssh.exe' -WindowStyle Hidden -PassThru -RedirectStandardError (Join-Path $BedeEngineHome 'tunnel.log') `
+                    -ArgumentList (Get-TunnelArguments -Key (Join-Path $BedeEngineHome 'key') -Address $address)
+                Set-Content -LiteralPath (Join-Path $BedeEngineHome 'tunnel.pid') -Value $tunnel.Id
+                Watch-Tunnel $tunnel $setting $address
+            } catch { Write-EngineLog ('tunnel: ' + $_) }
+        }
+        # Repeated quick failures are tried less and less often.
+        if (((Get-Date) - $began).TotalSeconds -ge 60) { $wait = 3 }
+        Start-Sleep -Seconds $wait
+        $wait = [Math]::Min($wait * 2, 30)
+    }
+}
+
 function Stop-Tunnel {
     $file = Join-Path $BedeEngineHome 'tunnel.pid'
     if (-not (Test-Path -LiteralPath $file)) { return }
@@ -199,20 +351,7 @@ if ($EngineAction -eq 'Run') {
     # One keeper at a time; a second start just leaves.
     $only = New-Object System.Threading.Mutex($false, 'Local\BedeEngineKeeper')
     if (-not $only.WaitOne(0)) { exit 0 }
-    $stop = Join-Path $BedeEngineHome 'stop'
-    while (-not (Test-Path -LiteralPath $stop) -and (Test-Path -LiteralPath $BedeEngineHome)) {
-        $started = Invoke-EngineStart
-        if ($started.Code -ne 0) { Write-EngineLog ('start exited ' + $started.Code + ' ' + ($started.Output -join ' ')) }
-        $address = Get-HomeAddress
-        $errors = Join-Path $BedeEngineHome 'tunnel.log'
-        $tunnel = Start-Process -FilePath 'ssh.exe' -WindowStyle Hidden -PassThru -RedirectStandardError $errors `
-            -ArgumentList (Get-TunnelArguments -Key (Join-Path $BedeEngineHome 'key') -Address $address)
-        Set-Content -LiteralPath (Join-Path $BedeEngineHome 'tunnel.pid') -Value $tunnel.Id
-        # A new home address (another network, or a change in setup) needs a
-        # new tunnel.
-        while (-not $tunnel.WaitForExit(10000)) { if ((Get-HomeAddress) -cne $address) { Stop-Tunnel } }
-        Start-Sleep -Seconds 3
-    }
+    Invoke-Keeper
     exit 0
 }
 if ($EngineAction -eq 'Stop') {

@@ -11,42 +11,11 @@
 #   3 Bede's engine could not be started   5 an engine Bede does not start
 #     is not answering   6 this Bede's records are in Docker Desktop
 #
-#   BEDE_DOCKER_INFO_SECONDS  default 15 (one `docker info` answer; a
-#                             half-started engine can accept the connection
-#                             and never reply)
 # docker, uname and sleep are found on PATH, so tests stand in for them.
 
-bede_docker_usable() {
-  # $1, when given, caps this one answer below BEDE_DOCKER_INFO_SECONDS.
-  local out pid rc=0 tenths=0 limit="${BEDE_DOCKER_INFO_SECONDS:-15}"
-  [[ "$limit" =~ ^[0-9]+$ ]] && limit=$(( 10#$limit ))  # "08" is eight, not bad octal
-  [[ "$limit" =~ ^[0-9]+$ && "$limit" -gt 0 ]] || limit=15
-  # The caller never passes 0 or less (it stops asking once no time is left);
-  # a 0 is still treated as the shortest answer, never as "no limit".
-  if [[ "${1:-}" =~ ^[0-9]+$ ]] && (( $1 < limit )); then limit=$(( $1 > 0 ? $1 : 1 )); fi
-  command -v docker >/dev/null 2>&1 || return 1
-  out="$(mktemp "${TMPDIR:-/tmp}/bede-docker-info.XXXXXX")" || return 1
-  docker info --format '{{.ServerVersion}}' >"$out" 2>/dev/null &
-  pid=$!
-  # macOS has no `timeout`: wait for the answer, and stop asking at the limit.
-  # /bin/sleep, not sleep, so this deadline never counts as a startup poll.
-  while kill -0 "$pid" 2>/dev/null; do
-    if (( tenths >= limit * 10 )); then
-      kill "$pid" 2>/dev/null || true
-      /bin/sleep 1
-      kill -0 "$pid" 2>/dev/null && { kill -9 "$pid" 2>/dev/null || true; }
-      wait "$pid" 2>/dev/null || true
-      rm -f "$out"
-      return 1
-    fi
-    /bin/sleep 0.1
-    tenths=$(( tenths + 1 ))
-  done
-  wait "$pid" || rc=$?
-  if [[ "$rc" -eq 0 && -s "$out" ]]; then rc=0; else rc=1; fi
-  rm -f "$out"
-  return "$rc"
-}
+# bede_docker_usable, the one bounded question "is Docker answering?".
+# shellcheck source=bede-engine.sh
+source "$(dirname "${BASH_SOURCE[0]}")/bede-engine.sh"
 
 bede_docker_note() {
   if declare -F progress >/dev/null 2>&1; then
@@ -83,8 +52,6 @@ bede_ensure_docker() {
   fi
 
   local rc=0
-  # shellcheck source=bede-engine.sh
-  source ./bede-engine.sh
   : > .bede-engine
   bede_engine_env "$PWD"
   if [[ -d "$BEDE_ENGINE_HOME/tools" ]]; then bede_docker_note "Starting Bede's engine"

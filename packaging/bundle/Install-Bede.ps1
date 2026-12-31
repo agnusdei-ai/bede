@@ -22,7 +22,8 @@ function Invoke-BedeDocker([string]$result, [string[]]$arguments) {
     if ($LASTEXITCODE -ne 0) { Stop-Install $result ("Docker command failed: " + $arguments[0]) }
 }
 function Invoke-BedeProbe([string]$program, [string[]]$arguments) {
-    if ($program -eq 'docker') { $program = 'wsl.exe'; $arguments = Get-EngineArguments (Get-Location).ProviderPath $arguments }
+    if ($program -eq 'docker' -and $script:BedeOnDockerDesktop) { $program = 'docker.exe' }
+    elseif ($program -eq 'docker') { $program = 'wsl.exe'; $arguments = Get-EngineArguments (Get-Location).ProviderPath $arguments }
     # For a command that may fail and be tried again; read $LASTEXITCODE after.
     # Under 'Stop', Windows PowerShell 5.1 turns any line a program writes to a
     # redirected error stream into a terminating error.
@@ -82,15 +83,6 @@ foreach ($name in $allowedThirdParty) {
     if (-not $seen.ContainsKey($name)) { Stop-Install 'package' ("Missing pinned runtime: " + $name) }
 }
 
-# Bede's own engine, which BedeControl.ps1 has started.
-. (Join-Path $packageRoot 'BedeEngine.ps1')
-# A stopped engine can print nothing at all, so join before trimming.
-$dockerArch = (@(Invoke-EngineDocker info --format '{{.Architecture}}') -join '').Trim().ToLowerInvariant()
-if ($LASTEXITCODE -ne 0) { Stop-Install 'engine' 'Bede''s engine is not running' }
-if ($dockerArch -eq 'x86_64') { $dockerArch = 'amd64' }
-if ($dockerArch -cne 'amd64') { Stop-Install 'engine_type' 'Container engine architecture does not match Windows package' }
-Invoke-BedeDocker 'engine' @('compose','version')
-
 # Separate protected installation data and database volumes per context.
 # BedeControl.ps1 asks which in a dialog and passes the answer in.
 $env:BEDE_INSTALL_CONTEXT = 'homeschool'
@@ -106,6 +98,17 @@ if ($Context -eq 'campus') {
 } else {
     $runtimeDir = Join-Path $env:LOCALAPPDATA 'Bede\Homeschool\local\bede-operator'
 }
+# The engine, which BedeControl.ps1 has started.
+. (Join-Path $packageRoot 'BedeEngine.ps1')
+# A Bede set up earlier on Docker Desktop has its records there and stays there.
+$script:BedeOnDockerDesktop = Test-OnDockerDesktop $runtimeDir
+# A stopped engine can print nothing at all, so join before trimming.
+$dockerArch = (@(Invoke-EngineDocker info --format '{{.Architecture}}') -join '').Trim().ToLowerInvariant()
+if ($LASTEXITCODE -ne 0) { Stop-Install 'engine' 'Bede''s engine is not running' }
+if ($dockerArch -eq 'x86_64') { $dockerArch = 'amd64' }
+if ($dockerArch -cne 'amd64') { Stop-Install 'engine_type' 'Container engine architecture does not match Windows package' }
+Invoke-BedeDocker 'engine' @('compose','version')
+
 New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
 $priorShaPath = Join-Path $runtimeDir 'RELEASE'
 $priorConfig = Join-Path $runtimeDir '.env'
@@ -169,7 +172,7 @@ if ($envLines -ccontains 'BEDE_LAN_ENABLED=true') {
         ($o[0] -eq 172 -and $o[1] -ge 16 -and $o[1] -le 31)
     if (-not $private) { Stop-Install 'lan_address' 'Refusing public or wildcard LAN bind' }
     $compose += @('-f','compose.lan.yaml')
-    Set-HomeDevices $ip
+    if (-not $script:BedeOnDockerDesktop) { Set-HomeDevices $ip }
 }
 Invoke-BedeDocker 'start' (@('compose','--env-file','.env') + $compose + @('config','--quiet'))
 Invoke-BedeDocker 'start' (@('compose','--env-file','.env') + $compose + @('up','-d','--no-build','--pull','never'))

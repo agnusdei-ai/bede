@@ -18,10 +18,13 @@ echo ""
 
 # On a Mac, Bede's own engine (packaging/bundle/bede-engine.sh) when this copy uses it.
 if [[ -f packaging/bundle/bede-engine.sh ]]; then . packaging/bundle/bede-engine.sh; bede_engine_env "$PWD" || true; fi
-if ! docker info >/dev/null 2>&1 && [[ -f .bede-engine && "$(uname -s)" == Darwin ]]; then bede_engine_start || true; fi
+# One bounded question, so an engine that accepts the connection and never
+# replies is not waited for without end.
+docker_answers() { if declare -F bede_docker_usable >/dev/null; then bede_docker_usable; else docker info >/dev/null 2>&1; fi; }
+if [[ -f .bede-engine && "$(uname -s)" == Darwin ]] && ! docker_answers; then bede_engine_start || true; fi
 command -v docker >/dev/null 2>&1 || error "Bede needs Docker Engine. On a Mac, run packaging/unix/install.sh, which sets it up. On Linux, see https://docs.docker.com/engine/install/."
 docker compose version >/dev/null 2>&1 || error "Docker Compose v2 is required (the docker-compose-plugin package)."
-docker info >/dev/null 2>&1 || error "Docker doesn't seem to be running yet. Start it, then run this again."
+docker_answers || error "Docker doesn't seem to be running yet. Start it, then run this again."
 
 # Same portable detection as setup.sh — see that file for why `hostname -I`
 # alone isn't enough (it's Linux-only; macOS needs ipconfig instead).

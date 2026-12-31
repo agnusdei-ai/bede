@@ -49,17 +49,51 @@ _bede_sha256() {
   if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1"; else sha256sum "$1"; fi | cut -d' ' -f1
 }
 
+# Is Docker answering? A half-started engine can accept the connection and never
+# reply, so one answer has BEDE_DOCKER_INFO_SECONDS (default 15).
+bede_docker_usable() {
+  local out pid rc=0 tenths=0 limit="${BEDE_DOCKER_INFO_SECONDS:-15}"
+  [[ "$limit" =~ ^[0-9]+$ ]] && limit=$(( 10#$limit ))  # "08" is eight, not bad octal
+  [[ "$limit" =~ ^[0-9]+$ && "$limit" -gt 0 ]] || limit=15
+  command -v docker >/dev/null 2>&1 || return 1
+  out="$(mktemp "${TMPDIR:-/tmp}/bede-docker-info.XXXXXX")" || return 1
+  docker info --format '{{.ServerVersion}}' >"$out" 2>/dev/null &
+  pid=$!
+  # macOS has no `timeout`: wait for the answer, and stop asking at the limit.
+  # /bin/sleep, not sleep, so this deadline never counts as a startup poll.
+  while kill -0 "$pid" 2>/dev/null; do
+    if (( tenths >= limit * 10 )); then
+      kill "$pid" 2>/dev/null || true
+      /bin/sleep 1
+      kill -0 "$pid" 2>/dev/null && { kill -9 "$pid" 2>/dev/null || true; }
+      wait "$pid" 2>/dev/null || true
+      rm -f "$out"
+      return 1
+    fi
+    /bin/sleep 0.1
+    tenths=$(( tenths + 1 ))
+  done
+  wait "$pid" || rc=$?
+  if [[ "$rc" -eq 0 && -s "$out" ]]; then rc=0; else rc=1; fi
+  rm -f "$out"
+  return "$rc"
+}
+
 # Download every pinned part for one CPU into <folder>; keep only exact files.
+# <except> names one part that is not needed.
 bede_engine_fetch() {
-  local to="$1" arch="$2" name cpu url sha got count=0
+  local to="$1" arch="$2" except="${3:-}" name cpu url sha got count=0
   mkdir -p "$to" || return 1
   while read -r name cpu url sha; do
     [[ -n "$name" && "$name" != \#* && "$cpu" == "$arch" ]] || continue
     [[ "$url" == https://* && "$sha" =~ ^[0-9a-f]{64}$ ]] || { echo "engine.lock: unreadable line for $name" >&2; return 1; }
     count=$((count + 1))
+    [[ "$name" == "$except" ]] && continue
     [[ -f "$to/$name" && "$(_bede_sha256 "$to/$name")" == "$sha" ]] && continue
     rm -f "$to/$name" "$to/$name.part"
-    curl -fsSL --proto '=https' --retry 3 --retry-delay 2 --connect-timeout 30 \
+    # A download that stops moving for a minute is tried again, not waited for.
+    curl -fsSL --proto '=https' --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 30 \
+      --speed-limit 1024 --speed-time 60 \
       -o "$to/$name.part" "$url" || { rm -f "$to/$name.part"; echo "Could not download $name" >&2; return 1; }
     got="$(_bede_sha256 "$to/$name.part")"
     [[ "$got" == "$sha" ]] || { rm -f "$to/$name.part"; echo "$name is not the expected file (got $got)" >&2; return 1; }
@@ -71,23 +105,25 @@ bede_engine_fetch() {
 bede_engine_lock_id() { _bede_sha256 "$_bede_engine_here/engine.lock"; }
 
 bede_engine_install() {
-  local id downloads="$BEDE_ENGINE_HOME/downloads" new="$BEDE_ENGINE_HOME/tools.new"
+  local id downloads="$BEDE_ENGINE_HOME/downloads" new="$BEDE_ENGINE_HOME/tools.new" except="" compose="$DOCKER_CONFIG/cli-plugins/docker-compose"
   id="$(bede_engine_lock_id)" || return 1
   [[ -f "$BEDE_ENGINE_HOME/tools/installed" && "$(cat "$BEDE_ENGINE_HOME/tools/installed")" == "$id" ]] && return 0
   # A running engine is never changed under a lesson.
-  if [[ -d "$BEDE_ENGINE_HOME/tools" ]] && docker info >/dev/null 2>&1; then return 0; fi
+  if [[ -d "$BEDE_ENGINE_HOME/tools" ]] && bede_docker_usable; then return 0; fi
   mkdir -p "$BEDE_ENGINE_HOME" && chmod 700 "$BEDE_ENGINE_HOME" || return 1
-  bede_engine_fetch "$downloads" "$(bede_engine_arch)" || return 1
+  # The disk image only ever makes a new virtual machine.
+  [[ ! -d "$COLIMA_HOME/_lima/colima-bede" ]] || except=image.raw.gz
+  bede_engine_fetch "$downloads" "$(bede_engine_arch)" "$except" || return 1
   rm -rf "$new"; mkdir -p "$new/bin" || return 1
   tar -xzf "$downloads/lima" -C "$new" || return 1
   tar -xzf "$downloads/docker" -C "$new" docker/docker || return 1
   mv "$new/docker/docker" "$new/bin/docker" && rmdir "$new/docker" || return 1
   cp "$downloads/colima" "$new/bin/colima" || return 1
   mkdir -p "$DOCKER_CONFIG/cli-plugins" || return 1
-  cp "$downloads/compose" "$DOCKER_CONFIG/cli-plugins/docker-compose" || return 1
-  chmod 755 "$new/bin/colima" "$new/bin/docker" "$DOCKER_CONFIG/cli-plugins/docker-compose" || return 1
+  cp "$downloads/compose" "$compose.new" || return 1
+  chmod 755 "$new/bin/colima" "$new/bin/docker" "$compose.new" || return 1
   echo "$id" > "$new/installed" || return 1
-  rm -rf "$BEDE_ENGINE_HOME/tools" && mv "$new" "$BEDE_ENGINE_HOME/tools"
+  mv -f "$compose.new" "$compose" && rm -rf "$BEDE_ENGINE_HOME/tools" && mv "$new" "$BEDE_ENGINE_HOME/tools"
 }
 
 # Start the engine with this Mac again after a restart, once its owner signs in.
@@ -114,21 +150,37 @@ _bede_engine_login_item() {
 PLIST
 }
 
+# When a process began, or nothing if it is gone. With its number this names
+# one process for good: a number alone is given out again after a restart.
+_bede_process_began() { LC_ALL=C TZ=UTC ps -ww -o lstart= -p "$1" 2>/dev/null || true; }
+
 # One start at a time: the sign-in starter and the Mac app can meet. A lock left
 # by a power cut names a process that is gone.
 bede_engine_start() {
-  local lock="$BEDE_ENGINE_HOME/starting" tries=0 rc=0 holder
+  local lock="$BEDE_ENGINE_HOME/starting" tries=0 rc=0 holder pid began old
   mkdir -p "$BEDE_ENGINE_HOME" && chmod 700 "$BEDE_ENGINE_HOME" || return 3
   until mkdir "$lock" 2>/dev/null; do
     holder="$(cat "$lock/pid" 2>/dev/null || true)"
-    if [[ -n "$holder" ]] && ! ps -ww -o command= -p "$holder" 2>/dev/null | grep -E 'bede-engine|start\.sh|snapshot|sign_in|install|Uninstall|uninstall|erase' >/dev/null; then
-      rm -rf "$lock"; continue
+    pid="${holder%%|*}"; began=""
+    if [[ "$pid" =~ ^[0-9]+$ ]]; then began="$(_bede_process_began "$pid")"; fi
+    # Stale at once when that process is gone; after 30 seconds when the lock
+    # does not say who holds it.
+    if [[ -n "$pid" && ( -z "$began" || ( "$holder" == *"|"* && "$holder" != "$pid|$began" ) ) ]] ||
+       { [[ "$holder" != *"|"* ]] && (( tries >= 30 )); }; then
+      # Moved aside first, so that of two waiters only one clears it, and
+      # neither clears the other's new lock.
+      old="$lock.old.$$"
+      rm -rf "$old"
+      if mv "$lock" "$old" 2>/dev/null; then
+        if [[ "$(cat "$old/pid" 2>/dev/null || true)" != "$holder" && ! -e "$lock" ]]; then mv "$old" "$lock"; else rm -rf "$old"; fi
+      fi
+      tries=$((tries + 1)); (( tries <= 900 )) || return 3
+      continue
     fi
-    if [[ -z "$holder" ]] && (( tries >= 30 )); then rm -rf "$lock"; continue; fi
     tries=$((tries + 1)); (( tries <= 900 )) || return 3
     /bin/sleep 1
   done
-  echo $$ > "$lock/pid"
+  echo "$$|$(_bede_process_began $$)" > "$lock/pid"
   _bede_engine_start || rc=$?
   rm -rf "$lock"
   return "$rc"
@@ -137,9 +189,14 @@ bede_engine_start() {
 _bede_engine_start() {
   local cpus memory shared log="$BEDE_ENGINE_HOME/engine.log" args
   _bede_engine_export
-  bede_engine_install || return 2
+  if ! bede_engine_install; then
+    # An update that can't be downloaded now (no network yet after a restart)
+    # waits for the next start. The engine already here still works.
+    [[ -f "$BEDE_ENGINE_HOME/tools/installed" && -x "$BEDE_ENGINE_HOME/tools/bin/colima" && -x "$BEDE_ENGINE_HOME/tools/bin/docker" ]] || return 2
+    echo "Starting the engine already on this Mac; its update is tried again next time." >&2
+  fi
   _bede_engine_login_item || return 3
-  docker info >/dev/null 2>&1 && return 0
+  bede_docker_usable && return 0
   shared="$HOME/Library/Application Support/Bede"
   # Colima ignores COLIMA_HOME, and uses ~/.colima, unless the folder exists.
   mkdir -p "$shared" "$COLIMA_HOME" || return 3
@@ -158,12 +215,12 @@ _bede_engine_start() {
     args+=(--disk-image "$BEDE_ENGINE_HOME/downloads/image.raw.gz")
   fi
   # The engine outlives this script, so it must not hold its output open.
-  if ! "$BEDE_ENGINE_HOME/tools/bin/colima" "${args[@]}" > "$log" 2>&1 < /dev/null || ! docker info >/dev/null 2>&1; then
+  if ! "$BEDE_ENGINE_HOME/tools/bin/colima" "${args[@]}" > "$log" 2>&1 < /dev/null || ! bede_docker_usable; then
     # A Mac that lost power can leave the engine half stopped. Stop it fully,
     # which keeps its records, and try once more.
     "$BEDE_ENGINE_HOME/tools/bin/colima" stop bede --force >> "$log" 2>&1 < /dev/null || true
     "$BEDE_ENGINE_HOME/tools/bin/colima" "${args[@]}" >> "$log" 2>&1 < /dev/null || return 3
-    docker info >/dev/null 2>&1 || return 3
+    bede_docker_usable || return 3
   fi
   rm -rf "$BEDE_ENGINE_HOME/downloads"
 }
@@ -192,10 +249,12 @@ _bede_classroom_close() {
   done
 }
 
-# _bede_classroom_open <address> <seconds to wait for the network>
+# _bede_classroom_open <address> <seconds to wait for the network> [remembered]
+# With "remembered", only while the address is still the one to be opened.
+_bede_classroom_wanted() { [[ "${2:-}" != remembered || "$(cat "$BEDE_ENGINE_HOME/classroom" 2>/dev/null || true)" == "$1" ]]; }
 _bede_classroom_open() {
-  local ip="$1" wait="$2" port list have
-  while have="$(ifconfig 2>/dev/null)"; ! grep -F "inet $ip " <<< "$have" >/dev/null; do
+  local ip="$1" wait="$2" port list have remembered="${3:-}"
+  while _bede_classroom_wanted "$ip" "$remembered" || return 0; have="$(ifconfig 2>/dev/null)"; ! grep -F "inet $ip " <<< "$have" >/dev/null; do
     (( wait > 0 )) || { echo "This Mac does not have the address $ip now" >&2; return 1; }
     wait=$((wait - 2)); /bin/sleep 2
   done
@@ -223,7 +282,10 @@ PLIST
     for port in 80 443; do
       launchctl bootstrap "gui/$(id -u)" "$BEDE_ENGINE_HOME/classroom$port.plist" >/dev/null 2>&1 || true
     done
-    _bede_classroom_listening "$ip" && return 0
+    if _bede_classroom_listening "$ip"; then
+      _bede_classroom_wanted "$ip" "$remembered" || _bede_classroom_close
+      return 0
+    fi
     /bin/sleep 1
   done
   _bede_classroom_close
@@ -233,7 +295,7 @@ PLIST
 # bede_engine_classroom <address>|off
 bede_engine_classroom() {
   if [[ "$1" == off ]]; then
-    [[ -f "$BEDE_ENGINE_HOME/classroom" ]] || return 0
+    # Closed even with nothing remembered: the sign-in item may be opening it.
     rm -f "$BEDE_ENGINE_HOME/classroom"; _bede_classroom_close; return 0
   fi
   [[ "$1" =~ ^[0-9]+(\.[0-9]+){3}$ && "$1" != 0.0.0.0 ]] || return 1
@@ -246,7 +308,7 @@ bede_engine_sign_in() {
   bede_engine_start || return
   [[ -s "$BEDE_ENGINE_HOME/classroom" ]] || return 0
   _bede_engine_export
-  _bede_classroom_open "$(cat "$BEDE_ENGINE_HOME/classroom")" 900
+  _bede_classroom_open "$(cat "$BEDE_ENGINE_HOME/classroom")" 900 remembered
 }
 
 # A family removed Bede but kept its records: nothing runs, so the engine
@@ -266,7 +328,7 @@ bede_engine_remove() {
   _bede_engine_export
   [[ -d "$BEDE_ENGINE_HOME" ]] || return 0
   if [[ -d "$COLIMA_HOME/_lima/colima-bede" ]]; then
-    docker info >/dev/null 2>&1 || bede_engine_start || return 3
+    bede_docker_usable || bede_engine_start || return 3
     left="$(docker volume ls -q)" || return 3
     [[ -z "$left" ]] || return 4
     "$BEDE_ENGINE_HOME/tools/bin/colima" delete bede --force --data >> "$BEDE_ENGINE_HOME/engine.log" 2>&1 < /dev/null || return 3
@@ -282,7 +344,7 @@ if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
   case "${1:-}" in
     start) bede_engine_sign_in ;;
     stop) bede_engine_stop ;;
-    status) _bede_engine_export; docker info >/dev/null 2>&1 ;;
+    status) _bede_engine_export; bede_docker_usable ;;
     remove) bede_engine_remove ;;
     fetch) [[ $# -eq 3 && ( "$3" == arm64 || "$3" == amd64 ) ]] || exit 2; bede_engine_fetch "$2" "$3" ;;
     *) echo "Usage: bede-engine.sh start|stop|status|remove|fetch <folder> <arm64|amd64>" >&2; exit 2 ;;

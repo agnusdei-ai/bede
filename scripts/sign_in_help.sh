@@ -107,13 +107,16 @@ fi
 for engine in "$folder/bede-engine.sh" "$folder/packaging/bundle/bede-engine.sh"; do
   if [ -f "$engine" ]; then . "$engine"; bede_engine_env "$folder" || true; break; fi
 done
-if ! docker info >/dev/null 2>&1; then
+# One bounded question, so an engine that accepts the connection and never
+# replies is not waited for without end.
+docker_answers() { if declare -F bede_docker_usable >/dev/null; then bede_docker_usable; else docker info >/dev/null 2>&1; fi; }
+if ! docker_answers; then
   if [ "$(uname)" = "Darwin" ]; then
     # A Bede set up before it had its own engine still runs on Docker Desktop.
     if [ -f "$folder/.bede-engine" ]; then bede_engine_start; else open -a Docker >/dev/null 2>&1; fi
   fi
   waited=0
-  until docker info >/dev/null 2>&1; do
+  until docker_answers; do
     if [ "$waited" -ge "$engine_wait" ]; then say "$no_engine"; exit 1; fi
     sleep 2; waited=$((waited + 2))
   done

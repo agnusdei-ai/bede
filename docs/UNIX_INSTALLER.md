@@ -181,7 +181,9 @@ never opened.
   uninstall Docker Desktop from such a Mac**: that deletes the records.
 - **Updating it.** A newer Bede updates the `docker` command and Compose the next
   time the engine is stopped. The Docker Engine inside the virtual machine is not
-  replaced; that is not built (docs/DECISIONS.md entry 75).
+  replaced; that is not built (docs/DECISIONS.md entry 75). If the update can't
+  be downloaded, the engine already on the Mac starts anyway and the update is
+  tried again the next time.
 - **Removing it.** Removing the last school Bede removes the engine. A family's
   Remove keeps the records, so the engine stays, stopped.
 - **If it doesn't start**, `~/.bede-engine/engine.log` says why.

@@ -74,7 +74,7 @@ No Bede runtime choice may silently create a Docker Desktop subscription obligat
 
 Platform-specific candidates must be qualified through full Compose, networking, host-mount, TLS, architecture, restart, and upgrade tests:
 - macOS: Bede's own Docker Engine (`packaging/bundle/bede-engine.sh`), pinned by digest in `engine.lock`. Docker Desktop is used only by a Bede already set up on it.
-- Windows: Bede's own Docker Engine under WSL 2 (`packaging/windows/engine/`), pinned by digest and carried inside the installer. Docker Desktop is never used.
+- Windows: Bede's own Docker Engine under WSL 2 (`packaging/windows/engine/`), pinned by digest and carried inside the installer. Docker Desktop is used only by a Bede already set up on it.
 - Linux: Docker Engine with Compose plugin under their applicable open-source licenses, subject to distribution and OS support checks.
 
 Never download and execute a floating, unverified prerequisite installer. Pin a tested version and digest or verify a trusted signed publisher release; show provenance, expected download size, permissions, and license before installation. An existing supported engine must be reused rather than replaced.

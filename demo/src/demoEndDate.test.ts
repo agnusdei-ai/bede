@@ -7,7 +7,12 @@ import { publicDemoLastDay } from './publicDemoBeta'
 // the server's core/public_demo_beta.py by publicDemoBeta.test.tsx), so they
 // fail here when they disagree with it.
 const root = join(__dirname, '../..')
-const read = (path: string) => readFileSync(join(root, path), 'utf8').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ')
+// Inline tags go too, so "ends <strong>January 15, 2027</strong>" is read as
+// one claim. Other tags stay: a meta description lives inside one.
+const read = (path: string) => readFileSync(join(root, path), 'utf8')
+  .replace(/&nbsp;/g, ' ')
+  .replace(/<\/?(?:strong|em|b|i|span|a|time)\b[^>]*>/g, '')
+  .replace(/\s+/g, ' ')
 const english = publicDemoLastDay('en-US')
 const spanish = publicDemoLastDay('es')
 
@@ -21,13 +26,19 @@ const pages = [
   'docs/DEMO_HOSTING.md', 'docs/marketing/BETA_ONBOARDING.md',
   'docs/marketing/membership-pricing.html', 'docs/marketing/one-environment.html',
 ]
-// "ends / open through / free demo through <Month day, year>"
-const claims = /(?:demo(?: beta)? ends|open through|demo through) ([A-Z][a-z]+ \d{1,2}, \d{4})/g
+// "ends / open through / free demo through / until <Month day, year>", in any case.
+const claims = /(?:demo(?: beta)? ends(?: on)?|open through|demo through|\buntil) ([a-z]+ \d{1,2}, \d{4})/gi
+const spanishClaims = /(?:hasta|termina)(?: el)? (\d{1,2} de [a-z]+ de \d{4})/gi
 
 describe('the public demo closing date', () => {
   it('is the Central calendar day in both languages', () => {
     expect(english).toBe('January 15, 2027')
     expect(spanish).toBe('15 de enero de 2027')
+  })
+
+  it('reads a claim in any case and across inline tags', () => {
+    const sample = 'Demo beta ends <strong>March&nbsp;1, 2027</strong>.'.replace(/&nbsp;/g, ' ').replace(/<\/?strong>/g, '')
+    expect([...sample.matchAll(claims)].map(match => match[1])).toEqual(['March 1, 2027'])
   })
 
   it.each(pages)('%s names it and no other', path => {
@@ -37,6 +48,8 @@ describe('the public demo closing date', () => {
   })
 
   it('is on the Spanish privacy page', () => {
-    expect(read('demo/public/privacy.es.html')).toContain(`abierta hasta el ${spanish}`)
+    const text = read('demo/public/privacy.es.html')
+    expect(text).toContain(`abierta hasta el ${spanish}`)
+    for (const [, date] of text.matchAll(spanishClaims)) expect(date).toBe(spanish)
   })
 })

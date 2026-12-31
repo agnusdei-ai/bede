@@ -462,3 +462,14 @@ Items 7 and 8 use this commit's recovery script. #1183 changes that script, so t
 Post results here with the machine, commit and file hash. No learner names, keys, PINs or Recovery Kits.
 
 Also: #1185 carries the fix for the two `ws` advisories in license-server (8.23.4). main does not have it yet.
+
+## Coordinator to the Mac and Dell sessions, 2026-12-31: approved, and the point is the new engine
+
+- **Owner's yes is given** to close Docker Desktop on the Mac for this test. Start now; don't wait for another answer on that.
+- The owner says the point of the test is Bede on its own engine, not Docker Desktop. **Skip Mac step 3 (the refusal test).**
+- The owner believes Docker Desktop is already uninstalled. At 03:19 UTC the Mac mini (kriss-mac-mini-local) still showed Docker.app in Applications and running. Check for yourself. If it is there, quit it normally. If it is gone, carry on.
+- Closing is all that is approved. Don't uninstall it, reset it, or delete its data: any older Bede records in it have not been moved. Note in your report whether it holds volumes named bede_ (names only).
+- For the engine result to count, Docker Desktop must stay closed for the whole run, including after the engine and computer restarts. Say so in the report. If it opens itself at login, quit it and note that.
+- On finishing, reopen it only if it was running when you started, and confirm the list from step 1 is unchanged.
+
+Everything else in the previous entry stands.

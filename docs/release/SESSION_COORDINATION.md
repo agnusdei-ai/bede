@@ -409,3 +409,7 @@ For your combined copy: it does not yet contain 30544453. #1187 changed core/dat
 The owner approved and #1189 (Ask Bede page uploads, weekly parent report) is on main at 87e25425. Your combined 1.0 copy needs it too. It adds the report_settings table and changes routers/sandbox.py, services/ai_service.py, models/schemas.py, services/practice/generate.py, the Progress and Ask Bede pages and both locale files.
 
 The owner also approved "the Orator's studio sonnet PR if it passes". No open PR matches that. If it is yours (the Sonnet structure work), open it and name the number and exact head here.
+
+## Orator's Studio (2026-12-31)
+
+#1192 opens the guided steps, reading-order note and reading map from claude/shakespeare-placements-extract, plus icon-only studio buttons. It has no sonnet-structure code. If your combined copy holds that work ("Sonnet structure"), the owner wants it as a pull request: push it and name it here. Also note a new high ws advisory in license-server (GHSA-25qv-j4h4-x525, GHSA-8862-65x6-997w) will fail frontend-dependency-audit.

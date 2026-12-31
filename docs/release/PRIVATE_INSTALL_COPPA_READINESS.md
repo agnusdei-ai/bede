@@ -52,7 +52,7 @@ It tests no consent, consent, pause, resume, revocation, row counts and
 read access using the repository's real-app test fixture. Existing educator
 and demo routes are unchanged. Static Python parsing, git apply --check on
 the retrieved base files, and an isolated four-outcome function smoke test
-with simulated dependencies passed. Full real-app regression has NOT run:
+with mocked dependencies passed. Full real-app regression has NOT run:
 this workspace has no authenticated checkout and lacks the repository's
 locked test dependencies. Before merging the change, require independent trust-boundary review and
 all exact-head hosted checks.
@@ -64,15 +64,15 @@ using authenticated learner context, check consent before audio processing,
 and recheck active streams when a parent revokes/pauses consent.
 Verify local and demo behavior separately.
 
-## December 31 synthetic rehearsal
+## December 31 sample-data rehearsal
 
 The existing installer test bodies passed eight cases using their stubbed
-Docker/curl harness, plus one simulated offline configuration. A synthetic
+Docker/curl harness, plus one test offline configuration. A sample
 LAN address was injected because the execution sandbox cannot inspect real
 network routes. The actual consent module and changed assessment route
-function passed twenty synthetic cases with mocked database/audit/encryption
+function passed twenty test cases with mocked database/audit/encryption
 dependencies. Twenty network configuration and socket-audit predicate cases
-passed with synthetic settings and no real network connections. These
+passed with sample settings and no real network connections. These
 checks are not full-app integration, actual socket isolation, a physical
 installer run, actual VPC, or product-release qualification. The locked
 hosted regression suite remains the source of full-app results.
@@ -91,7 +91,7 @@ record the actual verified method and completion before use.
 
 Where COPPA requires verifiable parental consent (VPC), obtain it before
 covered online collection, use or disclosure, except where a Rule exception
-applies. An installation acknowledgment or owner-affiliated synthetic test
+applies. An installation acknowledgment or owner-affiliated sample-data test
 is not itself VPC for an actual child. A signed consent form returned to the
 operator by an accepted method can qualify; the signed notice is not a waiver
 of statutory duties. Where applicable, obtain separate VPC for non-integral
@@ -110,7 +110,7 @@ copy an old acknowledgment hash forward or regrant consent on their behalf.
   a stale .env; accept only after presenting the current notice.
 - [ ] Verify notice hash/time and per-child consent; stale/revoked consent
   cannot be restored by the install acknowledgement. Prove pause, resume,
-  read/export and delete on a synthetic child.
+  read/export and delete on a fictional learner.
 - [ ] Qualify the local model, database and voice on the intended home
   network. Select the existing offline installation option for this profile.
   Do not assume that a setting named "offline" guarantees no egress.
@@ -125,11 +125,11 @@ copy an old acknowledgment hash forward or regrant consent on their behalf.
   record metadata only, never capture learner content. If picture/quiz
   media requires internet, explicitly mark that path unqualified rather
   than claiming all functionality works offline.
-- [ ] Confirm no Agnus Dei or other vendor receives synthetic learner
+- [ ] Confirm no Agnus Dei or other vendor receives sample learner
   content, identifiers, or recordings; assess any adult-only licensing
   channel separately if required later.
 - [ ] Confirm storage and backup access; use an isolated restore of a
-  synthetic pre-deletion backup to prove the operator re-deletes records
+  sample pre-deletion backup to prove the operator re-deletes records
   before reopening it. Document the parent's retained backup responsibilities.
 - [ ] Run the actual tutoring and parent journeys after the candidate
   changes, including voice, transcript opt-in, session pause, review and

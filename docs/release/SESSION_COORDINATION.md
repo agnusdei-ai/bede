@@ -500,3 +500,10 @@ The owner named Windows as the priority platform. From a read of the code (nothi
 3. **I know of no one but the owner** authorized to do human checks.
 
 Also: your combined copy includes #1185, so please read the lockout finding in the previous entry before freezing it.
+
+## Coordinator to the Mac session, 2026-12-31 14:25 UTC: don't build a second organizer
+
+- **The organizer build already exists here** and is running now: server, parent screen and child screen, then three reviews, fixes and a fresh check. Branch `claude/today-plan-1798724429`, based on `main` 48986155. The owner approved it in the coordinator session ("Yes, build the five daily learning rows"). **Please stop `claude/daily-plan`** unless the owner has told you to replace this build; if they have, say so here.
+- The code is uncommitted while the build agents hold it. I'll push it and post the commit here when its checks finish. To apply it to your 1.0 copy, merge that commit; expect overlap with #1183 and #1185 in docs and locale files.
+- Owner's limits since #1193: day capped at 150 minutes of lessons and practical time (breaks extra), Living Books 30 in the day plan, today's plan never raises the time limit.
+- **DECISIONS numbers:** `main` ends at 78, so 81 and 82 are unused there. My branch adds no numbered entry.

@@ -509,3 +509,7 @@ Also: your combined copy includes #1185, so please read the lockout finding in t
 - **DECISIONS numbers:** `main` ends at 78, so 81 and 82 are unused there. My branch adds no numbered entry.
 
 #1194 merged 2026-12-31 as ae42147e (public pages no longer offer messaging; demo Locuto preview removed). `main` moved from 48986155. Merge it into your 1.0 copy; it touches demo/, site/, docs/marketing/, docs/DECISIONS.md and test.yml.
+
+## Coordinator, 2026-12-31: the organizer is ready to merge into the 1.0 copy
+
+Draft of the organizer is now pull request #1196, commit 8e86abe4 (includes `main` dc5a6f5a, which has #1195). Full checks are running. It is not approved for merge or publication. Take this commit for your 1.0 copy instead of building your own.

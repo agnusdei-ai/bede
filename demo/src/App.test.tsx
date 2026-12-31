@@ -87,7 +87,7 @@ describe('ConsentModal localization', () => {
     // above, guarded here since these bullets also use Trans with a custom
     // components map.
     expect(
-      screen.getByText((_, node) => node?.textContent === 'No guardamos su conversación en una base de datos, pero empresas de IA la reciben. Lo que usted o su estudiante escriben se envía a OpenAI (o, si no está disponible, a Mistral o Anthropic) para que Bede pueda responder, y el audio del micrófono se envía a OpenAI para convertirlo en texto. Esas empresas pueden conservar lo que reciben por un tiempo, según sus propios términos. Una copia del chat queda en esta pestaña del navegador hasta que usted la cierre o cierre la sesión.')
+      screen.getByText((_, node) => node?.textContent === 'No guardamos su conversación en una base de datos, pero empresas de IA la reciben. Lo que usted o su estudiante escriben, los dibujos y las fotos de la lección, y el nombre y el grado que usted indique se envían a OpenAI (o, si no está disponible, a Mistral o Anthropic) para que Bede pueda responder. El audio del micrófono se envía a OpenAI para convertirlo en texto, y las fotos de exámenes de Practice Coach van solo a OpenAI, después de que usted lo acepte. Esas empresas pueden conservar lo que reciben por un tiempo, según sus propios términos. Una copia del chat queda en esta pestaña del navegador hasta que usted la cierre o cierre la sesión.')
     ).toBeTruthy()
 
     const privacyLink = screen.getByRole('link', { name: /Aviso de Privacidad/ })

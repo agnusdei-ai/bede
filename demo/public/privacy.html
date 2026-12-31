@@ -60,7 +60,7 @@
   <tr><th>Data</th><th>Why</th><th>Retention</th></tr>
   <tr>
     <td>Learner's name and grade <em>(needed to start; any first name or nickname works)</em></td>
-    <td>Personalizes this one session's tone and content</td>
+    <td>Personalizes this one session's tone and content. Sent to the AI provider with the conversation, which may keep it.</td>
     <td>Up to 6 hours, or immediately if you log out. Never added to a permanent record.</td>
   </tr>
   <tr>
@@ -69,7 +69,7 @@
     <td>Up to 6 hours, or immediately if you log out. Never added to a permanent record.</td>
   </tr>
   <tr>
-    <td>The conversation itself</td>
+    <td>The conversation itself, including drawings and lesson photos, the name and grade, and what you entered on the setup screen</td>
     <td>Sent in real time to OpenAI, our primary AI provider for this demo, so Bede can generate its responses. If OpenAI is briefly unavailable, the same turn is automatically retried with our configured backup provider instead &mdash; Mistral by default, or Claude (Anthropic) if we've configured that as the backup instead.</td>
     <td><strong>Not saved by us to a database or a disk.</strong> A copy stays in your browser tab until you close it or log out. The provider that answers may keep it: OpenAI up to 30 days to check for misuse; Anthropic up to 30 days, longer for content flagged under its usage policy; Mistral states no period. OpenAI and Anthropic say they do not train on this data by default. Mistral's pages do not say plainly what its default is, and we have not confirmed our account settings.</td>
   </tr>
@@ -96,12 +96,17 @@
   <tr>
     <td>Photos or a PDF of a quiz you upload to Practice Coach <em>(optional)</em></td>
     <td>Rebuilt on our server as plain images, with the photo's location, camera details and other metadata removed, then sent to OpenAI only after you tick the box agreeing to it, so it can read the page. Nothing else goes with the images: no name you typed, no learner ID. It is never sent to a backup provider. A page may show your child's handwritten name; you can crop it out first, and we suggest cropping out a full name or a student number.</td>
-    <td><strong>Never stored by us.</strong> The images are held in memory for that one request and then discarded. OpenAI does not use API data to train its models, and may keep it for up to 30 days to check for misuse, under its API terms.</td>
+    <td><strong>Never stored by us.</strong> The images are held in memory for that one request and then discarded. OpenAI says it does not use API data to train its models unless an account opts in, and may keep it for up to 30 days to check for misuse, under its API terms.</td>
   </tr>
   <tr>
     <td>Anonymized interaction-pattern signals — which tutoring tools fired, turn counts, which subjects were visited/completed</td>
     <td>Helps us see which teaching patterns lead to better sessions</td>
     <td>30 days, then automatically deleted. Keyed to a one-way cryptographic hash of your session code, not the code itself — we can't reverse it back to identify you.</td>
+  </tr>
+  <tr>
+    <td>Session notes by email <em>(optional; this option is currently switched off)</em></td>
+    <td>If it is offered again: the AI provider writes notes from the conversation, and our provider Resend sends them once to the address you type.</td>
+    <td>Not saved by us to a database or a log. Resend keeps the email, including the address and the notes, for 30 days; the service that receives it keeps its own copy.</td>
   </tr>
   <tr>
     <td>Feedback message <em>(optional)</em></td>
@@ -190,7 +195,7 @@
     includes anything that was said, it is kept for the same at-most-6-hours window as the fields
     above, and it is deleted immediately if you log out. It is never built into a persistent
     profile, and it is never a grade, a score, or a judgment about your child.</li>
-  <li><strong>The conversation itself</strong>, transmitted in real time to our AI providers,
+  <li><strong>The conversation itself</strong>, including drawings and lesson photos, with the name, grade and setup details above, transmitted in real time to our AI providers,
     OpenAI (primary) and, only if OpenAI is briefly unavailable, our configured backup — Mistral
     by default, or Claude (Anthropic) if we've configured that as the backup instead — so Bede
     can generate its tutoring responses. We do not save it to a database. The provider may keep it for a time, and on training see the table above.</li>
@@ -257,7 +262,7 @@
   responses and transcribe microphone audio), our configured backup text provider (Mistral by
   default, or Claude/Anthropic if we've configured that instead, used only if OpenAI is briefly
   unavailable), and Resend (to deliver an optional feedback
-  email) — each of which receives it under its own published terms. We have not confirmed our account settings with them. We may also disclose information if required by law or to protect someone's
+  email, and session notes by email if that option, now switched off, is offered again) — each of which receives it under its own published terms. We have not confirmed our account settings with them. We may also disclose information if required by law or to protect someone's
   safety.
 </p>
 

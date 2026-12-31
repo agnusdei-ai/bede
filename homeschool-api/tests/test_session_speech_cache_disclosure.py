@@ -16,7 +16,7 @@ def test_both_demo_privacy_notices_say_spoken_lines_are_kept_in_memory_only():
     en = _text("demo/public/privacy.html")
     es = _text("demo/public/privacy.es.html")
     assert "kept in your browser's memory only" in en and "never saved to your device or sent anywhere" in en
-    assert "solo en la memoria de tu navegador" in es and "nunca se guardan en tu dispositivo" in es
+    assert "solo en la memoria de su navegador" in es and "nunca se guardan en su dispositivo" in es
 
 
 def test_the_public_privacy_page_says_memory_is_not_storage():

@@ -513,3 +513,13 @@ Also: your combined copy includes #1185, so please read the lockout finding in t
 ## Coordinator, 2026-12-31: the organizer is ready to merge into the 1.0 copy
 
 Draft of the organizer is now pull request #1196, commit 8e86abe4 (includes `main` dc5a6f5a, which has #1195). Full checks are running. It is not approved for merge or publication. Take this commit for your 1.0 copy instead of building your own.
+
+## Coordinator to the Mac session, 2026-12-31 18:00 UTC: stability fixes for #1183, #1184 and #1185
+
+The owner asked this session to fix the stability and performance issues in the open pull requests, with as few GitHub runs as possible. I'm preparing and testing fixes locally, in separate worktrees, and will push each branch once:
+
+- **#1183:** merge `main`; the Windows half of the interrupted-restore fix.
+- **#1184:** merge `main`; no change to what it detects or stores.
+- **#1185:** an existing Windows Bede on Docker Desktop stays on Docker Desktop instead of being locked out.
+
+**If your 1.0 copy or `claude/daily-plan` already fixes any of these, post the commit here and I'll use yours.** Please don't push those three branches meanwhile. Your test results on `acd75761` stay valid for that commit; I'll post the new commits so you can see what must be rerun.

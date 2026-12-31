@@ -1,11 +1,13 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
-import type { SessionConfig, Subject, ChatMessage, VisualAidData } from '../types'
+import type { SessionConfig, Subject, ChatMessage, VisualAidData, TodayPlan } from '../types'
 import { SUBJECTS } from '../types'
 import i18n from '../i18n'
 import { displayNameOf } from '../utils/displayName'
 import { clearAllCanvasPages } from '../utils/canvasPersistence'
-import { clearAllDrafts } from '../utils/chatDraft'
+import { clearAllDrafts, fingerprint } from '../utils/chatDraft'
+import { effectiveSessionCap } from '../utils/gradeTimer'
+import { planFor } from '../utils/todayPlan'
 import { clearSpeechCache } from '../utils/speechCache'
 import { signOutOnServer } from '../services/openSessions'
 
@@ -95,6 +97,39 @@ export function deriveLocalDate(date: Date): string {
  *  on the server; never persisted, so each sitting starts on Automatic. */
 export type ReplyDepth = 'auto' | 'quicker' | 'deeper'
 
+/** Where a child was in a today plan, so a reload or an automatic sign-out
+ *  doesn't start the day over. No chat, and a fingerprint instead of a name. */
+export interface SavedPlace {
+  date: string
+  student: string
+  sessionId: string
+  startedAt: number
+  itemSpentMs: number
+  currentSubject: Subject
+  completed: Subject[]
+  timeOfDay: TimeOfDay | null
+  localHour: number | null
+}
+
+/** LessonFocusClock's saved reading for a today session. */
+export const TODAY_CLOCK_KEY = 'bede-today-clock'
+
+/** Only a session running a today plan has a place to save. */
+function placeOf(s: SessionState): SavedPlace | null {
+  if (!s.sessionConfig?.usual_subjects || !s.sessionId || !s.sessionStartedAt || !s.localDate) return null
+  return {
+    date: s.localDate,
+    student: fingerprint(s.sessionConfig.student_name),
+    sessionId: s.sessionId,
+    startedAt: s.sessionStartedAt.getTime(),
+    itemSpentMs: s.itemSpentMs,
+    currentSubject: s.currentSubject,
+    completed: s.subjectsCompleted,
+    timeOfDay: s.timeOfDay,
+    localHour: s.localHour,
+  }
+}
+
 interface SessionState {
   // Auth
   token: string | null
@@ -106,8 +141,21 @@ interface SessionState {
   // default again, not whatever the last person picked.
   locale: string | null
   setAuth: (token: string, role: 'parent' | 'child' | 'educator', locale?: string) => void
-  /** 'idle': nobody touched this tab, so another tab using the same sign-in keeps it. */
-  logout: (why?: 'idle') => void
+  /** `forgetPlace` only where a person ends the day; an automatic sign-out
+   *  keeps the child's place in today's plan. `idle`: nobody touched this tab,
+   *  so another tab using the same sign-in keeps it. */
+  logout: (opts?: { forgetPlace?: boolean; idle?: boolean }) => void
+
+  // Today's plan (utils/todayPlan.ts).
+  savedPlace: SavedPlace | null
+  /** Active time spent on the current item of today's plan. */
+  itemSpentMs: number
+  addItemTime: (ms: number) => void
+  /** Show the day's list once when a lesson starts. Never persisted. */
+  showPlanOnStart: boolean
+  clearShowPlanOnStart: () => void
+  /** Takes a newly read plan without changing the current subject. */
+  applyFetchedToday: (today: TodayPlan | null) => void
 
   // Pod — all students configured for today's session (parent's device)
   podStudents: SessionConfig[]
@@ -161,7 +209,7 @@ interface SessionState {
   localDate: string | null
 
   // Actions
-  startSession: () => void
+  startSession: (opts?: { resume?: boolean }) => void
   startAssistantStream: () => void
   addUserMessage: (content: string) => void
   appendAssistantChunk: (content: string) => void
@@ -293,9 +341,16 @@ export const useSessionStore = create<SessionState>()(
     if (replaced && replaced !== token) void signOutOnServer(replaced)
     set({ token, role, locale: locale ?? null })
   },
-  logout: (why) => {
+  logout: (opts) => {
     const ending = get().token
-    if (ending) void signOutOnServer(ending, why === 'idle')
+    if (ending) void signOutOnServer(ending, opts?.idle === true)
+    const forgetPlace = opts?.forgetPlace === true
+    // Read before the fields below are cleared.
+    const savedPlace = forgetPlace ? null
+      : get().sessionStartedAt ? placeOf(get()) : get().savedPlace
+    if (forgetPlace) {
+      try { sessionStorage.removeItem(TODAY_CLOCK_KEY) } catch { /* nothing kept */ }
+    }
     // A child's unsent words must not wait in the box for whoever signs in
     // next on a shared tablet (utils/chatDraft.ts).
     clearAllDrafts()
@@ -325,14 +380,32 @@ export const useSessionStore = create<SessionState>()(
       replyDepth: 'auto',
       oratorsStudioOpen: false,
       lessonPaused: false,
+      savedPlace,
+      itemSpentMs: 0,
+      showPlanOnStart: false,
     })
+  },
+
+  savedPlace: null,
+  itemSpentMs: 0,
+  addItemTime: (ms) => set((s) => ({ itemSpentMs: s.itemSpentMs + Math.max(0, ms) })),
+  showPlanOnStart: false,
+  clearShowPlanOnStart: () => set({ showPlanOnStart: false }),
+  applyFetchedToday: (today) => {
+    const { sessionConfig: config, currentSubject, localDate } = get()
+    if (!config || config.focused_lesson) return
+    if (JSON.stringify(config.today ?? null) === JSON.stringify(today)) return
+    const next = planFor({ ...config, today }, localDate ?? deriveLocalDate(new Date()))
+    // The subject never changes under a child; -1 when today no longer has it,
+    // and nextSubjectIndex then takes the first one still open.
+    set({ sessionConfig: next, currentSubjectIndex: next.subjects.indexOf(currentSubject) })
   },
 
   podStudents: [],
   setPodStudents: (configs) => set({ podStudents: configs }),
 
   sessionConfig: null,
-  setSessionConfig: (config) => set({ sessionConfig: config }),
+  setSessionConfig: (config) => set({ sessionConfig: planFor(config, get().localDate ?? deriveLocalDate(new Date())) }),
 
   currentSubjectIndex: 0,
   currentSubject: 'morning_time',
@@ -352,32 +425,59 @@ export const useSessionStore = create<SessionState>()(
   localHour: null,
   localDate: null,
 
-  startSession: () => {
-    const config = get().sessionConfig
-    if (!config) return
+  startSession: (opts) => {
+    const stored = get().sessionConfig
+    if (!stored) return
+    const now = new Date()
+    const localDate = deriveLocalDate(now)
+    const config = planFor(stored, localDate)
+    const applied = !!config.usual_subjects
     const firstSubject = config.subjects[0] ?? 'morning_time'
+    const place = get().savedPlace
+    const restore = opts?.resume && applied && place
+      && place.date === localDate
+      && place.student === fingerprint(config.student_name)
+      && now.getTime() - place.startedAt < effectiveSessionCap(config.session_cap_minutes) * 60_000
+      ? place : null
+    // A saved subject that is finished, or that today no longer has, gives way
+    // to the first one still open.
+    const completed = restore?.completed ?? []
+    const stillOpen = (s: Subject) => config.subjects.includes(s) && !completed.includes(s)
+    const open = config.subjects.find(stillOpen)
+    const current: Subject = !restore ? firstSubject
+      : stillOpen(restore.currentSubject) ? restore.currentSubject
+        : open ?? (config.subjects.includes(restore.currentSubject)
+          ? restore.currentSubject : config.subjects[config.subjects.length - 1])
     const welcomeMsg: DisplayMessage = {
       id: nextId(),
       role: 'system',
-      content: `Welcome, ${displayNameOf(config)}! Today we begin with ${
-        SUBJECTS.find((s) => s.id === firstSubject)?.label ?? firstSubject
-      }. Bede is ready to learn with you. 🌿`,
-      timestamp: new Date(),
+      content: restore
+        ? i18n.t(open ? 'today.welcomeBack' : 'today.welcomeBackDone', {
+          name: displayNameOf(config),
+          subject: i18n.t(`subjects.${current}`),
+          interpolation: { escapeValue: false },
+        })
+        : `Welcome, ${displayNameOf(config)}! Today we begin with ${
+          SUBJECTS.find((s) => s.id === firstSubject)?.label ?? firstSubject
+        }. Bede is ready to learn with you. 🌿`,
+      timestamp: now,
     }
-    const now = new Date()
     set({
-      sessionId: newSessionId(),
-      sessionStartedAt: now,
+      sessionConfig: config,
+      sessionId: restore ? restore.sessionId : newSessionId(),
+      sessionStartedAt: restore ? new Date(restore.startedAt) : now,
       subjectStartedAt: now,
-      timeOfDay: deriveTimeOfDay(now),
-      localHour: deriveLocalHour(now),
-      localDate: deriveLocalDate(now),
-      currentSubjectIndex: 0,
-      currentSubject: firstSubject,
+      timeOfDay: restore ? restore.timeOfDay : deriveTimeOfDay(now),
+      localHour: restore ? restore.localHour : deriveLocalHour(now),
+      localDate,
+      currentSubjectIndex: restore ? config.subjects.indexOf(current) : 0,
+      currentSubject: current,
       displayMessages: [welcomeMsg],
       isStreaming: false,
       subjectStart: 1, // API history starts after the welcome system message
-      subjectsCompleted: [],
+      subjectsCompleted: restore ? restore.completed : [],
+      itemSpentMs: restore ? restore.itemSpentMs : 0,
+      showPlanOnStart: applied && !restore,
       essayDraftId: null,
       replyDepth: 'auto',
       oratorsStudioOpen: false,
@@ -473,7 +573,7 @@ export const useSessionStore = create<SessionState>()(
     // to. A second call here (e.g. Bede calling suggest_next_subject again
     // after the day is already wrapped up) must be a no-op, not another
     // "All subjects complete!" system message stacking up.
-    if (subjectsCompleted.length >= sessionConfig.subjects.length) return
+    if (subjectsCompleted.includes(currentSubject) && sessionConfig.subjects.every((s) => subjectsCompleted.includes(s))) return
     const nextIndex = nextSubjectIndex(sessionConfig.subjects, currentSubjectIndex, subjectsCompleted, target)
     const nextSubj = sessionConfig.subjects[nextIndex]
     set((s) => {
@@ -492,6 +592,7 @@ export const useSessionStore = create<SessionState>()(
       return {
         currentSubjectIndex: nextIndex,
         currentSubject: nextSubj ?? currentSubject,
+        itemSpentMs: 0,
         subjectsCompleted: [...s.subjectsCompleted, currentSubject],
         subjectStartedAt: nextSubj ? new Date() : s.subjectStartedAt,
         // Real bug this fixes (scripts/bugcatcher.mts's S4 scenario): once
@@ -531,6 +632,7 @@ export const useSessionStore = create<SessionState>()(
         locale: s.locale,
         sessionConfig: s.sessionConfig,
         podStudents: s.podStudents,
+        savedPlace: s.sessionStartedAt ? placeOf(s) : s.savedPlace,
       }),
     }
   )

@@ -3545,6 +3545,13 @@ Ask Bede, reusing Practice Coach's upload checks, and a weekly parent report in
 Progress that the parent adjusts through Ask Bede ("First in the next PR" and
 "part of Progress/Diagnostic measurement now"). Everything else stays frozen.
 
+**Today's plan: freeze exception awaiting the owner's confirmation.** A change
+that lets a parent set one day's order, focus lines, their own off-screen
+activities and a note to the child (docs/PARENT_SETUP.md, "Plan today") is a
+new feature. No written owner exception for it is recorded here yet. It must
+not merge until the owner confirms one in writing; this note does not confirm
+it. It changes no scoring, record, time limit or safety check.
+
 ## 51. `[PRODUCT]` The moderation check fails closed
 
 **Status:** closed

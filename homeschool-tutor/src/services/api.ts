@@ -1,5 +1,5 @@
 import type { DiagramSpec } from '../components/Diagram'
-import type { SessionConfig, Subject, ChatMessage, StreamChunk, NarrationAssessmentData, LearnerProfileData, LearnerBehaviorCheck, MasteryProfileSummary, UsageSummary, AgenticLoopStats, LicenseStatus, AIProviderStatus, AIProviderName, AIProviderCheckResult, WorkLedger, PodWorkRoster } from '../types'
+import type { SessionConfig, Subject, ChatMessage, StreamChunk, NarrationAssessmentData, LearnerProfileData, LearnerBehaviorCheck, MasteryProfileSummary, UsageSummary, AgenticLoopStats, LicenseStatus, AIProviderStatus, AIProviderName, AIProviderCheckResult, WorkLedger, PodWorkRoster, TodayPlan, CatalogBook } from '../types'
 import type { ReplyDepth, TimeOfDay } from '../store/sessionStore'
 import type { MathLesson } from './k2MathTypes'
 import type { MapCell, MapLesson, MapAnswerResult } from './mapPracticeTypes'
@@ -1182,6 +1182,62 @@ export async function fetchStudentConfig(token: string, studentName: string): Pr
     headers: { Authorization: `Bearer ${token}` },
   })
   if (!res.ok) throw new ApiRequestError(res.status, `No configuration found for ${studentName} — ask a parent to set up today's pod.`)
+  return res.json()
+}
+
+// ── Today's plan (routers/pod.py) ─────────────────────────────────────────
+// Parent-only writes. The child's tablet reads the plan with the rest of its
+// config (fetchStudentConfig).
+
+export class CollectionPausedError extends Error {
+  constructor() {
+    super('collection_paused')
+    this.name = 'CollectionPausedError'
+  }
+}
+
+/** The server refused a day longer than it allows. */
+export class TodayTooLongError extends Error {
+  constructor() {
+    super('today_too_long')
+    this.name = 'TodayTooLongError'
+  }
+}
+
+export async function saveTodayPlan(
+  token: string, studentName: string, plan: TodayPlan,
+): Promise<{ today: TodayPlan; config_version: string }> {
+  const res = await fetch(`${BASE}/pod/today/${encodeURIComponent(studentName)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(plan),
+  })
+  if (res.status === 423) throw new CollectionPausedError()
+  if (res.status === 403 && (await errorCode(res.clone())) === 'parental_consent_required') {
+    throw new ParentalConsentRequiredError()
+  }
+  if (res.status === 422 && (await errorCode(res.clone())) === 'today_too_long') {
+    throw new TodayTooLongError()
+  }
+  if (!res.ok) throw new ApiRequestError(res.status, "Failed to save today's plan")
+  return res.json()
+}
+
+export async function clearTodayPlan(token: string, studentName: string): Promise<{ config_version: string }> {
+  const res = await fetch(`${BASE}/pod/today/${encodeURIComponent(studentName)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) throw new ApiRequestError(res.status, "Failed to clear today's plan")
+  return res.json()
+}
+
+/** The books on one year's list for one subject (routers/catalog.py). */
+export async function fetchBooks(token: string, year: number, subject: Subject): Promise<CatalogBook[]> {
+  const res = await fetch(`${BASE}/catalog/${year}/books?subject=${encodeURIComponent(subject)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) throw new ApiRequestError(res.status, 'Failed to load the book list')
   return res.json()
 }
 

@@ -72,7 +72,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const forceLogout = (notice: LogoutReason, detail: string) => {
     console.warn('[AppShell] Forced logout:', detail)
     setLogoutNotice(notice)
-    logout(notice === 'inactivity' ? 'idle' : undefined)
+    logout({ idle: notice === 'inactivity' })
     setReady(false)
     navigate('/', { replace: true })
   }

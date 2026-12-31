@@ -130,10 +130,11 @@ async def my_student_config(
     row = await db.get(StudentConfig, student_name)
     if row is None:
         raise HTTPException(status_code=404, detail="Learner not assigned")
+    # The home's plan for today is not an educator's to see or teach from.
     return SessionConfig(**decrypt_json(
         row.config_enc, _config_aad(student_name),
         await student_keys.get_existing(db, student_name),
-    ))
+    )).model_copy(update={"today": None})
 
 
 @router.get("/me/students/{student_name}/assessments")

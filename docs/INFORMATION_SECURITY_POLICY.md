@@ -37,7 +37,8 @@ accountable for its information security program:
 
 > **Kristian Gonzalez, Founder, Agnus Dei Technologies, LLC**
 > Email: info@agnusdei.ai
-> Address: 112 Civita Rd., Liberty Hill, TX 78642
+> Address: 801 Central Park Dr, Cedar Park, TX 78613, United States
+> Telephone: (737) 787-5437
 
 This individual is responsible for: maintaining and enforcing this policy,
 reviewing it on the schedule in §7, approving any change to which

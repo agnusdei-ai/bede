@@ -44,4 +44,14 @@ describe('parent-led focused lesson', () => {
   it('limits a handwritten focus to the existing server field length', () => {
     expect(prepareFocusedLesson(student, 'mathematics', 'a'.repeat(900))?.lesson_focus).toHaveLength(300)
   })
+
+  it('is its own plan: today\'s list never reshapes it', () => {
+    const lesson = prepareFocusedLesson({
+      ...student, usual_subjects: student.subjects,
+      today: { date: '2026-12-31', items: [], child_note: 'Sample note' },
+    }, 'mathematics', '')
+    expect(lesson?.today).toBeNull()
+    expect(lesson?.focused_lesson).toBe(true)
+    expect(lesson?.usual_subjects).toBeUndefined()
+  })
 })

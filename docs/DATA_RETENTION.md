@@ -35,7 +35,7 @@ years and nothing here assumes otherwise.
 
 | Table | What it holds |
 |---|---|
-| `student_configs` | The day's subject/grade/context plan |
+| `student_configs` | The day's subject/grade/context plan, and today's plan if a parent set one (its date, order, minutes, focus lines, parent activities and the note to the child; see "Today's plan" below) |
 | `voice_profiles` | The encrypted voice-biometric embedding |
 | `narration_assessments` | Rubric scores from narration/discussion, with a sentence or two in Bede's words (scores only when a safety check matched earlier in that subject's conversation) |
 | `learner_profiles` | Bede's synthesized learner-type read (trivium stage, processing style, etc.) |
@@ -140,6 +140,25 @@ at sign-out (including one forced by an expired session), and when the tab
 closes. A draft more than six hours old, or stamped with an impossible time, is
 discarded rather than restored. Only one draft is kept in a tab at a time, and
 another tab or device never sees it.
+
+## Today's plan
+
+A parent may set a plan for one day (docs/PARENT_SETUP.md, "Plan today"). On
+the server it lives only inside that child's encrypted plan
+(`student_configs`). The next one replaces it, **Use the usual plan today**
+removes it, a Setup save drops it once it is older than yesterday, deleting
+the child deletes it, and the parent's export includes it. One that is never
+rewritten stays stored, but it is never applied after its date. Ticks and
+lesson progress are not sent to the server or recorded.
+
+On the child's device:
+
+| What | Where | Cleared |
+|---|---|---|
+| The plan, including today's plan | the browser's `sessionStorage`, with the rest of the sign-in | sign-out, or closing the tab |
+| The place in a today lesson (a short fingerprint of the name, subject ids and times; no chat) | same | pressing Log out, Done on the parent's summary, or closing the tab. Kept through automatic sign-outs, and ignored on another date or for another child |
+| The focus clock (`bede-today-clock`) | `sessionStorage` | same as the place; ignored for another lesson |
+| Ticked activities (`bede-today-ticks`: the date, fingerprints and random ids; no names or titles) | `localStorage` | ignored and overwritten on another date; clearing the browser's data |
 
 ## Saved lesson conversations (`session_transcripts`)
 

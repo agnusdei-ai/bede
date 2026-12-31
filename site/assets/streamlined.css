@@ -1095,9 +1095,17 @@
 }
 
 .bede-theme footer .footer-links,
+.bede-theme footer .footer-demo-date,
 .bede-theme footer .footer-copyright {
   width: min(100%, 72rem);
   margin-inline: auto;
+}
+
+.bede-theme footer .footer-demo-date {
+  margin-block: 0 0.75rem;
+  color: #d6d8d7;
+  font-size: 0.72rem;
+  line-height: 1.7;
 }
 
 .bede-theme footer .footer-links {

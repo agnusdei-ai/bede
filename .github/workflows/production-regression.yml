@@ -654,6 +654,47 @@ jobs:
             exit 1
           fi
 
+      # docker-compose.yml's walls, on the real images: only `egress` reaches
+      # the internet, and it goes nowhere this .env did not set up. The gate
+      # reaching a provider is the control: without it, "blocked" could just
+      # mean the runner is offline.
+      - name: Confirm only Bede's gate can reach the internet
+        run: |
+          set -euo pipefail
+          docker compose exec -T api python - <<'PY'
+          import os, socket
+          import httpx
+          def reaches(host, port=443):
+              try:
+                  socket.create_connection((host, port), 5).close()
+                  return True
+              except OSError:
+                  return False
+          assert not reaches("1.1.1.1") and not reaches("api.anthropic.com"), "the API got out on its own"
+          assert reaches("db", 5432) and reaches("egress", 3128)
+          assert os.environ["HTTPS_PROXY"] == "http://egress:3128"
+          print("through the gate:", httpx.get("https://api.anthropic.com/", timeout=20).status_code)
+          for url in ("https://example.com/", "https://1.1.1.1/", "http://host.docker.internal:22/"):
+              try:
+                  httpx.get(url, timeout=20)
+              except httpx.TransportError as exc:
+                  print("refused:", url, type(exc).__name__)
+              else:
+                  raise SystemExit(f"the gate let {url} through")
+          PY
+          docker compose exec -T egress python -c 'import socket; socket.create_connection(("1.1.1.1", 443), 10)'
+          docker compose exec -T trust python3 -c 'import socket
+          try: socket.create_connection(("1.1.1.1", 443), 5)
+          except OSError: raise SystemExit(0)
+          raise SystemExit("trust reached the internet")'
+          for svc in ui caddy db; do
+            docker compose exec -T "$svc" sh -c 'command -v nc' > /dev/null
+            if docker compose exec -T "$svc" nc -z -w 5 1.1.1.1 443; then echo "$svc reached the internet"; exit 1; fi
+          done
+          for svc in ui caddy trust; do
+            if docker compose exec -T "$svc" sh -c 'getent hosts db' > /dev/null 2>&1; then echo "$svc can find the database"; exit 1; fi
+          done
+
       - name: Confirm the API runs as the no-DDL runtime role and backups as the read-only role
         if: success() || steps.license_check.conclusion == 'failure'
         # The release contract's runtime identity (docs/release/

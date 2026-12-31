@@ -1,8 +1,9 @@
 # Automatic public demo closure
 
-Owner-approved public beta endpoint: **December 31, 2026, end of day
-America/Chicago**. Access closes at January 1, 2027, 00:00 CST
-(`2027-01-01T06:00:00Z`). This does not change paid licenses, family trial
+Owner-approved public beta endpoint: **January 15, 2027, end of day
+America/Chicago**. Access closes at January 16, 2027, 00:00 CST
+(`2027-01-16T06:00:00Z`). The owner moved it from December 31, 2026 on
+2026-12-30 (`docs/DECISIONS.md` entry 78). This does not change paid licenses, family trial
 terms, private parent/child sessions, or Pilot HOLD.
 
 ## Enforcement
@@ -20,7 +21,7 @@ terms, private parent/child sessions, or Pilot HOLD.
   session: name, grade, notes, setup and work record
   (`core/demo_code_session.py`'s `purge_expired_codes`). It runs every six
   hours while the API is up, and a restart starts that wait again, so **keep
-  the demo API running until at least January 1, 2027, 6:00 AM CST with no
+  the demo API running until at least January 16, 2027, 6:00 AM CST with no
   restart in between** before switching it off or deleting its database.
 - The browser checks the matching deadline every second and on tab resume.
   It unmounts demo flows and clears saved authentication when closed,

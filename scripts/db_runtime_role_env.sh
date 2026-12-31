@@ -22,7 +22,8 @@
 # Two older shapes are converted: an install from before the API had its own
 # user (DATABASE_URL is the `sage` connection), and one from before the backup
 # user existed (DATABASE_URL is already bede_app). Anything else (a managed
-# database, a hand-edited URL) is left exactly as it is. Safe to run any
+# database, a hand-edited URL) is left exactly as it is, except that a hosted
+# database gets BEDE_DATABASE_INTERNAL=false, once. Safe to run any
 # number of times; an .env that is already current is not rewritten.
 set -euo pipefail
 
@@ -49,7 +50,18 @@ backup_password="$(value BEDE_BACKUP_DB_PASSWORD)"
 
 case ",$profiles," in
   *,local-db,*) ;;
-  *) echo "db-roles: not using local Postgres, $ENV_FILE left unchanged"; exit 0 ;;
+  *)
+    # A hosted database is outside this computer, so the database network
+    # needs its way out (docker-compose.yml's `data`). An .env from before the
+    # networks were walled off says nothing about it.
+    host="${database_url##*@}"; host="${host%%[/?]*}"; host="${host%%:*}"
+    if [[ "$database_url" == *@* && "$host" == *.* ]] && ! grep -qE '^BEDE_DATABASE_INTERNAL=' "$ENV_FILE"; then
+      [[ -z "$(tail -c1 "$ENV_FILE")" ]] || echo >> "$ENV_FILE"
+      echo "BEDE_DATABASE_INTERNAL=false" >> "$ENV_FILE"
+      echo "db-roles: the database is hosted elsewhere, so Bede may reach it"
+      exit 0
+    fi
+    echo "db-roles: not using local Postgres, $ENV_FILE left unchanged"; exit 0 ;;
 esac
 [[ -n "$pg_password" ]] || { echo "db-roles: POSTGRES_PASSWORD is empty, $ENV_FILE left unchanged"; exit 0; }
 

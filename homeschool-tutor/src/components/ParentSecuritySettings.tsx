@@ -9,6 +9,7 @@ import {
 } from '../services/api'
 import { registerSecurityKey, webauthnSupported } from '../services/webauthn'
 import { useSessionStore } from '../store/sessionStore'
+import AuthenticatorKey from './AuthenticatorKey'
 
 // Not currently localized (plain English strings) — same disclosed,
 // deliberate gap as FeedbackModal.tsx.
@@ -300,17 +301,13 @@ export default function ParentSecuritySettings({ token }: Props) {
               </div>
             ) : totpEnrolling && totpSecret ? (
               <form onSubmit={handleConfirmTotp} className="space-y-2">
-                <p className="text-xs text-gray-500">
-                  Add this key to your authenticator app (Google Authenticator, Authy, etc.), then enter the 6-digit code it shows:
-                </p>
-                <code className="block text-xs bg-navy-50 rounded-lg px-3 py-2 break-all select-all">{totpSecret.secret}</code>
+                <AuthenticatorKey secret={totpSecret.secret} uri={totpSecret.otpauth_uri} />
                 <input
                   type="text"
                   inputMode="numeric"
                   value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
                   placeholder="6-digit code"
-                  autoFocus
                   className="w-full text-center tracking-widest text-sm border border-navy-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-navy-400"
                 />
                 <div className="flex gap-2">

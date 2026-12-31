@@ -343,7 +343,8 @@ your new one.
 
 For extra protection, the same Security panel lets you add a hardware
 security key or an authenticator app (TOTP) as a second login factor, and
-set up a recovery option. Pick a **recovery PIN** (a PIN you choose
+set up a recovery option. For the authenticator app, scan the QR code with your
+phone; if you can't scan, tap **Can't scan it? Type a key instead**. Pick a **recovery PIN** (a PIN you choose
 yourself, same idea as your child's PIN: 6 digits by default, or use up to
 12 for extra security) or, if you'd rather have something longer and
 don't mind storing it, generate a **recovery code** instead (a one-time
@@ -2157,9 +2158,11 @@ moves. Older devices are never turned away either way: nothing checks a
 version, and any feature a device lacks simply isn't offered on it. See
 `docs/RELEASE_QUALITY_GATES.md` for which versions have actually been run on.
 
-**Then**, from the Pod Dashboard, **"Copy Link for Tablet"** gives you a link
-pre-filled with that student's name: send it to their device (AirDrop, text,
-email) so they land straight on their own login screen.
+**Then**, on the Pod Dashboard, tap **"Show QR Code for Tablet"** on that
+student's card and scan it with the tablet's camera. It opens their own sign-in
+screen. The code is not a password: your child still signs in as usual. If the
+tablet can't scan, **"Copy Link for Tablet"** gives you the same link to send
+(AirDrop, text, email).
 
 ### When your child asks Bede to pause
 
@@ -2424,6 +2427,20 @@ Please let a grown-up know, and we can try again a little later." That is your
 cue to press **Check AI providers**. In **Ask Bede** you see the same reasons
 as the check, provider by provider. Bede's log and the backend-failure alert
 also record each provider's reason.
+
+**You can add pages to Ask Bede.** Choose **Add pages** to show Bede a chapter,
+a worksheet or a PDF (up to 6 files and 12 pages). Bede checks each file the same
+way Practice Coach does, reads it as text, and nothing is saved. If your pages
+would go to a cloud AI provider, you tick a box naming it first. **Remove pages
+and start over** clears the pages and the conversation.
+
+**The weekly report.** On each child's **Progress** page you see the last seven
+days: what's waiting for you, what got done, one piece of work to show you, the
+prayer and language sessions held, planned subjects not taught lately, and your
+own notes for what comes next. It's put together from Bede's records; no AI
+writes it, and it has no scores. To change what it shows, open **Ask Bede** and
+choose **Change my weekly report**. Say what you want or tick the parts, then
+press **Save**. One layout applies to all your children.
 
 **Ask Bede runs the same safety check as a lesson.** Each message you send in
 Ask Bede is checked the way your child's are before Bede answers. If the check

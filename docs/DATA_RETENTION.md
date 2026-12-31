@@ -65,6 +65,9 @@ irreversible.
 - `audit_logs` — a security record kept independent of any single student
   (login attempts, rate limiting, safeguarding alerts). Deleting a student
   doesn't rewrite the history of what happened on this deployment.
+- `report_settings` — which parts the weekly parent report shows. No learner
+  data and no student column; kept until the parent changes it. The report
+  itself is put together on request and never stored.
 - `parent_profile` — the adult's own optional greeting first name. It has no
   student column, so it is outside every child's export and deletion. The adult
   sets, changes or removes it from Parent Setup (or `PUT`/`DELETE

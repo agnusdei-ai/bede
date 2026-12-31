@@ -18,7 +18,7 @@
     "currentUnit": "Lesson from home",
     "currentUnitPlaceholder": "e.g. reading Farmer Boy together, our own Ancient Egypt unit",
     "faithTradition": "Church tradition",
-    "privacyNotice": "Your conversation is never stored. <privacyLink>Privacy Notice</privacyLink>",
+    "privacyNotice": "We do not save your conversation, but AI companies receive it and may keep it. <privacyLink>Privacy Notice</privacyLink>",
     "generateCode": "Start Bede demo",
     "wakingUp": "Waking Bede up… this can take up to a minute.",
     "couldNotStartSession": "Could not start a session",
@@ -293,9 +293,9 @@
   "summary": {
     "thatsAWrap": "That's a wrap!",
     "thanksForTrying": "Thanks for trying Bede with {{name}}.",
-    "sentTo": "Sent to {{email}}. This address wasn't saved anywhere.",
+    "sentTo": "Sent to {{email}}. Bede did not save this address; the email services that carry it keep copies under their own terms.",
     "wantNotes": "Want Bede's notes from today's demo?",
-    "notesDisclaimer": "An informal impression from this one short session, not an official evaluation. Sent once to the address below. Never stored, and never shown to {{name}}.",
+    "notesDisclaimer": "An informal impression from this one short session, not an official evaluation. Sent once to the address below, and never shown to {{name}}. We do not save it; our email provider keeps a copy for up to 30 days.",
     "emailPlaceholder": "you@example.com",
     "send": "Send",
     "sessionEndedCantSend": "Your session has ended, so this could not be sent.",
@@ -382,13 +382,20 @@
   "common": {
     "networkError": "Could not reach the server. It may be waking up after being idle. Wait a few seconds and try again."
   },
+  "betaBanner": {
+    "ends": "Demo beta ends {{date}}",
+    "closes": "Access closes automatically at midnight Central Time.",
+    "onboarding": "Onboarding requests are open now.",
+    "learnMore": "Learn more",
+    "openThrough": "The public demo is open through {{date}} (Central Time)."
+  },
   "consent": {
     "beforeYouBegin": "Before you begin",
-    "betaNotice": "This is a public beta — please read this first.",
-    "bullet1": "<strong>Your conversation is never stored.</strong> Nothing you or your learner says is saved, ever.",
+    "betaNotice": "This is a public beta, open through {{date}}. Please read this first.",
+    "bullet1": "<strong>We do not save your conversation to a database, but AI companies receive it.</strong> What you or your learner types, drawings and lesson photos, and the name and grade you enter are sent to OpenAI (or, if it is unavailable, to Mistral or Anthropic) so Bede can answer. Microphone audio is sent to OpenAI to be turned into text, and Practice Coach quiz photos go only to OpenAI, after you agree. Those companies may keep what they receive for a time under their own terms. A copy of the chat stays in this browser tab until you close it or log out.",
     "bullet2": "<strong>Anonymized patterns may be reviewed</strong> — which teaching techniques were used, never what was said — to help us improve Bede.",
     "bullet2Ledger": "<strong>What your learner finishes is shown back to you during the session</strong> — which skill was worked, how much help it took, and what Bede noticed about the work. Never what was said. Like everything else here, it's kept only for this session and deleted when you log out.",
-    "bullet3": "<strong>What you tell us on the next screen personalizes this session</strong> — name, grade, anything you're already learning at home, and (if you choose to share it) your family's church tradition. Name and grade are needed to start (any first name or nickname works); the rest is optional. All of it is kept up to 6 hours (sooner if you log out), then deleted automatically. Never part of any permanent record.",
+    "bullet3": "<strong>What you tell us on the next screen personalizes this session</strong> — name, grade, anything you're already learning at home, and (if you choose to share it) your family's church tradition. Name and grade are needed to start (any first name or nickname works); the rest is optional. Bede holds it in memory only, for up to 6 hours (sooner if you log out), and never saves it to a database. It also goes to the AI company with your conversation, and that company may keep it for a time.",
     "bullet3Faith": "<strong>Church tradition is optional and treated with extra care.</strong> It's used only so Bede frames Scripture and Saints lessons consistently with your own tradition instead of assuming one — never to categorize or profile your family. Leave it blank and the demo works exactly the same.",
     "bullet4": "<strong>Feedback is optional.</strong> Parents/guardians may leave an email for follow-up — we never ask a child for their own.",
     "readPrivacyNotice": "Read the full Privacy Notice, including our COPPA parental notice",
@@ -1040,7 +1047,6 @@
   "essayStudio": {
     "title": "Essay Studio",
     "entryTooltip": "Essay Studio: write your own essay, with Bede coaching beside you",
-    "shortTitle": "Essay",
     "promise": "Your ideas. Your words. Bede helps you make them stronger.",
     "entryNotReady": "A parent marks a grade 3 to 5 writer ready to write in Parent Setup. Until then, Bede keeps to telling back what you read.",
     "entryOpenSetup": "Open Parent Setup",
@@ -1266,8 +1272,7 @@
     "thisLesson": "This lesson",
     "lookAndSound": "Look and sound",
     "grownUps": "Grown-ups",
-    "close": "Close",
-    "locuto": "Locuto preview"
+    "close": "Close"
   },
   "voiceSpeed": {
     "label": "Bede's speed",
@@ -1449,113 +1454,5 @@
     "label": "Listen to a free recording of {{work}} on {{host}} (opens in a new tab)",
     "by": " by {{performer}}",
     "note": "Free recording{{by}}, on {{host}} ({{licence}}). It opens in a new tab and leaves Bede."
-  },
-  "locutoPreview": {
-    "title": "Locuto preview",
-    "badge": "Preview",
-    "close": "Close Locuto preview",
-    "intro": "Locuto is the private messenger for your family and co-op. Here is how Bede could help you write to people, with you in charge of every word.",
-    "notLive": "This is a scripted preview. This demo is not connected to Locuto and sends nothing. Bede only ever proposes a draft; you read it, change it, and send it yourself.",
-    "journeysLabel": "Journeys",
-    "stepOf": "Step {{n}} of {{total}}",
-    "loopsBack": "then it starts again",
-    "back": "Back",
-    "next": "Next",
-    "again": "Start again",
-    "journeys": {
-      "coopUpdate": {
-        "title": "Update the co-op teacher",
-        "goal": "Keep the teacher current without retyping what Bede already saw.",
-        "steps": [
-          {
-            "title": "You pick what Bede may see",
-            "body": "In Locuto you select the few messages you want help with and type a short instruction. Bede sees only what you selected, nothing else in the conversation.",
-            "sample": "Instruction: \"Tell Ms. Reyes how Lucy did with poetry this week.\""
-          },
-          {
-            "title": "Bede proposes a draft",
-            "body": "Bede writes one suggested message and nothing more: no scores, no alternatives, no hidden notes. A word limit you set keeps it short.",
-            "sample": "\"Hi Ms. Reyes, Lucy said four lines of the poem from memory this week and described the image of the lamb in her own words. Thank you for the encouragement!\""
-          },
-          {
-            "title": "You review and edit",
-            "body": "The draft appears in your message box, marked as proposed. Change anything, or discard it. Nothing leaves your device yet.",
-            "sample": "Edit: you add a line about Friday's schedule."
-          },
-          {
-            "title": "You send it from Locuto",
-            "body": "Sending is a button only you can press, inside Locuto, end to end encrypted. Bede has no way to send.",
-            "sample": "Sent by you, from your Locuto."
-          },
-          {
-            "title": "Next time, one step easier",
-            "body": "Next week you open the same conversation and pick your next few messages. The rhythm repeats: choose, draft, review, send.",
-            "sample": "You open the conversation again."
-          }
-        ]
-      },
-      "familyReply": {
-        "title": "Reply to another family",
-        "goal": "Answer a co-op family kindly when you are short on time.",
-        "steps": [
-          {
-            "title": "Select the message",
-            "body": "You select the family's question and type: \"Say yes to Saturday and ask what to bring.\"",
-            "sample": "Their message: \"Can the kids meet Saturday for nature study?\""
-          },
-          {
-            "title": "Bede proposes a reply",
-            "body": "A short, warm draft in your voice, within your word limit.",
-            "sample": "\"Yes, Saturday works for us! What should we bring?\""
-          },
-          {
-            "title": "You decide",
-            "body": "Edit, send, or throw it away. If Bede is unavailable, Locuto says so plainly and you simply write it yourself.",
-            "sample": "Edit, send, or discard: your choice."
-          },
-          {
-            "title": "You send it",
-            "body": "Only you send it. Bede never replies on its own, and never reads a conversation you did not select.",
-            "sample": "Your reply, sent by you."
-          },
-          {
-            "title": "Back to the inbox",
-            "body": "The loop begins again with the next message you want help with.",
-            "sample": "Next message, same steps."
-          }
-        ]
-      },
-      "celebrate": {
-        "title": "Share a win with grandparents",
-        "goal": "Turn a good morning into a message worth sending.",
-        "steps": [
-          {
-            "title": "Bede notes a moment",
-            "body": "After Morning Time, your parent summary says what your child actually did, such as saying a stanza by heart.",
-            "sample": "Summary: \"Said the first stanza by heart; described the lamb.\""
-          },
-          {
-            "title": "You ask for a note",
-            "body": "In Locuto you select a message from Grandma and instruct: \"Thank her and tell her about the poem.\"",
-            "sample": "Instruction: \"Thank her and tell her about the poem.\""
-          },
-          {
-            "title": "Bede proposes a draft",
-            "body": "One gentle paragraph that says what happened. It does not score or compare your child.",
-            "sample": "\"Thank you for the book! This morning Lucy said her first poem by heart for us.\""
-          },
-          {
-            "title": "You review, then send",
-            "body": "You keep what feels true and send from Locuto.",
-            "sample": "You keep what is true and send it."
-          },
-          {
-            "title": "The loop continues",
-            "body": "Tomorrow's morning brings another moment worth sharing, and you decide each time whether to.",
-            "sample": "Another morning, another choice."
-          }
-        ]
-      }
-    }
   }
 }

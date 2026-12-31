@@ -55,6 +55,7 @@ CLIENT_MIRRORED_PATHS = {
     "homeschool-api/services/k2_practice/practical_math.py",
     "homeschool-api/models/schemas.py",
     "homeschool-api/models/inquiries.py",
+    "homeschool-api/core/public_demo_beta.py",
 }
 DOC_TESTS = {
     "docs/DECISIONS.md": "test_decision_register.py",

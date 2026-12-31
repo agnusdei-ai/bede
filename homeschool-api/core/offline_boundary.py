@@ -7,6 +7,8 @@ What it allows, and nothing else:
   model (LOCAL_LLM_BASE_URL), the database (DATABASE_URL) and the local voice
   (LOCAL_TTS_URL). In the Docker Compose install these are
   `host.docker.internal`, `db` and `voice`, none of which is loopback;
+- the packaged stack's own gate (BEDE_EGRESS_PROXY, core/egress_gate.py),
+  which holds the same rules for what is behind it;
 - the model may also be another computer on the family's own home network
   (owner ruling): a private address (HOME_NETWORKS) or a name that resolves
   only to private addresses. Only that one host, and only the private
@@ -363,10 +365,10 @@ def allowed_hosts(settings) -> set[str]:
 
 
 def _part_hosts(settings) -> set[str]:
-    """Database, voice and (when configured) Resend: reached at whatever
+    """Database, voice, the outbound gate and (when configured) Resend: reached at whatever
     they resolve to. The model is handled apart (home network only)."""
     hosts: set[str] = set()
-    for attr in ("database_url", "local_tts_url"):
+    for attr in ("database_url", "local_tts_url", "bede_egress_proxy"):
         host = url_host(getattr(settings, attr, "") or "")
         if host and not is_loopback_host(host):
             hosts.add(host)

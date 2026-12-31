@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useTranslation, Trans } from 'react-i18next'
-import { Copy, Check, ExternalLink, Settings, BarChart2, Sparkles, FlaskConical, Trash2, AlertTriangle, BookOpen } from 'lucide-react'
+import { Copy, Check, ExternalLink, Settings, BarChart2, Sparkles, FlaskConical, Trash2, AlertTriangle, BookOpen, QrCode as QrIcon } from 'lucide-react'
 import { useSessionStore } from '../store/sessionStore'
-import { fetchNarrationAssessments, fetchLearnerProfile, deleteStudentData, fetchRosterCapacity } from '../services/api'
+import { fetchNarrationAssessments, fetchLearnerProfile, deleteStudentData, fetchRosterCapacity, fetchTabletAddress } from '../services/api'
 import type { RosterCapacity } from '../services/api'
 import { SUBJECTS } from '../types'
 import type { SessionConfig, Subject } from '../types'
 import { subjectLabel } from '../utils/subjectLabel'
 import { prepareFocusedLesson } from '../utils/focusedLesson'
 import ConsentBanner from '../components/ConsentBanner'
+import QrCode from '../components/QrCode'
+import { isThisComputerOnly } from '../utils/thisComputerOnly'
 import { displayNameOf } from '../utils/displayName'
 import { useParentName } from '../hooks/useParentName'
 
@@ -39,6 +41,21 @@ export default function PodDashboard() {
     }).catch(() => { if (active) setCapacity(null) })
     return () => { active = false }
   }, [token, podStudents.length])
+
+  // The address a tablet can open. This page's own address, unless it is
+  // localhost, which only the Bede computer can open: then ask the server.
+  // undefined while asking, null when nobody knows one.
+  const [tabletOrigin, setTabletOrigin] = useState<string | null | undefined>(
+    () => (isThisComputerOnly(window.location.hostname) ? undefined : window.location.origin),
+  )
+  useEffect(() => {
+    if (!token || tabletOrigin !== undefined) return
+    let active = true
+    fetchTabletAddress(token)
+      .catch(() => null)
+      .then((origin) => { if (active) setTabletOrigin(origin) })
+    return () => { active = false }
+  }, [token, tabletOrigin])
 
   const startParentLedLesson = (student: SessionConfig, subject: Subject, parentFocus: string) => {
     const lesson = prepareFocusedLesson(student, subject, parentFocus)
@@ -196,6 +213,7 @@ export default function PodDashboard() {
             <StudentPodCard
               key={student.student_name}
               student={student}
+              tabletOrigin={tabletOrigin}
               onStartLesson={(subject, focus) => startParentLedLesson(student, subject, focus)}
               onViewEvidence={() => navigate(`/progress?student=${encodeURIComponent(student.student_name)}`)}
               onRequestDelete={() => setDeleteTarget(student.student_name)}
@@ -311,32 +329,37 @@ function DeleteStudentModal({
 
 function StudentPodCard({
   student,
+  tabletOrigin,
   onStartLesson,
   onViewEvidence,
   onRequestDelete,
 }: {
   student: SessionConfig
+  tabletOrigin: string | null | undefined
   onStartLesson: (subject: Subject, focus: string) => void
   onViewEvidence: () => void
   onRequestDelete: () => void
 }) {
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
+  const [showingQr, setShowingQr] = useState(false)
   const [preparing, setPreparing] = useState(false)
   const [chosenSubject, setChosenSubject] = useState<Subject>(student.subjects[0] ?? 'living_books')
   const [lessonFocus, setLessonFocus] = useState(student.lesson_focus ?? '')
 
-  const sessionUrl = `${window.location.origin}/session?student=${encodeURIComponent(student.student_name)}`
+  const sessionPath = `/session?student=${encodeURIComponent(student.student_name)}`
+  const sessionUrl = `${window.location.origin}${sessionPath}`
+  const tabletUrl = tabletOrigin ? `${tabletOrigin}${sessionPath}` : null
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(sessionUrl)
+      await navigator.clipboard.writeText(tabletUrl ?? sessionUrl)
       setCopied(true)
       setTimeout(() => setCopied(false), 2500)
     } catch {
       // Fallback: select a temp input
       const el = document.createElement('input')
-      el.value = sessionUrl
+      el.value = tabletUrl ?? sessionUrl
       document.body.appendChild(el)
       el.select()
       document.execCommand('copy')
@@ -465,6 +488,29 @@ function StudentPodCard({
         >
           <ExternalLink size={14} /> {t('podDashboard.openOnThisDevice')}
         </a>
+        <button
+          type="button"
+          onClick={() => setShowingQr((open) => !open)}
+          aria-expanded={showingQr}
+          className="flex items-center justify-center gap-2 w-full py-2.5 border-2 border-navy-200 text-navy-700 rounded-xl text-sm font-medium hover:bg-navy-50 transition-colors"
+        >
+          <QrIcon size={14} /> {t(showingQr ? 'podDashboard.hideTabletQr' : 'podDashboard.showTabletQr')}
+        </button>
+        {showingQr && (
+          <div className="rounded-xl border border-navy-100 p-3 space-y-2 text-sm text-gray-700">
+            {tabletUrl ? (
+              <>
+                <p>{t('podDashboard.tabletQrHelp', { name: displayNameOf(student) })}</p>
+                <QrCode text={tabletUrl} label={t('podDashboard.tabletQrLabel', { name: displayNameOf(student) })} />
+                <p className="text-xs text-gray-600 break-words">
+                  {t('podDashboard.tabletQrTrust', { address: `http://${new URL(tabletUrl).host}/trust` })}
+                </p>
+              </>
+            ) : (
+              <p role="status">{t(tabletOrigin === null ? 'podDashboard.tabletQrNoAddress' : 'podDashboard.tabletQrLoading')}</p>
+            )}
+          </div>
+        )}
         <button
           onClick={copyLink}
           className={`flex items-center justify-center gap-2 w-full py-2.5 border-2 rounded-xl text-sm font-medium transition-colors ${

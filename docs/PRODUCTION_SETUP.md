@@ -266,6 +266,10 @@ the installer beforehand.
    (still AES-256-GCM encrypted at rest either way — the provider only ever
    sees ciphertext — but it's an extra party in the chain).
 
+   Bede's database network has no way out to the internet, so a managed
+   database needs `BEDE_DATABASE_INTERNAL=false` in `.env`. Setup writes it,
+   and `make start` adds it to an older `.env`.
+
 Both are fully supported; `make setup` wires up whichever you pick. See the
 "Storage model" comment at the top of `docker-compose.yml` if you want to
 switch later by hand.
@@ -367,8 +371,8 @@ leaving the Pi for the provider's cloud.
 **Memory: every service in `docker-compose.yml` now carries an explicit
 `mem_limit`**, overridable per service (`API_MEM_LIMIT`, `DB_MEM_LIMIT`,
 `LOCUTO_IPC_MEM_LIMIT`, `UI_MEM_LIMIT`, `TRUST_MEM_LIMIT`,
-`CADDY_MEM_LIMIT`, `VOICE_MEM_LIMIT` — defaults
-`1024m`/`384m`/`256m`/`128m`/`128m`/`256m`/`1536m`, roughly 3.7GB combined
+`CADDY_MEM_LIMIT`, `VOICE_MEM_LIMIT`, `EGRESS_MEM_LIMIT` — defaults
+`1024m`/`384m`/`256m`/`128m`/`128m`/`256m`/`1536m`/`128m`, roughly 3.8GB combined
 worst case with every service running; the two one-shot services,
 `MIGRATE_MEM_LIMIT` and `BACKUP_MEM_LIMIT`, `256m` each, run only briefly at
 start and during a backup). `VOICE_MEM_LIMIT` is Bede's local

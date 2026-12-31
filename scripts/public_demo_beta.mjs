@@ -1,5 +1,5 @@
-// Matches the API/browser endpoint: midnight after December 31 Central Time.
-export const PUBLIC_DEMO_CLOSES_AT = '2027-01-01T06:00:00Z';
+// Matches the API/browser endpoint: midnight after January 15 Central Time.
+export const PUBLIC_DEMO_CLOSES_AT = '2027-01-16T06:00:00Z';
 export const publicDemoClosed = (now = Date.now()) =>
   now >= Date.parse(PUBLIC_DEMO_CLOSES_AT);
 

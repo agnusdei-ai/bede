@@ -444,6 +444,11 @@ async def log_event(
 
 
 async def _store(entry: dict) -> None:
+    from core.config import settings
+
+    if settings.is_public_demo:
+        return  # The public demo keeps no record of its visitors.
+
     from core.database import AsyncSessionLocal, AuditLog
     from core.encryption import encrypt
 

@@ -59,7 +59,13 @@ REQUIRED = {
 # of THIS deployment shape rather than a knob. Both are what makes the stack a
 # production one; a .env that set them otherwise would be describing a
 # different deployment than the one this file builds.
+# Not Bede settings: the names every Python HTTP client reads for its proxy.
+# They point at the `egress` gate, as BEDE_EGRESS_PROXY does
+# (tests/test_network_walls.py checks they agree).
+PROXY_VARIABLES = {"HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY"}
+
 PINNED = {
+    "BEDE_EGRESS_PROXY": "http://egress:3128",
     "DISABLE_API_DOCS": "true",
     "PRODUCTION": "true",
     # The `migrate` service always runs first in this stack and owns the
@@ -184,7 +190,7 @@ def test_pinned_variables_are_literal_and_named_here():
 
 def test_no_variable_in_the_block_is_a_typo():
     """A misspelled name is passed happily by compose and read by nobody."""
-    unknown = sorted(set(_api_environment()) - _setting_names())
+    unknown = sorted(set(_api_environment()) - _setting_names() - PROXY_VARIABLES)
     assert not unknown, (
         "passed to the api container but not a setting in core/config.py "
         "(a typo here is silent): " + ", ".join(unknown)

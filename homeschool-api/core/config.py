@@ -135,6 +135,10 @@ class Settings(BaseSettings):
     # when email alerts are configured, Resend. Asked by the setup wizard and
     # setup.sh; never the hosted demo. Contradicting settings stop boot
     # (reject_settings_that_leave_this_computer below).
+    # Where the API sends every outside connection in the packaged stack: the
+    # `egress` service (core/egress_gate.py), its only way out. Empty when the
+    # API runs without that stack (development, a hosted deployment).
+    bede_egress_proxy: str = ""
     bede_offline_installation: bool = False
     # Which event loop uvicorn runs. uvicorn reads UVICORN_LOOP itself; it is
     # a setting here so compose can pass it and the rule below can check it.

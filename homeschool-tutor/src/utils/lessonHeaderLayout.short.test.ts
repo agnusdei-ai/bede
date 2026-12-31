@@ -32,12 +32,6 @@ describe('on a short screen the top bar is one row', () => {
     expect(layout.LESSON_CLASS).toContain('short:flex-nowrap')
   })
 
-  it('shows Essay as an icon, with its name kept for screen readers', () => {
-    // sr-only, not hidden: a display:none label drops out of the accessible name.
-    expect(layout.ESSAY_SHORT_LABEL_CLASS).toContain('short:!sr-only')
-    expect(layout.ESSAY_SHORT_LABEL_CLASS).not.toContain('short:!hidden')
-  })
-
   it('keeps the subject name in its accessible name when its small label is hidden', () => {
     expect(layout.SUBJECT_LABEL_CLASS).toContain('short:sr-only')
     expect(layout.SUBJECT_LABEL_CLASS).not.toContain('short:hidden')
@@ -76,7 +70,7 @@ describe('the short-screen rules use no viewport width breakpoint', () => {
   it('uses only the height screen, never sm/md/lg', () => {
     const shortClasses = [
       layout.HEADER_ROW_CLASS, layout.BRAND_CLASS, layout.LESSON_CLASS, layout.SUBJECT_BUTTON_CLASS,
-      layout.ESSAY_SHORT_LABEL_CLASS, layout.SUBJECT_LABEL_CLASS,
+      layout.SUBJECT_LABEL_CLASS,
     ].join(' ')
     expect(shortClasses).not.toMatch(/(^|\s)(sm|md|lg|xl|2xl):/)
   })

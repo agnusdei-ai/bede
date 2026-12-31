@@ -66,9 +66,14 @@ def services(settings):
     import yaml
     found = {}
     def fill(text):  # the innermost first
+        def one(m):
+            value = settings.get(m[1]) or ""
+            value = (m[3] if value else "") if m[2] == "+" else value or (m[3] if m[2] == "-" else "")
+            return value.replace("$", "\0")
         while "${" in text:
-            text = re.sub(r"\$\{(\w+)(?::?([-?])([^${}]*))?\}",
-                          lambda m: (settings.get(m[1]) or (m[3] if m[2] == "-" else "")).replace("$", "\0"), text)
+            text, filled = re.subn(r"\$\{(\w+)(?::?([-?+])([^${}]*))?\}", one, text)
+            if not filled:
+                sys.exit("the stand-in docker cannot read " + text)
         return text.replace("\0", "$")
     for name, spec in ((yaml.safe_load(Path("compose.yaml").read_text()) or {}).get("services") or {}).items():
         given = spec.get("environment") or []

@@ -5,6 +5,14 @@
   admin off
 }
 
+# Only devices at home (or on the family's own VPN) get an answer. Anything
+# arriving from an internet address is dropped, so a computer that is exposed
+# by its router or carried to a public network does not serve Bede to it.
+(home_only) {
+  @outside not remote_ip private_ranges 169.254.0.0/16 fe80::/10 100.64.0.0/10
+  abort @outside
+}
+
 # HTTPS: TLS-terminate and proxy to nginx
 :443 {
   # No hostname in this site address on purpose — tablets connect via
@@ -32,6 +40,8 @@
     curves x25519mlkem768 secp384r1 x25519 secp256r1
   }
 
+  import home_only
+
   reverse_proxy ui:80 {
     header_up Host              {host}
     header_up X-Real-IP         {remote_host}
@@ -53,6 +63,8 @@
   # either is placed in this file. route{} forces strict, written-order
   # evaluation instead.
   route {
+    import home_only
+
     # handle_path strips the matched literal prefix, including the
     # trailing slash in the pattern below — matching the bare "/trust"
     # (no slash) would strip down to an empty path, which isn't a valid

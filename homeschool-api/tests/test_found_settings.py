@@ -43,9 +43,12 @@ def fill(text, settings):
         name, kind, rest = match.groups()
         value = settings.get(name, "")
         assert value or kind != "?", name
+        if kind == "+":
+            value = rest if value else ""
         return (value or (rest if kind == "-" else "")).replace("$", "\0")
-    while re.search(r"\$\{", text):
-        text = re.sub(r"\$\{(\w+)(?::?([-?])([^${}]*))?\}", one, text)
+    while "${" in text:
+        text, filled = re.subn(r"\$\{(\w+)(?::?([-?+])([^${}]*))?\}", one, text)
+        assert filled, f"a form of ${{NAME}} this stand-in cannot read: {text}"
     return text.replace("\0", "$")
 
 
@@ -88,6 +91,24 @@ def test_every_setting_bede_started_with_comes_back_as_it_was():
     assert limits == str(2 * 1024 ** 3)
     assert found == {k: v for k, v in settings.items() if k != "API_MEM_LIMIT"}
     assert found_settings.same(containers, config)
+
+
+def test_a_word_made_from_a_setting_stands_in_no_ones_way():
+    """docker-compose.yml's egress service gets ${..._API_KEY:+configured}, never the key."""
+    doc = bundle()
+    assert ":+" in json.dumps(doc["services"]["egress"])
+    settings = needed({**SETTINGS, "ANTHROPIC_API_KEY": "sample-anthropic"})
+    containers, config = made(settings, doc)
+    env = _service(containers, "egress")["Config"]["Env"]
+    assert "EGRESS_ANTHROPIC=configured" in env and "EGRESS_OPENAI=" in env
+    said = found_settings.build(containers, "", [doc, LAN])
+    assert not said.startswith("# check") and read(said)["ANTHROPIC_API_KEY"] == "sample-anthropic"
+    assert found_settings.same(containers, config)
+
+
+def test_the_stand_in_refuses_what_it_cannot_read_instead_of_looping():
+    with pytest.raises(AssertionError, match="cannot read"):
+        fill("${NAME%%suffix}", {"NAME": "x"})
 
 
 def test_a_private_network_address_comes_back():

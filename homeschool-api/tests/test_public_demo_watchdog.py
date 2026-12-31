@@ -22,9 +22,9 @@ const makePage = (badEmail = false, entryCount = 0) => ({
   },
 });
 const results = [
-  publicDemoClosed(Date.parse('2027-01-01T05:59:59.999Z')),
-  publicDemoClosed(Date.parse('2027-01-01T06:00:00Z')),
-  publicDemoClosed(Date.parse('2027-01-02T00:00:00Z')),
+  publicDemoClosed(Date.parse('2027-01-16T05:59:59.999Z')),
+  publicDemoClosed(Date.parse('2027-01-16T06:00:00Z')),
+  publicDemoClosed(Date.parse('2027-01-17T00:00:00Z')),
 ];
 await verifyClosedDemo(makePage(), 'Start Bede demo', 100);
 for (const page of [makePage(true), makePage(false, 1)]) {

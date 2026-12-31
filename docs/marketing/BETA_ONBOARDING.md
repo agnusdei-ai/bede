@@ -1,6 +1,6 @@
 # Public demo beta and onboarding
 
-The public demo beta ends December 31, 2026. This is not a public launch
+The public demo beta ends January 15, 2027. This is not a public launch
 date or an extension of a family's separate 30-day offer.
 
 Onboarding requests are open now through `/inquire/` and email to

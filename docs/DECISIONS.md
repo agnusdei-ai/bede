@@ -2967,6 +2967,7 @@ an operational step, not a switch in code. The ruling began the same day as
 "local means local" (no cloud voice when the local model is forced) and was
 widened before it shipped; forcing the local model still refuses a cloud
 voice on any deployment, the demo included.
+(2026-12-30: the demo now closes at the end of January 15, 2027; see entry 78.)
 
 - **The demo is marked, not inferred.** `BEDE_DEPLOYMENT=public_demo` is set
   in `render.yaml` and nowhere else; every other deployment is a product
@@ -3866,6 +3867,7 @@ instance is the public demo, an evaluation that keeps a visitor's entries for
 at most 6 hours and closes on 2026-12-31 (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`).
 There is no online version a family can keep its records in, and
 `docs/DEPLOYMENT_PROFILES.md` (entry 49) has no profile for one.
+(2026-12-30: that date is now January 15, 2027; see entry 78.)
 
 **What stands in the way, as built.**
 1. **A standing ruling.** Entry 46 makes every product install local-only for
@@ -4889,3 +4891,19 @@ Only the API and the database jobs can find the database.
 `make start`), and on that install the API can reach the internet through it. A device that arrives by a public IPv6
 address looks local to Caddy, because Docker hides it. A child's tablet still fetches picture-study images from
 Wikimedia itself. The public demo runs elsewhere and is unchanged.
+
+---
+
+## 78. `[PRODUCT]` The public demo stays open through January 15, 2027
+
+**Status:** closed
+
+**Decided (2026-12-30, owner):** "extend the demo to January 15th". The demo closes at the end of that day in
+Central time (`2027-01-16T06:00:00Z`), as it was going to on December 31, 2026.
+
+**Supersedes** the December 31, 2026 closing date wherever this register gives it (entries 46 and 58). Those entries
+keep their original words as the record. Nothing else about the demo changes.
+
+**Still open.** Zero data retention and the Mistral training switch were to be confirmed before the demo closed. No
+confirmation is recorded, and two more weeks of the demo do not settle it
+([`VENDOR_DATA_FLOW.md`](VENDOR_DATA_FLOW.md)).

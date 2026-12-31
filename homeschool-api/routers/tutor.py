@@ -1012,7 +1012,9 @@ async def email_summary(
     summary = await generate_session_summary(
         req, locale=auth.get("locale", "en"), db=db if role == "parent" else None,
     )
-    html_body = build_summary_email_html(req.session_config.display_name, summary)
+    html_body = build_summary_email_html(
+        req.session_config.display_name, summary, public_demo=role == "demo_code"
+    )
     sent = await send_email(
         to_address=req.email,
         subject="Bede's notes from today's session",

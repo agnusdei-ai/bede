@@ -1,6 +1,7 @@
 import { useTranslation, Trans } from 'react-i18next'
 import { ShieldAlert } from 'lucide-react'
 import { AgnusDeiLogo, TrademarkNotice } from './BedeMark'
+import { publicDemoLastDay } from './publicDemoBeta'
 
 /**
  * Gates the entry screen behind an explicit "I understand and agree" —
@@ -28,7 +29,7 @@ export default function ConsentModal({ onAgree }: { onAgree: () => void }) {
           <ShieldAlert size={20} className="text-amber-600 shrink-0" />
           <h1 className="text-lg font-display font-bold text-gray-800">{t('consent.beforeYouBegin')}</h1>
         </div>
-        <p className="text-xs text-gray-500 mb-4">{t('consent.betaNotice')}</p>
+        <p className="text-xs text-gray-500 mb-4">{t('consent.betaNotice', { date: publicDemoLastDay(i18n.language) })}</p>
 
         <ul className="space-y-3 text-sm text-gray-700 mb-5">
           <li className="flex gap-2.5">

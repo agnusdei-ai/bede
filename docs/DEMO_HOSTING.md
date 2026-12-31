@@ -1,5 +1,8 @@
 # Hosting the public demo's backend
 
+The public demo is open through January 15, 2027 (US Central); see
+[marketing/PUBLIC_DEMO_CLOSURE.md](marketing/PUBLIC_DEMO_CLOSURE.md).
+
 The demo's self-service "Get your own code" flow (see `demo/README.md`)
 needs a real `homeschool-api` backend to talk to. There's no fully-static,
 key-in-the-browser path anymore; the operator's Anthropic key always stays

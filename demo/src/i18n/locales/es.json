@@ -382,9 +382,16 @@
   "common": {
     "networkError": "No se pudo conectar con el servidor. Puede estar despertando después de estar inactivo. Espera unos segundos e inténtalo de nuevo."
   },
+  "betaBanner": {
+    "ends": "La demo beta termina el {{date}}",
+    "closes": "El acceso se cierra automáticamente a la medianoche, hora del Centro.",
+    "onboarding": "Ya puede solicitar su incorporación.",
+    "learnMore": "Más información",
+    "openThrough": "La demo pública está abierta hasta el {{date}} (hora del Centro)."
+  },
   "consent": {
     "beforeYouBegin": "Antes de comenzar",
-    "betaNotice": "Esta es una beta pública — por favor lee esto primero.",
+    "betaNotice": "Esta es una beta pública, abierta hasta el {{date}}. Por favor lea esto primero.",
     "bullet1": "<strong>Tu conversación nunca se guarda.</strong> Nada de lo que tú o tu estudiante digan se guarda, jamás.",
     "bullet2": "<strong>Se pueden revisar patrones anonimizados</strong> — qué técnicas de enseñanza se usaron, nunca lo que se dijo — para ayudarnos a mejorar a Bede.",
     "bullet2Ledger": "<strong>Lo que su estudiante termina se le muestra durante la sesión</strong>: qué destreza trabajó, cuánta ayuda necesitó y qué observó Bede sobre el trabajo. Nunca lo que se dijo. Como todo lo demás aquí, se guarda solo para esta sesión y se borra al cerrarla.",

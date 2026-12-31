@@ -1,5 +1,7 @@
 # Bede — Demo Build
 
+The public demo is open through January 15, 2027 (US Central).
+
 A version of Bede for trying it out without setting up the full server stack.
 One click gets you in — no PIN to remember, no key to paste. The operator's
 Anthropic key stays server-side, never pasted into the browser:

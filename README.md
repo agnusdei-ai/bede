@@ -59,8 +59,8 @@ Developer commands such as `make setup` or direct Compose invocation are
 | Reuse Bede's governance layer in my own agent | [agent-governance/README.md](agent-governance/README.md) — the constitution pattern, action-safety fork, and code backstops, extracted generically and licensed to everyone under Apache-2.0. The one part of this repository that is open source |
 
 Production (self-hosted, your family's real data) and the public demo
-(stateless, cloud-hosted) are deliberately different setups with different
-security models. Don't mix the two up.
+(stateless, cloud-hosted, open through January 15, 2027, Central Time) are
+deliberately different setups with different security models. Don't mix the two up.
 
 ## License
 

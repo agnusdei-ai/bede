@@ -1,5 +1,7 @@
 # Bede Demo Script
 
+The public demo is open through January 15, 2027 (US Central).
+
 A guide for walking a new person through the demo build — what to show, what to say,
 and what to be upfront about. This demo snapshot reflects the app as of **July 2026**;
 the real production app is under active development and typically updated weekly, so

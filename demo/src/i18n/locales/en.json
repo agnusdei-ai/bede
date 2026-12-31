@@ -382,9 +382,16 @@
   "common": {
     "networkError": "Could not reach the server. It may be waking up after being idle. Wait a few seconds and try again."
   },
+  "betaBanner": {
+    "ends": "Demo beta ends {{date}}",
+    "closes": "Access closes automatically at midnight Central Time.",
+    "onboarding": "Onboarding requests are open now.",
+    "learnMore": "Learn more",
+    "openThrough": "The public demo is open through {{date}} (Central Time)."
+  },
   "consent": {
     "beforeYouBegin": "Before you begin",
-    "betaNotice": "This is a public beta — please read this first.",
+    "betaNotice": "This is a public beta, open through {{date}}. Please read this first.",
     "bullet1": "<strong>Your conversation is never stored.</strong> Nothing you or your learner says is saved, ever.",
     "bullet2": "<strong>Anonymized patterns may be reviewed</strong> — which teaching techniques were used, never what was said — to help us improve Bede.",
     "bullet2Ledger": "<strong>What your learner finishes is shown back to you during the session</strong> — which skill was worked, how much help it took, and what Bede noticed about the work. Never what was said. Like everything else here, it's kept only for this session and deleted when you log out.",

@@ -7,7 +7,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ArrowDown, ArrowUp, Minus, Plus, X } from 'lucide-react'
 import {
-  clearTodayPlan, CollectionPausedError, fetchBooks, listPodConfigs, ParentalConsentRequiredError, saveTodayPlan,
+  clearTodayPlan, CollectionPausedError, fetchBooks, listPodConfigs, ParentalConsentRequiredError, saveTodayPlan, TodayTooLongError,
   type StoredSessionConfig,
 } from '../services/api'
 import { deriveLocalDate, useSessionStore } from '../store/sessionStore'
@@ -38,15 +38,17 @@ function allowed(config: StoredSessionConfig, subject: Subject): boolean {
   return subject !== 'logic' || config.grade_stage !== 'K-2'
 }
 
-const usualItems = (config: StoredSessionConfig): TodayItem[] =>
-  config.subjects.map((subject) => ({
-    kind: 'subject', subject, focus: '', minutes: SUBJECT_MAP[subject]?.durationMin ?? TODAY_ACTIVITY_MINUTES,
-  }))
-
 const withArt = (items: TodayItem[]): TodayItem[] =>
   subjectItems(items).some((i) => i.subject === 'art_music')
     ? items
     : [...items, { kind: 'subject', subject: 'art_music', focus: '', minutes: SUBJECT_MAP.art_music.durationMin }]
+
+/** The usual plan as a day. An older saved plan may lack Art & Music, which
+ *  the server adds to every day, so it is shown (and counted) here too. */
+const usualItems = (config: StoredSessionConfig): TodayItem[] =>
+  withArt(config.subjects.map((subject) => ({
+    kind: 'subject', subject, focus: '', minutes: SUBJECT_MAP[subject]?.durationMin ?? TODAY_ACTIVITY_MINUTES,
+  })))
 
 /** What a parent has typed for one child and not yet saved, kept while they
  *  look at another child. */
@@ -173,8 +175,8 @@ function DayEditor({ token, config, drafts, mayLeave, onStored }: {
     next.splice(index + by, 0, item)
     change(next)
   }
-  // A ready-made day keeps the focus lines already typed, and asks before it
-  // drops an activity the parent added.
+  // A ready-made day keeps the focus lines of the subjects it has. It asks
+  // first if it would lose a focus line, an added subject or an added activity.
   const preset = (kind: 'full' | 'short') => {
     const titles = { practical: t('today.activityPractical'), together: t('today.activityDefault') }
     const next = withArt(guidedDay(kind, titles)
@@ -185,7 +187,10 @@ function DayEditor({ token, config, drafts, mayLeave, onStored }: {
         return typed ? { ...item, focus: typed } : item
       })
     const ownTitles = Object.values(titles)
-    const loses = items.some((i) => i.kind === 'activity' && !ownTitles.includes(i.title))
+    const kept = subjectItems(next).map((i) => i.subject)
+    const loses = items.some((i) => i.kind === 'activity'
+      ? !ownTitles.includes(i.title)
+      : !kept.includes(i.subject) && (!!i.focus.trim() || !config.subjects.includes(i.subject)))
     if (loses && !window.confirm(t('today.replaceConfirm'))) return
     change(next)
   }
@@ -219,7 +224,8 @@ function DayEditor({ token, config, drafts, mayLeave, onStored }: {
     try {
       await work()
     } catch (err) {
-      setError(err instanceof ParentalConsentRequiredError ? t('today.consentNeeded')
+      setError(err instanceof TodayTooLongError ? t('today.tooLong')
+        : err instanceof ParentalConsentRequiredError ? t('today.consentNeeded')
         : err instanceof CollectionPausedError ? t('today.paused', { name: childName, ...RAW })
           : t('today.saveFailed'))
     } finally {
@@ -298,7 +304,7 @@ function DayEditor({ token, config, drafts, mayLeave, onStored }: {
                   onClick={() => patch(index, { ...item, minutes: Math.min(TODAY_MAX_MINUTES, item.minutes + 5) })}>
                   <Plus size={16} aria-hidden="true" />
                 </button>
-                {item.kind === 'subject' && !config.subjects.includes(item.subject) && (
+                {item.kind === 'subject' && item.subject !== 'art_music' && !config.subjects.includes(item.subject) && (
                   <span className="text-xs text-gray-600">{t('today.notUsual')}</span>
                 )}
               </div>

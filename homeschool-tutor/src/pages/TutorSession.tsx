@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { LogOut, FileText, ChevronDown, Loader2, AlertCircle, PenLine, Mail, Check, MessageSquare, HelpCircle, Bug } from 'lucide-react'
+import { LogOut, FileText, ChevronDown, Loader2, AlertCircle, PenLine, Mail, Check, MessageSquare, HelpCircle, Bug, ListChecks } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { getSummaryMessages, useSessionStore } from '../store/sessionStore'
 import SocraticChat from '../components/SocraticChat'
@@ -43,6 +43,16 @@ import { Coffee, Eye, Footprints } from 'lucide-react'
 import { subjectLabel } from '../utils/subjectLabel'
 import { fetchSavedToday, todayItems } from '../utils/todayPlan'
 import type { Subject } from '../types'
+
+// The "move on" row. Sizes are container queries in rem, so they follow the
+// text size (utils/chatBarLayout.ts does the same).
+const MOVE_ON_BAR = 'shrink-0 border-t border-sage-200 bg-white px-[8px] py-[6px] shadow-lg [container-type:inline-size]'
+const MOVE_ON_WORDS = 'w-full [@container(max-width:30rem)]:sr-only'
+const MOVE_ON_BUTTON = 'inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-xl px-[10px] text-sm font-medium'
+const MOVE_ON_LONG = '[@container(max-width:16rem)]:hidden'
+const MOVE_ON_SHORT = 'hidden [@container(max-width:16rem)]:inline'
+const MOVE_ON_LIST = '[@container(max-width:16rem)]:hidden'
+const MOVE_ON_LIST_WORDS = '[@container(max-width:30rem)]:hidden'
 
 // A break screen tells the child to step away from the device — if nobody
 // comes back to it (taps, types, or otherwise touches the page) for this
@@ -932,6 +942,7 @@ export default function TutorSession() {
              there is no task to budget and a stale countdown would only make
              Bede wind down a thread nobody is on. */
           remainingSecs={isPaused || showConcludedMessage ? null : taskBudgetSecs}
+          makeRoom={showMoveOn}
         />
         )}
         </>
@@ -939,38 +950,44 @@ export default function TutorSession() {
       </main>
 
       {/* Today's time for this subject is up. A row under the chat, so it
-          never covers the box or the mic. */}
+          takes height from the conversation and has to stay small: on a phone
+          it is one row of buttons, and at very large text they get shorter
+          words (SocraticChat also makes room then). The sentences are still
+          read out. Measured in a real browser, not by the tests. */}
       {showMoveOn && (
-        <div role="status" data-testid="move-on" className="shrink-0 border-t border-sage-200 bg-white px-3 py-3 shadow-lg">
-          {/* The buttons come first, so large text on a phone never pushes
-              them below the screen. */}
-          <div className="mx-auto max-w-md max-h-[60dvh] overflow-y-auto">
-            <p className="text-sm font-medium text-gray-800">{t('today.moveOnTitle')}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" onClick={() => {
-                  nextSubject()
-                  // Finishing with an activity still on the list: show it.
-                  if (!anotherOpen && planList?.some((i) => i.kind === 'activity')) setDrawerOpen(true)
-                }}
-                className="min-h-[44px] min-w-[44px] rounded-xl bg-sage-600 px-3 py-2 text-sm font-medium text-white hover:bg-sage-700">
-                {t(anotherOpen ? 'today.moveOnNext' : 'today.moveOnFinish')}
-              </button>
-              <button type="button" onClick={() => setKeptSubjects((kept) => new Set(kept).add(currentSubject))}
-                className="min-h-[44px] min-w-[44px] rounded-xl border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                {t('today.moveOnStay')}
-              </button>
+        <div data-testid="move-on" className={MOVE_ON_BAR}>
+          <div className="mx-auto flex max-w-md flex-wrap items-center justify-center gap-[8px]">
+            <div role="status" className={MOVE_ON_WORDS}>
+              <p className="text-sm font-medium text-gray-800">{t('today.moveOnTitle')}</p>
+              <p className="text-xs text-gray-500">{t('today.moveOnBody')}</p>
               {nextOnList?.kind === 'activity' && (
-                <button type="button" onClick={() => setDrawerOpen(true)}
-                  className="min-h-[44px] min-w-[44px] rounded-xl border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                  {t('today.moveOnShowList')}
-                </button>
+                <p className="text-sm text-gray-700 break-words">
+                  {t('today.moveOnNextActivity', { title: nextOnList.title, interpolation: { escapeValue: false } })}
+                </p>
               )}
             </div>
-            <p className="mt-2 text-xs text-gray-500">{t('today.moveOnBody')}</p>
+            <button type="button" aria-label={t(anotherOpen ? 'today.moveOnNext' : 'today.moveOnFinish')} onClick={() => {
+                nextSubject()
+                // Finishing with an activity still on the list: show it.
+                if (!anotherOpen && planList?.some((i) => i.kind === 'activity')) setDrawerOpen(true)
+              }}
+              className={`${MOVE_ON_BUTTON} bg-sage-600 text-white hover:bg-sage-700`}>
+              <span className={MOVE_ON_LONG}>{t(anotherOpen ? 'today.moveOnNext' : 'today.moveOnFinish')}</span>
+              <span className={MOVE_ON_SHORT} aria-hidden="true">
+                {t(anotherOpen ? 'today.moveOnNextShort' : 'today.moveOnFinishShort')}
+              </span>
+            </button>
+            <button type="button" onClick={() => setKeptSubjects((kept) => new Set(kept).add(currentSubject))}
+              className={`${MOVE_ON_BUTTON} border border-gray-200 text-gray-700 hover:bg-gray-50`}>
+              {t('today.moveOnStay')}
+            </button>
             {nextOnList?.kind === 'activity' && (
-              <p className="mt-1 text-sm text-gray-700 break-words">
-                {t('today.moveOnNextActivity', { title: nextOnList.title, interpolation: { escapeValue: false } })}
-              </p>
+              // Hidden at very large text; the subject button opens the same list.
+              <button type="button" onClick={() => setDrawerOpen(true)} aria-label={t('today.moveOnShowList')}
+                className={`${MOVE_ON_BUTTON} ${MOVE_ON_LIST} border border-gray-200 text-gray-700 hover:bg-gray-50`}>
+                <ListChecks size={18} aria-hidden="true" />
+                <span className={MOVE_ON_LIST_WORDS}>{t('today.moveOnShowList')}</span>
+              </button>
             )}
           </div>
         </div>

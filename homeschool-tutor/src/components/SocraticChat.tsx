@@ -104,11 +104,21 @@ function turnOwnerKey(): string {
   return `${token ?? ''}|${sessionConfig?.student_name ?? ''}|${sessionId ?? ''}`
 }
 
+// While `makeRoom`: a size container for the cards that step aside, and a
+// thinner chat bar at very large text.
+const ROOMY = '[container-type:inline-size] [&>[data-chat-bar]]:[@container(max-width:16rem)]:!py-[6px]'
+
 export default function SocraticChat({
   breakActive = false,
   gradeStage,
   remainingSecs = null,
-}: { breakActive?: boolean; gradeStage?: string; remainingSecs?: number | null }) {
+  makeRoom = false,
+}: {
+  breakActive?: boolean; gradeStage?: string; remainingSecs?: number | null
+  /** The "move on" row is showing under the chat: at very large text the
+   *  extra cards step aside so the conversation stays readable. */
+  makeRoom?: boolean
+}) {
   const { t, i18n } = useTranslation()
   // Read through a ref rather than the prop inside the send callbacks below.
   // They are useCallback-memoized and deliberately read live store state via
@@ -1289,15 +1299,20 @@ export default function SocraticChat({
   )
   const bubbleStudentName = displayNameOf(sessionConfig) || t('chat.youFallback')
 
+  // Hidden, not removed, so a half-typed answer is still there afterwards.
+  const aside = makeRoom ? 'contents [@container(max-width:16rem)]:hidden' : 'contents'
+
   return (
-    <div className="flex flex-col h-full">
+    <div className={`flex flex-col h-full ${makeRoom ? ROOMY : ''}`}>
       {role === 'child' && token && sessionConfig && practiceCoachEnabled === true && (
-        <PracticeDelivery
-          token={token}
-          studentName={sessionConfig.student_name}
-          busy={isStreaming}
-          onAnswer={(prompt, response) => send(`${t('practiceDelivery.questionContext', { prompt })}\n${t('practiceDelivery.answerContext', { response })}`)}
-        />
+        <div className={aside} data-testid="chat-aside">
+          <PracticeDelivery
+            token={token}
+            studentName={sessionConfig.student_name}
+            busy={isStreaming}
+            onAnswer={(prompt, response) => send(`${t('practiceDelivery.questionContext', { prompt })}\n${t('practiceDelivery.answerContext', { response })}`)}
+          />
+        </div>
       )}
       {/* Shakespeare recitation, Art & Music's third strand, and Orator's
           Studio in the two lessons it belongs to (grades 3-12; the server
@@ -1305,7 +1320,7 @@ export default function SocraticChat({
           phone, where the header's own button can run off the row. */}
       {(currentSubject === 'art_music' || (currentSubject === 'language_arts' && oratorGrade))
         && token && sessionConfig?.student_name && (
-        <div className="flex flex-wrap gap-2 border-b border-sage-200 bg-parchment-50 px-4 py-2" data-testid="recitation-entry">
+        <div className={`flex flex-wrap gap-2 border-b border-sage-200 bg-parchment-50 px-4 py-2 ${makeRoom ? '[@container(max-width:16rem)]:hidden' : ''}`} data-testid="recitation-entry">
           {currentSubject === 'art_music' && (
             <button
               type="button" disabled={breakActive || isStreaming}
@@ -1417,7 +1432,7 @@ export default function SocraticChat({
           strip: at 200% text its two-line field was 175 px of a 320 px
           screen, which left the conversation 64 px (short:, see
           lessonHeaderLayout.ts). */}
-      <div className={CHAT_BAR}>
+      <div className={CHAT_BAR} data-chat-bar>
         {/* Paused: Bede waits for the child. Always mounted so a screen
             reader hears the change; empty and without height otherwise. */}
         <p aria-live="polite" data-testid="paused-notice" className={pausedNoticeClass(lessonPaused && !breakActive)}>

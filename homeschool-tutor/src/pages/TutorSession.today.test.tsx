@@ -193,6 +193,13 @@ describe("time on an item of today's plan", () => {
     fireEvent.click(screen.getByRole('button', { name: en.tutorSession.breakSuggestionKeepGoing }))
     const banner = screen.getByTestId('move-on')
     expect(banner.textContent).toContain('Next on your list: Sample walk')
+    // The classes a real browser needs (jsdom lays nothing out): the words
+    // hide on a phone, the buttons get short words at very large text, and the
+    // chat's extra cards step aside while the row is up.
+    const next = screen.getByRole('button', { name: en.today.moveOnNext })
+    expect(next.textContent).toContain(en.today.moveOnNextShort)
+    expect(screen.getByRole('status', { name: '' }).className).toContain('max-width:30rem)]:sr-only')
+    expect(document.querySelector('[data-chat-messages]')!.parentElement!.className).toContain('[container-type:inline-size]')
     expect((await say('one more thought')).time_remaining_seconds).toBe(0)
     await minutes(11)
     expect(store().currentSubject).toBe('mathematics')

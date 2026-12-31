@@ -2093,6 +2093,7 @@ child's card on **Today's Pod**. Pick the child if you have more than one.
   **Start with a shorter day**, then change what you like. The full day is
   Morning Time 20, Mathematics 20, Language Arts 20, Living Books 30, Art &
   Music 15, "Practical skills" 30 and "Time together away from the screen" 15.
+  If it would take off something you typed or added, Bede asks first.
 - **A day holds up to 2 hours 30 minutes** of subjects and activities, plus
   breaks. Bede won't save a longer one.
 - **Order and time.** Move things up or down, take one out, or add or remove 5
@@ -2115,7 +2116,8 @@ lines, your activities, and the unit and faith focus from Setup. A list of
 your other notes is not shown, but Bede reads your lesson notes and may bring
 them up. Your child can tick an activity off. The tick stays on that device
 only, records nothing, and nothing waits for it. When a subject's time is up,
-Bede's screen offers to move on; it never moves on by itself.
+Bede's screen offers to move on; it never moves on by itself. On a phone
+that offer is a small row of buttons under the chat.
 
 **Good to know:**
 

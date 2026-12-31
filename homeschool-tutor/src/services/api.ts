@@ -1204,6 +1204,14 @@ export class CollectionPausedError extends Error {
   }
 }
 
+/** The server refused a day longer than it allows. */
+export class TodayTooLongError extends Error {
+  constructor() {
+    super('today_too_long')
+    this.name = 'TodayTooLongError'
+  }
+}
+
 export async function saveTodayPlan(
   token: string, studentName: string, plan: TodayPlan,
 ): Promise<{ today: TodayPlan; config_version: string }> {
@@ -1215,6 +1223,9 @@ export async function saveTodayPlan(
   if (res.status === 423) throw new CollectionPausedError()
   if (res.status === 403 && (await errorCode(res.clone())) === 'parental_consent_required') {
     throw new ParentalConsentRequiredError()
+  }
+  if (res.status === 422 && (await errorCode(res.clone())) === 'today_too_long') {
+    throw new TodayTooLongError()
   }
   if (!res.ok) throw new ApiRequestError(res.status, "Failed to save today's plan")
   return res.json()

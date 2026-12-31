@@ -2636,6 +2636,8 @@
     "moveOnNext": "Pasar a la siguiente materia",
     "moveOnShowList": "Ver mi lista",
     "moveOnFinish": "Ya terminé",
+    "moveOnNextShort": "Siguiente",
+    "moveOnFinishShort": "Terminé",
     "moveOnStay": "Seguir aquí",
     "title": "Plan de hoy",
     "intro": "Elige lo que {{name}} hará hoy y en qué orden. El plan habitual no cambia y vuelve mañana.",
@@ -2688,7 +2690,7 @@
     "addActivityButton": "Añadir a la lista",
     "unadded": "Escribiste una actividad pero no la añadiste. Añádela a la lista o borra el cuadro.",
     "leaveConfirm": "Hay cambios sin guardar. ¿Salir sin guardarlos?",
-    "replaceConfirm": "¿Usar este día ya preparado? Las actividades que añadiste se quitarán de la lista.",
+    "replaceConfirm": "¿Usar este día ya preparado? Parte de lo que añadiste o escribiste se quitará de la lista.",
     "clearConfirm": "¿Volver al plan habitual de {{name}}? Se quitarán el plan y la nota de hoy."
   }
 }

@@ -189,6 +189,49 @@ describe('the Today screen', () => {
     confirm.mockRestore()
   })
 
+  it('asks before a ready-made day drops a typed focus line or an added subject', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    at('/today')
+    await screen.findByRole('button', { name: "Save today's plan" })
+    // History is not in the full day, so its focus line would go.
+    const history = () => screen.getAllByLabelText('Book, page or focus (your child sees this)')[1] as HTMLInputElement
+    fireEvent.change(history(), { target: { value: 'Sample chapter' } })
+    await click('Start with a full day (2 hours 30 minutes)')
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(history().value).toBe('Sample chapter')
+    fireEvent.change(history(), { target: { value: '' } })
+    // A subject the parent added, with nothing typed on it.
+    fireEvent.change(screen.getByRole('combobox', { name: 'Add a subject' }), { target: { value: 'science' } })
+    await click('Start with a full day (2 hours 30 minutes)')
+    expect(confirm).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('button', { name: 'Remove Science' })).toBeTruthy()
+    confirm.mockRestore()
+  })
+
+  it('shows Art & Music for an older plan saved without it, and saves it', async () => {
+    m.listPodConfigs.mockResolvedValue([child({ subjects: ['mathematics'] })])
+    at('/today')
+    await screen.findByRole('button', { name: 'Remove Mathematics' })
+    expect(screen.queryByRole('button', { name: 'Remove Art & Music' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Move Art & Music up' })).toBeTruthy()
+    expect(screen.queryByText('Not in the usual plan')).toBeNull()
+    await click("Save today's plan")
+    await waitFor(() => expect(m.saveTodayPlan).toHaveBeenCalled())
+    expect(savedBody().items.map((i: { subject: string }) => i.subject)).toEqual(['mathematics', 'art_music'])
+  })
+
+  it('tells a day the server finds too long apart from a failed save', async () => {
+    const real = await vi.importActual<typeof import('../services/api')>('../services/api')
+    m.saveTodayPlan.mockImplementation(real.saveTodayPlan)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ detail: { error: 'today_too_long', minutes: 165, max: 150 } }), { status: 422 })))
+    at('/today')
+    await click("Save today's plan")
+    expect((await screen.findByRole('alert')).textContent)
+      .toBe('A day can hold up to 2 hours 30 minutes, plus breaks. Take something out or shorten it to save.')
+    vi.unstubAllGlobals()
+  })
+
   it('keeps a typed page when a book is picked, and swaps one book for another', async () => {
     m.fetchBooks.mockResolvedValue([
       { id: 'b1', title: 'First', author: 'A. Sample', subject: 'history' },

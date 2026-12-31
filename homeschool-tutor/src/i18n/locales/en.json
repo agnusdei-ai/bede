@@ -2636,6 +2636,8 @@
     "moveOnNext": "Go to the next subject",
     "moveOnShowList": "Show my list",
     "moveOnFinish": "I'm finished",
+    "moveOnNextShort": "Next",
+    "moveOnFinishShort": "Finished",
     "moveOnStay": "Keep going",
     "title": "Today's plan",
     "intro": "Choose what {{name}} does today, and in what order. The usual plan doesn't change, and it comes back tomorrow.",
@@ -2688,7 +2690,7 @@
     "addActivityButton": "Add to the list",
     "unadded": "You typed an activity but haven't added it. Add it to the list, or clear the box.",
     "leaveConfirm": "You have changes that aren't saved. Leave without saving them?",
-    "replaceConfirm": "Use this ready-made day? The activities you added will be taken off the list.",
+    "replaceConfirm": "Use this ready-made day? Some of what you added or typed will be taken off the list.",
     "clearConfirm": "Go back to the usual plan for {{name}}? Today's plan and note will be removed."
   }
 }

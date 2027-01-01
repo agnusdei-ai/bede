@@ -50,6 +50,7 @@ class RemovalContract(unittest.TestCase):
         operator.mkdir(parents=True)
         for file in ("RELEASE", "compose.yaml", ".env"):
             (operator / file).write_text("pilot")
+        self.own_engine(operator)
         return base, operator
 
     def invoke(self, *args, **env):
@@ -81,6 +82,17 @@ class RemovalContract(unittest.TestCase):
             'bede_engine_env() { [[ -f "$1/.bede-engine" ]]; }\n'
             + "".join(f'bede_engine_{n}() {{ echo "engine {n}" >> "$BEDE_MOCK_LOG"; return {rc}; }}\n'
                       for n, rc in (("start", start), ("rest", 0), ("remove", remove))))
+
+    def test_an_older_bede_is_never_removed_from_here(self):
+        """Its records are in another engine, which is never asked."""
+        for context in (("campus", "campus_test"), ("homeschool",)):
+            base, operator = self.install(context[0])
+            (operator / ".bede-engine").unlink()
+            r = self.invoke(*context)
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("Nothing was deleted", r.stderr)
+            self.assertTrue((operator / ".env").exists())
+        self.assertFalse(self.log.exists())
 
     def test_the_last_school_bede_takes_its_engine_with_it(self):
         for left in (0, 4):  # 4: another Bede still has records in the engine

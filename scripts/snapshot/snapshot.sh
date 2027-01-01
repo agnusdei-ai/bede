@@ -538,20 +538,21 @@ keep_log() {
       }' - "$log" >> "$log_file" 2>/dev/null || true
   : > "$log" || true
 }
-# One at a time: two runs would delete each other's work.
-if ! mkdir "$lock" 2>/dev/null; then
-  [[ -s "$lock/pid" ]] || sleep 1  # it may have begun just now
-  if running; then info "$t_busy"; exit 1; fi
-  # Two runs can find the same leftover lock. Only one can move it away, and if
-  # what it moved is another run's new lock after all, that goes back.
-  left="$(cat "$lock/pid" 2>/dev/null || true)"
-  mv "$lock" "$lock.$$" 2>/dev/null || { info "$t_busy"; exit 1; }
-  if running "$lock.$$" || [[ "$(cat "$lock.$$/pid" 2>/dev/null || true)" != "$left" ]]; then
-    mv "$lock.$$" "$lock" 2>/dev/null || true
-    info "$t_busy"; exit 1
-  fi
-  rm -rf "$lock.$$"; mkdir "$lock" 2>/dev/null || { info "$t_busy"; exit 1; }
+# One at a time: two runs would delete each other's work. snapshot-lock.take, a
+# link that names one run, is the only way to make or clear the lock, so no run can
+# remove a lock another has just made, nor slip in while a leftover is cleared.
+take="$lock.take"
+if ! ln -s "$$" "$take" 2>/dev/null; then
+  # Left by a power cut at this very step: the next try starts clean.
+  other="$(readlink "$take" 2>/dev/null || true)"
+  [[ -z "$other" ]] || ps -ww -o command= -p "$other" 2>/dev/null | grep -F snapshot.sh >/dev/null || rm -f "$take"
+  info "$t_busy"; exit 1
 fi
+# An older version makes the lock without the link, and its number a moment later.
+[[ ! -d "$lock" || -s "$lock/pid" ]] || sleep 1
+if running; then rm -f "$take"; info "$t_busy"; exit 1; fi
+if ! { rm -rf "$lock" && mkdir "$lock" && echo $$ > "$lock/pid"; }; then rm -rf "$take" "$lock"; info "$t_space"; exit 1; fi
+rm -f "$take"
 was_running=yes
 committed=false
 app=""  # what was stopped for the safety copy, and still has its containers
@@ -568,7 +569,7 @@ finish() {
   rm -rf "$work" "$lock"
 }
 trap finish EXIT
-echo $$ > "$lock/pid" && rm -rf "$work" && mkdir -m 700 "$work" || { info "$t_space"; exit 1; }
+rm -rf "$work" && mkdir -m 700 "$work" || { info "$t_space"; exit 1; }
 # Stand-ins, so the tools that open a backup can run before its settings are
 # known. They are never saved, and no Bede service is started with them.
 stand_in() {
@@ -647,8 +648,8 @@ sql() { dc "${psql[@]}" -d postgres -c "$1"; }
 ask_db() { "${compose[@]}" "${psql[@]}" -d "$1" -tAc "$2" </dev/null 2>>"$log"; }
 run_role_file() {
   local done=0
-  { dc cp "$work/role.sql" db:/tmp/role.sql && dc "${psql[@]}" -d postgres -f /tmp/role.sql; } || done=1
-  dc exec -T db rm -f /tmp/role.sql || done=1  # it holds a password, so it goes either way
+  { dc cp "$work/role.sql" db:/var/lib/postgresql/data/bede-role.sql && dc "${psql[@]}" -d postgres -f /var/lib/postgresql/data/bede-role.sql; } || done=1
+  dc exec -T db rm -f /var/lib/postgresql/data/bede-role.sql || done=1  # it holds a password, so it goes either way
   return "$done"
 }
 password_in() { sed -n 's/^POSTGRES_PASSWORD=//p' "$1" | tail -n 1; }
@@ -754,7 +755,7 @@ records_back() {
   if [[ -n "$(stage)" ]]; then
     printf "ALTER ROLE sage PASSWORD '%s';\n" "$(undo_value role)" > "$work/role.sql" && run_role_file || return 1
   fi
-  dc exec -T db rm -f /tmp/bede-snapshot.sql
+  dc exec -T db rm -f /var/lib/postgresql/data/bede-snapshot.sql
   # With .env lost, settings that wait here may be the family's: settings_from_here.
   [[ -n "$lost" ]] || rm -f .env.new
   rm -f snapshot-undo && sync
@@ -959,10 +960,12 @@ if $recoverable && [[ -n "$lost" ]] && settings_from_here; then
   fitting_done "$t_found $t_found_as\n\n$t_found_note"
 fi
 
+# The database's container is read-only and its /tmp is memory, where `docker cp`
+# can neither read nor write. Files pass through the folder its records are in.
 dump() {  # <database> <file>
-  dc exec -T db pg_dump -U sage -d "$1" -f /tmp/bede-snapshot.sql &&
-    dc cp db:/tmp/bede-snapshot.sql "$2" && chmod 600 "$2" || { dc exec -T db rm -f /tmp/bede-snapshot.sql; return 1; }
-  dc exec -T db rm -f /tmp/bede-snapshot.sql
+  dc exec -T db pg_dump -U sage -d "$1" -f /var/lib/postgresql/data/bede-snapshot.sql &&
+    dc cp db:/var/lib/postgresql/data/bede-snapshot.sql "$2" && chmod 600 "$2" || { dc exec -T db rm -f /var/lib/postgresql/data/bede-snapshot.sql; return 1; }
+  dc exec -T db rm -f /var/lib/postgresql/data/bede-snapshot.sql
   # pg_dump ends a whole copy with this line; without it the copy was cut short.
   tail -n 20 "$2" | grep "PostgreSQL database dump complete" >/dev/null ||
     { echo "The database copy is empty or cut short." >>"$log"; return 1; }
@@ -1325,7 +1328,10 @@ previous="bede_before_$id"
 exists() { "${compose[@]}" "${psql[@]}" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$1'" 2>>"$log" | grep -q 1; }
 put_certificates() {  # <caddy folder>
   [[ -d "$1" && -n "$(ls -A "$1")" ]] || return 0
-  dc "${up[@]}" --no-deps caddy && dc cp "$1/." caddy:/data && dc restart caddy
+  # A copy keeps this person as the owner, and the web server may read only its own files.
+  dc "${up[@]}" --no-deps caddy && dc cp "$1/." caddy:/data &&
+    dc run --rm -T --no-deps --cap-add CHOWN --cap-add DAC_OVERRIDE --entrypoint chown caddy -R 0:0 /data &&
+    dc restart caddy
 }
 
 # 1. Load the backup beside the current data. Any failure leaves Bede as it was.
@@ -1337,18 +1343,18 @@ load_incoming() {
   [[ "$fit" != empty ]] || set_password "$new/env" || return 1
   [[ -n "$lost" && "$fit" != empty ]] || dc run --rm -T migrate || true
   sql "CREATE DATABASE $incoming OWNER sage" &&
-    dc cp "$new/db.sql" db:/tmp/bede-snapshot.sql &&
-    dc "${psql[@]}" --single-transaction -d "$incoming" -f /tmp/bede-snapshot.sql
+    dc cp "$new/db.sql" db:/var/lib/postgresql/data/bede-snapshot.sql &&
+    dc "${psql[@]}" --single-transaction -d "$incoming" -f /var/lib/postgresql/data/bede-snapshot.sql
 }
 if ! load_incoming; then
   [[ -z "$lost" ]] || give_up "$t_lost_rolled"
   ! $recoverable || give_up "$t_unchanged"
-  dc exec -T db rm -f /tmp/bede-snapshot.sql
+  dc exec -T db rm -f /var/lib/postgresql/data/bede-snapshot.sql
   sql "DROP DATABASE IF EXISTS $incoming"
   info "$t_unchanged\n$log_file"
   exit 1
 fi
-dc exec -T db rm -f /tmp/bede-snapshot.sql
+dc exec -T db rm -f /var/lib/postgresql/data/bede-snapshot.sql
 
 # An earlier restore that Bede was opened on, and that is still to be finished:
 # this one writes its own number over it, and gives it back if it fails.

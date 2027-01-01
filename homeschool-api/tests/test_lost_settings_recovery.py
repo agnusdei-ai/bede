@@ -250,7 +250,7 @@ def test_without_a_complete_copy_it_stops(install, step):
 
 
 STEPS_WHEN_REPLACING = ["pg_dump", " seal ", "rolpassword", "CREATE DATABASE", "single-transaction", " down ",
-                        "RENAME TO bede_before", "RENAME TO bede$", r"psql.* -f /tmp/role.sql", "run --rm -T migrate",
+                        "RENAME TO bede_before", "RENAME TO bede$", r"psql.* -f /var/lib/postgresql/data/bede-role.sql", "run --rm -T migrate",
                         "kit_state import", r"up -d --no-build --pull never api$", "exec -T api python"]
 
 

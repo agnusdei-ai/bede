@@ -840,10 +840,11 @@ function Format-Counts($Summary) { return ('{0} {1}, {2} {3}' -f $Summary.childr
 
 function Save-Database($Install, [string]$Folder) {
     try {
-        Invoke-Step $Install @('exec', '-T', 'db', 'pg_dump', '-U', 'sage', '-d', 'bede', '-f', '/tmp/bede-snapshot.sql')
-        Invoke-Step $Install @('cp', 'db:/tmp/bede-snapshot.sql', (Join-Path $Folder 'db.sql'))
+        # Never /tmp: it is memory in a read-only container, where docker cp cannot reach.
+        Invoke-Step $Install @('exec', '-T', 'db', 'pg_dump', '-U', 'sage', '-d', 'bede', '-f', '/var/lib/postgresql/data/bede-snapshot.sql')
+        Invoke-Step $Install @('cp', 'db:/var/lib/postgresql/data/bede-snapshot.sql', (Join-Path $Folder 'db.sql'))
     } finally {
-        Invoke-BedeCompose $Install @('exec', '-T', 'db', 'rm', '-f', '/tmp/bede-snapshot.sql') | Out-Null
+        Invoke-BedeCompose $Install @('exec', '-T', 'db', 'rm', '-f', '/var/lib/postgresql/data/bede-snapshot.sql') | Out-Null
     }
 }
 
@@ -994,9 +995,9 @@ function Set-DatabasePassword($Install, [string]$Work) {
     if ($line.Count -eq 0) { return }
     $role = Join-Path $Work 'role.sql'
     Set-Content -LiteralPath $role -Value ("ALTER ROLE sage PASSWORD '" + $line[-1].Substring('POSTGRES_PASSWORD='.Length) + "';") -Encoding Ascii
-    Invoke-Step $Install @('cp', $role, 'db:/tmp/role.sql')
-    Invoke-Step $Install @('exec', '-T', 'db', 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'sage', '-d', 'postgres', '-f', '/tmp/role.sql')
-    Invoke-Step $Install @('exec', '-T', 'db', 'rm', '-f', '/tmp/role.sql')
+    Invoke-Step $Install @('cp', $role, 'db:/var/lib/postgresql/data/bede-role.sql')
+    Invoke-Step $Install @('exec', '-T', 'db', 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'sage', '-d', 'postgres', '-f', '/var/lib/postgresql/data/bede-role.sql')
+    Invoke-Step $Install @('exec', '-T', 'db', 'rm', '-f', '/var/lib/postgresql/data/bede-role.sql')
 }
 
 function Start-Restored($Install, [string]$Caddy) {
@@ -1006,6 +1007,8 @@ function Start-Restored($Install, [string]$Caddy) {
     if ((Test-Path -LiteralPath $Caddy) -and @(Get-ChildItem -LiteralPath $Caddy).Count -gt 0) {
         Invoke-Step $Install ($up + @('--no-deps', 'caddy'))
         Invoke-Step $Install @('cp', ($Caddy + '\.'), 'caddy:/data')
+        # The web server may read only its own files.
+        Invoke-Step $Install @('run', '--rm', '-T', '--no-deps', '--cap-add', 'CHOWN', '--cap-add', 'DAC_OVERRIDE', '--entrypoint', 'chown', 'caddy', '-R', '0:0', '/data')
         Invoke-Step $Install @('restart', 'caddy')
     }
     Invoke-Step $Install $up
@@ -1030,9 +1033,9 @@ function Get-SettingsFit($Install, [string]$Work) {
     # Written inside the container and copied out: a name passed through this
     # window's own text would lose its accents.
     try {
-        if ((Invoke-BedeCompose $Install ($ask + @(($RecordsSql -replace '\s+', ' '), '-o', '/tmp/bede-records.json'))).Code -ne 0) { return '' }
-        if ((Invoke-BedeCompose $Install @('cp', 'db:/tmp/bede-records.json', (Join-Path $Work 'records.json'))).Code -ne 0) { return '' }
-    } finally { Invoke-BedeCompose $Install @('exec', '-T', 'db', 'rm', '-f', '/tmp/bede-records.json') | Out-Null }
+        if ((Invoke-BedeCompose $Install ($ask + @(($RecordsSql -replace '\s+', ' '), '-o', '/var/lib/postgresql/data/bede-records.json'))).Code -ne 0) { return '' }
+        if ((Invoke-BedeCompose $Install @('cp', 'db:/var/lib/postgresql/data/bede-records.json', (Join-Path $Work 'records.json'))).Code -ne 0) { return '' }
+    } finally { Invoke-BedeCompose $Install @('exec', '-T', 'db', 'rm', '-f', '/var/lib/postgresql/data/bede-records.json') | Out-Null }
     Copy-Item -LiteralPath (Join-Path $Install.Folder '.env') -Destination (Join-Path $Work 'undone.env')
     $said = Invoke-BedeCompose $Install @('run', '--rm', '--no-deps', '-T', '-v', ($Work + ':/work'), '--entrypoint', 'python', 'api',
         '-m', 'scripts.settings_fit', '/work/undone.env', '/work/records.json')
@@ -1237,8 +1240,8 @@ function Restore-Snapshot($Install, [string]$Work) {
         Start-Database $Install
         Invoke-BedeCompose $Install @('run', '--rm', '-T', 'migrate') | Out-Null
         Invoke-Sql $Install "CREATE DATABASE $incoming OWNER sage"
-        Invoke-Step $Install @('cp', $database, 'db:/tmp/bede-snapshot.sql')
-        Invoke-Step $Install @('exec', '-T', 'db', 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'sage', '--single-transaction', '-d', $incoming, '-f', '/tmp/bede-snapshot.sql')
+        Invoke-Step $Install @('cp', $database, 'db:/var/lib/postgresql/data/bede-snapshot.sql')
+        Invoke-Step $Install @('exec', '-T', 'db', 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'sage', '--single-transaction', '-d', $incoming, '-f', '/var/lib/postgresql/data/bede-snapshot.sql')
         # The old settings, where a power cut cannot take them, until Bede has answered.
         Copy-FileAtomically $envFile $envBefore
         # An earlier unfinished restore keeps its own record until one succeeds.
@@ -1256,7 +1259,7 @@ function Restore-Snapshot($Install, [string]$Work) {
         $script:Failed = $true
         return
     } finally {
-        Invoke-BedeCompose $Install @('exec', '-T', 'db', 'rm', '-f', '/tmp/bede-snapshot.sql') | Out-Null
+        Invoke-BedeCompose $Install @('exec', '-T', 'db', 'rm', '-f', '/var/lib/postgresql/data/bede-snapshot.sql') | Out-Null
     }
 
     # 2. Swap it in. The current database is renamed, not deleted, until Bede answers.

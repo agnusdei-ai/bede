@@ -240,7 +240,7 @@ def test_it_is_never_an_option_again():
         if hits:
             found[name] = hits
     assert not found, found
-    for planted in ("Docker " + "Desktop", "Docker" + "Desktop.exe", "Docker" + ".dmg", "https://" + "desktop.docker.com/win", "open -a " + "Docker", "& docker" + ".exe info"):
+    for planted in ("Docker " + "Desktop", "Docker" + "Desktop.exe", "Docker" + ".dmg", "https://desktop" + ".docker.com/win", "open -a " + "Docker", "& docker" + ".exe info"):
         assert WAYS_BACK.search(planted), planted
     for plain in ("Docker Engine", "docker compose up", "open docker-compose.yml", "https://docs.docker.com/engine/install/"):
         assert not WAYS_BACK.search(plain), plain

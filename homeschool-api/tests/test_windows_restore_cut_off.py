@@ -203,7 +203,7 @@ def test_work_saved_while_the_question_was_open_is_in_the_copy_that_is_kept(wind
 
 
 # Each command the power can go just before, up to where Bede is opened.
-BEFORE_OPENING = [" down ", "RENAME TO bede_before", "RENAME TO bede$", r"psql.* -f /tmp/role.sql", "kit_state import",
+BEFORE_OPENING = [" down ", "RENAME TO bede_before", "RENAME TO bede$", r"psql.* -f /var/lib/postgresql/data/bede-role.sql", "kit_state import",
                   "signin_gate after-restore"]
 # And while it was being put back after a failure.
 PUTTING_BACK = [r"RENAME TO bede_incoming_\d+$", r"ALTER DATABASE bede_before_\d+ RENAME TO bede$", "DROP DATABASE IF EXISTS bede_incoming"]
@@ -253,7 +253,7 @@ def test_cut_off_while_it_is_put_back_it_is_put_back_the_next_time(window, tmp_p
         assert _in_use(install) == before
         _nothing_left(install)
         return "checked"
-    cases = [(c,) for c in (" down ", "RENAME TO bede_kept", "RENAME TO bede$", r"psql.* -f /tmp/role.sql", "settings_fit", r"up -d --no-build --pull never$")]
+    cases = [(c,) for c in (" down ", "RENAME TO bede_kept", "RENAME TO bede$", r"psql.* -f /var/lib/postgresql/data/bede-role.sql", "settings_fit", r"up -d --no-build --pull never$")]
     assert run_all(tmp_path, cases, check) == cases
 
 

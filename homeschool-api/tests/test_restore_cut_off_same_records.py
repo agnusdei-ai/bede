@@ -13,7 +13,7 @@ from test_restore_cut_off_matrix import (
 from test_snapshot import ORIGINAL, ROLE, _run, make_install, pytestmark, scram  # noqa: F401
 
 FITS = ["settings_fit", r"up -d --no-build --pull never$", "exec -T api python", 1, 2]
-PASSWORD = ["rolpassword", 1, 2, r"psql.* -f /tmp/role.sql", r"up -d --no-build --pull never$", "exec -T api python", 3, 4, 5, 6, 7]
+PASSWORD = ["rolpassword", 1, 2, r"psql.* -f /var/lib/postgresql/data/bede-role.sql", r"up -d --no-build --pull never$", "exec -T api python", 3, 4, 5, 6, 7]
 FOUND = ["^inspect", "found_settings build", " config --format", "found_settings same"]
 # What a family has: the settings are asked of the containers, which were made
 # from this compose file.

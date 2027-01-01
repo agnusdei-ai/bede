@@ -376,8 +376,8 @@ def test_other_settings_never_replace_the_ones_the_containers_hold(real, action,
 def test_the_password_file_never_stays_in_the_database_container(install):
     folder, state, _, _ = install
     kit, backup, _ = _lose(install, password="changed since")
-    _run(install, "restore", [str(backup), kit], FAKE_FAIL=r"psql.* -f /tmp/role.sql", FAKE_ALWAYS="1")
-    assert "-f /tmp/role.sql" in (state / "calls").read_text()
+    _run(install, "restore", [str(backup), kit], FAKE_FAIL=r"psql.* -f /var/lib/postgresql/data/bede-role.sql", FAKE_ALWAYS="1")
+    assert "-f /var/lib/postgresql/data/bede-role.sql" in (state / "calls").read_text()
     assert not (state / "role.sql").exists()
 
 

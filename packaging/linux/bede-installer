@@ -236,6 +236,10 @@ chmod 700 "$target"
 # ownership or root ACLs in the user's private runtime directory.
 cp -R "$source_dir/." "$target/"
 chmod 700 "$target"
+# The web server runs without the power to read another account's private files,
+# so its one settings file (it holds no secret) must be readable. The folder is
+# still this person's alone.
+chmod a+r "$target/Caddyfile"
 cd "$target"
 first_run=false
 [[ -s .env ]] || first_run=true

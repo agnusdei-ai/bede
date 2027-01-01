@@ -27,7 +27,7 @@ ENVS = {"missing": None, "cut short": "COMPOSE_PROFILES=local-db\nPOSTGRES_PASS"
 UNDO = ("intact", "empty", "gone")
 # Commands the power goes out just before; a number is the nth sync, which is
 # when something was just made durable (the undo record, the settings file).
-SWAP = ["single-transaction", " down ", "RENAME TO bede_before", "RENAME TO bede$", r"psql.* -f /tmp/role.sql",
+SWAP = ["single-transaction", " down ", "RENAME TO bede_before", "RENAME TO bede$", r"psql.* -f /var/lib/postgresql/data/bede-role.sql",
         "run --rm -T migrate", "kit_state import", r"up -d --no-build --pull never api$", "exec -T api python"]
 REPLACE = [r" stop ", "pg_dump", " seal ", "rolpassword", 1, 2, "CREATE DATABASE", *SWAP, 3, 4, 5, 6, 7,
            "RENAME TO bede_kept", 8, "DROP DATABASE IF EXISTS bede_old", r"up -d --no-build --pull never$", "restart caddy"]

@@ -651,6 +651,9 @@ jobs:
           test ! -e /opt/bede/standard/.env
           test ! -e /etc/systemd/system/bede.service
           test ! -e /etc/systemd/system/bede-installer.service
+          # Bede must open from what was installed, and back up and restore.
+          # One processor is enough for this: the scripts are the same.
+          if [[ "$arch" == amd64 ]]; then bash packaging/tests/linux_app_opens.sh; fi
           sudo dpkg --remove bede-installer
           test ! -e /usr/bin/bede-installer
           test -f "$fixture/learner-fixture.txt"

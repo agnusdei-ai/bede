@@ -42,6 +42,9 @@ fi
 $own_engine || {
   echo "An older version set this Bede up, and its records are somewhere this one cannot see. Nothing was deleted. Write to bede@agnusdei.ai, and we will help." >&2; exit 2;
 }
+docker info >/dev/null 2>&1 || {
+  echo "The engine Bede runs on is not answering. Restart this Mac, then try again. Nothing was deleted." >&2; exit 2;
+}
 echo 'BEDE_REMOVE|Stopping and removing this Bede installation'
 # Include the LAN compose file only when previously enabled.
 compose=(-f "$operator/compose.yaml")

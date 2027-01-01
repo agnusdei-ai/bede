@@ -246,6 +246,9 @@ if "scripts.signin_gate" in args:
     held = databases / "bede"
     held.write_text(re.sub(r"(COPY public\.open_sessions [^\n]*\n).*?(\\\.\n)", r"\1\2", held.read_text(), flags=re.S))
     sys.exit(0)
+if line.endswith("--entrypoint chown caddy -R 0:0 /data"):
+    (state / "unreadable").unlink(missing_ok=True)
+    sys.exit(0)
 if "--entrypoint" in args:
     work = next(a for a in args if a.endswith(":/work")).rsplit(":", 1)[0]
     tail = [a.replace("/work", work, 1) if a.startswith("/work") else a for a in args[args.index("api") + 1:]]
@@ -257,19 +260,22 @@ if "pg_dump" in args:
     shutil.copy(source, state / "dumped")
 elif "cp" in args:
     source, target = args[-2], args[-1]
-    if source == "db:/tmp/bede-snapshot.sql":
+    if source == "db:/var/lib/postgresql/data/bede-snapshot.sql":
         shutil.copy(state / "dumped", target)
-    elif source == "db:/tmp/bede-records.json":
+    elif source == "db:/var/lib/postgresql/data/bede-records.json":
         shutil.copy(state / "records-out", target)
-    elif target == "db:/tmp/bede-snapshot.sql":
+    elif target == "db:/var/lib/postgresql/data/bede-snapshot.sql":
         shutil.copy(source, state / "incoming")
-    elif target == "db:/tmp/role.sql":
+    elif target == "db:/var/lib/postgresql/data/bede-role.sql":
         shutil.copy(source, state / "role.sql")
     elif source == "caddy:/data/.":
         shutil.copytree(state / "caddy", target, dirs_exist_ok=True)
     elif target == "caddy:/data":
         shutil.rmtree(state / "caddy")
         shutil.copytree(source, state / "caddy")
+        (state / "unreadable").touch()  # a copy keeps the person as the owner
+elif line.endswith("restart caddy") and (state / "unreadable").exists():
+    (state / "web_server_cannot_start").touch()
 elif "psql" in args and not (args[args.index("-d") + 1] == "postgres" or (databases / args[args.index("-d") + 1]).exists()):
     sys.exit(2)
 elif "psql" in args and "-c" in args or "-tAc" in args:
@@ -306,12 +312,12 @@ elif "psql" in args and "-c" in args or "-tAc" in args:
     elif m := re.search(r"datname='(\w+)'", sql):
         if (databases / m[1]).exists():
             print(1)
-elif args[-2:] == ["-f", "/tmp/role.sql"] and "rm" in args:
+elif args[-2:] == ["-f", "/var/lib/postgresql/data/bede-role.sql"] and "rm" in args:
     (state / "role.sql").unlink(missing_ok=True)
-elif "/tmp/role.sql" in args and "psql" in args:
+elif "/var/lib/postgresql/data/bede-role.sql" in args and "psql" in args:
     given = (state / "role.sql").read_text().split("'")[1]
     (state / "role").write_text(given if given.startswith("SCRAM") else scram(given))
-elif "/tmp/bede-snapshot.sql" in args and "psql" in args:
+elif "/var/lib/postgresql/data/bede-snapshot.sql" in args and "psql" in args:
     shutil.copy(state / "incoming", databases / args[args.index("-d") + 1])
 sys.exit(0)
 '''
@@ -602,6 +608,7 @@ def test_restore_shows_a_summary_and_brings_everything_back(install):
     assert "Counted again after restoring: 2 children, 7 records" in result.stdout
     assert _records(state) == ORIGINAL
     assert (state / "caddy" / "pki" / "root.crt").read_text() == "original authority"
+    assert not (state / "web_server_cannot_start").exists()  # it may read only its own files
     assert "MASTER_SECRET=original" in (folder / ".env").read_text()
     assert [p.name for p in (state / "databases").iterdir()] == ["bede"]
     assert code not in (state / "calls").read_text()
@@ -914,3 +921,33 @@ def test_restoring_on_a_computer_that_never_set_up_sign_in_does_not_mark_it_set_
 def test_windows_backup_stopped_by_an_interrupted_earlier_run_is_marked_failed():
     # Static check of the script text only; Windows PowerShell is not run here.
     assert "$script:Failed = $true" in _windows_backup_block("function Backup-Snapshot")
+
+
+def test_files_are_only_copied_where_docker_can_copy():
+    """`docker cp` cannot reach a tmpfs, nor write into a read-only container except
+    onto a volume. #1188 made the database's /tmp both, and every backup and restore
+    failed on all three systems while the stand-in docker here let them pass."""
+    root = Path(__file__).resolve().parents[2]
+    services = yaml.safe_load((root / "docker-compose.yml").read_text())["services"]
+    seen = set()
+    for script in ("scripts/snapshot/snapshot.sh", "packaging/windows/BedeControl.ps1"):
+        text = (root / script).read_text(encoding="utf-8-sig")
+        copied = re.findall(r"\bcp\b.*?\b(api|caddy|db|trust|ui|voice):(/[^\s\"',)]+)", text)
+        assert len(copied) >= 5, script
+        for name, path in copied:
+            service = services[name]
+            volumes = [v.split(":")[1] for v in service.get("volumes", [])]
+            memory = [m.split(":")[0] for m in service.get("tmpfs", [])]
+            under = lambda place: path == place or path.startswith(place.rstrip("/") + "/")
+            assert not any(map(under, memory)), (script, name, path)
+            assert not service.get("read_only") or any(map(under, volumes)), (script, name, path)
+            seen.add((name, path))
+    assert {name for name, _ in seen} == {"db", "caddy"}
+
+
+def test_the_windows_restore_gives_the_web_server_its_certificates_too():
+    script = (ROOT / "packaging/windows/BedeControl.ps1").read_text(encoding="utf-8-sig")
+    step = script[script.index("function Start-Restored"):]
+    copied, owned, restarted = (step.index(x) for x in (
+        "'caddy:/data')", "'--entrypoint', 'chown', 'caddy', '-R', '0:0', '/data')", "@('restart', 'caddy')"))
+    assert copied < owned < restarted

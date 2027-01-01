@@ -153,9 +153,37 @@ def test_only_one_of_many_runs_takes_over_a_leftover_lock(install):
     assert not lock.exists() and not list(folder.glob("snapshot-lock.*"))
 
 
+def test_no_run_can_take_a_lock_another_has_just_made(tmp_path):
+    """snapshot.sh's own lock code, with slow file commands and staggered starts. The
+    code before this one let two runs in at once in about one round in five."""
+    text = (ROOT / "scripts/snapshot/snapshot.sh").read_text()
+    running = text[text.index("running() {"):]
+    lock = text[text.index("# One at a time: two runs"):text.index("was_running=yes\n")]
+    slow = tmp_path / "slow"
+    slow.mkdir()
+    for name in ("mv", "rm", "mkdir"):
+        (slow / name).write_text(f'#!/bin/bash\n/bin/sleep 0.0$((RANDOM%9))\n/bin/{name} "$@"; r=$?\n/bin/sleep 0.0$((RANDOM%9))\nexit $r\n')
+        (slow / name).chmod(0o755)
+    script = tmp_path / "snapshot.sh"
+    script.write_text('lock="$PWD/snapshot-lock" t_busy=busy t_space=space; info() { :; }\n'
+                      + running[:running.index("\n}\n") + 3] + lock
+                      + '/bin/mkdir inside 2>/dev/null && echo in >> ran || echo "two at once" >> ran\n'
+                      '/bin/sleep 0.05; /bin/rmdir inside; rm -rf "$lock"\n')
+    env = {"PATH": f"{slow}{os.pathsep}/usr/bin:/bin"}
+    for turn in range(20):
+        folder = tmp_path / str(turn)
+        (folder / "snapshot-lock").mkdir(parents=True)
+        (folder / "snapshot-lock/pid").write_text("999999\n")
+        subprocess.run(["/bin/bash", "-c", f"for k in 1 2 3 4 5 6 7 8; do (/bin/sleep 0.$((RANDOM%4))$((RANDOM%9)); exec bash '{script}') & done; wait"],
+                       cwd=folder, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60, check=True)
+        ran = (folder / "ran").read_text()
+        assert "in\n" in ran and "two at once" not in ran
+        assert not list(folder.glob("snapshot-lock*"))
+
+
 # ── Linux: the settings are saved before the databases are swapped ──────────
 
-@pytest.mark.parametrize("cut", [" down ", "RENAME TO bede_before", "RENAME TO bede$", r"psql.* -f /tmp/role.sql"])
+@pytest.mark.parametrize("cut", [" down ", "RENAME TO bede_before", "RENAME TO bede$", r"psql.* -f /var/lib/postgresql/data/bede-role.sql"])
 def test_a_cut_off_restore_on_linux_is_put_right_by_the_next_one(install, cut):
     folder, state, _, bin_dir = install
     pretend_to_be(bin_dir, "Linux")
@@ -188,7 +216,7 @@ def test_linux_never_drops_records_while_it_puts_things_right(install):
     kit, backup = _first_backup(install)
     (folder / ".env").write_text(OTHER.replace("abc123", "newpw"))
     (state / "role").write_text(scram("newpw"))
-    _run(install, "restore", [str(backup), kit, "y"], FAKE_CUT=r"psql.* -f /tmp/role.sql")
+    _run(install, "restore", [str(backup), kit, "y"], FAKE_CUT=r"psql.* -f /var/lib/postgresql/data/bede-role.sql")
     before = sorted(d.read_text() for d in (state / "databases").iterdir())
     _run(install, "restore", [])
     assert sorted(d.read_text() for d in (state / "databases").iterdir()) == before
@@ -226,7 +254,7 @@ def test_a_sign_in_that_a_restore_ends_is_not_a_missing_record(install, system):
 # ── Linux: the notes say how far a restore got, not whether the Kit can be read ──
 
 NEW_WORK = "-- newer work\n"
-BEFORE_OPENING = [" down ", "RENAME TO bede_before", "RENAME TO bede$", r"psql.* -f /tmp/role.sql",
+BEFORE_OPENING = [" down ", "RENAME TO bede_before", "RENAME TO bede$", r"psql.* -f /var/lib/postgresql/data/bede-role.sql",
                   "signin_gate after-restore"]
 
 

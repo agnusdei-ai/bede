@@ -250,6 +250,37 @@ sync_bede_app() {
 
 ollama_installed() { have ollama; }
 
+# The first Ollama with the security fixes Bede expects. Kept the same as
+# homeschool-api/services/ollama_version.py (tests/test_ollama_version.py).
+OLLAMA_MINIMUM="0.35.0"
+
+# region ollama-version
+ollama_outdated() {  # <version> <minimum> — true only for a released version older than the minimum
+  printf '%s' "$1" | grep -qE '^v?[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}([-+].*)?$' || return 1
+  local have="${1#v}" a b c x y z
+  have="${have%%[-+]*}"
+  IFS=. read -r a b c <<< "$have"
+  IFS=. read -r x y z <<< "$2"
+  [ "$a.$b.$c" != "0.0.0" ] || return 1
+  [ "$a" -eq "$x" ] || { [ "$a" -lt "$x" ]; return; }
+  [ "$b" -eq "$y" ] || { [ "$b" -lt "$y" ]; return; }
+  [ "$c" -eq "$z" ] || { [ "$c" -lt "$z" ]; return; }
+  case "$1" in *-rc*) return 0 ;; *) return 1 ;; esac
+}
+# endregion ollama-version
+
+warn_if_ollama_outdated() {
+  # Only says so. An older Ollama still runs Bede, and this script does not
+  # replace software the family installed themselves.
+  local version
+  version="$(curl -fsS --max-time 5 http://localhost:11434/api/version 2>/dev/null \
+    | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')" || version=""
+  if ollama_outdated "$version" "$OLLAMA_MINIMUM"; then
+    warn "Ollama on this computer is version $version. Version $OLLAMA_MINIMUM fixes security problems."
+    warn "Bede will work, but please update Ollama from https://ollama.com/download. Your models stay."
+  fi
+}
+
 install_ollama_linux() {
   step "Downloading and installing Ollama (official installer — covers x86_64 and arm64)"
   curl -fsSL https://ollama.com/install.sh | sh
@@ -362,6 +393,7 @@ setup_local_ai() {
     install_ollama_macos
     wait_for_ollama
   fi
+  warn_if_ollama_outdated
 
   local model=""
   # Re-running this on an existing installation keeps the model that

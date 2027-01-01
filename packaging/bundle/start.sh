@@ -254,6 +254,11 @@ source ./model-readiness.sh
 model_status=0
 bede_model_readiness bede-root-ca.crt 45 || model_status=$?
 model_line="$(bede_model_message en)"
+# A cloud model does not use this computer's Ollama, so nothing is said of it.
+if [[ "$BEDE_MODEL_STATE" = ready ]]; then
+  ollama_line="$(bede_ollama_update_message en)"
+  model_line="$model_line${ollama_line:+ $ollama_line}"
+fi
 phase="completed"
 if [[ "$model_status" = 0 ]]; then
   progress "Checking Bede's AI" done "$model_line"

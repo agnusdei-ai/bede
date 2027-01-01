@@ -75,3 +75,21 @@ def test_spanish_sentences_exist_for_every_state(tmp_path):
                           ("not_ready", "model_server_unreachable")]:
         msg = _run(tmp_path, _health(state, reason), lang="es")[3]
         assert msg and "AI model" not in msg
+
+
+@pytest.mark.parametrize("version, lang, says", [
+    ("0.34.1", "en", "needs a security update. Lessons work in the meantime"),
+    ("0.34.1", "es", "necesita una actualización de seguridad"),
+    ("0.40.21", "en", ""),
+    (None, "en", ""),
+])
+def test_an_old_ollama_gets_one_sentence_and_nothing_stops(tmp_path, version, lang, says):
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    curl = fake / "curl"
+    curl.write_text("#!/bin/sh\nexit 7\n" if version is None else f"#!/bin/sh\necho '{{\"version\":\"{version}\"}}'\n")
+    curl.chmod(0o755)
+    out = subprocess.run(["bash", "-c", f"set -euo pipefail\nsource '{HELPER}'\nline=\"$(bede_ollama_update_message {lang})\"\nprintf '%s' \"$line\""],
+                         env=dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}"), capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    assert (says in out.stdout) if says else out.stdout == ""

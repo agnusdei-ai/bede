@@ -191,7 +191,10 @@ Invoke-BedeDocker 'start' (@('compose','--env-file','.env') + $compose + @('up',
 
 # The first local probe only triggers certificate issuance; it is not health proof.
 Invoke-BedeProbe 'curl.exe' @('-k','-s','--max-time','5','https://localhost/api/health') | Out-Null
-$verified = $false
+# Windows' curl also asks whether a certificate was revoked. Bede makes its own,
+# so there is no list to ask, and without this option the check can never pass.
+# An untrusted, expired, revoked or wrong-name certificate is still refused.
+$verified = $false; $curlSaid = 'no certificate yet'
 $certPath = Join-Path (Get-Location).Path 'bede-root-ca.crt'
 $deadline = (Get-Date).AddMinutes(3)
 while ((Get-Date) -lt $deadline) {
@@ -201,12 +204,13 @@ while ((Get-Date) -lt $deadline) {
         [System.IO.File]::WriteAllText(
             $certPath, (($certificate -join [Environment]::NewLine) + [Environment]::NewLine),
             [System.Text.Encoding]::ASCII)
-        Invoke-BedeProbe 'curl.exe' @('-fsS','--max-time','5','--cacert',$certPath,'https://localhost/api/health') | Out-Null
-        if ($LASTEXITCODE -eq 0) { $verified = $true; break }
+        Invoke-BedeProbe 'curl.exe' @('-fsS','--max-time','5','--ssl-revoke-best-effort','--cacert',$certPath,'https://localhost/api/health') | Out-Null
+        $curlSaid = $LASTEXITCODE
+        if ($curlSaid -eq 0) { $verified = $true; break }
     }
     Start-Sleep -Seconds 2
 }
-if (-not $verified) { Stop-Install 'health' 'Bede did not become healthy with verified HTTPS' }
+if (-not $verified) { Stop-Install 'health' ('Bede did not become healthy with verified HTTPS (curl: ' + $curlSaid + ')') }
 # "Ready" means a lesson could start: the API can reach its AI model
 # (GET /api/health's "ready" and "model", services/model_readiness.py), not
 # only that the containers answer. The API checks at once and retries every
@@ -214,7 +218,7 @@ if (-not $verified) { Stop-Install 'health' 'Bede did not become healthy with ve
 $modelState = 'unknown'; $modelReason = ''
 $modelDeadline = (Get-Date).AddSeconds(45)
 while ((Get-Date) -lt $modelDeadline) {
-    $raw = Invoke-BedeProbe 'curl.exe' @('-fs','--max-time','5','--cacert',$certPath,'https://localhost/api/health')
+    $raw = Invoke-BedeProbe 'curl.exe' @('-fs','--max-time','5','--ssl-revoke-best-effort','--cacert',$certPath,'https://localhost/api/health')
     if ($LASTEXITCODE -eq 0 -and $raw) {
         try {
             $health = ($raw -join '') | ConvertFrom-Json

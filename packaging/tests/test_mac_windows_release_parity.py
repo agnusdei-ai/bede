@@ -266,6 +266,17 @@ class MacWindowsCandidateContract(unittest.TestCase):
         for box in set(re.findall(r"New-Object System\.Windows\.Forms\.\w*Dialog|\[[\w.]+\]::(?:Show|InputBox)\(", window)):
             self.assertIn(f"@('{box}'", check)
 
+    def test_windows_checks_bedes_own_certificate_in_a_way_that_can_pass(self):
+        # curl.exe uses Windows' own checks, which refuse a private certificate
+        # with no revocation list unless told otherwise (curl, schannel_verify.c).
+        # Never by skipping the check: no -k beside --cacert, no --ssl-no-revoke.
+        for script in ("packaging/bundle/Install-Bede.ps1", "packaging/tests/windows_app_opens.ps1"):
+            lines = [x for x in (ROOT / script).read_text(encoding="utf-8-sig").splitlines() if "--cacert" in x]
+            self.assertTrue(lines, script)
+            for line in lines:
+                self.assertIn("--ssl-revoke-best-effort", line)
+                self.assertNotRegex(line, r"--ssl-no-revoke|--insecure|'-k'|\s-\w*k\w*\s")
+
 
 if __name__ == "__main__":
     unittest.main()

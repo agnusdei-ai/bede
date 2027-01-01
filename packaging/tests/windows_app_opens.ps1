@@ -68,8 +68,12 @@ function Ask-Records([string]$Sql) {
 }
 function Test-Opens {
     # Checked against the certificate this Bede made, as its own setup does.
-    & curl.exe -fs --max-time 8 -o NUL --cacert (Join-Path $runtime 'bede-root-ca.crt') 'https://localhost/api/health'
-    return $LASTEXITCODE -eq 0
+    # On a failure curl says why; 'Continue' keeps its words from ending the run.
+    $ErrorActionPreference = 'Continue'
+    & curl.exe -fsS --max-time 8 -o NUL --ssl-revoke-best-effort --cacert (Join-Path $runtime 'bede-root-ca.crt') 'https://localhost/api/health'
+    if ($LASTEXITCODE -eq 0) { return $true }
+    & curl.exe -v --max-time 8 -o NUL --ssl-revoke-best-effort --cacert (Join-Path $runtime 'bede-root-ca.crt') 'https://localhost/api/health' 2>&1 | Out-Host
+    return $false
 }
 
 # An older Bede: setup stops and changes nothing, wherever that Bede is.
@@ -101,7 +105,8 @@ $parent = Start-Job {
 }
 Press 'Install'
 Receive-Job $parent -ErrorAction SilentlyContinue | Out-Host
-Check 'Set up Bede finishes, and Bede opens over a checked secure connection' (-not $script:Failed -and (Test-Opens))
+$opens = Test-Opens
+Check 'Set up Bede finishes, and Bede opens over a checked secure connection' (-not $script:Failed -and $opens)
 if ($script:bad) { exit 1 }
 Press 'Open'
 Check 'Open Bede opens it again' ($status.Text -ceq $T.ready -and (Test-Opens))

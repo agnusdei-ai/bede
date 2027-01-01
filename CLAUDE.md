@@ -2401,6 +2401,26 @@ cross-references rather than duplicates).
 2. `services/ai_service.py` — add to `_SUBJECT_CONTEXT` dict
 3. `homeschool-tutor/src/types/index.ts` — add to `Subject` type, `SUBJECTS` array, and `SUBJECT_MAP`
 
+## Standing Workflow: Overcome Problems, Don't Just Report Them
+
+**Owner rule (2027-01-01): we overcome problems; we do not state a problem as
+obvious and move on. We flag the problems and actively work to achieve
+specific and effective improvements and resolution.**
+
+1. **A problem you find is yours to resolve.** Fix what engineering can fix in
+   the same piece of work, and prove the fix.
+2. **Where only the owner can decide, ask for that one decision**, with a
+   recommendation and what follows from it, and build everything that does not
+   depend on the answer.
+3. **"Closed", "not reachable today", "pre-existing" and "out of scope" are not
+   endings.** Each needs a next action, who takes it and what unblocks it. A
+   note in a document is not a resolution.
+4. **Never weaken a check, a guardrail or an approval** to make a problem
+   disappear.
+
+This is a standing rule for this repo across sessions, not a one-off for
+whichever change prompted it.
+
 ## Standing Workflow: Root-Cause Fixes
 
 When you find and fix a root cause (a bug, a performance issue, etc.) in

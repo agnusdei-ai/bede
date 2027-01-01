@@ -36,3 +36,11 @@ class NativeLinuxReleaseTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_the_packages_ask_for_every_tool_back_up_and_restore_use():
+    # A plain Fedora has none of these, and a backup stopped there without cmp.
+    build = (ROOT / "packaging/linux/build-native-packages.sh").read_text()
+    deb, rpm = (next(line for line in build.splitlines() if line.startswith(word)) for word in ("Depends:", "Requires:"))
+    for tool in ("diffutils", "openssl", "procps"):
+        assert tool in deb and tool in rpm

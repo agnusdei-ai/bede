@@ -719,7 +719,10 @@ the Mac app, the Windows window and the Linux reminder; it says "copy checked,
 restore not tested" and must never call a file comparison a restore test. Local
 Postgres only. Family guide: `docs/PROTECTING_YOUR_BEDE.md`.
 `tests/test_snapshot.py` uses a stand-in Docker: it does not prove the Postgres
-commands work.
+commands work. `packaging/tests/linux_app_opens.sh` does: the release build opens, backs
+up and restores the installed Linux package for real. The containers are locked
+down, so files reach the database only through its data folder (never `/tmp`),
+and restored certificates are given to root before the web server restarts.
 
 ## Erasing a leased Mac (`packaging/bundle/lease-return-erase.sh`, `docs/LEASED_MAC_ERASURE.md`)
 

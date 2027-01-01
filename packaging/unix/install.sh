@@ -157,7 +157,7 @@ install_docker_linux() {
       ;;
     arch)
       step "Installing Docker (pacman — Arch ships Docker in its own official repos, no third-party script needed)"
-      sudo pacman -Sy --noconfirm docker docker-compose
+      sudo pacman -Sy --noconfirm docker docker-compose diffutils
       sudo systemctl enable --now docker
       ;;
     *)

@@ -28,7 +28,7 @@ existing browser setup wizard, without a manual Docker install or a manual
    - **Debian/Ubuntu** (detected via `/etc/os-release`): Docker's own
      official convenience script, `curl -fsSL https://get.docker.com | sh`
      — already architecture-aware, covers x86_64 and arm64 in one command.
-   - **Arch**: `pacman -Sy docker docker-compose` — Arch ships Docker in
+   - **Arch**: `pacman -Sy docker docker-compose diffutils` — Arch ships Docker in
      its own official repos, so there's no need for a third-party script
      the way Debian/Ubuntu need one.
    - **Other/undetected distro**: the script tells you to install Docker

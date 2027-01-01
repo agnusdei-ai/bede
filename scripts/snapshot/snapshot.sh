@@ -585,13 +585,14 @@ else
 fi
 
 run() { "$@" >>"$log" 2>&1; }
-dc() { run "${compose[@]}" "$@"; }
+# Docker never reads what a person types: it would swallow the next answer.
+dc() { run "${compose[@]}" "$@" </dev/null; }
 tool_run() {  # <args for bede_snapshot.py>, in the API image with only $work
   local user=()
   [[ "$(uname -s)" == Linux ]] && user=(--user "$(id -u):$(id -g)")
   cp "$tool" "$work/bede_snapshot.py"
   "${compose[@]}" run --rm --no-deps -T ${user[@]+"${user[@]}"} -e BEDE_SNAPSHOT_CODE \
-    -v "$work:/work" --entrypoint python api /work/bede_snapshot.py "$@" 2>>"$log"
+    -v "$work:/work" --entrypoint python api /work/bede_snapshot.py "$@" </dev/null 2>>"$log"
 }
 public_of() {  # <typed code>: its public key, or nothing
   BEDE_SNAPSHOT_CODE="$1" tool_run public || true
@@ -1325,7 +1326,7 @@ if $recoverable; then
 else id="$(date +%Y%m%d%H%M%S)"; fi
 incoming="bede_incoming_$id"
 previous="bede_before_$id"
-exists() { "${compose[@]}" "${psql[@]}" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$1'" 2>>"$log" | grep -q 1; }
+exists() { "${compose[@]}" "${psql[@]}" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$1'" </dev/null 2>>"$log" | grep -q 1; }
 put_certificates() {  # <caddy folder>
   [[ -d "$1" && -n "$(ls -A "$1")" ]] || return 0
   # A copy keeps this person as the owner, and the web server may read only its own files.

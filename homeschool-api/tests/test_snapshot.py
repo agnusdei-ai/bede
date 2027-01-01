@@ -145,6 +145,8 @@ def secret_of(database):
 def accepts(text):
     return scram(setting(text, "POSTGRES_PASSWORD")) == (state / "role").read_text()
 
+if ("exec" in args or "run" in args) and args[-1] != "import":
+    sys.stdin.read()  # the real one takes whatever it is given, a person's next answer too
 if args[0] == "ps":
     if "service=api" in line:
         print("api" if "api" in names("containers") else "")

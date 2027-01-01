@@ -99,7 +99,7 @@ Section: education
 Priority: optional
 Architecture: $arch
 Maintainer: Agnus Dei Technologies <bede@agnusdei.ai>
-Depends: bash, coreutils, curl, ca-certificates, xdg-utils, zenity, pkexec | policykit-1, docker.io | docker-ce, docker-compose-v2 | docker-compose-plugin | docker-compose (>= 2)
+Depends: bash, coreutils, diffutils, openssl, procps, curl, ca-certificates, xdg-utils, zenity, pkexec | policykit-1, docker.io | docker-ce, docker-compose-v2 | docker-compose-plugin | docker-compose (>= 2)
 Description: Bede Standard guided installer (source-pinned engineering candidate)
  Installs desktop entries, the source-free operator payload, and the Docker
  engine with Compose from the computer's own package sources.
@@ -123,7 +123,7 @@ Summary: Bede source-pinned Standard guided installer
 License: Proprietary
 BuildArch: $rpm_arch
 AutoReqProv: no
-Requires: /bin/bash, curl, xdg-utils, zenity, polkit, (docker-ce or moby-engine), (docker-compose-plugin or docker-compose)
+Requires: /bin/bash, coreutils, diffutils, openssl, procps-ng, curl, xdg-utils, zenity, polkit, (docker-ce or moby-engine), (docker-compose-plugin or docker-compose)
 %description
 Native Linux launcher for the source-free SHA-pinned Bede Standard
 operator. Installs a Docker engine with Compose as dependencies.

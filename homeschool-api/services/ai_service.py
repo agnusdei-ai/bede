@@ -7543,7 +7543,7 @@ async def stream_tutor_response(
     from services.turn_replay import record_nothing as _record_nothing
     record_gate = evidence_gate if evidence_gate is not None else _always_record()
     from services.devotional_privacy import is_private_subject, mentions_prayer
-    from services.disclosure_privacy import holds_disclosure
+    from services.disclosure_privacy import conversation_holds_disclosure
 
     private_turn = is_private_subject(subject) or mentions_prayer(child_message)
     if private_turn:
@@ -8085,12 +8085,12 @@ async def stream_tutor_response(
                                     # saved these scores, this is the summary
                                     # of what that attempt SAVED, never one
                                     # rebuilt from this attempt's own scores.
-                                    _, summary = await _gated_save(
-                                        record_gate, "assess_narration",
-                                        lambda: _save_assessment(
-                                            db, config.student_name, subject,
-                                            _without_words(tool_input) if holds_disclosure(history) else tool_input),
-                                    )
+                                    async def save_scores(scores: dict = tool_input) -> Optional[dict]:
+                                        if await conversation_holds_disclosure(history):
+                                            scores = _without_words(scores)
+                                        return await _save_assessment(db, config.student_name, subject, scores)
+
+                                    _, summary = await _gated_save(record_gate, "assess_narration", save_scores)
                                     if summary:
                                         yield json.dumps({'type': 'assessment', 'data': summary})
                                         result_payload = summary
@@ -8789,9 +8789,9 @@ async def generate_session_summary(
     Same demo_code exclusion as the growth lookup above, for the same
     reason.
     """
-    from services.disclosure_privacy import holds_disclosure
+    from services.disclosure_privacy import conversation_holds_disclosure
 
-    if holds_disclosure(req.conversation_history):
+    if await conversation_holds_disclosure(req.conversation_history):
         # The same answer as when the model writes nothing, so the parent's
         # screen shows its ordinary "unable" line. No resume point either.
         from fastapi import HTTPException

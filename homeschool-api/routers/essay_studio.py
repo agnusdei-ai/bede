@@ -977,7 +977,7 @@ PROPOSAL_TIMEOUT_SECONDS = 60
 _CONCERN = {"concern": True}
 
 
-def _fixed_phrases(words: str) -> Optional[safety_gate.Gate]:
+async def _fixed_phrases(words: str) -> Optional[safety_gate.Gate]:
     """The part of `safety_gate.check` that calls no model: its safeguarding
     answer, or None. Includes the touch patterns once they are installed, and
     marks them `held` as the gate does, which keeps them out of alert email."""
@@ -989,7 +989,7 @@ def _fixed_phrases(words: str) -> Optional[safety_gate.Gate]:
         from services import touch_concern
     except ImportError:  # this version of Bede does not have them yet
         return None
-    held = touch_concern.concern(words)
+    held = await touch_concern.heard(words)
     return safety_gate.Gate(safety_gate.SAFEGUARDING, by_regex=True, held=held) if held else None
 
 
@@ -1010,7 +1010,7 @@ async def _make_proposal(db: AsyncSession, student_name: str, auth: dict, record
     words = es.own_words(d)
     audit = audit_from_request(request) if request is not None else {}
     if demo is None and _persistence() != "saved":
-        gate = _fixed_phrases(words)
+        gate = await _fixed_phrases(words)
         if gate is None:
             return None
     else:

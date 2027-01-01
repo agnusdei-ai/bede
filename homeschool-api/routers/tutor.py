@@ -484,7 +484,7 @@ async def chat(
         # checks decide and never replace a crisis the classifier found, so they are
         # used below only where that path was not taken. No one is emailed. The
         # record says only "pattern", like the older ones.
-        touch = touch_concern.concern(req.child_message)
+        touch = await touch_concern.heard(req.child_message)
         if is_unchecked(moderation):
             # Normalized to the known reasons, so the audit detail never
             # carries anything a damaged result happened to contain.

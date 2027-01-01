@@ -180,6 +180,23 @@ fails.
 - Tests: `homeschool-api/tests/test_background_jobs.py`, which also checks the
   real `main.lifespan` starts no job without the watcher.
 
+## A long message no longer holds up every other lesson
+
+The API is one process, so slow work in it stops everyone's lesson. The fixed
+safety rules (`services/touch_concern.py`) read every child's message, and at the
+end of a subject the whole conversation (`services/disclosure_privacy.py`), and
+that ran in the event loop: about 1.5 seconds for a long conversation, and longer
+for text written to be slow.
+
+- Text over 500 characters is now read in a worker thread (`touch_concern.heard`,
+  `conversation_holds_disclosure`, and the resume point's own route). The answer is
+  still waited for before anything reaches the tutor or is kept, and an error is
+  raised, never read as "nothing found".
+- Each message is cleaned once instead of six times, and quotation marks that are
+  never closed no longer make the time grow with the square of the length. What the
+  rules recognize is unchanged.
+- Tests: `homeschool-api/tests/test_safety_check_off_the_loop.py`.
+
 ## Already in place before this work
 
 - A tutoring stream that stalls or errors always ends with a clean `done`, so

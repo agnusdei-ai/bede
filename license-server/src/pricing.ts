@@ -8,9 +8,9 @@
  * cadence written here. Change a price in pricing.json and every one of those
  * follows; the tests compare the file with docs/marketing/membership-pricing.html.
  *
- * Family Membership is yearly only (entry 69: no monthly offer). The founding
- * price and the standard price are two plans with two Stripe prices; neither
- * uses a coupon (entry 70).
+ * Checkout sells the Family Membership by the year only: entry 79 publishes a
+ * monthly price that no plan here sells. The founding price and the standard
+ * price are two plans with two Stripe prices; neither uses a coupon (entry 70).
  */
 
 import data from "./pricing.json";
@@ -93,7 +93,7 @@ export function checkPriceList(plans: readonly Plan[]): void {
   }
   const family = plans.filter((p) => p.audience === "family");
   if (family.length > 0) {
-    if (family.some((p) => p.cadence !== "annual")) throw new Error("pricing.json: every Family plan is yearly (entry 69: no monthly offer)");
+    if (family.some((p) => p.cadence !== "annual")) throw new Error("pricing.json: every Family plan is yearly (checkout sells no monthly plan, entry 79)");
     if (family.filter((p) => p.founding === true).length !== 1) throw new Error("pricing.json: exactly one Family plan is the founding price");
     if (family.filter((p) => p.founding !== true).length !== 1) throw new Error("pricing.json: exactly one Family plan is the standard price");
   }
@@ -150,7 +150,7 @@ export function planByLookupKey(key: string | null | undefined): Plan | null {
   return PLANS.find((p) => p.lookup_key === key) ?? null;
 }
 
-/** The founding Family plan: $1,999 a year, kept while renewing. */
+/** The founding Family plan, kept while renewing. */
 export function foundingPlan(plans: readonly Plan[] = PLANS): Plan {
   const plan = plans.find((p) => p.audience === "family" && p.founding === true);
   if (!plan) throw new Error("pricing.json has no founding Family plan");
@@ -168,6 +168,12 @@ export function standardPlan(plans: readonly Plan[] = PLANS): Plan {
 export function licensablePlans(): Plan[] {
   return PLANS.filter((p) => p.audience === "family" && p.children !== null);
 }
+
+/** The published monthly price and the offer terms it goes with. Checkout does
+ * not sell the monthly price (docs/DECISIONS.md entry 79). */
+export const FAMILY_PRICING = Object.freeze((data as {
+  family_pricing: { monthly_cents: number; annual_prepay_discount_percent: number; founding_households: number };
+}).family_pricing);
 
 /** "$1,999", "$199", "$3,500", "$25". Cents are shown only when there are any. */
 export function dollars(cents: number): string {

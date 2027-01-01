@@ -219,8 +219,8 @@ describe("POST /operator/test-clock-checkout", () => {
 
   it("the real session builder refuses without a product tax code or a matching price, and makes no session", async () => {
     for (const [overrides, amount] of [
-      [{}, 259_900],
-      [{ STRIPE_PRODUCT_TAX_CODE: "txcd_10000000" }, 199_900],
+      [{}, 484920],
+      [{ STRIPE_PRODUCT_TAX_CODE: "txcd_10000000" }, 259_900],
     ] as const) {
       const env = makeEnv({ ...TEST_CLOCK, ...overrides });
       const stripe = new StripeFake().install();
@@ -234,7 +234,7 @@ describe("POST /operator/test-clock-checkout", () => {
   it("the real session builder finds the price by lookup key, applies tax with no coupon, and tags the subscription with the plan", async () => {
     const env = makeEnv({ ...TEST_CLOCK, STRIPE_PRODUCT_TAX_CODE: "txcd_10000000" });
     const stripe = new StripeFake().install();
-    stripe.prices = [{ id: "price_t", lookup_key: "bede_family_annual", unit_amount: 259_900, currency: "usd", recurring: { interval: "year", interval_count: 1 }, tax_code: "txcd_10000000" }];
+    stripe.prices = [{ id: "price_t", lookup_key: "bede_family_annual", unit_amount: 484920, currency: "usd", recurring: { interval: "year", interval_count: 1 }, tax_code: "txcd_10000000" }];
     const deps = { ...stripeStub(ON_CLOCK) };
     const { createCheckoutSession: _drop, ...rest } = deps;
     const res = await handleOperator(req("/operator/test-clock-checkout", "POST", { customer_id: "cus_ABC123" }), env, createSlidingWindowLimiter(), {

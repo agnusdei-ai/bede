@@ -111,13 +111,13 @@ describe("buying", () => {
     const parent = new Browser(env);
 
     const home = await parent.go("/");
-    expect(home.html).toContain("$2,599 a year");
-    expect(home.html, "the closed founding price is not shown beside it").not.toContain("$1,999");
+    expect(home.html).toContain("$4,849.20 a year");
+    expect(home.html, "the closed founding price is not shown beside it").not.toContain("Founding families");
     expect(home.html).toContain(`href="${CHECKOUT}"`);
     expect(home.html).toContain("Renews each year. Full refund in the first 30 days.");
 
     const first = await parent.go(CHECKOUT);
-    expect(first.html).toContain("$2,599 a year for up to six children, before tax.");
+    expect(first.html).toContain("$4,849.20 a year for up to six children, before tax.");
     expect(first.html).toContain('action="/account/code"');
 
     const asked = await parent.go("/account/code", { next: "buy", email: " Parent@Family-Sample.net " });
@@ -129,16 +129,16 @@ describe("buying", () => {
     const form = await parent.go(CHECKOUT);
     expect(form.html).toContain(PARENT);
     // The terms on record are the ones above the box, not first seen after it.
-    const terms = form.html.indexOf("renews each year at $2,599 plus tax");
+    const terms = form.html.indexOf("renews each year at $4,849.20 plus tax");
     expect(terms).toBeGreaterThan(0);
     expect(terms).toBeLessThan(form.html.indexOf('id="adult"'));
     expect(form.html).toContain("I am an adult, and the parent or guardian of the children who will use Bede.");
 
     const total = await parent.go(CHECKOUT, ADDRESS);
-    expect(total.html).toContain('<span id="subtotal">$2,599</span>');
-    expect(total.html).toContain('<span id="tax-line">$155.94</span>');
-    expect(total.html).toContain('<span id="total">$2,754.94</span>');
-    expect(total.html).toContain("renews each year at $2,599 plus tax");
+    expect(total.html).toContain('<span id="subtotal">$4,849.20</span>');
+    expect(total.html).toContain('<span id="tax-line">$290.95</span>');
+    expect(total.html).toContain('<span id="total">$5,140.15</span>');
+    expect(total.html).toContain("renews each year at $4,849.20 plus tax");
     expect(total.html).toContain("first 30 days and get a full refund, tax included");
     expect(total.html).toContain(session().url);
     expect(session().params).toMatchObject({ mode: "subscription", allowed_payment_method_types: ["card"],
@@ -147,7 +147,7 @@ describe("buying", () => {
     expect(await env.DB.prepare("select statement,terms from buyer_confirmations where operation=?")
       .bind(session().metadata.bede_operation).first()).toMatchObject({
       statement: "I am an adult, and the parent or guardian of the children who will use Bede.",
-      terms: expect.stringContaining("$2,599") });
+      terms: expect.stringContaining("$4,849.20") });
 
     const sub = stripe.pay(session().id);
     // Stripe's notice has not arrived. The page does not wait for it.
@@ -156,7 +156,7 @@ describe("buying", () => {
     expect(row).toMatchObject({ status: "active", tier: "core", seats: 6, external_subscription_id: sub, valid_until: "2028-02-01T15:00:00.000Z" });
     expect(account.html).toContain(row.license_key);
     expect(account.html).toContain("You have paid for Bede until <strong>February 1, 2028");
-    expect(account.html).toContain("It renews on that date at $2,599 plus tax.");
+    expect(account.html).toContain("It renews on that date at $4,849.20 plus tax.");
     expect(to(PARENT, /Your Bede license/)).toHaveLength(1);
     expect(to(PARENT, /Your Bede license/)[0]!.html).toContain(row.license_key);
     expect(to(PARENT, /Your Bede license/)[0]!.html).toContain(`${ORIGIN}/account`);
@@ -223,7 +223,7 @@ describe("buying", () => {
     const env = open(); const parent = new Browser(env); await parent.signIn(); await parent.go(CHECKOUT, ADDRESS);
     const first = session();
     const back = await parent.go(CHECKOUT);
-    expect(back.html).toContain("You have not paid yet. Your total with tax is $2,754.94.");
+    expect(back.html).toContain("You have not paid yet. Your total with tax is $5,140.15.");
     expect(back.html).toContain(first.url);
     plain(back.html);
     expect((await parent.go("/account")).html).toContain("Finish your payment");
@@ -330,7 +330,7 @@ describe("the membership year", () => {
     later(40 * DAY); await cron(env); await cron(env, 15);
     expect(to(PARENT, /renews soon/)).toHaveLength(1);
     expect(to(PARENT, /renews soon/)[0]!.html).toContain("February 1, 2028");
-    expect(to(PARENT, /renews soon/)[0]!.html).toContain("$2,599 plus tax");
+    expect(to(PARENT, /renews soon/)[0]!.html).toContain("$4,849.20 plus tax");
 
     later(25 * DAY + 20 * 60_000);
     // The renewal has not been charged yet. Lessons do not stop for that hour.
@@ -447,7 +447,7 @@ describe("leaving", () => {
     expect(account.html).toContain('action="/cancel/view"');
     later(10 * DAY);
     const form = await parent.go("/cancel/view", { license_key: key });
-    expect(form.html).toContain("$2,754.94");
+    expect(form.html).toContain("$5,140.15");
     const done = await parent.go("/cancel/contract", { license_key: key, agree: "yes", signed_name: "Sample Parent" });
     expect(done.html).toContain("refund has started");
     await parent.signIn("membership");
@@ -604,7 +604,7 @@ describe("when something goes wrong", () => {
     stripe.payOverdue(sub);
     expect((await notify(env, "invoice.paid", stripe.latestBill(sub))).status).toBe(200);
     await cron(env); await cron(env, 15);
-    expect([...stripe.refunds.values()].map((r) => r.amount)).toEqual([275_494]);
+    expect([...stripe.refunds.values()].map((r) => r.amount)).toEqual([514015]);
     expect((await parent.go("/account")).html).toContain("refund has started");
     stripe.settleRefund(); await cron(env, 15);
     const page = await parent.go("/account");
@@ -613,7 +613,7 @@ describe("when something goes wrong", () => {
     expect(to(OWNER)).toEqual([]);
   });
 
-  it.each([[1_000, "part"], [275_494, "all"]])("renews when account credit of %s cents pays %s of it", async (credit) => {
+  it.each([[1_000, "part"], [514015, "all"]])("renews when account credit of %s cents pays %s of it", async (credit) => {
     const env = open(); const { sub } = await renewed(env); stripe.renew(sub, true, credit);
     await notify(env, "invoice.paid", stripe.latestBill(sub));
     expect((await license(env))!.valid_until).toBe("2029-01-31T15:00:00.000Z");
@@ -633,7 +633,7 @@ describe("when something goes wrong", () => {
     plain(page.html);
     const id = (await license(env))!.id;
     expect((await parent.go("/account/refund", { license: id })).location).toBe("/account");
-    expect([...stripe.refunds.values()].map((r) => r.amount)).toEqual([275_494]);
+    expect([...stripe.refunds.values()].map((r) => r.amount)).toEqual([514015]);
     expect(stripe.subs.get(sub)!.status).toBe("canceled");
     expect((await refundNotice(env, stripe.settleRefund())).status).toBe(200);
     expect((await parent.go("/account")).html).toContain("refund is complete");
@@ -808,7 +808,7 @@ describe("changing your mind, and ending while Stripe is down", () => {
     expect([stripe.subs.get(sub)!.status, stripe.latestBill(sub).status, (await license(env))!.status]).toEqual(["active", "draft", "active"]);
     expect(await count(env, "membership_endings")).toBe(0);
     await parent.signIn("membership");
-    expect((await parent.go("/account")).html).toContain("We are renewing your membership now at $2,599 plus tax.");
+    expect((await parent.go("/account")).html).toContain("We are renewing your membership now at $4,849.20 plus tax.");
   });
 
   it("keeps a request to end the membership that Stripe could not take, says so, and finishes it", async () => {
@@ -855,12 +855,12 @@ describe("changing your mind, and ending while Stripe is down", () => {
     await parent.signIn("membership");
     const off = await parent.go("/account");
     expect(off.html).toContain("It will not renew.");
-    expect(off.html).toContain("it renews on <strong>February 1, 2028 at 9:00 AM Central time</strong> at $2,599 plus tax.");
+    expect(off.html).toContain("it renews on <strong>February 1, 2028 at 9:00 AM Central time</strong> at $4,849.20 plus tax.");
     const stranger = new Browser(env); await stranger.signIn("membership", "other@family-sample.net");
     expect((await stranger.go("/account/renew", { license: id })).status).toBe(404);
     expect((await parent.go("/account/renew", { license: id })).location).toBe("/account");
     const on = await parent.go("/account");
-    expect(on.html).toContain("It renews on that date at $2,599 plus tax.");
+    expect(on.html).toContain("It renews on that date at $4,849.20 plus tax.");
     expect(on.html).not.toContain("Turn renewal back on");
     expect(await env.DB.prepare("select stopped from membership_renewal").first()).toEqual({ stopped: 0 });
     expect(await env.DB.prepare("select count(*) as n from billing_events where action='renewal_resumed'").first()).toEqual({ n: 1 });

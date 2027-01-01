@@ -13,6 +13,7 @@ import {
   PLANS,
   checkPriceList,
   dollars,
+  FAMILY_PRICING,
   foundingPlan,
   licensablePlans,
   openCheckoutPlans,
@@ -28,10 +29,10 @@ const REFERENCE = readFileSync(join(ROOT, "docs", "marketing", "membership-prici
 const SELLING = readFileSync(join(ROOT, "docs", "SELLING_BEDE.md"), "utf8");
 
 describe("src/pricing.json", () => {
-  it("Family is $1,999 a year for founding households and $2,599 a year for everyone else, before tax, with no monthly plan (entries 69, 70)", () => {
+  it("yearly Family amounts follow $449 a month less 10% (entry 79); checkout sells no monthly plan yet", () => {
     expect(foundingPlan()).toMatchObject({
       id: "family_founding_annual",
-      amount_cents: 199_900,
+      amount_cents: 484_920,
       cadence: "annual",
       currency: "usd",
       children: 6,
@@ -40,7 +41,7 @@ describe("src/pricing.json", () => {
     });
     expect(standardPlan()).toMatchObject({
       id: "family_annual",
-      amount_cents: 259_900,
+      amount_cents: 484_920,
       cadence: "annual",
       currency: "usd",
       children: 6,
@@ -56,9 +57,9 @@ describe("src/pricing.json", () => {
     expect(raw).not.toMatch(/first_year_cents|introductory_coupon_id|bede_family_first_year|bede_family_monthly/);
   });
 
-  it("the deposit sits on the founding plan, is $999, and the balance is the founding price less the deposit ($1,000)", () => {
+  it("the deposit sits on the founding plan, is $999, and the balance is the founding price less the deposit", () => {
     const deposit = foundingPlan().deposit!;
-    expect(deposit).toMatchObject({ amount_cents: 99_900, balance_cents: 100_000, currency: "usd", lookup_key: "bede_family_deposit" });
+    expect(deposit).toMatchObject({ amount_cents: 99_900, balance_cents: 385_020, currency: "usd", lookup_key: "bede_family_deposit" });
     expect(deposit.amount_cents + deposit.balance_cents).toBe(foundingPlan().amount_cents);
     expect(deposit.balance_due).toBe("seven days before the confirmed onboarding date");
     expect(standardPlan().deposit).toBeUndefined();
@@ -87,7 +88,7 @@ describe("src/pricing.json", () => {
     const founding = foundingPlan();
     const standard = standardPlan();
     expect(() => checkPriceList([founding, standard])).not.toThrow();
-    expect(() => checkPriceList([{ ...founding, deposit: { ...founding.deposit!, balance_cents: 100_100 } }, standard])).toThrow(/deposit plus balance/);
+    expect(() => checkPriceList([{ ...founding, deposit: { ...founding.deposit!, balance_cents: 385_120 } }, standard])).toThrow(/deposit plus balance/);
     expect(() => checkPriceList([{ ...founding, deposit: { ...founding.deposit!, amount_cents: 99_800 } }, standard])).toThrow(/deposit plus balance/);
     expect(() => checkPriceList([{ ...founding, amount_cents: 259_900 }, standard])).toThrow(/deposit plus balance/);
     expect(() => checkPriceList([{ ...founding, deposit: { ...founding.deposit!, amount_cents: 99_900.5 } }, standard])).toThrow(/whole positive cents/);
@@ -97,12 +98,14 @@ describe("src/pricing.json", () => {
     expect(() => checkPriceList([founding])).toThrow(/exactly one Family plan is the standard price/);
   });
 
-  it("agrees with the pricing reference's figures, and the reference has no monthly Family price (entries 69, 70)", () => {
+  it("agrees with the pricing reference's figures (entry 79)", () => {
     const text = REFERENCE.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
-    expect(text).toContain(`Founding families: ${dollars(foundingPlan().amount_cents)} a year, kept while you renew.`);
-    expect(text).toContain(`After the first 100: ${dollars(standardPlan().amount_cents)} a year.`);
-    expect(text).not.toMatch(/first year|\$199\/month|per child, per month|save \$/i);
+    expect(text).toContain(`${dollars(FAMILY_PRICING.monthly_cents)} a month.`);
+    expect(text).toContain(`Pay a year in advance and save ${FAMILY_PRICING.annual_prepay_discount_percent}%: ${dollars(standardPlan().amount_cents)} a year.`);
+    expect(text).toContain(`on an annual contract: ${dollars(foundingPlan().amount_cents)} a year, kept while you renew.`);
+    expect(text).not.toMatch(/\$1,999|\$2,599|\$199\/month|per child, per month/i);
   });
+
 
   it("School is $3,500 per location per month and $25 per learner per month, by inquiry only", () => {
     const school = PLANS.filter((p) => p.audience === "school");

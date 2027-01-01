@@ -18,7 +18,7 @@ afterEach(() => assumeOfferRestrictionsEnforcedForTests(false));
 const TAX_CODE = "txcd_10000000";
 const ANNUAL: LivePrice = {
   lookup_key: "bede_family_annual",
-  unit_amount: 259_900,
+  unit_amount: 484920,
   currency: "usd",
   interval: "year",
   interval_count: 1,
@@ -30,7 +30,7 @@ const ANNUAL: LivePrice = {
 const FOUNDING: LivePrice = {
   ...ANNUAL,
   lookup_key: "bede_family_founding_annual",
-  unit_amount: 199_900,
+  unit_amount: 484920,
   product_id: "prod_family_founding",
 };
 /** Mock Stripe answers: Stripe Tax's settings active. */
@@ -317,7 +317,7 @@ describe("tax setup while checkout is open (mock Stripe answers)", () => {
   it("checks the founding price while the founding plan is open: a wrong amount, a wrong cadence or no price fails it", async () => {
     for (const keys of ["bede_family_founding_annual"]) {
       for (const founding of [
-        { ...FOUNDING, unit_amount: 259_900 },
+        { ...FOUNDING, unit_amount: 199_900 },
         { ...FOUNDING, unit_amount: 139_900 },
         { ...FOUNDING, interval: "month" },
         { ...FOUNDING, interval_count: 2 },

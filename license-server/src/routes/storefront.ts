@@ -44,6 +44,7 @@ import { TRIAL_DAYS, trialsOpen } from "../license/issue";
 import {
   DEPOSIT_PURCHASE_OPEN,
   dollars,
+  FAMILY_PRICING,
   foundingPlan,
   openCheckoutPlans,
   PLAN_METADATA_KEY,
@@ -384,10 +385,13 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
     ${options.plan ? `<p class="lic-price-line" id="open-price"><strong class="amount">${dollars(options.plan.amount_cents)} a year</strong></p>${options.plan.founding === true ? "" : `
     <p id="renewal-line">Renews each year. Full refund in the first ${CONTRACT_DAYS} days.</p>`}` : `<div class="lic-prices">
       <div class="lic-price">
-        <p class="lic-price-line">Founding families: <strong class="amount">${founding} a year</strong>, kept while you renew.</p>
+        <p class="lic-price-line"><strong class="amount">${dollars(FAMILY_PRICING.monthly_cents)} a month</strong>.</p>
       </div>
       <div class="lic-price">
-        <p class="lic-price-line">After the first 100: <strong class="amount">${annual} a year</strong>.</p>
+        <p class="lic-price-line">Pay a year in advance and save ${FAMILY_PRICING.annual_prepay_discount_percent}%: <strong class="amount">${annual} a year</strong>.</p>
+      </div>
+      <div class="lic-price">
+        <p class="lic-price-line">Founding families (first ${FAMILY_PRICING.founding_households}) on an annual contract: <strong class="amount">${founding} a year</strong>, kept while you renew.</p>
       </div>
     </div>`}
     <p class="fine" id="before-tax">Prices are before tax. Tax is worked out from your billing address, and you see it before you pay.</p>
@@ -396,6 +400,7 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
       : ""}
     ${canPay
       ? `<a class="cta" id="subscribe" href="/checkout/family-annual">Subscribe</a>
+    <p class="fine" id="yearly-only">Online checkout sells the yearly membership only.</p>
     <p class="fine">Secure checkout by Stripe. Already a member? <a href="/account">Go to my membership</a>.</p>`
       : `<p class="fine" id="membership-not-open">Paid membership is not open yet. These are the prices we plan to charge when sign-up opens.</p>`}
   </section>`;
@@ -419,7 +424,7 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
   </section>`
     : canPay
       ? `  <h1>Bede Family Membership</h1>
-  <p class="lede">One yearly membership for your household. Free trials are not open yet.</p>`
+  <p class="lede">One membership for your household. Free trials are not open yet.</p>`
       : `  <h1>Bede is not open for sign-up yet</h1>
   <p class="lede">You cannot start a free trial or buy a membership online yet. Tell us about your family and we will reply by email.</p>
   ${contactButton}`;

@@ -182,18 +182,14 @@ require_signed_app() {  # <app bundle>
   fi
 }
 
-# A Mac runs Bede on its own copy of Docker Engine, not on Docker Desktop.
+# A Mac runs Bede on its own copy of Docker Engine and on no other.
 # The parts and their checksums are pinned in the code just downloaded.
 start_mac_engine() {
-  if [ -s "$APP_DIR/.env" ] && [ ! -f "$APP_DIR/.bede-engine" ]; then
-    # Set up earlier on Docker Desktop: its records are there, so it stays.
-    docker info >/dev/null 2>&1 || die "This Bede was set up on Docker Desktop and its records are still there. Open Docker Desktop, wait until it is running, then run this again."
-    return 0
-  fi
-  step "Getting the engine Bede runs on (about 500 MB the first time; free and open source)"
-  : > "$APP_DIR/.bede-engine"
   # shellcheck source=/dev/null
   . "$APP_DIR/packaging/bundle/bede-engine.sh"
+  if bede_older_bede "$APP_DIR"; then die "$BEDE_OLDER_EN"; fi
+  step "Getting the engine Bede runs on (about 500 MB the first time; free and open source)"
+  : > "$APP_DIR/.bede-engine"
   bede_engine_env "$APP_DIR"
   mkdir -p "$BEDE_ENGINE_HOME"
   printf '%s' "$INSTALL_ROOT" > "$BEDE_ENGINE_HOME/shared-folder"

@@ -23,6 +23,7 @@ from core.database import (
     ConsentRecord,
     ChildLearnerBinding,
     ChildPin,
+    OpenSession,
     StudentCollectionState,
     EducatorAssessmentEvidence,
     PracticeAssessment,
@@ -99,6 +100,8 @@ async def _seed_all_tables(db, student_name: str):
         student_name=student_name, pin_hash=b"sample-hash", pin_salt=b"sample-salt",
         nonce=f"pin-nonce-{student_name}", failure_count=0,
     ))
+    db.add(OpenSession(sid=f"sid-{student_name}", role="child", student_name=student_name,
+                       device="ipad", expires_at=4102444800))
     db.add(VoiceProfile(student_name=student_name, profile_enc=encrypt_json({"a": 1})))
     # NarrationAssessment/SessionTranscript use a plain (non-SQLite-variant)
     # BigInteger PK, so SQLite won't autoincrement it for us the way the
@@ -186,6 +189,7 @@ async def _row_counts_for(db, student_name: str) -> dict:
         ("educator_roster_assignments", EducatorRosterAssignment),
         ("child_learner_bindings", ChildLearnerBinding),
         ("child_pins", ChildPin),
+        ("open_sessions", OpenSession),
         ("mastery_profiles", MasteryProfile),
         ("diagnostic_evidence_log", DiagnosticEvidenceLog),
         ("session_transcripts", SessionTranscript),

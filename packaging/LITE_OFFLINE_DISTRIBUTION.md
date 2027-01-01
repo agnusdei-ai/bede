@@ -25,7 +25,7 @@ GitHub Actions now publishes **four separate artifacts**, not two combined archi
 
 ## Platform labels and launcher support
 
-Artifact names now explicitly include `linux` because the payloads are **Linux container images**; `amd64` and `arm64` describe the Docker engine architecture, not the host OS. The same ARM64 payload can run under Docker Desktop on Apple Silicon macOS and compatible Linux ARM64 systems. AMD64 images can run under Docker Desktop on Intel macOS/Windows and Linux x86_64 systems. Host operating systems are **not independently built or certified** by renaming the artifact.
+Artifact names now explicitly include `linux` because the payloads are **Linux container images**; `amd64` and `arm64` describe the Docker engine architecture, not the host OS. The same ARM64 payload runs in Bede's own engine on Apple Silicon macOS and on compatible Linux ARM64 systems. AMD64 images run in Bede's own engine on Intel macOS/Windows and on Linux x86_64 systems. Host operating systems are **not independently built or certified** by renaming the artifact.
 
 | Host | Applicable current Docker payload | Launch entry point | Validation level |
 | --- | --- | --- | --- |

@@ -4,12 +4,12 @@
 #
 # bede_ensure_docker makes sure the Docker engine Bede runs on is usable. On a
 # Mac that is Bede's own engine (bede-engine.sh), downloaded once and started
-# here; Docker Desktop is never opened or needed. On Linux it is the Docker
+# here. On Linux it is the Docker
 # Engine already installed, which Bede does not start. On success it returns 0;
 # otherwise it sets BEDE_DOCKER_PROBLEM to one plain sentence and returns:
 #   2 the engine is not installed or could not be downloaded
 #   3 Bede's engine could not be started   5 an engine Bede does not start
-#     is not answering   6 this Bede's records are in Docker Desktop
+#     is not answering   6 an older version set this Bede up (bede_older_bede)
 #
 # docker, uname and sleep are found on PATH, so tests stand in for them.
 
@@ -35,19 +35,9 @@ bede_ensure_docker() {
     return 2
   fi
 
-  # A finished setup (.env) without the engine's mark was made on Docker
-  # Desktop, and its records are there. An empty new engine must never be put
-  # in front of them.
-  if [[ -s .env && ! -f .bede-engine ]]; then
-    bede_docker_usable && return 0
-    BEDE_DOCKER_PROBLEM="This Bede was set up on Docker Desktop and its records are still there. Nothing was changed. Open Docker Desktop, wait until it says it is running, then try again. To move to Bede's own engine, write to bede@agnusdei.ai first."
-    return 6
-  fi
-  # The same, when that Bede's settings file was lost: its records are still
-  # in the engine this Mac used before.
-  if [[ ! -s .env && ! -f .bede-engine ]] && bede_docker_usable &&
-     docker volume ls -q 2>/dev/null | grep -E '^bede_.*_pgdata$' >/dev/null; then
-    BEDE_DOCKER_PROBLEM="This Mac already has Bede records in Docker Desktop, so setup stopped. Nothing was changed. Do not delete anything, and write to bede@agnusdei.ai for help."
+  # An empty new engine must never be put in front of a family's records.
+  if bede_older_bede "$PWD"; then
+    BEDE_DOCKER_PROBLEM="$BEDE_OLDER_EN"
     return 6
   fi
 

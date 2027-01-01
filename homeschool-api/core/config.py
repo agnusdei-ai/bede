@@ -519,6 +519,25 @@ class Settings(BaseSettings):
     # sliding window would let one password entry hold administrator rights
     # for the whole session as long as someone kept clicking.
     elevation_ttl_minutes: int = 10
+    # How old the last complete backup may be before Parent Setup and the Bede
+    # Installer say so. The family guide asks for one every week, so 14 days is
+    # one missed week: a family that keeps to the guide never sees the notice,
+    # and one that stopped learns of it before a month of work is at risk.
+    # A number that makes no sense is read as 14: a reminder must never be what
+    # stops Bede from starting.
+    backup_reminder_days: int = 14
+
+    @field_validator("backup_reminder_days", mode="before")
+    @classmethod
+    def _reminder_days_or_the_default(cls, value):
+        text = str(value).strip()
+        return int(text) if re.fullmatch(r"[1-9][0-9]{0,2}", text) and int(text) <= 365 else 14
+
+    # Whether this installation's backup action tells Bede about each finished
+    # backup (scripts/snapshot/snapshot.sh does; the Windows window does not).
+    # Where it does not, Parent Setup says nothing about backups rather than
+    # something false. packaging/bundle/start.sh writes it.
+    backups_recorded: bool = False
     # Whether the elevation is actually ENFORCED on the management plane.
     #
     # Defaults ON as of 2026-08-04. It shipped OFF for a deliberate, temporary
@@ -1477,6 +1496,9 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         extra = "ignore"
+        # A refused setting is named without its value: these errors reach
+        # container logs and snapshot.log, and the values are secrets.
+        hide_input_in_errors = True
 
 
 settings = Settings()

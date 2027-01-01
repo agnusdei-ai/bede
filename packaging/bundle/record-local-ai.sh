@@ -81,7 +81,7 @@ if [ "$apple" = "1" ] && [ "$ram_gb" -ge 48 ] && [ "$model" = "gpt-oss:20b" ] \
 fi
 
 # host.docker.internal reaches the Mac's own loopback Ollama from inside
-# Docker Desktop. This exact URL is the only one the wizard accepts.
+# Bede's engine. This exact URL is the only one the wizard accepts.
 tmp="$marker.tmp.$$"
 printf '{"base_url":"http://host.docker.internal:11434/v1","model":"%s","picture_model":"%s"}' "$model" "$picture" > "$tmp" \
   && mv -f "$tmp" "$marker"

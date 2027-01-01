@@ -29,8 +29,7 @@ operator="$installation/bede-operator"
 if [[ -s "$operator/snapshot-lock/pid" ]] && ps -ww -o command= -p "$(cat "$operator/snapshot-lock/pid")" 2>/dev/null | grep -F snapshot.sh >/dev/null; then
   echo "A backup or restore is running. Wait for it to finish, then try again. Nothing was deleted." >&2; exit 2
 fi
-# Bede's own engine is started if needed; an older Bede on Docker Desktop
-# has no engine of its own, so Docker Desktop has to be open for it.
+# Bede's own engine is started if needed.
 own_engine=false
 if [[ -f "$operator/.bede-engine" && -f "$operator/bede-engine.sh" ]]; then
   # shellcheck source=/dev/null
@@ -40,8 +39,8 @@ if [[ -f "$operator/.bede-engine" && -f "$operator/bede-engine.sh" ]]; then
     bede_engine_start || { echo "The engine Bede runs on did not start. Restart this Mac, then try again. Nothing was deleted." >&2; exit 2; }
   fi
 fi
-command -v docker >/dev/null && docker info >/dev/null 2>&1 || {
-  echo "Open Docker Desktop, which this Bede was set up on, before removing Bede. Nothing was deleted." >&2; exit 2;
+$own_engine || {
+  echo "An older version set this Bede up, and its records are somewhere this one cannot see. Nothing was deleted. Write to bede@agnusdei.ai, and we will help." >&2; exit 2;
 }
 echo 'BEDE_REMOVE|Stopping and removing this Bede installation'
 # Include the LAN compose file only when previously enabled.

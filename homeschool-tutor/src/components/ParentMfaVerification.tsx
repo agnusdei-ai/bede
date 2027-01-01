@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { KeyRound, Loader2, ShieldCheck } from 'lucide-react'
 import { webauthnAuthOptions, webauthnAuthVerify, totpAuthVerify, type LoginResult, type MfaMethod } from '../services/api'
 import { authenticateSecurityKey, webauthnSupported } from '../services/webauthn'
+import { fetchSignInPaused } from '../services/openSessions'
 
 interface Props {
   pendingToken: string
@@ -10,6 +12,7 @@ interface Props {
 }
 
 export default function ParentMfaVerification({ pendingToken, methods, onVerified }: Props) {
+  const { t } = useTranslation()
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -23,6 +26,7 @@ export default function ParentMfaVerification({ pendingToken, methods, onVerifie
       const result = await webauthnAuthVerify(pendingToken, credential)
       onVerified(result)
     } catch (err: unknown) {
+      if (await fetchSignInPaused()) { setError(t('login.pausedAdult')); return }
       setError(err instanceof Error && err.name === 'NotAllowedError'
         ? 'Cancelled or no matching security key was presented.'
         : err instanceof Error ? err.message : 'Security key verification failed')
@@ -40,6 +44,7 @@ export default function ParentMfaVerification({ pendingToken, methods, onVerifie
       const result = await totpAuthVerify(pendingToken, code)
       onVerified(result)
     } catch (err: unknown) {
+      if (await fetchSignInPaused()) { setError(t('login.pausedAdult')); return }
       setError(err instanceof Error ? err.message : 'Incorrect code')
       setCode('')
     } finally {

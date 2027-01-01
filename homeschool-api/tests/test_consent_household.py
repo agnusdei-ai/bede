@@ -183,8 +183,8 @@ def test_real_child_login_is_scoped_and_switch_rotates_context(ctx, monkeypatch)
 
     switched = ctx.post(assignment_url, json={"student_name": "Noah"}, headers=_h())
     assert switched.status_code == 200 and switched.json() == {"assigned": True}
-    assert ctx.get("/pod/configs/Emma", headers=emma_headers).status_code == 404
-    assert ctx.get("/pod/configs/Noah", headers=emma_headers).status_code == 404
+    assert ctx.get("/pod/configs/Emma", headers=emma_headers).status_code == 401  # signed out by the switch
+    assert ctx.get("/pod/configs/Noah", headers=emma_headers).status_code == 401
     noah_headers, next_nonce = child_login()
     assert next_nonce != first_nonce
     assert ctx.get("/pod/configs/Noah", headers=noah_headers).status_code == 200

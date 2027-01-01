@@ -76,6 +76,15 @@ confirmed() {
   esac
 }
 
+# Never on records that a cut-off restore left in place, nor without the settings
+# they need: snapshot.sh knows, and says so in the family's language.
+stop_if_restore_is_needed() {
+  [ -f compose.yaml ] && grep -q '== check' snapshot.sh 2>/dev/null || return 0
+  records="$(LC_ALL="$language" bash ./snapshot.sh check "$folder" 2>/dev/null)" && return 0
+  say "${records:-$not_running}"
+  exit 1
+}
+
 # An installed release (compose.yaml, no source code) has its own project name
 # and files, the same ones start.sh and uninstall.sh use. The optional parts,
 # such as the local database, come from COMPOSE_PROFILES in its .env.
@@ -83,6 +92,7 @@ compose=(docker compose)
 up=(up -d)
 if [ -f compose.yaml ] && [ -f RELEASE ]; then
   if [ ! -s .env ]; then
+    stop_if_restore_is_needed
     [ "$first_time" = true ] || say "$not_installed"
     exit 0
   fi
@@ -103,24 +113,27 @@ if [ "$first_time" = false ] && ! confirmed; then
 fi
 
 # Start what Bede runs on rather than asking the person to.
-# Point docker at Bede's own engine on a Mac, when this Bede runs on it.
+# Point docker at Bede's own engine on a Mac.
 for engine in "$folder/bede-engine.sh" "$folder/packaging/bundle/bede-engine.sh"; do
   if [ -f "$engine" ]; then . "$engine"; bede_engine_env "$folder" || true; break; fi
 done
+if declare -F bede_older_bede >/dev/null && bede_older_bede "$folder"; then
+  case "$language" in es*) say "$BEDE_OLDER_ES" ;; *) say "$BEDE_OLDER_EN" ;; esac
+  exit 1
+fi
 # One bounded question, so an engine that accepts the connection and never
 # replies is not waited for without end.
 docker_answers() { if declare -F bede_docker_usable >/dev/null; then bede_docker_usable; else docker info >/dev/null 2>&1; fi; }
 if ! docker_answers; then
-  if [ "$(uname)" = "Darwin" ]; then
-    # A Bede set up before it had its own engine still runs on Docker Desktop.
-    if [ -f "$folder/.bede-engine" ]; then bede_engine_start; else open -a Docker >/dev/null 2>&1; fi
-  fi
+  if [ -f "$folder/.bede-engine" ] && [ "$(uname)" = "Darwin" ]; then bede_engine_start; fi
   waited=0
   until docker_answers; do
     if [ "$waited" -ge "$engine_wait" ]; then say "$no_engine"; exit 1; fi
     sleep 2; waited=$((waited + 2))
   done
 fi
+
+stop_if_restore_is_needed  # asked before anything is started
 
 link_command() {
   if [ "$first_time" = true ]; then

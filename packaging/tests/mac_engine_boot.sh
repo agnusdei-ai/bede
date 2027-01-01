@@ -12,7 +12,7 @@ source "$engine"
 time bede_engine_start
 [[ "$(docker info --format '{{.OperatingSystem}}')" != *Desktop* ]]
 docker compose version
-ok "the engine downloads, starts and has Compose, without Docker Desktop"
+ok "the engine downloads, starts and has Compose"
 
 folder="$HOME/Library/Application Support/Bede/check"
 mkdir -p "$folder" "$HOME/outside-bede"

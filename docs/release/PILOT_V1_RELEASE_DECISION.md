@@ -105,7 +105,7 @@ environment, and no one has installed this DMG.
   product starts gated. Confirm which key will be pasted.
 - **Downloads.** The installer pulls the container images it names by
   digest. Local inference (the 2026-11-20 decision) needs an Ollama model
-  pulled on the Mac. Docker Desktop, if not already installed. Each one is
+  pulled on the Mac. Each one is
   the owner's to approve.
 - **Paid speech.** The reference voice is OpenAI's: with `OPENAI_API_KEY`
   set, each spoken line is a paid request and Bede's words leave the Mac,

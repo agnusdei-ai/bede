@@ -4867,13 +4867,21 @@ mock Stripe only.
 **Status:** closed
 
 **Decided** (2026-12-29, owner: "remove Docker desktop, as we are using the Docker engine instead. if this requires
-repackaging with the installer, so be it"; 2026-12-30: "Zero docker desktop can ship with this product"). Bede's
-installers no longer use, open or download Docker Desktop, on a Mac or on Windows. They bring Docker Engine
-themselves, in a small Linux environment that belongs to Bede.
+repackaging with the installer, so be it"; 2026-12-30: "Zero docker desktop can ship with this product"; 2027-01-01,
+a standing order: "Docker desktop is no longer part of the installation and release", because "we cannot redistribute
+Docker Desktop cross-platform as part of Bede's distribution"). Bede never downloads, opens, asks, uses or requires
+Docker Desktop, on any computer. Its installers bring Docker Engine themselves, in a small Linux environment that
+belongs to Bede. **This is not an option to bring back:** `homeschool-api/tests/test_bede_engine.py` fails when a file
+outside this record and the dated test records names it.
+
+**What was in the repository** (checked 2027-01-01, every commit on every branch). No Docker Desktop file was ever
+stored here, and no release was published. Earlier installers downloaded it from its maker onto the family's own
+computer; that code is removed. Past commits are not rewritten: they hold code, never the program, and every test
+result and approval names a commit that rewriting would erase.
 
 **Chosen here, for the owner to change.** On a Mac the virtual machine is Colima, with every part pinned by SHA-256 and
 downloaded once (about 500 MB) rather than packed into the installer. It can see only Bede's folder. It starts
-when the Mac's owner signs in, as Docker Desktop did. It takes up to 6 GB of memory, or 8 GB on a Mac with 24 GB
+when the Mac's owner signs in. It takes up to 6 GB of memory, or 8 GB on a Mac with 24 GB
 or more.
 
 **Classroom access keeps its one-address rule.** macOS refuses port 443 on a single network address to an ordinary
@@ -4884,13 +4892,12 @@ every address would have been simpler and was not done.
 check cannot tell devices apart there. What keeps others out is the one private address and, on Windows, the
 firewall rule.
 
-**A Bede already on Docker Desktop stays there.** Its records are inside Docker Desktop, so the new engine is
-never started in front of them, and Docker Desktop must not be uninstalled until they are moved. Moving them
-automatically is not built.
-
-**On Windows that was not true at first, and is now** (2026-12-31). The window refused such a Bede altogether, so a
-family could not open it or even back it up. It now keeps using Docker Desktop for a Bede set up on it, opening it when
-it is closed, as the Mac does. Bede still never installs or downloads it.
+**A Bede set up by an older version is left alone** (2027-01-01, replacing the rule that it stayed on Docker Desktop).
+Its records are not in Bede's own engine. Bede tells it by its own files: anything a finished setup or a backup leaves in
+its folder, without `.bede-engine`. Setup, opening, backing up, restoring and removing all stop there, change nothing,
+and ask the family not to delete or uninstall anything and to write to us. No other program is asked, so "could not
+tell" can no longer be taken for "no records". What Bede cannot know: if that whole folder was deleted, setup starts a
+new, empty Bede; the old records are not touched.
 
 **On Windows** the engine is the official Docker Engine image, pinned by digest, run by Windows' own WSL 2 and
 packed inside the installer (about 115 MB), so nothing is downloaded for it. Windows may ask for approval once, and
@@ -4909,12 +4916,9 @@ records. Until a tested replacement exists, a security fix to Docker Engine reac
 replacement is the same step as the move below: seal a backup, make a new engine beside the old one, restore, compare,
 and only then switch.
 
-**Moving a Bede off Docker Desktop, proposed and not built.** Nothing is moved without the family starting it. (1) With
-the old Bede running, make a sealed backup and check it opens. (2) Start Bede's own engine with an empty Bede in it,
-leaving the old one alone. (3) Restore the backup there and compare the count of every kind of record and open every
-learner's plan. (4) Switch the home address over only if all of it matches; otherwise stop the new one and start the
-old. (5) Leave the old records where they are until the parent chooses to remove them. Until this is built, a release may
-be called free of Docker Desktop for **new** installations only.
+**Moving an older Bede, not built.** The way is a sealed backup made with the older version **before** the new one is
+installed, then Restore in the new one. With the new version already installed the older Bede cannot be opened or backed
+up from Bede's window, so it is done with our help. Nothing is moved without the family.
 
 **Licenses.** The Windows installer carries the engine, so it also carries `engine-licenses.txt`: every package in it,
 with its version, license and source revision, written when the engine is built. Some are under the GPL, whose source

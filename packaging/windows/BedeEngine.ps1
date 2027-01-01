@@ -2,8 +2,8 @@
 # Bede's own container engine on Windows: Docker Engine in a small Linux
 # environment that belongs to Bede alone, run by Windows' WSL 2.
 # packaging/windows/engine/ builds it and the installer carries it, so nothing
-# is downloaded. A Bede set up earlier on Docker Desktop has its records there
-# and stays there (Test-OnDockerDesktop); every other Bede uses this engine.
+# is downloaded, and Bede runs on no other. A Bede set up by an older version has
+# its records somewhere else, so nothing is started in front of it (Test-OlderBede).
 #
 # BedeControl.ps1 and Install-Bede.ps1 load this file. `-EngineAction Run` is
 # the hidden process that keeps the engine awake and carries two things over
@@ -22,9 +22,6 @@ $BedeEngineFolder = $PSScriptRoot
 $BedeFirewallRule = 'Bede (home devices)'
 # BedeControl.ps1 sets this to run programs without freezing its window.
 $script:BedeEngineRunner = $null
-# True while the Bede in hand is one that Docker Desktop holds. Set for each
-# action from the files in its folder, never written to disk.
-$script:BedeOnDockerDesktop = $false
 $env:WSL_UTF8 = '1'
 # Names of the settings that travel into the engine, never their values on a
 # command line.
@@ -50,13 +47,18 @@ function Get-EngineArguments {
         @($Arguments | ForEach-Object { ConvertTo-EngineArgument $_ })
 }
 
-function Test-OnDockerDesktop {
-    # A finished setup without the engine's mark was made on Docker Desktop,
-    # and its records are there.
+function Test-OlderBede {
+    # A Bede set up before it had its own engine: anything a finished setup or a
+    # backup leaves in its folder, without the engine's mark. Its records are not
+    # in this engine. Only Bede's own files are read; no other program is asked.
+    # bede-engine.sh has the same list.
     param([string]$InstallFolder)
-    $settings = Join-Path $InstallFolder '.env'
-    return (Test-Path -LiteralPath $settings) -and (Get-Item -LiteralPath $settings -Force).Length -gt 0 -and
-        -not (Test-Path -LiteralPath (Join-Path $InstallFolder '.bede-engine'))
+    if (-not (Test-Path -LiteralPath $InstallFolder)) { return $false }
+    if (Test-Path -LiteralPath (Join-Path $InstallFolder '.bede-engine')) { return $false }
+    return @(Get-ChildItem -LiteralPath $InstallFolder -Force | Where-Object {
+        ($_.Name -ceq '.env' -and $_.Length -gt 0) -or
+        $_.Name -cmatch '^(\.env\.(before|replaced|kept)-.+|bede-root-ca\.crt|snapshot-(status|key\.pub|undo|interrupted|opened|folder))$'
+    }).Count -gt 0
 }
 
 function Test-HomeAddress {
@@ -114,7 +116,6 @@ function Invoke-Wsl([string[]]$Arguments, [int]$Seconds = 0) {
 
 function Invoke-EngineDocker {
     # `docker <arguments>` in the current folder; read $LASTEXITCODE after.
-    if ($script:BedeOnDockerDesktop) { $all = @($args | ForEach-Object { $_ }); & docker.exe @all; return }
     $all = Get-EngineArguments -Folder (Get-Location).ProviderPath -Arguments @($args | ForEach-Object { $_ })
     & wsl.exe @all
 }
@@ -248,9 +249,27 @@ function Invoke-EngineStart {
 function Start-BedeEngine {
     # <InstallFolder> is the Bede about to run; <HomeDevices> as Set-HomeDevices.
     param([string]$InstallFolder, [string]$HomeDevices)
-    # An empty engine is never put in front of a family's records. The callers
-    # use Docker Desktop for such a Bede; this is the last line.
-    if (Test-OnDockerDesktop $InstallFolder) { return 'other_engine' }
+    # One at a time: a second window would put the engine in place twice, and
+    # take its refusal for a Windows part that is missing.
+    $only = New-Object System.Threading.Mutex($false, 'Local\BedeEngineStart')
+    $mine = $false
+    $limit = (Get-Date).AddMinutes(30)
+    try {
+        while (-not $mine) {
+            try { $mine = $only.WaitOne(200) } catch [System.Threading.AbandonedMutexException] { $mine = $true }
+            if (-not $mine -and (Get-Date) -ge $limit) { Write-EngineLog 'another start did not finish'; return 'failed' }
+            if ('System.Windows.Forms.Application' -as [type]) { [System.Windows.Forms.Application]::DoEvents() }
+        }
+        return Start-BedeEngineAlone $InstallFolder $HomeDevices
+    } finally {
+        if ($mine) { $only.ReleaseMutex() }
+        $only.Dispose()
+    }
+}
+
+function Start-BedeEngineAlone([string]$InstallFolder, [string]$HomeDevices) {
+    # An empty engine is never put in front of a family's records.
+    if (Test-OlderBede $InstallFolder) { return 'older_bede' }
     $mark = Join-Path $InstallFolder '.bede-engine'
     $there = Test-EngineInstalled
     if ($null -eq $there) { Write-EngineLog 'WSL is not answering'; return 'failed' }

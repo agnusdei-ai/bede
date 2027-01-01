@@ -694,6 +694,14 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   `tests/test_educator_recovery_without_mail.py` (each guard verified by
   breaking it).
 
+- **Signing out did not end a parent, child or educator token — closed
+  2026-12-29.** Such a token stayed valid until it expired. Each now names a
+  row in `open_sessions` (`core/open_sessions.py`), checked on every request
+  and deleted at sign-out, so a signed-out token is refused from the next
+  request. **What remains:** a sign-out that never reaches the server leaves
+  the token valid until it expires, as before. Pinned by
+  `tests/test_open_sessions.py`.
+
 - **A tablet's device id stood in for a child's identity (#761 follow-up) —
   closed for every child who has their own PIN, 2026-11-07.** After #761 a
   child token was bound to a learner by the tablet's `ChildLearnerBinding`
@@ -1471,8 +1479,8 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   `tests/test_injection_pattern.py` covers 20 hostile phrasings and 9
   benign parent notes that must survive untouched.
 - **Predictable `/tmp` paths in the Unix installer, closed 2026-07-30.**
-  `packaging/unix/install.sh` downloaded Docker Desktop to a fixed
-  `/tmp/Docker.dmg` and Ollama to `/tmp/Ollama-darwin.zip`, then mounted
+  `packaging/unix/install.sh` downloaded a Mac app to a fixed
+  name in `/tmp` and Ollama to `/tmp/Ollama-darwin.zip`, then mounted
   and `cp -R`'d the first into `/Applications` and `unzip -o`'d the second
   directly over it. `/tmp` is world-writable, so a fixed filename lets any
   other local account pre-place a file or symlink at that path and have

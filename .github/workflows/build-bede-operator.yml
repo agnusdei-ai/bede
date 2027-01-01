@@ -413,7 +413,7 @@ jobs:
 
 
   # Bede's own engine for Windows (packaging/windows/engine/), carried inside
-  # the installer so nothing is downloaded and Docker Desktop is never used.
+  # the installer so nothing is downloaded.
   windows-engine:
     name: Bede's engine for Windows
     if: ${{ contains(format(' {0} ', github.event_name == 'workflow_dispatch' && inputs.targets || 'mac-arm64 mac-amd64 windows-amd64 linux-amd64 linux-arm64 bundles checks'), ' windows-amd64 ') }}

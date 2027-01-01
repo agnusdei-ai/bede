@@ -7,7 +7,7 @@
 ## Before installation
 
 1. The **Mac mini** is the only computer that runs Bede. The installer brings
-   its own engine; you don't need Docker Desktop. Have the approved Bede license
+   its own engine; there is nothing else to install. Have the approved Bede license
    and one configured tutoring inference provider ready. Do not upload keys
    or local .env to a chat, ticket or school inbox.
 2. Connect the Mac mini and the teacher Mac to the same trusted, restricted

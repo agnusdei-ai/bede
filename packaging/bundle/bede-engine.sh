@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # Bede's own container engine on a Mac: Docker Engine in a small Linux
-# virtual machine that belongs to Bede alone. Docker Desktop is not used,
-# opened or needed. Linux computers run Docker Engine directly.
+# virtual machine that belongs to Bede alone, and the only one Bede uses on a
+# Mac. Linux computers run Docker Engine directly.
 #
 #   bede-engine.sh start    download it once if needed, then start it
 #   bede-engine.sh stop | status | remove
 #   bede-engine.sh fetch <folder> <arm64|amd64>   only download and check
 #
 # Other scripts source this file and call bede_engine_env <Bede's folder>.
-# That points `docker` at this engine only when the folder holds the file
-# .bede-engine, which setup writes for a new Bede. A Bede set up earlier on
-# Docker Desktop has no such file and keeps the engine its records are in.
+# That points `docker` at this engine when the folder holds the file
+# .bede-engine, which setup writes, and at nothing when it does not, so no
+# other Docker on the Mac is ever asked. A Bede set up by an older version has
+# no such file (bede_older_bede), and its records are not in this engine.
 #
 # Everything lives in ~/.bede-engine. The path is short on purpose: macOS
 # refuses a socket path over 104 characters, which rules out
@@ -34,10 +35,32 @@ _bede_engine_export() {
   esac
 }
 
-# True, with docker pointed at Bede's engine, when <folder> uses it.
+# True, with docker pointed at Bede's engine, when <folder> uses it. On a Mac
+# without it, docker is pointed at a socket that is never there.
 bede_engine_env() {
-  [[ "$(uname -s)" == Darwin && -f "$1/.bede-engine" ]] || return 1
+  [[ "$(uname -s)" == Darwin ]] || return 1
+  if [[ ! -f "$1/.bede-engine" ]]; then
+    unset DOCKER_CONTEXT
+    export DOCKER_HOST="unix://$BEDE_ENGINE_HOME/not-set-up"
+    return 1
+  fi
   _bede_engine_export
+}
+
+# True for a Bede set up before it had its own engine: anything a finished setup
+# or a backup leaves in <folder>, without the engine's mark. Only Bede's own files
+# are read. BedeEngine.ps1's Test-OlderBede has the same list.
+BEDE_OLDER_EN="An older version of Bede was set up on this computer, and its records are not in this one yet. Nothing was changed. Do not delete anything and do not uninstall any programs. Keep your backups and your Recovery Kit, and write to bede@agnusdei.ai. We will help you move your records."
+BEDE_OLDER_ES="En esta computadora se configuró una versión anterior de Bede, y sus registros todavía no están en esta. No se cambió nada. No borre nada ni desinstale ningún programa. Guarde sus copias y su Kit de recuperación, y escriba a bede@agnusdei.ai. Le ayudaremos a pasar sus registros."
+bede_older_bede() {
+  local left
+  [[ "$(uname -s)" == Darwin && ! -f "$1/.bede-engine" ]] || return 1
+  [[ ! -s "$1/.env" ]] || return 0
+  for left in "$1"/.env.before-* "$1"/.env.replaced-* "$1"/.env.kept-* "$1/bede-root-ca.crt" \
+    "$1"/snapshot-{status,key.pub,undo,interrupted,opened,folder}; do
+    [[ ! -e "$left" ]] || return 0
+  done
+  return 1
 }
 
 bede_engine_arch() {

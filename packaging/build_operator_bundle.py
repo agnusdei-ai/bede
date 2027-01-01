@@ -55,7 +55,7 @@ shutil.copy2(root / "packaging" / "bundle" / "start.sh", out / "start.sh")
 # start.sh, Verify-Bede.command and the Linux installer all source it, so
 # "ready" means the same thing in each: the API can reach its model.
 shutil.copy2(root / "packaging" / "bundle" / "model-readiness.sh", out / "model-readiness.sh")
-# start.sh checks the engine; on a Mac it uses Bede's own, never Docker Desktop.
+# start.sh checks the engine; on a Mac it uses Bede's own.
 shutil.copy2(root / "packaging" / "bundle" / "docker-ready.sh", out / "docker-ready.sh")
 shutil.copy2(root / "packaging" / "bundle" / "bede-engine.sh", out / "bede-engine.sh")
 shutil.copy2(root / "packaging" / "bundle" / "engine.lock", out / "engine.lock")

@@ -121,7 +121,7 @@ def test_a_downloaded_installer_is_checked_before_it_runs():
 def test_a_downloaded_mac_app_is_checked_before_it_is_installed():
     script = _text(ROOT / "packaging" / "unix" / "install.sh")
     copies = [line for line in script.splitlines() if line.strip().startswith("cp -R") and "/Applications/" in line]
-    assert len(copies) == 1  # Ollama; Docker Desktop is no longer installed
+    assert len(copies) == 1  # Ollama, and nothing else is installed
     for copy in copies:
         app = copy.split('"')[1]
         assert f'require_signed_app "{app}"' in script[:script.index(copy)]

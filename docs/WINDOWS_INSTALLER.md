@@ -129,7 +129,7 @@ plus the marker file again afterward as a belt-and-suspenders pass (in case
 the browser tab was closed before the wizard could clean up after itself) —
 a family should never find installer leftovers to clean up themselves.
 
-## Bede's own engine (a new Bede doesn't use Docker Desktop)
+## Bede's own engine
 
 Bede runs on Docker Engine, which comes inside the installer (about 115 MB)
 and is run by WSL, a part of Windows. `BedeEngine.ps1` puts it in place the
@@ -159,14 +159,12 @@ SHA-256 before using it.
   doors still answer, and starts Docker again if it stopped. A brief network
   change doesn't close the pipe, so a lesson isn't cut off; a new home
   address is picked up in about a minute.
-- **An earlier Bede stays on Docker Desktop.** Its records are inside Docker
-  Desktop, so opening, backing up, restoring, signing in and setting up again
-  all keep running there, and Bede opens Docker Desktop when it is closed. A
-  finished setup without the file `.bede-engine` in its folder is such a Bede.
-  Its files are never marked or moved, and the new engine is never started
-  for it. **Do not uninstall Docker Desktop from such a computer**: that
-  deletes the records. Moving them is not built. If its settings file is lost
-  but its records are still in Docker Desktop, setup stops and says so.
+- **An earlier Bede is left alone.** A Bede set up by an older version has its
+  records somewhere else. Bede recognizes it by what it left in its own folder
+  without the file `.bede-engine`, stops, changes nothing, and asks the family
+  to write to us. **Don't delete or uninstall anything on such a computer.**
+  Make a backup with the older version before installing this one, then restore
+  it here; that is the way to move.
 - **Updating it.** Installing a newer Bede updates Bede, not the engine already
   on the computer. Replacing that is not built (docs/DECISIONS.md entry 75).
 - **What it is made of** is in `engine-licenses.txt`, installed beside Bede.

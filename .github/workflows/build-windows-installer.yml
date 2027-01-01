@@ -55,7 +55,7 @@ permissions:
 
 jobs:
   # Bede's own engine for Windows (packaging/windows/engine/), carried inside
-  # the installer so nothing is downloaded and Docker Desktop is never used.
+  # the installer so nothing is downloaded.
   engine:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -140,7 +140,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw ('BedeControl self-test failed: ' + $language) }
           }
 
-      # The real scripts, in Windows PowerShell 5.1, with stand-in docker.exe
+      # The real scripts, in Windows PowerShell 5.1, with stand-in wsl.exe
       # and curl.exe: no container engine, network or browser is used.
       - name: First install on Windows PowerShell 5.1
         shell: powershell

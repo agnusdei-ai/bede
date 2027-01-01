@@ -104,7 +104,7 @@ _VOICE_STREAM_SESSION_PATH = re.compile(r"/voice/stream/[^/]+/(chunk|finish|even
 # back to sign-in by a 429 on their own session check (found by the
 # capacity smoke run, docs/CAPACITY.md). GET only: every credential attempt
 # (POST /auth/login, /auth/elevate, /auth/educator-login, ...) stays in "auth".
-_AUTH_READ_ONLY_STATUS_PATH = re.compile(r"/auth/(validate|locales|educator-mode|elevate|adult/status)$")
+_AUTH_READ_ONLY_STATUS_PATH = re.compile(r"/auth/(validate|locales|educator-mode|elevate|adult/status|sign-in-state)$")
 
 
 def _sweep_idle_windows(now: float) -> None:
@@ -344,6 +344,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             bucket, limit = "auth_recovery", settings.rate_limit_account_recovery_per_minute
         elif request.method == "GET" and _AUTH_READ_ONLY_STATUS_PATH.search(path.rstrip("/")):
             bucket, limit = "api", settings.rate_limit_api_per_minute
+        elif request.method == "POST" and path.rstrip("/").endswith("/auth/logout"):
+            # Signing out proves nothing and guesses nothing. Counted as a
+            # sign-in, a few children leaving one after another used up the
+            # home's allowance and refused the parent's correct password.
+            bucket, limit = "api", settings.rate_limit_api_per_minute
         elif "/auth/" in path:
             bucket, limit = "auth", settings.rate_limit_auth_per_minute
         elif _VOICE_STREAM_SESSION_PATH.search(path):
@@ -401,7 +406,8 @@ class LicenseGateMiddleware(BaseHTTPMiddleware):
     restart. Never active in dev or on the public demo (same exemptions
     the old startup check had)."""
 
-    _ALLOWED_PREFIXES = ("/auth/", "/mfa/", "/admin/license")
+    # /maintenance/: an update must be possible without a current license.
+    _ALLOWED_PREFIXES = ("/auth/", "/mfa/", "/admin/license", "/maintenance/")
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
         if not license_state.is_gated():
@@ -426,6 +432,28 @@ class LicenseGateMiddleware(BaseHTTPMiddleware):
             },
             status_code=403,
         )
+
+
+class RunningRequests:
+    """Counts requests from their first byte to the last byte of the answer
+    and the end of anything run after it, so an update can wait for them
+    (core/signin_gate.py). A plain ASGI wrapper, outside everything else: a
+    streamed reply is still running while it streams. The count is this
+    process's own, so it is zero again after a restart, as the work is."""
+
+    count = 0
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "lifespan":
+            return await self.app(scope, receive, send)
+        RunningRequests.count += 1
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            RunningRequests.count -= 1
 
 
 # ── Session fingerprint helpers (called from route handlers) ─────────────────

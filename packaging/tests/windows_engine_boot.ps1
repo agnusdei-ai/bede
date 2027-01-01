@@ -29,7 +29,7 @@ New-Item -ItemType Directory -Force -Path $install | Out-Null
 
 # An older Bede is left alone.
 Set-Content (Join-Path $install '.env') 'A=1'
-Check 'a Bede from another engine is refused and unmarked' ((Start-BedeEngine $install '') -eq 'other_engine' -and
+Check 'an older Bede is refused and unmarked' ((Start-BedeEngine $install '') -eq 'older_bede' -and
     -not (Test-Path (Join-Path $install '.bede-engine')))
 Remove-Item (Join-Path $install '.env')
 

@@ -49,6 +49,7 @@ years and nothing here assumes otherwise.
 | `session_transcripts` | Saved lesson conversations (the child's words and Bede's replies), for the parent's own review. **Written only for a child whose parent turned on "Keep this child's lesson conversations"** (off by default), and **deleted 90 days after each was saved**, the one exception to "retained until you delete the student". See "Saved lesson conversations" below |
 | `api_usage_events` | Per-call token counts (student-scoped rows only — see below) |
 | `child_pins` | Only for a child you gave their own PIN: a one-way PBKDF2 hash and salt of that PIN (never the PIN itself), a session nonce, and the failed-attempt count and lock time. Also removed the moment you tap **Remove PIN**; withheld from the parent export as a sign-in credential (see `core/child_pin.py`) |
+| `open_sessions` | One row while a child is signed in: the child's name, the tablet's own Bede id, a plain device word such as "iPad", and when the sign-in began and ends. No address, no browser details and nothing the child said. **Deleted at sign-out**, or within a day of the sign-in expiring; the sign-in's own id is withheld from the parent export (see `core/open_sessions.py`). A signed-in adult has the same row without a child's name |
 
 **Deleting a student:** Pod Dashboard → each student's card → **Delete all
 data…** → type the student's name to confirm. This calls

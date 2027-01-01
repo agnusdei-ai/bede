@@ -45,6 +45,7 @@ def _enc_aads() -> dict[str, dict[str, Callable[[Any], bytes | None]]]:
             "pin_salt": CREDENTIAL_WITHHELD,
             "nonce": CREDENTIAL_WITHHELD,
         },
+        "open_sessions": {"sid": CREDENTIAL_WITHHELD},
         "student_config": {
             "config_enc": lambda r: student_aad("student_configs", "config_enc", r.student_name),
         },

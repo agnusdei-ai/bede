@@ -22,8 +22,7 @@ function Invoke-BedeDocker([string]$result, [string[]]$arguments) {
     if ($LASTEXITCODE -ne 0) { Stop-Install $result ("Docker command failed: " + $arguments[0]) }
 }
 function Invoke-BedeProbe([string]$program, [string[]]$arguments) {
-    if ($program -eq 'docker' -and $script:BedeOnDockerDesktop) { $program = 'docker.exe' }
-    elseif ($program -eq 'docker') { $program = 'wsl.exe'; $arguments = Get-EngineArguments (Get-Location).ProviderPath $arguments }
+    if ($program -eq 'docker') { $program = 'wsl.exe'; $arguments = Get-EngineArguments (Get-Location).ProviderPath $arguments }
     # For a command that may fail and be tried again; read $LASTEXITCODE after.
     # Under 'Stop', Windows PowerShell 5.1 turns any line a program writes to a
     # redirected error stream into a terminating error.
@@ -100,8 +99,7 @@ if ($Context -eq 'campus') {
 }
 # The engine, which BedeControl.ps1 has started.
 . (Join-Path $packageRoot 'BedeEngine.ps1')
-# A Bede set up earlier on Docker Desktop has its records there and stays there.
-$script:BedeOnDockerDesktop = Test-OnDockerDesktop $runtimeDir
+if (Test-OlderBede $runtimeDir) { Stop-Install 'older_bede' 'This Bede was set up by an older version, and its records are not in Bede''s own engine' }
 # A stopped engine can print nothing at all, so join before trimming.
 $dockerArch = (@(Invoke-EngineDocker info --format '{{.Architecture}}') -join '').Trim().ToLowerInvariant()
 if ($LASTEXITCODE -ne 0) { Stop-Install 'engine' 'Bede''s engine is not running' }
@@ -125,6 +123,18 @@ foreach ($file in @('RELEASE','ARCH','IMAGE_DIGESTS','WIZARD_IMAGE','RELEASE_PRO
     Copy-Item -LiteralPath (Join-Path $packageRoot $file) -Destination (Join-Path $runtimeDir $file) -Force
 }
 Set-Location -LiteralPath $runtimeDir
+
+# A restore that was cut off before it opened Bede (Get-RestoreNotes in
+# BedeControl.ps1): what is there now is half of two things, and work done in it
+# would be set aside.
+if (Test-Path -LiteralPath 'snapshot-interrupted') {
+    $begun = @(Get-ChildItem -LiteralPath $runtimeDir -Force -File |
+        Where-Object { $_.Length -gt 0 -and $_.Name -cmatch '^\.env\.before-[0-9]{14}$' } | Sort-Object Name)
+    $opened = if (Test-Path -LiteralPath 'snapshot-opened') { "$(Get-Content -LiteralPath 'snapshot-opened' -TotalCount 1)".Trim() } else { '' }
+    if ($begun.Count -gt 0 -and $begun[-1].Name -cne ('.env.before-' + $opened)) {
+        Stop-Install 'unfinished_restore' 'A restore did not finish, so Bede was not started. Do not delete anything. Choose Restore from a backup in the Bede window.'
+    }
+}
 
 # Bede's engine pulls only digest-pinned images and tags them to the exact source SHA.
 # No Git, floating image tags, build-from-source or unsigned installer downloads.
@@ -172,7 +182,7 @@ if ($envLines -ccontains 'BEDE_LAN_ENABLED=true') {
         ($o[0] -eq 172 -and $o[1] -ge 16 -and $o[1] -le 31)
     if (-not $private) { Stop-Install 'lan_address' 'Refusing public or wildcard LAN bind' }
     $compose += @('-f','compose.lan.yaml')
-    if (-not $script:BedeOnDockerDesktop) { Set-HomeDevices $ip }
+    Set-HomeDevices $ip
 }
 Invoke-BedeDocker 'start' (@('compose','--env-file','.env') + $compose + @('config','--quiet'))
 Invoke-BedeDocker 'start' (@('compose','--env-file','.env') + $compose + @('up','-d','--no-build','--pull','never'))

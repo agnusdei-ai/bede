@@ -34,7 +34,7 @@ existing browser setup wizard, without a manual Docker install or a manual
    - **Other/undetected distro**: the script tells you to install Docker
      Engine + the Compose plugin yourself and stops, rather than guessing.
    - **macOS**: Bede's own copy of Docker Engine, set up right after step 2
-     (the list of its parts comes with the app). Docker Desktop is not used.
+     (the list of its parts comes with the app), and no other.
      See "The engine Bede runs on (macOS)" below.
    - If your Linux user had to be freshly added to the `docker` group, the
      script says so and stops — group membership needs a fresh login
@@ -157,8 +157,7 @@ provider you pick).
 
 A Mac can't run Docker Engine by itself, so `packaging/bundle/bede-engine.sh`
 runs it in a small Linux virtual machine that belongs to Bede. The Mac app and
-`install.sh` both use it. Nobody has to install Docker Desktop, and it is
-never opened.
+`install.sh` both use it, and no other Docker on the Mac is ever asked.
 
 - **What it is.** Colima, Lima, the Docker command and Compose, and an Ubuntu
   image with Docker Engine, all open source. `packaging/bundle/engine.lock`
@@ -174,11 +173,11 @@ never opened.
   addresses this way. If the Mac's address changes, run setup again with the
   new one.
 - **What it uses.** Up to 6 GB of memory (8 GB on a Mac with 24 GB or more).
-- **An earlier Bede on Docker Desktop stays there.** Its records are inside
-  Docker Desktop, so it keeps running on it until it is moved. The file
-  `.bede-engine` in Bede's folder marks a Bede that uses its own engine;
-  without it, a finished setup is never pointed at the new, empty one. **Don't
-  uninstall Docker Desktop from such a Mac**: that deletes the records.
+- **An earlier Bede is left alone.** A Bede set up by an older version has its
+  records somewhere else. Bede recognizes it by what it left in its own folder
+  without the file `.bede-engine`, stops, changes nothing, and asks the family
+  to write to us. **Don't delete or uninstall anything on such a Mac.** Make a
+  backup with the older version before installing this one, then restore it here.
 - **Updating it.** A newer Bede updates the `docker` command and Compose the next
   time the engine is stopped. The Docker Engine inside the virtual machine is not
   replaced; that is not built (docs/DECISIONS.md entry 75). If the update can't
@@ -194,7 +193,7 @@ virtual machine, so Apple silicon is checked by hand
 (`docs/release/MAC_ACCEPTANCE_1.0.md`).
 
 `host.docker.internal` is the engine's own name for the host
-machine on Windows/Mac. Native Linux (Docker Engine, no Docker Desktop)
+machine on Windows/Mac. Native Linux
 does **not** provide that mapping automatically — `docker-compose.yml`'s
 `api` service now declares `extra_hosts: ["host.docker.internal:host-gateway"]`
 specifically so the same marker file (and the same `LOCAL_LLM_BASE_URL`)

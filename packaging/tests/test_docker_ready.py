@@ -1,5 +1,5 @@
 """Bede's explicit startup path (docker-ready.sh) and its own engine on a Mac
-(bede-engine.sh, engine.lock). Docker Desktop is never opened or needed.
+(bede-engine.sh, engine.lock), the only Docker Bede uses there.
 
 Every case runs the real shell with stand-in `docker`, `colima`, `uname`,
 `sysctl` and `curl`, in a throwaway home folder. The real engine is booted by
@@ -10,6 +10,7 @@ import hashlib
 import io
 import os
 import re
+import shutil
 import subprocess
 import tarfile
 import textwrap
@@ -25,10 +26,10 @@ LOCK = BUNDLE / "engine.lock"
 START = BUNDLE / "start.sh"
 SWIFT = Path(__file__).resolve().parents[1] / "macos" / "BedeInstallerApp.swift"
 
-# Answers only when the engine DOCKER_HOST names is up; DOCKER_HOST unset
-# stands for Docker Desktop.
+# Answers only when the engine DOCKER_HOST names is up. `own` is Bede's; `linux`
+# is a Linux computer's; on a Mac, anything else is another Docker (`other`).
 DOCKER = """\
-    which=desktop; [[ -n "${DOCKER_HOST:-}" ]] && which=own
+    case "${DOCKER_HOST:-}" in */vm/bede/docker.sock) which=own ;; */not-set-up) which=nothing ;; *) which=other ;; esac
     echo "$which $*" >> $S/docker
     [[ -f $S/$which-hangs && "$1" == info ]] && exec /bin/sleep 300
     [[ -f $S/$which-up ]] || exit 1
@@ -62,7 +63,7 @@ class World:
     """A Mac with a stand-in download site that serves exactly what a
     stand-in engine.lock pins."""
 
-    def __init__(self, tmp: Path, os_name="Darwin", desktop=False):
+    def __init__(self, tmp: Path, os_name="Darwin", other=False):
         self.state = tmp / "state"
         self.bin = tmp / "bin"
         self.home = tmp / "home"
@@ -83,9 +84,9 @@ class World:
             [[ -f $S/offline ]] && exit 6
             cp "{self.site}/${{url##*/}}" "$out"
             """)
-        if desktop:
+        if other:
             self.stub("docker", DOCKER)
-            (self.state / "desktop-up").touch()
+            (self.state / "other-up").touch()
         self.publish()
 
     def stub(self, name, body):
@@ -296,30 +297,30 @@ def test_a_number_given_out_again_after_a_restart_does_not_hold_the_lock(mac):
     assert not list(mac.engine.glob("starting*"))
 
 
-@pytest.mark.parametrize("running", [True, False])
-def test_a_bede_set_up_on_docker_desktop_is_never_given_an_empty_new_engine(tmp_path, running):
-    mac = World(tmp_path, desktop=True)
-    (mac.app / ".env").write_text("MASTER_SECRET=x")
-    if not running:
-        (mac.state / "desktop-up").unlink()
+@pytest.mark.parametrize("left", [".env", ".env.before-20260101000000", "bede-root-ca.crt", "snapshot-undo"])
+def test_an_older_bede_is_never_given_an_empty_new_engine(tmp_path, left):
+    mac = World(tmp_path, other=True)
+    (mac.app / left).write_text("MASTER_SECRET=x")
     rc, problem, host, _ = mac.ensure()
+    assert rc == 6 and "older version" in problem and "Nothing was changed" in problem and "bede@agnusdei.ai" in problem
     assert host == "" and not mac.engine.exists() and not (mac.app / ".bede-engine").exists()
-    assert rc == (0 if running else 6)
-    assert running or ("records are still there" in problem and "Nothing was changed" in problem)
+    assert mac.log("docker") == []  # the other Docker on this Mac was not asked
 
 
-def test_docker_desktop_records_without_their_settings_file_stop_setup(tmp_path):
-    mac = World(tmp_path, desktop=True)
-    (mac.state / "desktop-volumes").write_text("other\nbede_homeschool_local_pgdata\n")
-    rc, problem, _, _ = mac.ensure()
-    assert rc == 6 and "already has Bede records" in problem and not mac.engine.exists()
-
-
-def test_docker_desktop_used_for_something_else_is_left_alone(tmp_path):
-    mac = World(tmp_path, desktop=True)
-    (mac.state / "desktop-volumes").write_text("someone_elses_db\n")
+def test_another_docker_on_the_mac_is_never_asked(tmp_path):
+    mac = World(tmp_path, other=True)
+    mac.stub("open", 'echo "$*" >> $S/opened\n')
     rc, _, host, _ = mac.ensure()
-    assert rc == 0 and str(mac.engine) in host
+    assert rc == 0 and str(mac.engine) in host and mac.log("opened") == []
+    assert not [line for line in mac.log("docker") if line.startswith("other")]
+
+
+def test_a_copy_without_the_engine_reaches_no_docker_at_all(tmp_path):
+    """Every script that sources bede-engine.sh gets its docker from bede_engine_env."""
+    mac = World(tmp_path, other=True)
+    out = mac.bash("source ./bede-engine.sh; bede_engine_env \"$PWD\" || echo no; docker volume ls || echo refused",
+                   DOCKER_CONTEXT="other", DOCKER_HOST="unix:///var/run/docker.sock")
+    assert out.stdout.split() == ["no", "refused"] and mac.log("docker") == ["nothing volume ls"]
 
 
 LAUNCHD = r"""
@@ -427,9 +428,9 @@ def test_asking_whether_it_runs_never_starts_it(mac):
 
 
 def test_an_engine_that_never_answers_does_not_hang_setup(tmp_path):
-    mac = World(tmp_path, desktop=True)
+    mac = World(tmp_path, other=True)
     (mac.app / ".env").write_text("x")
-    (mac.state / "desktop-hangs").touch()
+    (mac.state / "other-hangs").touch()
     started = time.monotonic()
     assert mac.ensure(BEDE_DOCKER_INFO_SECONDS="1")[0] == 6
     assert time.monotonic() - started < 10
@@ -437,9 +438,9 @@ def test_an_engine_that_never_answers_does_not_hang_setup(tmp_path):
 
 @pytest.mark.parametrize("up,rc", [(True, 0), (False, 5)])
 def test_linux_uses_the_docker_engine_already_there(tmp_path, up, rc):
-    linux = World(tmp_path, os_name="Linux", desktop=True)
+    linux = World(tmp_path, os_name="Linux", other=True)
     if not up:
-        (linux.state / "desktop-up").unlink()
+        (linux.state / "other-up").unlink()
     got, problem, host, _ = linux.ensure()
     assert got == rc and host == "" and not linux.engine.exists()
     assert up or "not running" in problem
@@ -456,12 +457,18 @@ def test_every_part_is_pinned_for_both_kinds_of_mac():
         assert name != "image.raw.gz" or url.endswith(".gz")
 
 
-def test_nothing_opens_or_downloads_docker_desktop():
-    root = BUNDLE.parents[1]
-    for path in (HELPER, ENGINE, START, SWIFT, root / "packaging/unix/install.sh", root / "scripts/setup-gui-common.sh"):
-        code = "\n".join(l for l in path.read_text().splitlines() if not l.lstrip().startswith(("#", "//")))
-        assert "desktop.docker.com" not in code and "Docker.dmg" not in code, path
-        assert not re.search(r"open\s.*Docker(\.app)?\b.*$", code.replace("Open Docker", ""), re.M), path
+def test_the_makefile_reaches_no_other_docker_on_a_mac(tmp_path):
+    if not shutil.which("make"):
+        pytest.skip("make is not installed")
+    (tmp_path / "uname").write_text("#!/bin/sh\necho Darwin\n")
+    (tmp_path / "uname").chmod(0o755)
+    text = (BUNDLE.parents[1] / "Makefile").read_text()
+    (tmp_path / "Makefile").write_text(text.split(".PHONY", 1)[0] + "\nshow:\n\t@echo $(DOCKER_HOST)\n")
+    env = {"PATH": f"{tmp_path}:/usr/bin:/bin", "HOME": "/h"}
+    show = lambda: subprocess.run(["make", "-s", "show"], cwd=tmp_path, env=env, capture_output=True, text=True).stdout.strip()
+    assert show() == "unix:///h/.bede-engine/not-set-up"
+    (tmp_path / ".bede-engine").touch()
+    assert show() == "unix:///h/.bede-engine/vm/bede/docker.sock"
 
 
 def test_start_sh_reports_the_problem_and_the_bundle_carries_the_engine():

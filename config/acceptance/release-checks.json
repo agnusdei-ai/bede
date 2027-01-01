@@ -13,7 +13,7 @@
       "evidence": {
         "workflow": "test.yml",
         "jobs": [
-          "api-tests"
+          "api-tests ("
         ]
       },
       "passes_when": "the job succeeds on the candidate"
@@ -444,6 +444,7 @@
       "depends_on": [
         "docker-compose.yml",
         "homeschool-api/Dockerfile",
+        "homeschool-api/core/backup_state.py",
         "homeschool-api/core/config.py",
         "homeschool-api/core/database.py",
         "homeschool-api/core/db_migrate.py",
@@ -457,6 +458,7 @@
         "homeschool-api/requirements.lock.txt",
         "homeschool-api/routers/adult_signin.py",
         "homeschool-api/scripts/kit_state.py",
+        "homeschool-api/scripts/settings_fit.py",
         "packaging/build_operator_bundle.py",
         "packaging/bundle",
         "packaging/macos",

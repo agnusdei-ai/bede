@@ -126,6 +126,17 @@ class RemovalContract(unittest.TestCase):
         self.assertNotIn("image rm", calls)
         self.assertOutsidePreserved()
 
+    def test_settings_of_records_kept_by_a_restore_go_only_when_the_data_goes(self):
+        # The kept databases are in the volume: kept without --volumes, gone with it.
+        for context, campus, stays in (("homeschool", "", True), ("campus", "campus_test", False)):
+            with self.subTest(context=context):
+                _, operator = self.install(context)
+                held = [operator / name for name in (".env.kept-20260101000000", ".env.replaced-20260101-0000", ".env.before-20260101000000")]
+                for one in held:
+                    one.write_text("sample")
+                self.assertEqual(self.invoke(context, campus).returncode, 0)
+                self.assertEqual([one.exists() for one in held], [stays] * 3)
+
     def test_family_removal_does_not_accept_erase_flags(self):
         base, _ = self.install("homeschool")
         self.assertNotEqual(self.invoke("homeschool", "", "--erase-data").returncode, 0)

@@ -1,7 +1,7 @@
 What Bede's engine for Windows is made of
 
-Bede runs on Docker Engine in a small Linux environment. It is not Docker
-Desktop, and none of these projects makes or endorses Bede.
+Bede runs on Docker Engine in a small Linux environment. None of these
+projects makes or endorses Bede.
 
 Docker Engine, the Docker command, containerd, runc and the Docker Compose and
 Buildx plugins come from the official "docker" image and are under the Apache

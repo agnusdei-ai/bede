@@ -52,13 +52,9 @@ public static class StandIn {
     S = Environment.GetEnvironmentVariable("BEDE_TEST_STATE");
     string me = Path.GetFileNameWithoutExtension(Environment.GetCommandLineArgs()[0]).ToLowerInvariant();
     string line = string.Join(" ", a);
-    // docker.exe is Docker Desktop's, and answers only with `desktop-up`.
-    Log((me == "docker" ? "desktop" : me) + " " + line);
-    if (me == "docker") {
-      if (!Has("desktop-up")) return Fail(1, "error during connect");
-      if (a[0] == "volume") { Console.WriteLine(Read("desktop-volumes")); return 0; }
-      return Docker(a, line);
-    }
+    // docker.exe is another Docker on the computer, which Bede must never ask.
+    Log((me == "docker" ? "other" : me) + " " + line);
+    if (me == "docker") return 0;
     if (me == "ssh-keygen") { File.WriteAllText(a[a.Length - 1], "k"); File.WriteAllText(a[a.Length - 1] + ".pub", "ssh-ed25519 AAAA"); return 0; }
     return me == "curl" ? Curl(line) : Wsl(a);
   }
@@ -140,6 +136,17 @@ function Start-Process {
 """
 
 
+FILE_SWAP = r"""
+$file = Join-Path $env:BEDE_TEST_STATE '.env'
+foreach ($text in 'first', 'second') { Set-FileAtomically $file ([System.Text.Encoding]::ASCII.GetBytes($text)) }
+$before = Join-Path $env:BEDE_TEST_STATE '.env.before-20260101000000'
+Copy-FileAtomically $file $before
+Set-FileAtomically (Join-Path $env:BEDE_TEST_STATE 'snapshot-interrupted') ([System.Text.Encoding]::UTF8.GetPreamble() + [System.Text.Encoding]::UTF8.GetBytes("x`r`n"))
+$next = Get-CutOffStep (Get-RestoreNotes $env:BEDE_TEST_STATE) @('postgres', 'bede_before_20260101000000') $false
+[System.IO.File]::ReadAllText($before) + ' ' + $next.Step + ' ' + $next.Id + ' ' + (Test-Path -LiteralPath ($file + '.new'))
+"""
+
+
 def _images_the_build_writes(sha=SHA, arch="amd64"):
     """IMAGE_DIGESTS as build-bede-operator.yml's own two loops write it."""
     workflow = (ROOT / ".github/workflows/build-bede-operator.yml").read_text(encoding="utf-8")
@@ -175,16 +182,14 @@ class TheFilesAgree(unittest.TestCase):
         for text in (english, spanish):
             wording = dict(re.findall(r"^ {8}result_(\w+) = '(.*)'$", text, re.M))
             self.assertEqual(set(wording), names - {"ready", "canceled", "bad_campus"})
-            for name in names & {"other_version", "unknown_settings", "lost_settings", "start", "health"}:
+            for name in names & {"other_version", "unknown_settings", "lost_settings", "unfinished_restore", "start", "health"}:
                 self.assertRegex(wording[name], r"Do not delete|[Nn]o borre")
                 self.assertIn("bede@agnusdei.ai", wording[name])
 
-    def test_nothing_on_windows_brings_or_installs_docker_desktop(self):
+    def test_nothing_on_windows_uses_another_docker(self):
         folder = ROOT / "packaging/windows"
         for path in [INSTALL, *folder.glob("*.ps1"), *folder.glob("*.iss")]:
-            self.assertNotRegex(_read(path), r"docker\.com|Docker Desktop Installer|Install-DockerDesktop", path.name)
-        for path in [folder / "Setup-Bede.ps1", *folder.glob("*.iss")]:
-            self.assertNotRegex(_read(path), r"docker\.exe|DockerDesktop", path.name)
+            self.assertNotRegex(_read(path), r"docker\.exe|docker\.com", path.name)
 
     def test_every_engine_answer_has_wording_in_both_languages(self):
         said = set(re.findall(r"return '(\w+)'", _read(ENGINE))) - {"ready"}
@@ -380,7 +385,7 @@ $answer = @{ status = $said; shown = @($script:shown); closed = $script:closed; 
             (self.runtime / ".bede-engine").unlink(missing_ok=True)
 
         cases = {
-            "other_engine": older,
+            "older_bede": older,
             "damaged": lambda: (self.window / "bede-engine.tar.gz").write_bytes(b"changed"),
             "declined": lambda: self.say(no_wsl="", refuses=""),
             "restart": lambda: self.say(import_fails="", no_wsl=""),
@@ -401,26 +406,12 @@ $answer = @{ status = $said; shown = @($script:shown); closed = $script:closed; 
                     self.assertEqual(answer["status"], self.wording("engine_" + name, language))
                     # Nothing ran in front of a family's records.
                     self.assertFalse([c for c in self.calls() if c.startswith("docker ")])
-                    if name == "other_engine":
+                    if name == "older_bede":
                         self.assertFalse((self.runtime / ".bede-engine").exists())
 
-    def test_a_bede_on_docker_desktop_is_set_up_again_there(self):
-        self.runtime.mkdir(parents=True)
-        (self.runtime / ".env").write_text("A=1\n", encoding="ascii")
-        (self.runtime / "RELEASE").write_text(SHA, encoding="ascii")
-        self.say(desktop_up="")
+    def test_another_docker_on_the_computer_is_never_asked(self):
         self.assertEqual(self.through_the_window()["status"], self.wording("ready"))
-        calls = self.calls()
-        self.assertTrue([c for c in calls if c.startswith("desktop compose ") and " up -d" in c], calls)
-        self.assertFalse([c for c in calls if c.startswith(("wsl ", "docker "))], calls)
-        self.assertFalse((self.runtime / ".bede-engine").exists())
-        self.assertEqual((self.runtime / ".env").read_text(encoding="ascii"), "A=1\n")
-
-    def test_records_in_docker_desktop_without_their_settings_stop_setup(self):
-        self.say(desktop_up="", desktop_volumes="bede_homeschool_local_pgdata")
-        answer = self.through_the_window()
-        self.assertEqual((answer["status"], answer["failed"]), (self.wording("result_lost_settings"), True))
-        self.assertFalse([c for c in self.calls() if c.startswith("wsl ")])
+        self.assertFalse([c for c in self.calls() if c.startswith("other ")])
 
     # A3
     def test_the_parent_reads_what_stopped_the_install(self):
@@ -433,7 +424,15 @@ $answer = @{ status = $said; shown = @($script:shown); closed = $script:closed; 
             self.runtime.mkdir(parents=True, exist_ok=True)
             (self.runtime / "RELEASE").write_text("b" * 40, encoding="ascii")
 
+        def cut_off_restore():
+            settings("A=1\n")
+            (self.runtime / "RELEASE").write_text(SHA, encoding="ascii")
+            (self.runtime / "snapshot-interrupted").write_text("C:\\before.bedesnapshot\n", encoding="ascii")
+            for number, text in (("20260101000000", "B=1\n"), ("20260202000000", "")):  # the last was cut short
+                (self.runtime / f".env.before-{number}").write_text(text, encoding="ascii")
+
         cases = {
+            "unfinished_restore": cut_off_restore,
             "download": lambda: self.say(pull_fails=""),
             "lost_settings": lambda: self.say(volumes="bede_homeschool_local_pgdata"),
             "wizard": lambda: self.say(wizard="broken"),
@@ -455,6 +454,22 @@ $answer = @{ status = $said; shown = @($script:shown); closed = $script:closed; 
                     self.assertTrue(answer["status"].startswith(said), answer)
                     self.assertEqual(len(answer["shown"]), 1)
                     self.assertTrue(answer["shown"][0].startswith(said), answer)
+
+    def test_the_notes_of_a_restore_and_the_file_swap_work_in_windows_powershell(self):
+        """The rest of a cut-off restore runs under PowerShell 7: homeschool-api/tests/test_windows_restore_cut_off.py."""
+        logic = _read(CONTROL).split("#region bede-logic", 1)[1].split("#endregion bede-logic", 1)[0]
+        script = self.window / "logic.ps1"
+        script.write_text("$ErrorActionPreference = 'Stop'\n" + logic + FILE_SWAP, encoding="utf-8-sig")
+        run = self._run(script)
+        self.assertEqual(run.stdout.split(), ["second", "swap", "20260101000000", "False"], run.stdout + run.stderr)
+
+    def test_a_restore_that_bede_was_opened_on_does_not_stop_the_install(self):
+        self.runtime.mkdir(parents=True)
+        for name, text in {".env": "A=1\n", "RELEASE": SHA, "snapshot-interrupted": "x\n", "snapshot-opened": "20260101000000",
+                           ".env.before-20260101000000": "B=1\n"}.items():
+            (self.runtime / name).write_text(text, encoding="ascii")
+        run, result = self.install()
+        self.assertEqual((run.returncode, result), (0, "ready"), run.stdout + run.stderr)
 
     def test_a_model_that_does_not_answer_is_not_called_ready(self):
         self.say(health=json.dumps({"model": {"state": "not_ready", "reason": "unreachable"}}))

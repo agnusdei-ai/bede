@@ -165,7 +165,7 @@ def test_git_is_really_asked():
 
 @pytest.mark.parametrize("github", [
     GitHub(event="pull_request"), GitHub(status="in_progress"), GitHub(path=".github/workflows/other.yml"),
-    GitHub(conclusions={"api-tests": "skipped"}), GitHub(conclusions={"api-tests": "cancelled"}),
+    GitHub(conclusions={"api-tests (": "skipped"}), GitHub(conclusions={"api-tests (": "cancelled"}),
 ], ids=["pull request", "still running", "other workflow", "skipped", "cancelled"])
 def test_what_is_not_a_ci_pass(github):
     rows = acceptance.evaluate(SHA, _all_by_hand(), None, github)

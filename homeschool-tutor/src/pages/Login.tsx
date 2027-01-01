@@ -8,6 +8,7 @@ import { unlockSpeechForSession } from '../hooks/useTextToSpeech'
 // language is fixed at that render.
 import i18n from '../i18n'
 import { useSessionStore } from '../store/sessionStore'
+import { fetchSignInPaused, signOutOnServer } from '../services/openSessions'
 import VoiceVerification from '../components/VoiceVerification'
 import ParentMfaVerification from '../components/ParentMfaVerification'
 import AccountRecovery from '../components/AccountRecovery'
@@ -43,6 +44,16 @@ export default function Login() {
   const [pendingToken, setPendingToken] = useState('')
   const [pendingMfaMethods, setPendingMfaMethods] = useState<MfaMethod[]>([])
   const [studentName, setStudentName] = useState('')
+
+  // Bede is being updated: asked on arrival and after any refused sign-in, so
+  // every way of signing in says the same plain words.
+  const [paused, setPaused] = useState(false)
+  const checkPaused = async () => {
+    const now = await fetchSignInPaused()
+    setPaused(now)
+    return now
+  }
+  useEffect(() => { void checkPaused() }, [])
 
   // Locale toggle — only rendered when this deployment has actually opted
   // into offering a non-English login choice (GET /auth/locales). Chosen
@@ -164,6 +175,9 @@ export default function Login() {
     unlockSpeechForSession()
     setError('')
     setLoading(true)
+    // A child's sign-in that never reaches the lesson is ended below, so it
+    // does not count as somebody still using Bede.
+    let unused: string | null = null
     try {
       const result = role === 'educator'
         ? await educatorPasskeyLogin(educatorUsername)
@@ -191,6 +205,7 @@ export default function Login() {
       }
 
       const token = result.accessToken
+      unused = token
 
       // The PIN was right, but the voice check and the lesson both need to
       // know which child this is.
@@ -204,6 +219,7 @@ export default function Login() {
         const config = await fetchStudentConfig(token, signInName)
         if (config.voice_required === false) {
           // Mute student or accessibility mode — skip voice check entirely
+          unused = null
           setAuth(token, 'child', selectedLocale)
           navigate(childDestination)
           return
@@ -226,15 +242,18 @@ export default function Login() {
         // offers a way out of its own failures.
       }
 
+      unused = null
       setPendingToken(token)
       setPhase('voice-verify')
     } catch (err: unknown) {
+      if (await checkPaused()) return
       setError(err instanceof DOMException && err.name === 'NotAllowedError'
         ? 'Passkey prompt was canceled. You can try again without an account lockout.'
         : role === 'child' && err instanceof Error && err.message === 'Invalid credentials'
           ? t('login.childPinError')
           : err instanceof Error ? err.message : 'Login failed')
     } finally {
+      if (unused) void signOutOnServer(unused)
       setLoading(false)
     }
   }
@@ -246,6 +265,7 @@ export default function Login() {
 
   // Back to the sign-in form. The PIN has to be typed again.
   const leaveVoiceCheck = (nextRole: 'parent' | 'child') => {
+    void signOutOnServer(pendingToken)
     setPendingToken('')
     setCredential('')
     setRole(nextRole)
@@ -376,8 +396,15 @@ export default function Login() {
           </div>
         )}
 
+        {paused && (
+          <div role="status" className="mb-6 space-y-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-900 px-4 py-3 text-sm">
+            <p>{t(role === 'child' || studentFromUrl ? 'login.pausedChild' : 'login.pausedAdult')}</p>
+            <button type="button" className="underline font-semibold" onClick={() => void checkPaused()}>{t('login.pausedRetry')}</button>
+          </div>
+        )}
+
         {/* Role toggle */}
-        {modeCheck === 'ready' && <div className="flex flex-wrap rounded-lg border border-sage-300 overflow-hidden mb-6">
+        {!paused && modeCheck === 'ready' && <div className="flex flex-wrap rounded-lg border border-sage-300 overflow-hidden mb-6">
           {(educatorMode ? ['parent', 'educator'] as const : ['parent', 'child'] as const).map((r) => (
             <button
               key={r}
@@ -396,12 +423,12 @@ export default function Login() {
           ))}
         </div>}
 
-        {modeCheck === 'ready' && passwordless && adult && (
+        {!paused && modeCheck === 'ready' && passwordless && adult && (
           <AdultSignIn status={adult} locale={selectedLocale}
             onSignedIn={(token) => { setAuth(token, 'parent', selectedLocale); navigate(parentTarget) }} />
         )}
 
-        {modeCheck === 'ready' && setUpFirst && (
+        {!paused && modeCheck === 'ready' && setUpFirst && (
           <div className="space-y-3 text-center">
             <p className="text-sm font-semibold text-navy-800">{t('adult.finishTitle')}</p>
             <p className="text-sm text-gray-700">{t('adult.finishHelp')}</p>
@@ -411,7 +438,7 @@ export default function Login() {
           </div>
         )}
 
-        {modeCheck === 'ready' && !passwordless && !setUpFirst && <form onSubmit={handleSubmit} className="space-y-4">
+        {!paused && modeCheck === 'ready' && !passwordless && !setUpFirst && <form onSubmit={handleSubmit} className="space-y-4">
           {role === 'educator' && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5" htmlFor="educator-username">Instructor username</label>

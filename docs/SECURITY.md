@@ -282,6 +282,18 @@ list as items are closed.
 
 ## Closed gaps
 
+- **Outside images followed a movable tag — closed in code 2027-01-01.** The
+  API image was fixed to a digest, but Postgres, Caddy, nginx, Node and the
+  voice, certificate-page and setup images were not, so whoever could move one
+  of those tags could change what a family runs. `docker-compose.yml` and every
+  shipped Dockerfile now name `name:tag@sha256:...`, and
+  `.github/workflows/base-images.yml` refuses an unpinned one. Because a fixed
+  image no longer picks up its maintainer's fixes by itself, the same workflow
+  looks the tags up each week and opens one pull request with the new digests.
+  **Someone has to merge it**: an unmerged one means old images. The offline
+  Mac bundle still uses the plain names, since an image loaded from a file has
+  no registry digest.
+
 - **Containers could reach the internet, and Bede answered it (2026-12-30).**
   Every service but the voice shared one network with a route out, so the web
   server, the certificate page, Caddy and the database could all open

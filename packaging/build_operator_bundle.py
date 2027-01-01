@@ -29,6 +29,12 @@ for name, image in {"api": "api", "migrate": "api", "locuto-ipc": "api", "ui": "
         raise SystemExit(f"Missing image build context for {name}")
     del svc["build"]
     svc["image"] = f"{repository}-{image}:sha-{sha}-{arch}"
+# docker-compose.yml names Postgres and Caddy by digest. The bundle keeps the
+# plain name: start.sh pulls each by the digest in IMAGE_DIGESTS (the same one,
+# build-bede-operator.yml) and gives it that name, and images loaded from a file
+# on a Mac with no internet have only the name, never a registry digest.
+for svc in doc["services"].values():
+    svc["image"] = svc["image"].split("@", 1)[0]
 # The normal distribution must not publish an open campus-facing listener.
 doc["services"]["caddy"]["ports"] = ["127.0.0.1:80:80", "127.0.0.1:443:443"]
 # DB remains optional in upstream Compose, explicitly enable in operator package.

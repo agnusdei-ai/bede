@@ -14,7 +14,7 @@
 # and carries no voice at all. tests/test_demo_voice_image.py.
 
 # ── Stage 1: Bede's voice, built exactly as voice-service/Dockerfile builds it
-FROM python:3.12-slim AS voice
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS voice
 RUN python -m venv /opt/voice-venv
 COPY voice-service/requirements.lock.txt /opt/voice/requirements.lock.txt
 RUN /opt/voice-venv/bin/pip install --no-cache-dir --require-hashes -r /opt/voice/requirements.lock.txt

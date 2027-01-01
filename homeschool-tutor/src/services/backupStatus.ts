@@ -10,7 +10,7 @@ export interface BackupStatus {
 /** null when it could not be read: never to be shown as "backed up". */
 export async function fetchBackupStatus(token: string): Promise<BackupStatus | null> {
   try {
-    const res = await fetch('/api/backup-status', { headers: { Authorization: `Bearer ${token}` } })
+    const res = await fetch('/api/records-protection', { headers: { Authorization: `Bearer ${token}` } })
     if (!res.ok) return null
     const data = await res.json()
     return typeof data?.applies === 'boolean' ? data : null

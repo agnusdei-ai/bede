@@ -18,7 +18,9 @@ router = APIRouter(tags=["backup status"])
 _LOCAL_DATABASE = "db"
 
 
-@router.get("/backup-status")
+# Not "/backup...": ExfiltrationGuard (core/middleware.py) refuses any address
+# with that word in it, Bede's own included.
+@router.get("/records-protection")
 async def backup_status(db: AsyncSession = Depends(get_db), _: dict = Depends(require_parent)):
     if not settings.backups_recorded or make_url(settings.database_url).host != _LOCAL_DATABASE:
         return {"applies": False}

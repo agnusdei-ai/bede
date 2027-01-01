@@ -262,7 +262,7 @@ GUARDS = {
     ('POST', '/pilot/owner/campuses/{campus_id}/learners/{learner_id}/delete'): 'require_elevated_parent',
     ('GET', '/pilot/owner/deletion-receipts'): 'require_elevated_parent',
     ('GET', '/pilot/me/learners/{learner_id}/diagnostic'): 'require_educator',
-    ('GET', '/backup-status'): 'require_parent',
+    ('GET', '/records-protection'): 'require_parent',
     ('GET', '/admin/agentic-loop-stats'): 'require_parent',
     ('GET', '/admin/ai-provider'): 'require_parent',
     ('POST', '/admin/ai-provider'): 'require_elevated_parent',
@@ -660,6 +660,17 @@ def test_the_walk_finds_the_whole_application():
     Pin a floor well below the real count but far above the one route
     `app.routes` yields if the lazy-inclusion detail above is ever missed."""
     assert len(list(_assembled_routes())) >= 60
+
+
+def test_no_route_of_bedes_own_is_refused_by_its_own_guard():
+    """ExfiltrationGuard refuses any address containing a blocked word, and
+    alerts. Setup's backup check once lived at /records-protection: it worked in its
+    own tests, which mounted it without the guard, and was refused in every
+    real Bede, so every family was told its backups could not be checked."""
+    from core.middleware import _BLOCKED_ENDPOINTS
+    refused = [(path, word) for path in (route.path.lower() for route in _assembled_routes())
+               for word in _BLOCKED_ENDPOINTS if word in path]
+    assert refused == []
 
 
 def test_newly_registered_router_missing_from_table_is_detected():

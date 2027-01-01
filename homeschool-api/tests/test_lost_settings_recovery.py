@@ -795,7 +795,7 @@ def test_a_child_is_refused_what_a_parent_is_told(monkeypatch, role):
     app.include_router(backup_status.router)
     app.dependency_overrides[get_db] = lambda: None
     token = create_access_token({"sub": role, "role": role}, fingerprint=compute_fingerprint("testclient", "t"))
-    answer = TestClient(app).get("/backup-status", headers={"Authorization": f"Bearer {token}", "User-Agent": "t"})
+    answer = TestClient(app).get("/records-protection", headers={"Authorization": f"Bearer {token}", "User-Agent": "t"})
     assert answer.status_code == 403 and "backup" not in answer.json(), answer.text
 
 
@@ -814,12 +814,12 @@ def test_the_route_is_for_adults_and_only_for_a_database_on_this_computer(monkey
     app.include_router(backup_status.router)
     app.dependency_overrides[get_db] = lambda: NoRecords()
     client = TestClient(app)
-    assert client.get("/backup-status").status_code in (401, 403)
+    assert client.get("/records-protection").status_code in (401, 403)
     app.dependency_overrides[require_parent] = lambda: {"role": "parent"}
     monkeypatch.setattr(backup_status.settings, "database_url", "postgresql+asyncpg://a:b@db:5432/bede")
-    assert client.get("/backup-status").json() == {"applies": False}, "Windows: no backup is ever noted"
+    assert client.get("/records-protection").json() == {"applies": False}, "Windows: no backup is ever noted"
     monkeypatch.setattr(backup_status.settings, "backups_recorded", True)
-    assert client.get("/backup-status").json() == {
+    assert client.get("/records-protection").json() == {
         "applies": True, "backup": "unknown", "last_backup": None, "kit": "none"}
     monkeypatch.setattr(backup_status.settings, "database_url", "postgresql+asyncpg://a:b@example.test/bede")
-    assert client.get("/backup-status").json() == {"applies": False}
+    assert client.get("/records-protection").json() == {"applies": False}

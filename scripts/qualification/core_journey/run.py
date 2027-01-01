@@ -93,6 +93,7 @@ def main() -> int:
     env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY") and not k.startswith(("STRIPE_", "AZURE_"))}
     env.update(
         PRODUCTION="false", DISABLE_API_DOCS="true", EDUCATOR_PILOT_ENABLED="false",
+        HF_HUB_OFFLINE="1",  # no check uses speech; never fetch its model
         DATABASE_URL="sqlite+aiosqlite:///" + (out / "core.db").as_posix(),
         SECRET_KEY=secrets.token_hex(32), MASTER_SECRET=secrets.token_hex(32),
         PARENT_PASSWORD=password, CHILD_PIN="739184",

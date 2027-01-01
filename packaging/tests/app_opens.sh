@@ -67,10 +67,16 @@ fill_in() {
   [[ "$said" == 200 ]] || { echo "The setup page refused the form (HTTP $said)"; return 1; }
 }
 # What setup says is shown as it happens, so a stopped run still shows how far it got.
-printf '1\n' | start > >(tee "$log/first") 2>&1 &
+# A file, not a pipe: setup leaves services running, and a pipe they held open
+# would keep this step from ending.
+: > "$log/first"
+tail -f "$log/first" & showing=$!
+trap 'kill "$showing" 2>/dev/null || true' EXIT
+printf '1\n' | start >> "$log/first" 2>&1 &
 setting_up=$!
 fill_in "$setting_up"
 wait "$setting_up"
+kill "$showing"
 [[ "$(uname -s)" != Darwin ]] || bede_engine_env "$home"
 opens; ok "Bede opens the first time, over a checked secure connection"
 mode() { ls -ld "$1" | cut -c 1-10; }

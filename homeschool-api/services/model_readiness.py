@@ -206,6 +206,10 @@ async def run(settings: Any = None,
         else:
             last_alert = None
             down_since = None
+            if r.state == READY:
+                # At most hourly, and only ever a notice for an adult.
+                from services import ollama_version
+                await ollama_version.refresh_if_due(settings)
         await sleep(next_delay(r))
 
 

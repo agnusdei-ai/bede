@@ -1980,6 +1980,11 @@
       "dot": "haz un punto"
     }
   },
+  "modelServer": {
+    "title": "Ollama necesita una actualización",
+    "what": "Ollama, el programa que hace funcionar la IA de Bede en esta computadora, está en la versión {{installed}}. La versión {{minimum}} corrige problemas de seguridad. Mientras tanto, las lecciones siguen funcionando.",
+    "next": "Descarga la versión actual desde ollama.com/download y ábrela en la computadora donde funciona Bede. Los modelos que ya tienes se conservan."
+  },
   "voiceStatus": {
     "title": "La voz de Bede",
     "local": {

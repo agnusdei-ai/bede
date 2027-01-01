@@ -371,6 +371,11 @@ def _model_readiness_detail() -> dict:
     return model_readiness.current().detail()
 
 
+def _model_server_report() -> dict | None:
+    from services import ollama_version
+    return ollama_version.current()
+
+
 @router.get("/status")
 async def system_status(
     db: AsyncSession = Depends(get_db),
@@ -401,6 +406,10 @@ async def system_status(
         # (services/model_readiness.py): state, reason code, since, last
         # check, consecutive failures. Codes only, never a host or model name.
         "model": _model_readiness_detail(),
+        # Whether this computer's Ollama is older than the version with the
+        # security fixes Bede expects (services/ollama_version.py). Null when
+        # it is not Ollama or has not answered. A notice, never a block.
+        "model_server": _model_server_report(),
         # How many children can be in a lesson at the same time on this
         # installation (services/lesson_seats.py); null when there is no limit.
         # Setup shows it beside the children, so a larger family learns it

@@ -455,6 +455,12 @@ class Settings(BaseSettings):
     # It is never used for a child who may be telling Bede about harm: a family
     # gets no safeguarding email (services/safeguarding_alerts.py).
     parent_email: str = ""
+    # A second address told when Bede blocks an attempt to take data out, for
+    # an installation someone else looks after (a school's IT contact, say).
+    # Empty, the default, sends no second notice; the parent is still told at
+    # PARENT_EMAIL. core/security_alerts.py reads the variable directly, so
+    # its tests run without this module.
+    bede_security_alert_email: str = ""
     # Added to the crisis reply a child sees. The defaults are United States
     # services and say so, because an install does not know what country it is
     # in. Checked 2026-12-28 on 988lifeline.org, childhelphotline.org and

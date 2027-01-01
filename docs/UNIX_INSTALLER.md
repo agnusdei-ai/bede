@@ -67,6 +67,11 @@ they hold no child information. The wording is a draft for counsel. See
 
 ## Local AI (Ollama)
 
+If Ollama is already on the computer and is older than 0.35.0, the installer
+says so and carries on. That version fixes security problems, so update it from
+<https://ollama.com/download>; your models stay. Bede shows the same notice in
+Setup until it is done.
+
 Same hardware-tiering logic as `Setup-Bede.ps1`, deliberately kept in sync
 (that script's `$OllamaModelTiers` table and this script's
 `ollama_model_for_tier`, checked against each other by

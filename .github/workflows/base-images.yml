@@ -1,0 +1,81 @@
+name: Base images
+
+# Every outside image a family runs is fixed to one exact build
+# (scripts/base_images.py). On a pull request this refuses an unpinned one. Once
+# a week it looks up each tag and opens one pull request with the new digests,
+# so the maintainers' security fixes still arrive, after CI has run on them.
+# It never merges.
+#
+# Opening the pull request needs Settings > Actions > General > "Allow GitHub
+# Actions to create and approve pull requests". With it off the run fails,
+# loudly, as security-patch.yml's does.
+on:
+  pull_request:
+  schedule:
+    - cron: '11 10 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: base-images-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Base images are pinned
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: python3 scripts/base_images.py --check
+
+  refresh:
+    name: Propose current base images
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write        # to push the refresh branch, never main
+      pull-requests: write   # to open or update the standing pull request
+    env:
+      BRANCH: chore/base-images
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Look up every image and rewrite the digests
+        run: |
+          python3 scripts/base_images.py --update
+          python3 scripts/base_images.py --check
+      - name: Open or update the standing pull request
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo "Every image is already current."
+            exit 0
+          fi
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git commit -am "Move the base images to their current builds"
+          remote_sha="$(git ls-remote --heads origin "refs/heads/$BRANCH" | awk '{print $1}')"
+          git push --force-with-lease="refs/heads/$BRANCH:$remote_sha" origin "HEAD:refs/heads/$BRANCH"
+          {
+            echo 'Freeze exception: 1 (security fix)'
+            echo
+            echo 'Opened by `.github/workflows/base-images.yml`. Each tag is unchanged; only the'
+            echo 'digest moved, to the build the maintainer publishes under that tag today.'
+            echo
+            echo '**Before merging:** the deployment checks must pass on these images. GitHub may'
+            echo 'not start them by itself for a pull request a workflow opened; close and reopen'
+            echo 'it if they are missing.'
+          } > /tmp/body.md
+          if gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -qx OPEN; then
+            gh pr edit "$BRANCH" --body-file /tmp/body.md
+          else
+            gh pr create --base main --head "$BRANCH" --title "Move the base images to their current builds" --body-file /tmp/body.md
+          fi

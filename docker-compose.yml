@@ -176,6 +176,9 @@ services:
       # harmful-file alerts and an adult's sign-in link. Reuses RESEND_API_KEY
       # above. Never used for a child who may be telling Bede about harm.
       - PARENT_EMAIL=${PARENT_EMAIL:-}
+      # Optional: a second address for blocked data-access notices. Empty
+      # sends none; Agnus Dei is never told by default.
+      - BEDE_SECURITY_ALERT_EMAIL=${BEDE_SECURITY_ALERT_EMAIL:-}
       - SCHOOL_SAFEGUARDING_EMAIL=${SCHOOL_SAFEGUARDING_EMAIL:-}
       # Optional — where in-app feedback is routed. Unset means POST
       # /feedback returns 404 and the frontend hides the feedback UI
@@ -619,7 +622,7 @@ services:
   # nothing else), and holds that one credential: never the owner's, never
   # the API's. The dump goes to stdout; nothing is written in the container.
   backup:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     profiles: ["backup"]
     entrypoint: ["pg_dump", "--no-password"]
     user: postgres
@@ -657,7 +660,7 @@ services:
   # official Postgres image's own entrypoint needs broader capabilities to
   # initialize/manage its data directory (chown, etc.) on first run.
   db:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     profiles: ["local-db"]
     environment:
       - POSTGRES_USER=sage
@@ -788,7 +791,7 @@ services:
   # Tablets and other LAN devices connect here. Run "make caddy-trust" once
   # per device to install the local root CA so there are no cert warnings.
   caddy:
-    image: caddy:2-alpine
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     ports:
       - "0.0.0.0:80:80"
       - "0.0.0.0:443:443"

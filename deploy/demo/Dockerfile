@@ -14,7 +14,7 @@
 # and carries no voice at all. tests/test_demo_voice_image.py.
 
 # ── Stage 1: Bede's voice, built exactly as voice-service/Dockerfile builds it
-FROM python:3.12-slim AS voice
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS voice
 RUN python -m venv /opt/voice-venv
 COPY voice-service/requirements.lock.txt /opt/voice/requirements.lock.txt
 RUN /opt/voice-venv/bin/pip install --no-cache-dir --require-hashes -r /opt/voice/requirements.lock.txt
@@ -38,8 +38,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --no-create-home --shell /bin/false sage
 WORKDIR /app
-COPY homeschool-api/requirements.in .
-RUN pip install --no-cache-dir -r requirements.in
+COPY homeschool-api/requirements.lock.txt .
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock.txt
 # Demo only: its database lives in memory (core/database.py).
 COPY deploy/demo/requirements.lock.txt /opt/demo/requirements.lock.txt
 RUN pip install --no-cache-dir --require-hashes -r /opt/demo/requirements.lock.txt

@@ -311,3 +311,25 @@ async def test_anomaly_alert_recursion_does_not_trigger_itself(demo_db, audit_ta
     # itself, log_event(ANOMALY_ALERT, ...) inside _fire_anomaly_alert
     # would recurse into another alert, and this would be >1.
     assert sum(1 for e in entries if e.get("event") == AuditEvent.ANOMALY_ALERT) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_blocked_data_request_still_tells_the_parent(demo_db, audit_tasks, monkeypatch):
+    """The family's own notice does not depend on BEDE_SECURITY_ALERT_EMAIL:
+    one blocked attempt is enough, and it goes to PARENT_EMAIL."""
+    from core.config import settings
+    from services import email_service
+
+    sent = []
+
+    async def capture(to_address, subject, html_body, **_):
+        sent.append(to_address)
+        return True
+
+    monkeypatch.delenv("BEDE_SECURITY_ALERT_EMAIL", raising=False)
+    monkeypatch.setattr(settings, "parent_email", "parent@example.com")
+    monkeypatch.setattr(email_service, "email_configured", lambda: True)
+    monkeypatch.setattr(email_service, "send_email", capture)
+    await log_event(AuditEvent.SUSPICIOUS_REQUEST, ip="192.168.1.40", success=False)
+    await asyncio.gather(*audit_tasks)
+    assert sent == ["parent@example.com"]

@@ -1,6 +1,6 @@
 # Pinned by digest so the base (and its OpenSSL, which supplies the hybrid
 # post-quantum TLS groups to outbound calls) cannot change under a rebuild.
-# Refresh deliberately: docker buildx imagetools inspect python:3.12-slim
+# Refreshed weekly by pull request (.github/workflows/base-images.yml).
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 # libsndfile: soundfile audio I/O (all audio decoding in this service goes
@@ -14,15 +14,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN useradd --no-create-home --shell /bin/false sage
 
 WORKDIR /app
-# requirements.in is this image's human-edited, floor-pinned source of
-# intent. CI (.github/workflows/test.yml) installs from the hash-verified
-# requirements.lock.txt instead, for reproducibility.
+# The hash-locked list CI tests and audits, not requirements.in's minimum
+# versions, so a family runs exactly the packages that passed. --require-hashes
+# also refuses a package whose file was swapped after it was locked.
+# requirements.in stays the human-edited source the lock is made from.
+# tests/test_image_dependencies_locked.py pins this for every shipped image.
 #
 # There is no PyTorch here. Voice sign-in's speaker encoder runs in NumPy
 # (services/speaker_encoder.py) from weights stored in third_party/, and the
 # Whisper fallback uses CTranslate2, which has no torch dependency.
-COPY requirements.in .
-RUN pip install --no-cache-dir -r requirements.in
+COPY requirements.lock.txt .
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock.txt
 
 # Pre-download the faster-whisper fallback-STT model weights into the image
 # at build time. The api container below runs read_only:true in production

@@ -8,7 +8,7 @@
 # core/pin_policy.py and core/offline_boundary.py (the API's own rules, so
 # the wizard never writes a .env the API refuses) — see setup-gui.* for the
 # exact build command.
-FROM python:3.12-alpine
+FROM python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc
 
 WORKDIR /app
 COPY homeschool-api/core/pin_policy.py homeschool-api/core/offline_boundary.py homeschool-api/core/env_secret.py homeschool-api/core/__init__.py /app/homeschool-api/core/

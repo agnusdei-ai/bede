@@ -1980,6 +1980,11 @@
       "dot": "make a dot"
     }
   },
+  "modelServer": {
+    "title": "Ollama needs an update",
+    "what": "Ollama, the program that runs Bede's AI on this computer, is version {{installed}}. Version {{minimum}} fixes security problems. Lessons keep working in the meantime.",
+    "next": "Download the current version from ollama.com/download and open it on the computer Bede runs on. The models you already have stay."
+  },
   "voiceStatus": {
     "title": "Bede's voice",
     "local": {

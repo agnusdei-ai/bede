@@ -112,3 +112,41 @@ def test_an_altered_key_is_still_refused_in_parent_setup(monkeypatch, keypair):
     with pytest.raises(HTTPException) as refused:
         asyncio.run(_apply(monkeypatch, "LICENSE_KEY=" + altered))
     assert refused.value.status_code == 422
+
+
+def test_setup_reads_every_kind_of_key_the_app_accepts(monkeypatch):
+    """Setup once refused every trial key the license server makes: those end
+    at an instant, and setup read only a date, so a family pasting a good key
+    was told it could not be read."""
+    from datetime import date, datetime, timedelta, timezone
+    import base64
+    import json
+
+    from Crypto.PublicKey import ECC
+    from Crypto.Signature import eddsa
+
+    from core import licensing
+
+    wizard = _wizard()
+    signer = ECC.generate(curve="ed25519")
+    monkeypatch.setattr(licensing, "PUBLIC_KEY_PEM", signer.public_key().export_key(format="PEM"))
+
+    def made(tier, issued, expires):
+        text = lambda b: base64.urlsafe_b64encode(b).decode().rstrip("=")
+        payload = json.dumps({"id": "s", "licensee": "Sample", "tier": tier, "seats": 6,
+                              "issued": issued, "expires": expires}).encode()
+        return f"{text(payload)}.{text(eddsa.new(signer, 'rfc8032').sign(payload))}"
+
+    def instant(at):  # exactly JavaScript's toISOString(), which is what the license server signs
+        return at.strftime("%Y-%m-%dT%H:%M:%S.") + f"{at.microsecond // 1000:03d}Z"
+
+    now, term = datetime.now(timezone.utc), timedelta(hours=720)
+    good = [made("trial", instant(now), instant(now + term)),
+            made("trial", str(date.today()), str(date.today() + timedelta(days=30))),
+            made("core", str(date.today()), None)]
+    for given in good:
+        assert not licensing.verify_license(given).is_expired
+        assert wizard.license_preflight_error(given, "homeschool", "") == ""
+    ended = made("trial", instant(now - term - timedelta(minutes=1)), instant(now - timedelta(minutes=1)))
+    assert licensing.verify_license(ended).is_expired
+    assert "expired on" in wizard.license_preflight_error(ended, "homeschool", "")

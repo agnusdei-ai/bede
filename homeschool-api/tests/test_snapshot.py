@@ -583,6 +583,18 @@ def test_a_leftover_lock_whose_number_another_program_has_now_does_not_block(ins
     assert _run(install, "backup", []).returncode == 0
 
 
+def test_a_leftover_lock_whose_number_is_now_its_own_does_not_block(install):
+    """Numbers start again after a power cut, so the next try can be given the old one."""
+    _first_backup(install)
+    folder, state, _, bin_dir = install
+    (folder / "snapshot-lock").mkdir()
+    done = subprocess.run(["bash", "-c", 'echo $$ > "$2/snapshot-lock/pid"; exec bash "$1" backup "$2"', "x",
+                           str(ROOT / "scripts/snapshot/snapshot.sh"), str(folder)], capture_output=True, text=True, timeout=60,
+                          env={"PATH": f"{bin_dir}{os.pathsep}/usr/bin:/bin", "HOME": str(state), "LANG": "en_US.UTF-8", "BEDE_NO_DIALOGS": "1",
+                               "FAKE_STATE": str(state), "FAKE_API": str(ROOT / "homeschool-api"), "BEDE_SNAPSHOT_API_TRIES": "1"}, stdin=subprocess.DEVNULL)
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
 @pytest.mark.parametrize("left", [None, ""])
 def test_status_never_opens_a_dialog_when_the_settings_file_is_gone(install, left):
     """The Mac app asks for it by itself each time its window comes forward."""

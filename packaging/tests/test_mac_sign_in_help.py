@@ -52,7 +52,7 @@ def _run(tmp_path, helper, *args, answer="", enrolled=False, down=False, too_old
     stubs = {
         "docker": f"""echo "$PWD|$*" >> "{calls}"
 case "$*" in
-  info*) exit 0 ;;
+  info*) echo 29.0.0; exit 0 ;;
   *"adult_enrol_link.py || exit 3"*) [ -f "{up}" ] || exit 1; exit {3 if too_old else 0} ;;
   *" up -d"*) {'exit 1' if broken else f'touch "{up}"; exit 0'} ;;
   {'*adult_enrol_link*' if too_old or broken else 'unused'}) exit 1 ;;

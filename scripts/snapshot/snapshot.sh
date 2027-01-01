@@ -356,8 +356,8 @@ fi
 lock="$folder/snapshot-lock"
 running() {  # [lock folder]: is the run that holds the lock still alive?
   local holder; holder="$(cat "${1:-$lock}/pid" 2>/dev/null || true)"
-  # The number of a run that was cut off can belong to another program now.
-  [[ -n "$holder" ]] && ps -ww -o command= -p "$holder" 2>/dev/null | grep -F snapshot.sh >/dev/null
+  # The number of a run that was cut off can belong to another program now, or to this one.
+  [[ -n "$holder" && "$holder" != $$ ]] && ps -ww -o command= -p "$holder" 2>/dev/null | grep -F snapshot.sh >/dev/null
 }
 # Where the settings are saved before the databases are swapped (Linux, Campus), a
 # restore that was cut off is told apart by what it wrote down, never by whether

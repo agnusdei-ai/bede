@@ -505,6 +505,11 @@ def _recommended_on(tmp_path, *, os_name, arm64, ram_gib, vram_mb=""):
         % (ram_gib * 1073741824, "1" if arm64 else "0"))
     if vram_mb:
         (bin_dir / "nvidia-smi").write_text(f"#!/bin/sh\necho {vram_mb}\n")
+    # Linux reads its memory from /proc/meminfo, which a Mac does not have and a
+    # Linux test machine would answer with its own size.
+    (bin_dir / "grep").write_text(
+        "#!/bin/sh\n[ \"$*\" = 'MemTotal /proc/meminfo' ] && exec echo 'MemTotal: %d kB'\nexec %s \"$@\"\n"
+        % (ram_gib * 1048576, shutil.which("grep")))
     for f in bin_dir.iterdir():
         f.chmod(0o755)
     snippet = (_bash_region() + "\nhave() { command -v \"$1\" >/dev/null 2>&1; }\n"
@@ -532,6 +537,15 @@ def test_a_linux_pc_is_still_sized_by_its_nvidia_card(tmp_path):
     that) never moves a PC onto the Mac table."""
     assert _recommended_on(tmp_path, os_name="linux", arm64=True, ram_gib=64,
                            vram_mb="12288") == "ministral-3:14b"
+
+
+def test_a_linux_pc_without_an_nvidia_card_is_sized_by_its_memory(tmp_path):
+    (tmp_path / "small").mkdir()
+    (tmp_path / "large").mkdir()
+    small, large = (_recommended_on(tmp_path / name, os_name="linux", arm64=False, ram_gib=ram)
+                    for name, ram in (("small", 8), ("large", 64)))
+    assert small == _bash_out(f"ollama_model_for_tier $(hardware_tier '' 8)")
+    assert large == _bash_out(f"ollama_model_for_tier $(hardware_tier '' 64)")
 
 
 @pytest.mark.parametrize("ram_gib", [8, 16, 24, 32, 48, 64])

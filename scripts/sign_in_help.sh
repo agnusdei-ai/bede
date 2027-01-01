@@ -76,6 +76,15 @@ confirmed() {
   esac
 }
 
+# Never on records that a cut-off restore left in place, nor without the settings
+# they need: snapshot.sh knows, and says so in the family's language.
+stop_if_restore_is_needed() {
+  [ -f compose.yaml ] && grep -q '== check' snapshot.sh 2>/dev/null || return 0
+  records="$(LC_ALL="$language" bash ./snapshot.sh check "$folder" 2>/dev/null)" && return 0
+  say "${records:-$not_running}"
+  exit 1
+}
+
 # An installed release (compose.yaml, no source code) has its own project name
 # and files, the same ones start.sh and uninstall.sh use. The optional parts,
 # such as the local database, come from COMPOSE_PROFILES in its .env.
@@ -83,6 +92,7 @@ compose=(docker compose)
 up=(up -d)
 if [ -f compose.yaml ] && [ -f RELEASE ]; then
   if [ ! -s .env ]; then
+    stop_if_restore_is_needed
     [ "$first_time" = true ] || say "$not_installed"
     exit 0
   fi
@@ -111,6 +121,8 @@ if ! docker info >/dev/null 2>&1; then
     sleep 2; waited=$((waited + 2))
   done
 fi
+
+stop_if_restore_is_needed  # asked before anything is started
 
 link_command() {
   if [ "$first_time" = true ]; then

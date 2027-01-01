@@ -10,6 +10,9 @@
     "empty": "No records found for this name."
   },
   "login": {
+    "pausedAdult": "Bede is being updated, so nobody can sign in right now. Please wait a few minutes, then try again. Work Bede has already saved is still there. Words typed on this device and not yet saved may not be kept. If Bede does not come back, open Bede Installer on the computer that runs Bede.",
+    "pausedChild": "Bede is being updated, so nobody can sign in right now. Wait a few minutes, then try again. Work Bede has already saved is still there. Words you typed and Bede had not saved yet may not be kept. If Bede does not come back, ask your parent for help.",
+    "pausedRetry": "Try again",
     "tagline": "A classical tutor for your child",
     "welcome": "Welcome, {{name}}!",
     "roleParent": "Parent",
@@ -348,6 +351,24 @@
     "locked": "Locked after too many wrong tries. Setting the PIN again unlocks it.",
     "hint": "With their own PIN, the family PIN no longer signs this child in. They type their name and their PIN.",
     "saveFirst": "Save this student first to give them their own PIN."
+  },
+  "openSessions": {
+    "title": "Who is signed in",
+    "line": "{{name}}, {{device}}, since {{since}}. Ends {{until}}.",
+    "thisOne": "(this sign-in)",
+    "help": "To end a sign-in, sign out on that device, or wait until the time shown. Closing the page does not sign out.",
+    "role": { "parent": "Parent", "child": "Student", "educator": "Educator" },
+    "device": {
+      "ipad": "iPad",
+      "iphone": "iPhone",
+      "android": "Android device",
+      "chromebook": "Chromebook",
+      "windows": "Windows computer",
+      "mac": "Mac",
+      "mac_or_ipad": "Mac or iPad",
+      "linux": "Linux computer",
+      "other": "Other device"
+    }
   },
   "parentSetup": {
     "title": "Plan Today's Pod",
@@ -1979,6 +2000,19 @@
       "flick": "flick up at the end",
       "dot": "make a dot"
     }
+  },
+  "backupNotice": {
+    "title": "Keep your family's records safe",
+    "old": "Your last complete backup was made on {{date}}. If this computer fails, work done since then would be lost.",
+    "unknown": "Bede has no record of a complete backup. If this computer fails, your children's records could be lost.",
+    "unconfirmed": "Bede has not yet seen you type your Recovery Kit. Without the Kit, no backup can be opened.",
+    "next": "On the computer that runs Bede, choose Back up Bede (on a Mac, it is in the Bede Installer app). Type your Kit if Bede asks for it.",
+    "noKit": "Bede cannot make a backup yet because it has no Recovery Kit to protect one. If this computer fails, your children's records could be lost.",
+    "noKitNext": "On the computer that runs Bede, choose Help me sign in (on a Mac, it is in the Bede Installer app). Set up sign-in and keep the Kit it shows you.",
+    "kitUnread": "Bede could not read its Recovery Kit record, so it does not know whether your backups can be opened.",
+    "kitUnreadNext": "Do not delete anything. Write to bede@agnusdei.ai.",
+    "failed": "Bede could not check your backups just now, so it does not know whether your children's records are protected.",
+    "failedNext": "Reload this page to check again."
   },
   "voiceStatus": {
     "title": "Bede's voice",

@@ -34,6 +34,7 @@ from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core import open_sessions
 from core.database import DeviceRecord
 
 log = logging.getLogger(__name__)
@@ -131,6 +132,7 @@ async def revoke(db: AsyncSession, device_id: str) -> bool:
         return False
     row.revoked = True
     row.revoked_at = datetime.now(timezone.utc)
+    await open_sessions.forget(db, device_id=device_id)
     await db.commit()
     with _lock:
         _revoked_cache.add(device_id)

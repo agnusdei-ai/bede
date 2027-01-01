@@ -321,7 +321,7 @@ export default function TutorSession() {
         // words; the notice is that promise kept at the moment it applies.
         setLogoutNotice('break-inactivity')
         flushLessonSaving([useSessionStore.getState().currentSubject])
-        logout()
+        logout({ idle: true })
         navigate('/', { replace: true })
       }
     }, 15000)

@@ -96,8 +96,18 @@ class World:
 
     # ── tokens ────────────────────────────────────────────────────────────
     def admin(self) -> dict:
-        from core.security import create_access_token
-        return bearer(create_access_token(dict(ADMIN_CLAIMS)))
+        return bearer(self._sign_in(dict(ADMIN_CLAIMS)))
+
+    def _sign_in(self, claims: dict) -> str:
+        """The token a real sign-in issues, with its open session."""
+        from datetime import timedelta
+
+        from core import open_sessions
+
+        async def issue():
+            async with self.factory() as s:
+                return await open_sessions.issue(s, claims, fingerprint=None, expires_delta=timedelta(hours=1))
+        return self.run(issue)
 
     loop: object = None
 
@@ -115,8 +125,7 @@ class World:
     def teacher(self, teacher_id: str, ev: int | None = None) -> dict:
         """A token exactly as a passkey login issues it, at the teacher's
         CURRENT credential version unless one is given (a stale token)."""
-        from core.security import create_access_token
-        return bearer(create_access_token({
+        return bearer(self._sign_in({
             "role": "educator", "sub": teacher_id, "auth_method": "webauthn_uv",
             "ev": self.credential_version(teacher_id) if ev is None else ev,
         }))

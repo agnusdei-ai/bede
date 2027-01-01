@@ -10,6 +10,9 @@
     "empty": "No hay registros para este nombre."
   },
   "login": {
+    "pausedAdult": "Bede se está actualizando y por ahora nadie puede entrar. Espere unos minutos e inténtelo de nuevo. El trabajo que Bede ya guardó sigue ahí. Lo que se escribió en este dispositivo y aún no se guardó podría perderse. Si Bede no vuelve, abra Bede Installer en la computadora donde funciona Bede.",
+    "pausedChild": "Bede se está actualizando y por ahora nadie puede entrar. Espera unos minutos e inténtalo de nuevo. El trabajo que Bede ya guardó sigue ahí. Lo que escribiste y Bede aún no había guardado podría perderse. Si Bede no vuelve, pide ayuda a tu mamá o a tu papá.",
+    "pausedRetry": "Intentar de nuevo",
     "tagline": "Un tutor clásico para tus hijos",
     "welcome": "¡Hola, {{name}}!",
     "roleParent": "Padres",
@@ -348,6 +351,24 @@
     "locked": "Bloqueado por demasiados intentos. Al crear el PIN de nuevo se desbloquea.",
     "hint": "Con su propio PIN, el PIN de la familia ya no sirve para este niño. Escribe su nombre y su PIN.",
     "saveFirst": "Guarda primero a este alumno para darle su propio PIN."
+  },
+  "openSessions": {
+    "title": "Quién tiene la sesión abierta",
+    "line": "{{name}}, {{device}}, desde {{since}}. Termina {{until}}.",
+    "thisOne": "(esta sesión)",
+    "help": "Para terminar una sesión, ciérrela en ese dispositivo o espere hasta la hora indicada. Cerrar la página no cierra la sesión.",
+    "role": { "parent": "Adulto", "child": "Estudiante", "educator": "Educador" },
+    "device": {
+      "ipad": "iPad",
+      "iphone": "iPhone",
+      "android": "dispositivo Android",
+      "chromebook": "Chromebook",
+      "windows": "computadora con Windows",
+      "mac": "Mac",
+      "mac_or_ipad": "Mac o iPad",
+      "linux": "computadora con Linux",
+      "other": "otro dispositivo"
+    }
   },
   "parentSetup": {
     "title": "Planificar el grupo de hoy",
@@ -1979,6 +2000,19 @@
       "flick": "termina con una colita hacia arriba",
       "dot": "haz un punto"
     }
+  },
+  "backupNotice": {
+    "title": "Proteja los registros de su familia",
+    "old": "Su última copia de seguridad completa se hizo el {{date}}. Si esta computadora falla, se perdería el trabajo hecho desde entonces.",
+    "unknown": "Bede no tiene registro de ninguna copia de seguridad completa. Si esta computadora falla, podrían perderse los registros de sus hijos.",
+    "unconfirmed": "Bede todavía no ha visto que usted escriba su Kit de recuperación. Sin el Kit no se puede abrir ninguna copia.",
+    "next": "En la computadora donde funciona Bede, elija Back up Bede (guardar una copia). En Mac está en la aplicación Bede Installer. Escriba su Kit si Bede se lo pide.",
+    "noKit": "Bede todavía no puede hacer copias de seguridad porque no tiene un Kit de recuperación para protegerlas. Si esta computadora falla, podrían perderse los registros de sus hijos.",
+    "noKitNext": "En la computadora donde funciona Bede, elija Help me sign in (ayuda para entrar). En Mac está en la aplicación Bede Installer. Configure la entrada y guarde el Kit que se le muestra.",
+    "kitUnread": "Bede no pudo leer los datos de su Kit de recuperación, así que no sabe si sus copias se pueden abrir.",
+    "kitUnreadNext": "No borre nada. Escriba a bede@agnusdei.ai.",
+    "failed": "Bede no pudo revisar sus copias de seguridad en este momento, así que no sabe si los registros de sus hijos están protegidos.",
+    "failedNext": "Vuelva a cargar esta página para revisar otra vez."
   },
   "voiceStatus": {
     "title": "La voz de Bede",

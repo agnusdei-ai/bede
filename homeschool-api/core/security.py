@@ -20,6 +20,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 from datetime import timedelta
 from typing import Optional
 
@@ -36,6 +37,20 @@ def _b64url_encode(data: bytes) -> str:
 def _b64url_decode(s: str) -> bytes:
     padding = 4 - len(s) % 4
     return base64.urlsafe_b64decode(s + "=" * (padding % 4))
+
+
+def now_seconds() -> int:
+    """The clock a token's expiry is judged by, in the whole seconds ``exp``
+    uses: a token is accepted while ``exp >= now_seconds()``. Rounded up, so
+    it is the same test as comparing with the fractional time.
+    core/open_sessions.py uses this too, so a session row and its token stop
+    counting at the same instant."""
+    return math.ceil(public_demo_beta.utc_now().timestamp())
+
+
+def token_expiry(token: str) -> int:
+    """The ``exp`` inside a token this process has just created."""
+    return json.loads(_b64url_decode(token.split(".")[1]))["exp"]
 
 
 def create_access_token(
@@ -144,7 +159,7 @@ def decode_token(token: str, expected_domain: Optional[str] = None) -> Optional[
         # treating a missing exp as "never expires" would make any such
         # token valid forever.
         exp = payload.get("exp")
-        if type(exp) is not int or exp < public_demo_beta.utc_now().timestamp():
+        if type(exp) is not int or exp < now_seconds():
             return None
         # Also reject previously issued demo JWTs whose original expiry was
         # later. Every bearer-token entry point uses this verifier.

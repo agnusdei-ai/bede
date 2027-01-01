@@ -192,7 +192,12 @@ def test_unassigned_device_and_legacy_tokens_are_refused(client):
     assert _narration(client, ONE) is True and _narration(client, TWO) is True
 
 
-def test_reassigning_the_device_rotates_the_nonce_and_kills_old_tokens(client):
+def test_reassigning_the_device_rotates_the_nonce_and_kills_old_tokens(client, monkeypatch):
+    # Reassigning also ends the sign-in itself (tests/test_open_sessions.py).
+    # Left open here, so the nonce is shown to refuse on its own.
+    async def leave_open(*_a):
+        pass
+    monkeypatch.setattr("core.open_sessions.forget_shared_pin", leave_open)
     _assign(client, TABLET_A, ONE)
     old, _ = _child_login(client, TABLET_A)
     _assign(client, TABLET_A, ONE)  # same learner, fresh nonce

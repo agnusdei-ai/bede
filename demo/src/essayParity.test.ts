@@ -22,6 +22,8 @@ const read = (root: string, path: string) => readFileSync(join(root, path), 'utf
 const COMPONENT_SUBS: [string, string][] = [
   ["from '../services/api'", "from './essayShared'"],
   ["from '../services/essayStudioApi'", "from './essayStudioApi'"],
+  // The app's sign-out waits for a closing essay's last save; the demo has no such sign-out.
+  ["from '../services/openSessions'", "from './essayShared'"],
   ["from '../types'", "from './essayShared'"],
   // The top-bar layout classes: a demo-local copy, held equal to the app's
   // by lessonHeaderLayout.test.ts.

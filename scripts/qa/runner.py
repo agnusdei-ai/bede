@@ -29,6 +29,7 @@ PATTERNS = (
     ("authorization", r"forbidden|unauthorized|401|403|cross.campus|webauthn"),
     ("test_flakiness", r"timed out|TimeoutError|race condition|flaky"),
 )
+SLOW_TESTS = Path(__file__).with_name("slow_tests.json")
 SENSITIVE = re.compile(r"(?i)(api[_-]?key|password|secret|token|authorization)([=: ]+)([^ ,\n]+)")
 
 
@@ -90,6 +91,31 @@ def run_command(argv: list[str], cwd: Path, timeout: int,
             "diagnostic_excerpt": "\n".join(output.splitlines()[-90:])[-10000:] if code else ""}
 
 
+def share(argv: list[str], cwd: Path, part: int, parts: int) -> list[str]:
+    """This part's share of a pytest command's test files, or [] for none.
+
+    Every file is in exactly one part. They are dealt out longest first, each to
+    the part with the least to do so far, so the parts take about as long as each
+    other. How long comes from slow_tests.json (seconds, measured); a file that is
+    not in it is guessed from its size. A wrong number only makes the parts less
+    even: no file is left out."""
+    names = [x for x in argv[3:] if not x.startswith("-")]
+    files = {f for name in names for f in (
+        [str(p.relative_to(cwd)) for p in (cwd / name).rglob("test_*.py")] if name.endswith("/") else [name])}
+    if not files:
+        raise ValueError("Cannot split a test command that names no files: " + repr(argv))
+    slow = json.loads(SLOW_TESTS.read_text(encoding="utf-8"))
+    seconds = {f: slow["files"].get(f.split("::")[0]) or
+               (cwd / f.split("::")[0]).stat().st_size / slow["bytes_per_second"] for f in files}
+    load, mine = [0.0] * parts, []
+    for name in sorted(files, key=lambda f: (-seconds[f], f)):
+        least = load.index(min(load))
+        load[least] += seconds[name]
+        if least == part - 1:
+            mine.append(name)
+    return [*argv[:3], *mine, *[x for x in argv[3:] if x.startswith("-")]] if mine else []
+
+
 def missing_local_install(result: dict) -> bool:
     msg = result["diagnostic_excerpt"]
     return bool(re.search(r"ModuleNotFoundError|Cannot find module|node_modules|npm ERR! ENOENT", msg))
@@ -97,7 +123,7 @@ def missing_local_install(result: dict) -> bool:
 
 def execute(root: Path, plan: dict, scope: str, timeout: int,
             repair: bool = False, max_attempts: int = 2,
-            warn_after: int | None = None) -> dict:
+            warn_after: int | None = None, part: tuple[int, int] = (1, 1)) -> dict:
     if max_attempts < 1 or max_attempts > 2:
         raise ValueError("QA repair attempts are bounded to 1 or 2")
     selected = [cmd for cmd in plan["commands"] if cmd["scope"] == scope]
@@ -133,6 +159,10 @@ def execute(root: Path, plan: dict, scope: str, timeout: int,
                    argv == ["npm", "test"])
         if not allowed:
             raise ValueError("Untrusted command in QA plan: " + repr(argv))
+        if part[1] > 1:
+            argv = share(argv, working, *part) if argv[:3] == ["python", "-m", "pytest"] else argv
+            if not argv:
+                continue
         attempt = 0
         while attempt < max_attempts:
             attempt += 1
@@ -178,6 +208,8 @@ def main() -> int:
     p.add_argument("--warn-after", type=int, default=None,
                    help="Seconds after which a still-running test command posts a "
                         "GitHub warning annotation (default: half of --timeout)")
+    p.add_argument("--part", default="1/1",
+                   help="Run one part of the pytest files, such as 2/3")
     p.add_argument("--repair", action="store_true",
                    help="Only reinstall missing local dependencies; no source edits")
     args = p.parse_args()
@@ -190,8 +222,13 @@ def main() -> int:
     if args.timeout < 1 or args.timeout > 3600:
         print("QA timeout must be 1..3600 seconds", file=sys.stderr)
         return 2
+    match = re.fullmatch(r"([1-9]\d?)/([1-9]\d?)", args.part)
+    if not match or int(match[1]) > int(match[2]):
+        print("QA part must look like 2/3", file=sys.stderr)
+        return 2
+    part = (int(match[1]), int(match[2]))
     warn_after = args.warn_after if args.warn_after is not None else args.timeout // 2
-    result = execute(root, plan, args.scope, args.timeout, args.repair, warn_after=warn_after)
+    result = execute(root, plan, args.scope, args.timeout, args.repair, warn_after=warn_after, part=part)
     output = Path(args.report)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")

@@ -171,6 +171,10 @@ async def demo_db(monkeypatch):
 
 def pytest_configure(config):
     config.addinivalue_line(
+        "markers",
+        "real_open_sessions: refuse a token that names no open session (core/open_sessions.py), as a real install does",
+    )
+    config.addinivalue_line(
         "markers", "real_demo_beta: exercise the fixed production beta deadline",
     )
     config.addinivalue_line(
@@ -193,6 +197,19 @@ def pytest_configure(config):
         "markers",
         "real_moderation: run the real moderation classifier (services/moderation.py) in the tutor route instead of the test stub",
     )
+
+
+@pytest.fixture(autouse=True)
+def _hand_made_tokens_need_no_open_session(request, monkeypatch):
+    """Most tests sign a token themselves instead of signing in, so it names no
+    session. Those are let through; a token that does name one is still
+    checked for real, so every test that signs in runs the real check.
+    `@pytest.mark.real_open_sessions` runs the refusal of the first kind too
+    (tests/test_open_sessions.py)."""
+    if not request.node.get_closest_marker("real_open_sessions"):
+        from core import open_sessions
+        monkeypatch.setattr(open_sessions, "SESSION_ROLES", frozenset())
+    yield
 
 
 @pytest.fixture(autouse=True)

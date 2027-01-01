@@ -718,6 +718,14 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   `tests/test_educator_recovery_without_mail.py` (each guard verified by
   breaking it).
 
+- **Signing out did not end a parent, child or educator token — closed
+  2026-12-29.** Such a token stayed valid until it expired. Each now names a
+  row in `open_sessions` (`core/open_sessions.py`), checked on every request
+  and deleted at sign-out, so a signed-out token is refused from the next
+  request. **What remains:** a sign-out that never reaches the server leaves
+  the token valid until it expires, as before. Pinned by
+  `tests/test_open_sessions.py`.
+
 - **A tablet's device id stood in for a child's identity (#761 follow-up) —
   closed for every child who has their own PIN, 2026-11-07.** After #761 a
   child token was bound to a learner by the tablet's `ChildLearnerBinding`

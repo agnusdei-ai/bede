@@ -29,11 +29,12 @@ from fastapi.routing import APIRoute, _IncludedRouter
 
 # Outermost first — this is `app.user_middleware` order, which is the REVERSE
 # of the add_middleware() call order in main.py (Starlette inserts each new
-# entry at the front of the list). GZipMiddleware must stay first here: it is
-# added last in main.py precisely so it compresses only after
+# entry at the front of the list). GZipMiddleware must stay ahead of
+# ExfiltrationGuard: it is added later precisely so it compresses only after
 # ExfiltrationGuard has already scanned the plaintext response. Reversing
 # those two is the original inert-guard bug.
 EXPECTED_MIDDLEWARE = [
+    "RunningRequests",  # only counts; outside everything so it sees whole requests
     "GZipMiddleware",
     "LicenseGateMiddleware",
     "LoggingCORSMiddleware",
@@ -44,7 +45,9 @@ EXPECTED_MIDDLEWARE = [
 ]
 
 # Dependencies that are plumbing rather than protection.
-_NOT_A_GUARD = {"get_db", "bind_request"}
+# require_sign_in_open pauses a sign-in route during an update and lets nobody
+# in; tests/test_open_sessions.py pins which routes carry it.
+_NOT_A_GUARD = {"get_db", "bind_request", "require_sign_in_open"}
 
 # (method, path) -> the guard chain protecting it, or "PUBLIC".
 #
@@ -259,6 +262,7 @@ GUARDS = {
     ('POST', '/pilot/owner/campuses/{campus_id}/learners/{learner_id}/delete'): 'require_elevated_parent',
     ('GET', '/pilot/owner/deletion-receipts'): 'require_elevated_parent',
     ('GET', '/pilot/me/learners/{learner_id}/diagnostic'): 'require_educator',
+    ('GET', '/backup-status'): 'require_parent',
     ('GET', '/admin/agentic-loop-stats'): 'require_parent',
     ('GET', '/admin/ai-provider'): 'require_parent',
     ('POST', '/admin/ai-provider'): 'require_elevated_parent',
@@ -308,8 +312,13 @@ GUARDS = {
     ('POST', '/auth/adult/elevate'): 'require_parent',
     ('POST', '/auth/adult/elevate/options'): 'require_parent',
     ('GET', '/auth/locales'): 'PUBLIC',
+    ('GET', '/auth/sign-in-state'): 'PUBLIC',  # one yes or no, for the sign-in page
+    # 404 to everyone but the update under way (routers/open_sessions.py).
+    ('GET', '/maintenance/running'): 'PUBLIC',
+    ('GET', '/admin/sessions'): 'require_parent',
     ('POST', '/auth/login'): 'PUBLIC',
-    ('POST', '/auth/logout'): 'require_auth',
+    # Any token this server signed may end its own sign-in and nothing else.
+    ('POST', '/auth/logout'): 'PUBLIC',
     ('GET', '/auth/recovery/methods'): 'PUBLIC',
     ('POST', '/auth/educator-login'): 'PUBLIC',
     ('GET', '/auth/educator-mode'): 'PUBLIC',

@@ -123,6 +123,18 @@ foreach ($file in @('RELEASE','ARCH','IMAGE_DIGESTS','WIZARD_IMAGE','RELEASE_PRO
 }
 Set-Location -LiteralPath $runtimeDir
 
+# A restore that was cut off before it opened Bede (Get-RestoreNotes in
+# BedeControl.ps1): what is there now is half of two things, and work done in it
+# would be set aside.
+if (Test-Path -LiteralPath 'snapshot-interrupted') {
+    $begun = @(Get-ChildItem -LiteralPath $runtimeDir -Force -File |
+        Where-Object { $_.Length -gt 0 -and $_.Name -cmatch '^\.env\.before-[0-9]{14}$' } | Sort-Object Name)
+    $opened = if (Test-Path -LiteralPath 'snapshot-opened') { "$(Get-Content -LiteralPath 'snapshot-opened' -TotalCount 1)".Trim() } else { '' }
+    if ($begun.Count -gt 0 -and $begun[-1].Name -cne ('.env.before-' + $opened)) {
+        Stop-Install 'unfinished_restore' 'A restore did not finish, so Bede was not started. Do not delete anything. Choose Restore from a backup in the Bede window.'
+    }
+}
+
 # Docker pulls only digest-pinned images and tags them to the exact source SHA.
 # No Git, floating image tags, build-from-source or unsigned installer downloads.
 foreach ($line in $entries) {

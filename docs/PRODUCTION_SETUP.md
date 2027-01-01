@@ -510,7 +510,7 @@ containment, `docs/INCIDENT_RESPONSE.md`) with a weak replacement value.
 
 ## Security posture settings
 
-Five optional settings control how strict this deployment is. All have safe
+Seven optional settings control how strict this deployment is. All have safe
 defaults, none is required to boot, and **the API logs each one's state at
 startup** — so if you'd rather not read this section, start the stack and
 read the log. `GET /admin/status` reports the same facts.
@@ -519,6 +519,8 @@ read the log. `GET /admin/status` reports the same facts.
 |---|---|---|
 | `ELEVATION_ENFORCED` | `true` | Require a password step-up for management-plane actions — audit log, AI provider, MFA/recovery changes, permanent student deletion. |
 | `ELEVATION_TTL_MINUTES` | `10` | How long a step-up lasts, absolute from the moment of elevation. |
+| `BACKUP_REMINDER_DAYS` | `14` | How old the last complete backup may be before Parent Setup and the Bede Installer say so. The guide asks for one a week, so 14 days is one missed week. Anything but 1 to 365 is read as 14. |
+| `BACKUPS_RECORDED` | `false` | Whether finished backups are noted in Bede. The Mac and Linux installers set it to `true`. Where it is false, as on Windows, Parent Setup says nothing about backups. |
 | `LEGACY_TOKEN_GRACE` | `false` | Accept JWTs issued before identity domains existed. |
 | `DEMO_SECRET_KEY` | unset | Independent signing key for the public demo's identity domain. |
 | `LOCUTO_IPC_ENABLED` | `false` | Run the local-IPC listener that lets a paired `agnusdei-ai/locuto` installation on the same machine talk to Bede. Off by default, and also needs `COMPOSE_PROFILES=locuto`. See below. |

@@ -46,6 +46,7 @@ import threading
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core import open_sessions
 from core.config import settings
 from core.env_secret import matches_env_secret
 from core.credential_hash import hash_secret, verify_secret_off_loop
@@ -143,6 +144,7 @@ async def set_parent_password_override(db: AsyncSession, new_password: str) -> i
         row.hash = digest
         row.salt = salt
         row.credentials_version = new_version
+    await open_sessions.forget(db, role="parent")
     await db.commit()
     _set_cached_version(new_version)
     return new_version

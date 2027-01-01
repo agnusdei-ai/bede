@@ -619,11 +619,68 @@ The Kit is asked for again every 90 days, through stdin, never argv. Signing bac
 Kit; opening a backup takes the Kit alone.
 
 Restore authenticates the whole file, shows counts from it and from the current
-database, seals the current state, then loads the backup into a **new**
+database, stops all but the database once the adult says yes, copies it again and
+seals that (work saved while the question was open must not be lost), then loads the backup into a **new**
 database beside the current one. Only after that loads are `.env`, the database
 names, the certificates and the containers swapped, and the old database is
 dropped only once `/health` answers. Any failure swaps back; `snapshot-interrupted`
-marks a swap that never finished. `snapshot-status` feeds the status shown in
+marks a swap that never finished.
+
+**Settings file (`.env`) lost, damaged, or not the one these records were made
+with (Mac homeschool only; `snapshot.sh`, not `BedeControl.ps1`).** Restore first
+tries the settings the containers were made with (`scripts.found_settings`: one
+whole Bede of this version only, and it says so when a setting may be missing or
+older) and any earlier settings file in the folder, then the backup's `.env`,
+each with the live records: `scripts.settings_fit` tests its
+`MASTER_SECRET` on the database's own key and learner records, read as the local
+database owner. `fits` keeps the live records and saves only `.env`, last;
+`password` does the same after resetting the database's password. `other` or
+`empty` offers the full restore after a sealed copy of what is here that has been
+opened again (no copy, no restore). No answer means unknown: stop, never replace.
+Never generate a secret here.
+
+`snapshot-undo` is written before the first change and names the stage: `started`
+is put back by the next run, `answered` (Bede answered on the new data) is
+finished by it. A database named `bede_before_*` is always the family's own,
+whatever that file says, so nothing may report success while one exists; what was
+swapped in goes to `bede_kept_*`, never dropped by a later run, unless the record
+is whole: until a restore is finished only `api` and `db` run, never `caddy`, so
+nobody has used it. `snapshot.sh check` asks the database before `start.sh` and
+the sign-in help start anything; a new way to start Bede must ask too. `.env` is
+not touched until Bede has answered. A replacement without a copy that restores by
+itself keeps the old database as `bede_kept_ID`, with `.env.kept-ID` when its
+settings are known; Restore offers it back, and nothing else may delete it. Going
+back keeps the newer database the same way. `check` also refuses a whole `.env`
+of other records, since `up` would replace the containers that still hold the
+right settings; `start_db` never recreates the database container.
+Everything else that holds a secret lives in `snapshot-work` (mode 700, removed at
+the end and by the next run), and `keep_log` takes every known value out of
+`snapshot.log`. `tests/test_restore_cut_off_*.py` cut every stage.
+
+**Linux, Campus and Windows keep notes instead of `snapshot-undo`.**
+`.env.before-<number>` (the old settings) and `snapshot-interrupted` are written
+before the swap, and `snapshot-opened` gets the number, and on its second line that
+restore's own safety copy, just before Bede is opened on the restored records.
+Finishing drops what was set aside only when that own copy exists:
+`snapshot-interrupted` may still name an earlier restore's. A cut before that is put back by the next Restore
+(records that were in use become `bede_kept_<number>`, never dropped); after it,
+the restore is finished, because a family may have worked in it. Until one of
+them is done nothing may open Bede: `snapshot.sh check` answers `start.sh` and
+the sign-in help from those notes, `bede-installer` reads them itself, and on
+Windows `Test-RestoreNeeded` (`BedeControl.ps1`) and `Install-Bede.ps1` do. A
+restore that fails gives an earlier one's `snapshot-opened` back.
+`BedeControl.ps1`'s `Get-CutOffStep` is the Windows decision table;
+`tests/test_windows_restore_cut_off.py` runs the window's own functions under
+PowerShell 7 with the stand-in Docker. Windows PowerShell 5.1 and a real Windows
+restore have not been tried.
+
+A finished backup is noted in the database (`kit_state backed_up`,
+`core/backup_state.py`), which is all `GET /backup-status` and Parent Setup's
+`BackupNotice` know. `BACKUP_REMINDER_DAYS` is what counts as recent. Unknown is
+said as unknown. `BACKUPS_RECORDED` (written by `start.sh`) says that finished
+backups are noted at all; Windows does not, so there the notice stays hidden.
+
+`snapshot-status` feeds the status shown in
 the Mac app, the Windows window and the Linux reminder; it says "copy checked,
 restore not tested" and must never call a file comparison a restore test. Local
 Postgres only. Family guide: `docs/PROTECTING_YOUR_BEDE.md`.
@@ -804,6 +861,8 @@ core/
   provider_state.py  DB-backed override for WHICH already-configured AI adapter (services/adapters/) serves as primary — same "DB value wins over env, live, no restart" precedent again, applied to BEDE_ADAPTER_ORDER/BEDE_FORCE_ADAPTER so a parent can move off a degraded provider (e.g. a local Ollama model) from the UI without an .env edit or restart. Caches the chosen provider name in-process (refreshed at startup, like the two modules above) since services/adapters/router.py's FailoverClient consults it on every tutoring turn. Only ever stores the NAME of an already-configured adapter, never a credential. Also holds a SECONDARY override (same DB table, key="secondary" — the primary-key column was always a string rather than a hardcoded singleton for exactly this) letting a parent pick which adapter is tried first if primary errors, meaningful once 3+ adapters are configured (e.g. openai/mistral/anthropic) since with only two the non-primary one is already the only fallback there is. See "Live AI-provider switching" below.
   parent_lockout.py  DB-backed account lockout for the parent role (10 failures/30min window → 15min lock) — the piece core/audit.py's E009 anomaly watch never provided (it alerts, never blocks). DB-backed, unlike the anomaly watch's in-memory window, so a restart can't reset an attacker's progress. See "Parent account lockout & recovery" below.
   child_pin.py       Per-child sign-in PINs (table `child_pins`, one PBKDF2-hashed row per household learner that has one, keyed by `student_name` = the household storage_subject). A learner with a row is signed in ONLY by that PIN and the token carries `learner` + `learner_pin_nonce`; a learner without one keeps the shared `CHILD_PIN` + `ChildLearnerBinding` path byte for byte. Holds the per-child persisted lockout (10/30min → 15min, uniform 401 while locked). See "Per-child PINs" under "Parent account lockout & recovery" below.
+  open_sessions.py   Who is signed in. Every full sign-in goes through `issue()`: one `open_sessions` row, its id in the token, and `core/deps.py` refuses a token whose row is gone. A row ends at sign-out, at the token's own expiry, or by a rule that already ended the sign-in, never for being quiet. Nothing else may call `create_access_token` for a real sign-in (`tests/test_open_sessions.py`).
+  signin_gate.py     The pause on new sign-ins around an update: one database row, driven by `scripts/signin_gate.py` (`close`, `status`, `open`, `after-restore`). `close` never ends anyone's sign-in; it gives up while anyone but the named adult is signed in or anything is running. Every restore route runs `after-restore`.
   db_migrate.py      The migrator (`python -m core.db_migrate`, compose's `migrate` service): the only process that runs DDL, creating tables and the no-DDL runtime role `bede_app` the API connects as — see "The API runs without schema rights" above.
   credential_hash.py  PBKDF2-HMAC-SHA256 hash/verify for verify-only secrets (the parent password override, the recovery code) — reuses core/encryption.py's exact KDF primitive. Strictly stronger than this app's usual reversible AES-256-GCM encrypt_json for a secret that never needs to be read back in plaintext. Every async caller verifies through `verify_secret_off_loop` (a worker thread), since a 200k-iteration KDF on the event loop stalls every other request in this one-process API; the child-PIN dummy verify for an unknown or locked PIN goes the same way (`tests/test_credential_hash.py`).
   middleware.py      SecurityHeaders, RateLimit (per-IP sliding window; `/voice/stream/{id}/chunk|finish|events` — the mechanics of an already-approved streaming-transcription session — get their own, more generous `voice_stream_session` bucket, separate from `voice`'s stricter new-session-start budget; see docs/VOICE_SETUP.md's rate-limit regression section for why; `/auth/recovery/*` similarly gets its own `auth_recovery` bucket, separate from plain `/auth/*` login — the burst of failed logins that trips a parent lockout must not also 429 that same parent's next call to the recovery flow that's supposed to get them back in, see docs/SECURITY.md's Closed gaps; `POST /tutor/speak` gets its own `speak` bucket (`RATE_LIMIT_SPEAK_PER_MINUTE`, 240), since a reply spoken while it streams is a dozen requests; and the read-only `GET /auth/validate|locales|educator-mode|elevate` status checks every page load makes count against `api`, not `auth`, since a child who reloaded twice in a minute was otherwise sent back to sign-in — docs/CAPACITY.md), LicenseGate (unlicensed production → only login/MFA + license endpoints answer), ExfiltrationGuard (blocks known exfiltration endpoints + scans JSON response bodies for leaked key material; SSE streams pass through untouched — see Security Constraints), InstanceIdHeaderMiddleware (diagnostic-only, not part of the security stack — see `instance_id.py` below), LoggingCORSMiddleware (Starlette's `CORSMiddleware` with identical behaviour and settings, mounted by `main.py` in its place, that logs WHY a cross-origin request was refused: one `cors.preflight_refused` warning per refused preflight naming the reason (`origin`/`method`/`headers`/`private-network`), the Origin, the requested method and header names, the path, the browser/platform family and the instance id, and a `cors.origin_not_allowed` info line for a simple request from a disallowed origin, at most once per origin per 10 minutes; values are control-character-stripped, quoted and bounded, never header values, cookies, bodies, query strings or addresses. Added after a real iPhone's `OPTIONS /auth/demo-code` got 400 with nothing in the log to say why; both apps' `diagnostics.ts` now add `page=<origin>` to a failed request's `✗` line to match against it. See docs/DIAGNOSTICS.md and `tests/test_cors_refusal_logging.py`)

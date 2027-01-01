@@ -16,6 +16,9 @@ import pytest
 from starlette.requests import Request
 
 import core.demo_code_session as demo_code_session
+from fastapi.security import HTTPAuthorizationCredentials
+
+from core.security import create_access_token
 from routers.auth import logout
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.usefixtures("demo_db")]
@@ -30,18 +33,22 @@ def _fake_request() -> Request:
     return Request(scope)
 
 
+def _token(**claims):
+    return HTTPAuthorizationCredentials(scheme="Bearer", credentials=create_access_token(claims))
+
+
 async def test_logout_actually_deletes_the_demo_code_server_side():
     code = await demo_code_session.generate_code("Ellie", "3")
     assert await demo_code_session.code_exists(code) is True
 
-    result = await logout(_fake_request(), auth={"role": "demo_code", "code": code})
+    result = await logout(_fake_request(), credentials=_token(role="demo_code", code=code))
 
     assert result == {"success": True}
     assert await demo_code_session.code_exists(code) is False
 
 
 async def test_logout_is_a_no_op_for_non_demo_roles():
-    """Parent/child tokens are stateless — logout must not try to touch
-    the demo code store at all for them (no code in the auth payload)."""
-    result = await logout(_fake_request(), auth={"role": "parent"})
+    """Logout must not touch the demo code store for them (no code in the
+    token); their own sign-in's row is tests/test_open_sessions.py's."""
+    result = await logout(_fake_request(), credentials=_token(role="child"))
     assert result == {"success": True}

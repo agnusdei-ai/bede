@@ -44,7 +44,7 @@ from core.audit import AuditEvent, audit_from_request, log_event, log_event_nowa
 from core.config import settings
 from core.credential_hash import hash_secret, verify_secret_off_loop
 from core.database import EncryptionConfig, ParentSecurityKey, ParentTotpConfig, get_db
-from core.deps import require_parent
+from core.deps import require_parent, require_sign_in_open
 from core.encryption import decrypt_json, encrypt_json
 from core.parent_credential import current_credentials_version
 from core.pin_policy import is_published_credential, pin_is_strong
@@ -367,7 +367,7 @@ async def status_(db: AsyncSession = Depends(get_db)):
             "email_recovery": bool(email_configured() and settings.parent_email)}
 
 
-@router.post("/enrol/passkey/options")
+@router.post("/enrol/passkey/options", dependencies=[Depends(require_sign_in_open)])
 async def enrol_passkey_options(body: TicketBody, request: Request, db: AsyncSession = Depends(get_db)):
     await _require_ticket(db, request, body)
     _require_webauthn()
@@ -387,7 +387,7 @@ async def enrol_passkey_options(body: TicketBody, request: Request, db: AsyncSes
             "options": json.loads(webauthn.options_to_json(options))}
 
 
-@router.post("/enrol/passkey")
+@router.post("/enrol/passkey", dependencies=[Depends(require_sign_in_open)])
 async def enrol_passkey(body: PasskeyEnrolBody, request: Request, db: AsyncSession = Depends(get_db)):
     await _require_ticket(db, request, body)
     _require_webauthn()
@@ -416,7 +416,7 @@ async def enrol_passkey(body: PasskeyEnrolBody, request: Request, db: AsyncSessi
     return await _finish_enrolment(db, request, body.pin, "passkey")
 
 
-@router.post("/enrol/authenticator/options")
+@router.post("/enrol/authenticator/options", dependencies=[Depends(require_sign_in_open)])
 async def enrol_authenticator_options(body: TicketBody, request: Request, db: AsyncSession = Depends(get_db)):
     await _require_ticket(db, request, body)
     secret = pyotp.random_base32()
@@ -426,7 +426,7 @@ async def enrol_authenticator_options(body: TicketBody, request: Request, db: As
     return {"secret": secret, "otpauth_uri": uri}
 
 
-@router.post("/enrol/authenticator")
+@router.post("/enrol/authenticator", dependencies=[Depends(require_sign_in_open)])
 async def enrol_authenticator(body: CodeEnrolBody, request: Request, db: AsyncSession = Depends(get_db)):
     await _require_ticket(db, request, body)
     _require_pin(body.pin)
@@ -445,12 +445,12 @@ async def enrol_authenticator(body: CodeEnrolBody, request: Request, db: AsyncSe
     return await _finish_enrolment(db, request, body.pin, "authenticator and PIN")
 
 
-@router.post("/login/passkey/options")
+@router.post("/login/passkey/options", dependencies=[Depends(require_sign_in_open)])
 async def login_passkey_options(db: AsyncSession = Depends(get_db)):
     return await _assertion_options(db)
 
 
-@router.post("/login/passkey")
+@router.post("/login/passkey", dependencies=[Depends(require_sign_in_open)])
 async def login_passkey(body: PasskeyBody, request: Request, db: AsyncSession = Depends(get_db)):
     if not await _verify_assertion(db, body.ceremony_id, body.credential):
         log_event_nowait(AuditEvent.AUTH_FAILURE, role="parent", success=False,
@@ -459,13 +459,13 @@ async def login_passkey(body: PasskeyBody, request: Request, db: AsyncSession = 
     return await _session(db, request, body, "webauthn_uv")
 
 
-@router.post("/login/code")
+@router.post("/login/code", dependencies=[Depends(require_sign_in_open)])
 async def login_code(body: CodeBody, request: Request, db: AsyncSession = Depends(get_db)):
     await _check_pin_and_code(db, request, body.pin, body.code)
     return await _session(db, request, body, "totp_pin")
 
 
-@router.post("/recovery/verify")
+@router.post("/recovery/verify", dependencies=[Depends(require_sign_in_open)])
 async def recover(body: RecoveryBody, request: Request, db: AsyncSession = Depends(get_db)):
     """Get back in: the PIN and one other factor give a new setup link."""
     await _require_unlocked(db)

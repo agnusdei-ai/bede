@@ -60,6 +60,7 @@ def student_scoped_models() -> tuple:
         StudentConfig,
         ChildLearnerBinding,
         ChildPin,
+        OpenSession,
         VoiceProfile,
     )
 
@@ -67,6 +68,7 @@ def student_scoped_models() -> tuple:
         ("student_config", StudentConfig),
         ("child_learner_bindings", ChildLearnerBinding),
         ("child_pins", ChildPin),
+        ("open_sessions", OpenSession),
         ("voice_profile", VoiceProfile),
         ("narration_assessments", NarrationAssessment),
         ("learner_profile", LearnerProfile),

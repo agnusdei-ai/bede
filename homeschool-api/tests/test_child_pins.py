@@ -190,7 +190,7 @@ def test_device_id_spoofing_with_the_shared_pin_fails_for_a_pin_protected_learne
     before = _headers(_login(c, settings.child_pin, device=TABLET_A))
     assert _reads(c, before, ONE) == 200  # the gap, before the PIN exists
     _set_pin(c, parent, ONE, PIN_ONE)
-    assert _reads(c, before, ONE) == 404  # old shared-PIN token ended
+    assert _reads(c, before, ONE) == 401  # old shared-PIN token ended
     assert _login(c, settings.child_pin, device=TABLET_A).status_code == 401
     assert _login(c, settings.child_pin, name=ONE, device=TABLET_A).status_code == 401
     # Even a token minted by hand with the tablet's current nonce is refused:
@@ -247,8 +247,9 @@ def test_clearing_a_pin_ends_its_sessions_and_restores_the_shared_pin(ctx):
     assert ONE not in rows()
     assert _reads(c, one, ONE) == 401
     # A shared-PIN token from before the PIN existed does not come back to
-    # life when the PIN is cleared: the tablet's binding nonce was rotated.
-    assert _reads(c, pre_pin_shared, ONE) == 404
+    # life when the PIN is cleared: its sign-in ended when the PIN was set
+    # (core/open_sessions.py), and the tablet's binding nonce was rotated.
+    assert _reads(c, pre_pin_shared, ONE) == 401
     assert _login(c, PIN_ONE, name=ONE).status_code == 401
     # Setting the same PIN again cannot revive the old token: a fresh nonce.
     _set_pin(c, parent, ONE, PIN_ONE)

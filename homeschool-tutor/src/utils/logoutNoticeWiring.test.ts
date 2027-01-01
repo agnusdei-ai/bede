@@ -48,8 +48,9 @@ describe('the break-inactivity logout still explains itself', () => {
       TUTOR_SESSION.indexOf('BREAK_INACTIVITY_LOGOUT_MS) {'),
     ).slice(0, 600)
     expect(branch).toContain("setLogoutNotice('break-inactivity')")
+    expect(branch).toContain("logout({ idle: true })")
     expect(branch.indexOf("setLogoutNotice('break-inactivity')"))
-      .toBeLessThan(branch.indexOf('logout()'))
+      .toBeLessThan(branch.indexOf("logout({ idle: true })"))  // a copied tab still in use keeps the sign-in
   })
 })
 

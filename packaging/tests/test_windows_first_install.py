@@ -112,6 +112,17 @@ function Start-Process {
 """
 
 
+FILE_SWAP = r"""
+$file = Join-Path $env:BEDE_TEST_STATE '.env'
+foreach ($text in 'first', 'second') { Set-FileAtomically $file ([System.Text.Encoding]::ASCII.GetBytes($text)) }
+$before = Join-Path $env:BEDE_TEST_STATE '.env.before-20260101000000'
+Copy-FileAtomically $file $before
+Set-FileAtomically (Join-Path $env:BEDE_TEST_STATE 'snapshot-interrupted') ([System.Text.Encoding]::UTF8.GetPreamble() + [System.Text.Encoding]::UTF8.GetBytes("x`r`n"))
+$next = Get-CutOffStep (Get-RestoreNotes $env:BEDE_TEST_STATE) @('postgres', 'bede_before_20260101000000') $false
+[System.IO.File]::ReadAllText($before) + ' ' + $next.Step + ' ' + $next.Id + ' ' + (Test-Path -LiteralPath ($file + '.new'))
+"""
+
+
 def _images_the_build_writes(sha=SHA, arch="amd64"):
     """IMAGE_DIGESTS as build-bede-operator.yml's own two loops write it."""
     workflow = (ROOT / ".github/workflows/build-bede-operator.yml").read_text(encoding="utf-8")
@@ -147,7 +158,7 @@ class TheFilesAgree(unittest.TestCase):
         for text in (english, spanish):
             wording = dict(re.findall(r"^ {8}result_(\w+) = '(.*)'$", text, re.M))
             self.assertEqual(set(wording), names - {"ready", "canceled", "bad_campus"})
-            for name in names & {"other_version", "unknown_settings", "lost_settings", "start", "health"}:
+            for name in names & {"other_version", "unknown_settings", "lost_settings", "unfinished_restore", "start", "health"}:
                 self.assertRegex(wording[name], r"Do not delete|[Nn]o borre")
                 self.assertIn("bede@agnusdei.ai", wording[name])
 
@@ -329,7 +340,15 @@ $answer = @{ status = $said; shown = @($script:shown); closed = $script:closed; 
             self.runtime.mkdir(parents=True, exist_ok=True)
             (self.runtime / "RELEASE").write_text("b" * 40, encoding="ascii")
 
+        def cut_off_restore():
+            settings("A=1\n")
+            (self.runtime / "RELEASE").write_text(SHA, encoding="ascii")
+            (self.runtime / "snapshot-interrupted").write_text("C:\\before.bedesnapshot\n", encoding="ascii")
+            for number, text in (("20260101000000", "B=1\n"), ("20260202000000", "")):  # the last was cut short
+                (self.runtime / f".env.before-{number}").write_text(text, encoding="ascii")
+
         cases = {
+            "unfinished_restore": cut_off_restore,
             "download": lambda: self.say(pull_fails=""),
             "lost_settings": lambda: self.say(volumes="bede_homeschool_local_pgdata"),
             "wizard": lambda: self.say(wizard="broken"),
@@ -351,6 +370,22 @@ $answer = @{ status = $said; shown = @($script:shown); closed = $script:closed; 
                     self.assertTrue(answer["status"].startswith(said), answer)
                     self.assertEqual(len(answer["shown"]), 1)
                     self.assertTrue(answer["shown"][0].startswith(said), answer)
+
+    def test_the_notes_of_a_restore_and_the_file_swap_work_in_windows_powershell(self):
+        """The rest of a cut-off restore runs under PowerShell 7: homeschool-api/tests/test_windows_restore_cut_off.py."""
+        logic = _read(CONTROL).split("#region bede-logic", 1)[1].split("#endregion bede-logic", 1)[0]
+        script = self.window / "logic.ps1"
+        script.write_text("$ErrorActionPreference = 'Stop'\n" + logic + FILE_SWAP, encoding="utf-8-sig")
+        run = self._run(script)
+        self.assertEqual(run.stdout.split(), ["second", "swap", "20260101000000", "False"], run.stdout + run.stderr)
+
+    def test_a_restore_that_bede_was_opened_on_does_not_stop_the_install(self):
+        self.runtime.mkdir(parents=True)
+        for name, text in {".env": "A=1\n", "RELEASE": SHA, "snapshot-interrupted": "x\n", "snapshot-opened": "20260101000000",
+                           ".env.before-20260101000000": "B=1\n"}.items():
+            (self.runtime / name).write_text(text, encoding="ascii")
+        run, result = self.install()
+        self.assertEqual((run.returncode, result), (0, "ready"), run.stdout + run.stderr)
 
     def test_a_model_that_does_not_answer_is_not_called_ready(self):
         self.say(health=json.dumps({"model": {"state": "not_ready", "reason": "unreachable"}}))

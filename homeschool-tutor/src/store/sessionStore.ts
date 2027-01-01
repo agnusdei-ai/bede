@@ -9,6 +9,7 @@ import { clearAllDrafts, fingerprint } from '../utils/chatDraft'
 import { effectiveSessionCap } from '../utils/gradeTimer'
 import { planFor } from '../utils/todayPlan'
 import { clearSpeechCache } from '../utils/speechCache'
+import { signOutOnServer } from '../services/openSessions'
 
 interface DisplayMessage {
   id: string
@@ -141,8 +142,9 @@ interface SessionState {
   locale: string | null
   setAuth: (token: string, role: 'parent' | 'child' | 'educator', locale?: string) => void
   /** `forgetPlace` only where a person ends the day; an automatic sign-out
-   *  keeps the child's place in today's plan. */
-  logout: (opts?: { forgetPlace?: boolean }) => void
+   *  keeps the child's place in today's plan. `idle`: nobody touched this tab,
+   *  so another tab using the same sign-in keeps it. */
+  logout: (opts?: { forgetPlace?: boolean; idle?: boolean }) => void
 
   // Today's plan (utils/todayPlan.ts).
   savedPlace: SavedPlace | null
@@ -333,8 +335,15 @@ export const useSessionStore = create<SessionState>()(
   token: null,
   role: null,
   locale: null,
-  setAuth: (token, role, locale) => set({ token, role, locale: locale ?? null }),
+  setAuth: (token, role, locale) => {
+    // A sign-in this one replaces is over, so the server is told.
+    const replaced = get().token
+    if (replaced && replaced !== token) void signOutOnServer(replaced)
+    set({ token, role, locale: locale ?? null })
+  },
   logout: (opts) => {
+    const ending = get().token
+    if (ending) void signOutOnServer(ending, opts?.idle === true)
     const forgetPlace = opts?.forgetPlace === true
     // Read before the fields below are cleared.
     const savedPlace = forgetPlace ? null

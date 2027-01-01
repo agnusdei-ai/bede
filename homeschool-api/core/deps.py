@@ -15,7 +15,8 @@ Every protected endpoint uses one of the guards below. Each validates:
      (core/device_registry.py, P9)
   5. The policy decision for the action being guarded
   6. Session liveness, where the session is server-tracked (demo codes)
-  7. A current privileged-access elevation, for the management-plane
+  7. The sign-in itself has not ended (core/open_sessions.py)
+  8. A current privileged-access elevation, for the management-plane
      actions core/policy.py marks as requiring one (P8)
 
 Failures are always logged to the audit log before raising HTTPException.
@@ -26,11 +27,14 @@ load-bearing and covered by tests/test_deps_policy_equivalence.py: this
 refactor claims to change where the decision is made, not what gets decided.
 """
 
+from contextlib import contextmanager
+
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core import device_registry, elevation
+from core import device_registry, elevation, open_sessions, signin_gate
 from core.audit import AuditEvent, audit_from_request, log_event
 from core.config import settings
 from core.database import get_db, release_idle_connection
@@ -43,6 +47,19 @@ from core.security import decode_token, validate_fingerprint
 _bearer = HTTPBearer()
 # Optional form, for a gate that must not demand a token unless it refuses.
 _optional_bearer = HTTPBearer(auto_error=False)
+
+
+@contextmanager
+def _database_answers():
+    """A database that cannot answer refuses access as "try again", never as
+    a sign-out: the app keeps the sign-in and the person loses nothing."""
+    try:
+        yield
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Bede can't check your sign-in right now. Please try again in a moment.",
+        ) from exc
 
 
 async def require_live_hosted_child_pairing(
@@ -63,11 +80,12 @@ async def require_live_hosted_child_pairing(
     device_id = payload.get("device_id")
     pairing = None
     if device_id:
-        if db is None:
-            async with AsyncSessionLocal() as session:
-                pairing = await session.get(ChildDevicePairing, device_id)
-        else:
-            pairing = await db.get(ChildDevicePairing, device_id)
+        with _database_answers():
+            if db is None:
+                async with AsyncSessionLocal() as session:
+                    pairing = await session.get(ChildDevicePairing, device_id)
+            else:
+                pairing = await db.get(ChildDevicePairing, device_id)
 
     if pairing is None or pairing.state != "paired":
         await log_event(
@@ -168,6 +186,7 @@ async def _validate_token(
         db = None
     await require_live_hosted_child_pairing(request, payload, db)
     await require_live_child_pin(request, payload, db)
+    await require_open_session(request, payload, db)
     await release_idle_connection(db)
     return payload
 
@@ -182,11 +201,12 @@ async def require_live_child_pin(request: Request, payload: dict, db: AsyncSessi
     from core import child_pin
     from core.database import AsyncSessionLocal
 
-    if db is None:
-        async with AsyncSessionLocal() as session:
-            live = await child_pin.token_is_live(session, payload)
-    else:
-        live = await child_pin.token_is_live(db, payload)
+    with _database_answers():
+        if db is None:
+            async with AsyncSessionLocal() as session:
+                live = await child_pin.token_is_live(session, payload)
+        else:
+            live = await child_pin.token_is_live(db, payload)
     if not live:
         await log_event(
             AuditEvent.TOKEN_INVALID,
@@ -198,6 +218,47 @@ async def require_live_child_pin(request: Request, payload: dict, db: AsyncSessi
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Your PIN was changed — please sign in again",
+        )
+
+
+async def require_sign_in_open(db: AsyncSession = Depends(get_db)) -> None:
+    """For routes that sign someone in or change how they do: refuse, in plain
+    words, while Bede is being updated. Checked first, so a one-time code is
+    not used up. A sign-in that slips past this is still settled by the gate
+    row itself (core/signin_gate.py's admit)."""
+    if await signin_gate.is_paused(db):
+        raise HTTPException(status_code=423, detail=signin_gate.PAUSED)
+    await release_idle_connection(db)
+
+
+async def require_open_session(request: Request, payload: dict, db: AsyncSession | None = None) -> None:
+    """The sign-in this token came from has not ended (core/open_sessions.py).
+
+    One lookup by primary key, never cached, so a sign-out holds from the very
+    next request. A token from before sign-ins were recorded carries no id and
+    is refused: that person signs in once more. If the database cannot answer,
+    access is refused as "try again", not as a sign-out."""
+    from core.database import AsyncSessionLocal
+
+    if payload.get("role") not in open_sessions.SESSION_ROLES and "sid" not in payload:
+        return
+    with _database_answers():
+        if isinstance(db, AsyncSession):
+            live = await open_sessions.is_open(db, payload)
+        else:
+            async with AsyncSessionLocal() as session:
+                live = await open_sessions.is_open(session, payload)
+    if not live:
+        await log_event(
+            AuditEvent.TOKEN_INVALID,
+            role=payload.get("role"),
+            success=False,
+            detail="this sign-in has ended",
+            **audit_from_request(request),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="This sign-in has ended. Please sign in again.",
         )
 
 
@@ -230,10 +291,10 @@ async def _require_live_session(request: Request, payload: dict) -> dict:
     and core/policy.py is pure. Policy answers "may this subject do this";
     this answers "is this session still real". Two roles are checked here:
     an educator (the account must still be live, core.educator_access's
-    live_educator) and a demo code (the code must still exist). Parent and
-    child tokens have no server-side session row; their revocation checks
-    (credentials version, device revocation, a child's own-PIN nonce, hosted
-    pairing) run in _validate_token instead."""
+    live_educator) and a demo code (the code must still exist). The checks
+    every role shares (the sign-in has not ended, credentials version, device
+    revocation, a child's own-PIN nonce, hosted pairing) run in
+    _validate_token instead."""
     if payload.get("role") == "educator":
         if not settings.educator_pilot_enabled:
             raise HTTPException(status_code=403, detail="Educator pilot not enabled")
@@ -291,6 +352,7 @@ async def require_auth(
 async def require_practice_coach_enabled(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_optional_bearer),
+    db: AsyncSession = Depends(get_db),
 ) -> None:
     """Router-wide gate for every /practice route (PRACTICE_COACH_ENABLED).
 
@@ -302,17 +364,18 @@ async def require_practice_coach_enabled(
         return
     if credentials is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
-    await _validate_token(request, credentials)
+    await _validate_token(request, credentials, db)
     raise HTTPException(status_code=403, detail="practice_coach_disabled")
 
 
 async def require_educator(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Teacher identity plus live credential-version check. Roster access
     is always checked again for the specifically requested student."""
-    payload = await _validate_token(request, credentials)
+    payload = await _validate_token(request, credentials, db)
     if payload.get("auth_method") != "webauthn_uv":
         raise HTTPException(status_code=401, detail="Educator session requires a verified passkey")
     await _authorize(request, payload, "educator.roster")
@@ -322,6 +385,7 @@ async def require_educator(
 async def require_mfa_pending(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
     """
     Validate JWT + fingerprint for the transient "parent_pending" role only —
@@ -329,13 +393,14 @@ async def require_mfa_pending(
     fully authenticated "parent" token is deliberately NOT accepted here,
     since there'd be nothing left to complete.
     """
-    payload = await _validate_token(request, credentials)
+    payload = await _validate_token(request, credentials, db)
     return await _authorize(request, payload, "mfa.complete")
 
 
 async def require_parent_recovery(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Validate JWT + fingerprint for the transient "parent_recovery" role
     only — issued by routers/recovery.py's verify() once the parent has
@@ -344,13 +409,14 @@ async def require_parent_recovery(
     role from "parent_pending" (which means "password already verified,
     second factor still needed") — recovery is a different trust path
     entirely, reached WITHOUT the password."""
-    payload = await _validate_token(request, credentials)
+    payload = await _validate_token(request, credentials, db)
     return await _authorize(request, payload, "recovery.reset_password")
 
 
 async def require_real_user(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
     """
     Same as require_auth, but rejects the scoped "demo_code" role — for
@@ -359,7 +425,7 @@ async def require_real_user(
     transcripts, voice enrollment/verification). Parent and child both
     pass through unchanged.
     """
-    payload = await _validate_token(request, credentials)
+    payload = await _validate_token(request, credentials, db)
     await _authorize(request, payload, "family.data.read")
     return await _require_live_session(request, payload)
 
@@ -367,9 +433,10 @@ async def require_real_user(
 async def require_family_data_write(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Require a family parent or child for a learner-data write."""
-    payload = await _validate_token(request, credentials)
+    payload = await _validate_token(request, credentials, db)
     await _authorize(request, payload, "family.data.write")
     return await _require_live_session(request, payload)
 
@@ -377,10 +444,11 @@ async def require_family_data_write(
 async def require_parent(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Require parent role. Children, the demo role, transient roles, and
     unauthenticated requests are all rejected."""
-    payload = await _validate_token(request, credentials)
+    payload = await _validate_token(request, credentials, db)
     return await _authorize(request, payload, "admin.manage")
 
 
@@ -401,7 +469,7 @@ async def require_elevated_parent(
     denial by its `elevation_required` marker, so the frontend can prompt
     for the password rather than showing "not authorized" to the one person
     who is."""
-    payload = await _validate_token(request, credentials)
+    payload = await _validate_token(request, credentials, db)
     await _authorize(request, payload, "admin.privileged")
 
     # See settings.elevation_enforced for why this can be off, and why that
@@ -446,11 +514,12 @@ async def require_elevated_parent(
 async def require_email_summary(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Parent or demo visitor may email a session summary; a child may not
     (they should not be able to send mail to an arbitrary address).
     Replaces routers/tutor.py's inline `role not in ("parent", "demo_code")`."""
-    payload = await _validate_token(request, credentials)
+    payload = await _validate_token(request, credentials, db)
     await _authorize(request, payload, "tutor.email_summary")
     return await _require_live_session(request, payload)
 
@@ -458,13 +527,14 @@ async def require_email_summary(
 async def require_demo_parent_config(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
     """The demo's own Parent Setup (POST /auth/demo-code/config) — the
     visitor configuring their own demo session. Its own policy action
     rather than a third use of require_demo_preview: this one WRITES, and
     an action that changes what the model is told should not ride on a
     guard whose name and docstring say "preview"."""
-    payload = await _validate_token(request, credentials)
+    payload = await _validate_token(request, credentials, db)
     await _authorize(request, payload, "demo.parent_config")
     return await _require_live_session(request, payload)
 
@@ -472,12 +542,13 @@ async def require_demo_parent_config(
 async def require_demo_preview(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Public-demo previews (the sandbox preview, the diagnostic preview) —
     reachable only from the demo identity domain, deliberately not by a real
     family session. Replaces the inline `role != "demo_code"` checks in
     routers/sandbox.py and routers/diagnostic.py."""
-    payload = await _validate_token(request, credentials)
+    payload = await _validate_token(request, credentials, db)
     await _authorize(request, payload, "sandbox.demo_preview")
     return await _require_live_session(request, payload)
 
@@ -485,9 +556,10 @@ async def require_demo_preview(
 async def require_demo_practice_preview(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Keep transient Practice Coach previews in the demo identity domain."""
-    payload = await _validate_token(request, credentials)
+    payload = await _validate_token(request, credentials, db)
     await _authorize(request, payload, "practice.demo_preview")
     return await _require_live_session(request, payload)
 

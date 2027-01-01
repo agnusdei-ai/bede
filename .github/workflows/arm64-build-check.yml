@@ -61,9 +61,9 @@ on:
       - 'homeschool-api/requirements.in'
       - 'homeschool-api/requirements.lock.txt'
       - '.github/workflows/arm64-build-check.yml'
-  # Weekly as well, because the image installs from the floor-pinned
-  # requirements.in, so an upstream release can break the aarch64 build
-  # with no pull request. Nothing in this workflow signs, publishes or
+  # Weekly as well: the locked packages cannot change by themselves, but the
+  # Debian packages and the downloaded speech model can, so the aarch64 build
+  # can still break with no pull request. Nothing in this workflow signs, publishes or
   # deploys.
   schedule:
     - cron: '27 6 * * 3'

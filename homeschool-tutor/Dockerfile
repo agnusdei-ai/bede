@@ -11,7 +11,7 @@
 # This is a build stage only (the runtime image below is nginx, serving
 # static assets), so the blast radius is the build, not the served app.
 # It is still the supply chain that produces what families run.
-FROM node:24-alpine AS builder
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -27,7 +27,7 @@ ARG VITE_LOCALE=en
 ENV VITE_LOCALE=$VITE_LOCALE
 RUN npm run build
 
-FROM nginx:alpine
+FROM nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80

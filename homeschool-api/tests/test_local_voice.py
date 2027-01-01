@@ -468,6 +468,11 @@ def test_the_operator_bundle_carries_the_voice_like_the_api(tmp_path):
     assert voice["read_only"] is True and voice["networks"] == ["voice"]
     assert "LOCAL_TTS_URL=${LOCAL_TTS_URL:-http://voice:5000}" in bundle["services"]["api"]["environment"]
     assert all("build" not in svc for svc in bundle["services"].values() if "image" in svc)
+    # Images loaded from a file on a Mac with no internet carry a name and no
+    # registry digest, so a digest here would send Docker looking for one.
+    for name, plain in {"db": "postgres:16-alpine", "backup": "postgres:16-alpine", "caddy": "caddy:2-alpine"}.items():
+        assert bundle["services"][name]["image"] == plain
+    assert not [n for n, svc in bundle["services"].items() if "@" in svc["image"]]
 
 
 def test_the_voice_image_installs_only_hash_locked_packages():

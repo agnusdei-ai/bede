@@ -120,6 +120,12 @@ than Ollama lets a model read by default, so Bede makes a copy of your model
 that reads more at once (it uses the same files) and uses that copy. If you
 remove it, Bede makes it again the next time it starts.
 
+If Setup says **Ollama needs an update**, the copy of Ollama on Bede's computer
+is older than 0.35.0, which fixes security problems. Lessons keep working. When
+you have a minute, download the current version from ollama.com/download and
+open it on that computer. Your models stay, and the notice goes away within an
+hour.
+
 A cloud AI provider (Anthropic, OpenAI, Mistral) skips this download and
 this RAM/VRAM cost entirely: the model runs on their servers, not yours.
 That's the real tradeoff behind the installer's one question: no account

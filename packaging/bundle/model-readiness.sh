@@ -66,3 +66,36 @@ bede_model_message() {
     esac
   fi
 }
+
+# One sentence when the Ollama on this computer is older than the version with
+# the security fixes Bede expects, otherwise nothing. Lessons work either way.
+# The number and the comparison are kept the same as packaging/unix/install.sh
+# and homeschool-api/services/ollama_version.py (tests/test_ollama_version.py).
+OLLAMA_MINIMUM="0.35.0"
+
+# region ollama-version
+ollama_outdated() {  # <version> <minimum> — true only for a released version older than the minimum
+  printf '%s' "$1" | grep -qE '^v?[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}([-+].*)?$' || return 1
+  local have="${1#v}" a b c x y z
+  have="${have%%[-+]*}"
+  IFS=. read -r a b c <<< "$have"
+  IFS=. read -r x y z <<< "$2"
+  [ "$a.$b.$c" != "0.0.0" ] || return 1
+  [ "$a" -eq "$x" ] || { [ "$a" -lt "$x" ]; return; }
+  [ "$b" -eq "$y" ] || { [ "$b" -lt "$y" ]; return; }
+  [ "$c" -eq "$z" ] || { [ "$c" -lt "$z" ]; return; }
+  case "$1" in *-rc*) return 0 ;; *) return 1 ;; esac
+}
+# endregion ollama-version
+
+bede_ollama_update_message() {
+  local lang="${1:-en}" version
+  version="$(curl -fsS --max-time 5 http://127.0.0.1:11434/api/version 2>/dev/null \
+    | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')" || version=""
+  ollama_outdated "$version" "$OLLAMA_MINIMUM" || return 0
+  if [[ "$lang" = es ]]; then
+    echo "Ollama necesita una actualización de seguridad en esta computadora. Las lecciones funcionan mientras tanto; actualícelo desde ollama.com/download. Sus modelos se conservan."
+  else
+    echo "Ollama on this computer needs a security update. Lessons work in the meantime; update it from ollama.com/download. Your models stay."
+  fi
+}

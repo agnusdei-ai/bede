@@ -202,6 +202,36 @@ function Get-InstalledOllamaModels {
     }
 }
 
+# The first Ollama with the security fixes Bede expects. Kept the same as
+# homeschool-api/services/ollama_version.py (tests/test_ollama_version.py).
+$OllamaMinimum = '0.35.0'
+
+#region ollama-version
+function Test-OllamaOutdated {
+    # True only for a released version older than the minimum.
+    param([string]$Version, [string]$Minimum)
+    if ($Version -notmatch '^v?(\d{1,4}\.\d{1,4}\.\d{1,4})(-rc\d+)?([-+].*)?$') { return $false }
+    $have = [version]$Matches[1]
+    $candidate = [bool]$Matches[2]
+    if ($have -eq [version]'0.0.0') { return $false }
+    return ($have -lt [version]$Minimum) -or ($have -eq [version]$Minimum -and $candidate)
+}
+#endregion ollama-version
+
+function Show-OllamaUpdateNotice {
+    # Only says so. An older Ollama still runs Bede, and this script does not
+    # replace software the family installed themselves.
+    try {
+        $version = [string](Invoke-RestMethod -Uri 'http://localhost:11434/api/version' -TimeoutSec 5).version
+    } catch {
+        return
+    }
+    if (Test-OllamaOutdated $version $OllamaMinimum) {
+        Write-Warn2 "Ollama on this computer is version $version. Version $OllamaMinimum fixes security problems."
+        Write-Warn2 'Bede will work, but please update Ollama from https://ollama.com/download. Your models stay.'
+    }
+}
+
 function Test-OllamaInstalled {
     if (Get-Command ollama.exe -ErrorAction SilentlyContinue) { return $true }
     return Test-Path (Join-Path ${env:LOCALAPPDATA} 'Programs\Ollama\ollama.exe')
@@ -245,6 +275,7 @@ function Set-LocalAI {
     } else {
         Install-Ollama
     }
+    Show-OllamaUpdateNotice
 
     # Re-running this on an existing installation keeps the model that
     # installation already uses. Nothing here re-pulls, switches or deletes a family's model.

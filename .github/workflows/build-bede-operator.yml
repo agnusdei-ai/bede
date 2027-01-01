@@ -123,8 +123,12 @@ jobs:
             printf '%s %s\n' "$image" "$digest" >> image-digests.txt
           done
           for image in postgres:16-alpine caddy:2-alpine; do
-            docker pull "$image"
-            digest="$(docker image inspect "$image" --format '{{index .RepoDigests 0}}' | sed 's/^.*@//')"
+            # The exact image docker-compose.yml names and CI ran, under the
+            # plain name the bundle uses.
+            pinned="$(python3 scripts/base_images.py --ref "$image")"
+            docker pull "$pinned"
+            docker tag "$pinned" "$image"
+            digest="${pinned##*@}"
             [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
             printf '%s %s\n' "$image" "$digest" >> image-digests.txt
           done

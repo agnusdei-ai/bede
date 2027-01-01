@@ -282,6 +282,30 @@ list as items are closed.
 
 ## Closed gaps
 
+- **Outside images followed a movable tag — closed in code 2027-01-01.** The
+  API image was fixed to a digest, but Postgres, Caddy, nginx, Node and the
+  voice, certificate-page and setup images were not, so whoever could move one
+  of those tags could change what a family runs. `docker-compose.yml` and every
+  shipped Dockerfile now name `name:tag@sha256:...`, and
+  `.github/workflows/base-images.yml` refuses an unpinned one. Because a fixed
+  image no longer picks up its maintainer's fixes by itself, the same workflow
+  looks the tags up each week and opens one pull request with the new digests.
+  **Someone has to merge it**: an unmerged one means old images. The offline
+  Mac bundle still uses the plain names, since an image loaded from a file has
+  no registry digest.
+
+- **Nothing looked for keys committed to this public repository — closed in
+  code 2027-01-01.** `.github/workflows/secret-scan.yml` runs
+  `scripts/secret_scan.py` on every pull request, commit by commit, so a key
+  added and then removed is still found, and on the whole history each week. It
+  recognizes the key shapes of the services Bede uses, prints only a
+  fingerprint, and fails when it cannot run. A harmless value is recorded with
+  its reason in `.github/secret-scan-allowlist.json`. The first run read 3,076
+  commits on every branch and found only test values. **Limits:** a password
+  or a key with no fixed prefix is not recognized, and the scan runs after the
+  push. GitHub's own push protection stops the push itself; it is a repository
+  setting and was off when this was written.
+
 - **Containers could reach the internet, and Bede answered it (2026-12-30).**
   Every service but the voice shared one network with a route out, so the web
   server, the certificate page, Caddy and the database could all open
@@ -804,14 +828,15 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   settings never reached the container" incident. Run locally with
   `--fix` to regenerate both after editing either `.in` file.
 
-  `homeschool-api/Dockerfile` still installs from `requirements.in`
-  (rename only, behavior unchanged): its CPU-only-`torch` install relies
-  on resemblyzer's transitive `torch` dependency rather than an exact
-  hash, and switching it to the lockfile wasn't verifiable here — the
-  sandbox's egress proxy blocks `download.pytorch.org`. Verified end to
-  end otherwise: the lockfile was generated for real, and `pip install
-  --require-hashes -r requirements-dev.lock.txt` succeeded against a
-  clean virtualenv before this was considered done.
+  **The shipped image now installs from the lockfile too (2027-01-01).**
+  `homeschool-api/Dockerfile` went on installing from `requirements.in` after
+  this entry, because its CPU-only `torch` could not be checked against a hash
+  at the time. `torch` has since left the image, so the one reason is gone:
+  the product and demo images run `pip install --require-hashes -r
+  requirements.lock.txt`, and a family gets the versions CI tested and
+  `pip-audit` checked. Every locked package has a prebuilt file for Python
+  3.12 on both `x86_64` and `aarch64`. `tests/test_image_dependencies_locked.py`
+  refuses an unlocked `pip install` in any shipped Dockerfile.
 
 - **Public demo had no hard per-visitor cost ceiling — OWASP LLM10
   "Unbounded Consumption" — closed 2026-08-12.** `core/demo_code_session.py`'s
@@ -1180,7 +1205,6 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   costs ~760 bytes per key against a list's ~64 — the wrong trade when the
   demo's keys are overwhelmingly sparse and the device may have 1-2 GB
   total.
-
 
 - **`MASTER_SECRET` had no rotation path at all, closed 2026-08-02.**
   `core/encryption.py`'s own docstring, and `docs/INCIDENT_RESPONSE.md`'s

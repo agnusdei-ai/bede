@@ -89,6 +89,8 @@ if [[ -d "$support" ]]; then
   installs="$(find "$support" -maxdepth 4 -type d -name bede-operator 2>/dev/null | head -n1 || true)"
 fi
 [[ -z "$installs" ]] || stop "Bede is still installed on this Mac. Remove it first with the Bede installer's Remove button, then run this again. Nothing was changed." 2
+# Bede's own engine holds its records; removing the last Bede removes it.
+[[ ! -e "${BEDE_ENGINE_HOME:-$HOME/.bede-engine}" ]] || stop "The engine Bede runs on, and any records in it, are still on this Mac. Remove Bede first with the Bede installer's Remove button, then run this again. Nothing was changed." 2
 docker_check="Docker not installed"
 if command -v docker >/dev/null 2>&1; then
   if docker info >/dev/null 2>&1; then

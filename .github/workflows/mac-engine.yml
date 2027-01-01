@@ -1,0 +1,49 @@
+name: Bede's own engine on a Mac
+# Really boots the engine (packaging/bundle/bede-engine.sh) on a throwaway Mac.
+# GitHub's Apple silicon Macs cannot run a virtual machine, so this proves an
+# Intel Mac only; Apple silicon needs a real Mac (docs/release/MAC_ACCEPTANCE_1.0.md).
+on:
+  pull_request:
+    paths:
+      - 'packaging/bundle/bede-engine.sh'
+      - 'packaging/bundle/engine.lock'
+      - 'packaging/tests/mac_engine_boot.sh'
+      - 'packaging/tests/engine_layout/**'
+      - 'docker-compose.yml'
+      - 'Caddyfile'
+      - 'homeschool-api/core/egress_gate.py'
+      - 'scripts/release/scan_engine.sh'
+      - '.github/workflows/mac-engine.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  boot:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: /bin/bash packaging/tests/mac_engine_boot.sh
+  pins:
+    name: Every pinned part is still the same file (${{ matrix.arch }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, amd64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: bash packaging/bundle/bede-engine.sh fetch "$RUNNER_TEMP/parts" "${{ matrix.arch }}"
+      - name: Scan them for known malware
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y clamav
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+          bash scripts/release/scan_engine.sh "${{ matrix.arch }}"

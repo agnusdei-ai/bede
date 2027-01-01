@@ -1481,6 +1481,16 @@ class DeviceInfo(BaseModel):
     revoked_at: Optional[str] = None
 
 
+class OpenSessionInfo(BaseModel):
+    """One sign-in the server still accepts (core/open_sessions.py)."""
+    role: Literal["parent", "child", "educator"]
+    name: Optional[str] = None  # a child's name or an educator's username
+    device: str
+    since: str
+    until: str
+    this_device: bool
+
+
 class LoginRequest(BaseModel):
     role: Literal["parent", "child", "demo_code"]
     credential: str   # password for parent, PIN for child, generated code for demo_code

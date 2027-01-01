@@ -140,10 +140,45 @@ entirely on that computer — both write a `local-ai.json` marker file
 pre-configure that choice in the browser wizard's provider picker, invisible
 on every other launch path. When that marker points at a locally-installed
 Ollama, `docker-compose.yml`'s `api` service resolves it via
-`host.docker.internal` — automatic under Docker Desktop (Windows/Mac), and
+`host.docker.internal` — automatic on Windows and on a Mac, and
 explicitly mapped via `extra_hosts: host-gateway` for native Linux Docker
 Engine, which doesn't provide that DNS name on its own. See
 `docs/WINDOWS_INSTALLER.md` and `docs/UNIX_INSTALLER.md`.
+
+**On a Mac, Bede runs on its own Docker Engine and no other**
+(`packaging/bundle/bede-engine.sh`, parts pinned in `engine.lock`;
+`docs/DECISIONS.md` entry 75, `docs/UNIX_INSTALLER.md`). It is a Colima virtual
+machine in `~/.bede-engine` that sees only Bede's folder. A script that calls
+`docker` on a Mac must first source that file and call `bede_engine_env
+<folder>`, which points at a socket that is never there unless the folder
+holds `.bede-engine`, so no other Docker is ever reached. It publishes Bede on
+loopback only (`BEDE_LAN_BIND_IP` is overridden); `bede_engine_classroom` has
+launchd open the one private address, never `0.0.0.0`. The Linux path is
+unchanged. `packaging/tests/test_docker_ready.py` runs the scripts with
+stand-ins; `mac-engine.yml` boots the real engine on an Intel Mac.
+
+**On Windows too, and the engine ships inside the installer**
+(`packaging/windows/BedeEngine.ps1`, built by `packaging/windows/engine/`).
+It is Docker Engine in a WSL 2 environment named `bede-engine` that sees only
+`%LOCALAPPDATA%\Bede` (as `/bede`) and cannot run Windows programs; its disk,
+which holds the records, is `%LOCALAPPDATA%\BedeEngine\disk`. Every docker
+command goes through `Invoke-BedeDocker` (the window) or `Invoke-EngineDocker`
+(`Install-Bede.ps1`), which use `Get-EngineArguments`, settings
+through `WSLENV`. One hidden keeper process holds an SSH connection over a
+local pipe: it keeps WSL awake, carries this computer's Ollama in, and opens
+the home address on ports 80 and 443 (firewall rule: local network only). It
+backs off when it keeps failing, restarts a stopped dockerd without closing
+the connection, and moves to a new address only after seeing it twice. Only
+one `bede-engine start` runs at a time (`flock`) and a slow dockerd is never
+joined by a second. **Standing order (owner, 2027-01-01): Docker Desktop is never
+downloaded, opened, asked, used or required, and never offered again as an
+option.** A Bede set up by an older version has its records elsewhere:
+`Test-OlderBede` / `bede_older_bede` tell it by Bede's own files (the same list,
+tested) and everything stops with nothing changed (`older_bede`).
+`homeschool-api/tests/test_bede_engine.py` runs these scripts with stand-ins
+under `pwsh`, and runs the Mac's `test_docker_ready.py` in CI.
+`build-windows-installer.yml`'s `engine-boot` job runs
+`packaging/tests/windows_engine_boot.ps1` against the real engine.
 
 ## Local Development (without Docker)
 
@@ -187,9 +222,10 @@ uvicorn main:app --reload --port 8000
 floor-pinned (`>=`) source of intent — same file either name has always
 been, just renamed to pip-tools' own convention.
 `requirements.lock.txt`/`requirements-dev.lock.txt` are the fully-pinned,
-hash-verified lockfiles CI actually installs from
-(`pip-compile --generate-hashes`, `.github/workflows/test.yml`), so what
-CI tests is byte-for-byte what a fresh install produces rather than
+hash-verified lockfiles CI and every shipped image actually install from
+(`pip-compile --generate-hashes`, `.github/workflows/test.yml`,
+`homeschool-api/Dockerfile`, `tests/test_image_dependencies_locked.py`), so what
+CI tests is byte-for-byte what a family runs rather than
 whatever the resolver happens to pick that day. After editing either
 `.in` file, regenerate both lockfiles with
 `homeschool-api/scripts/check_lockfile_freshness.sh --fix` and commit the
@@ -618,16 +654,79 @@ The Kit is asked for again every 90 days, through stdin, never argv. Signing bac
 Kit; opening a backup takes the Kit alone.
 
 Restore authenticates the whole file, shows counts from it and from the current
-database, seals the current state, then loads the backup into a **new**
+database, stops all but the database once the adult says yes, copies it again and
+seals that (work saved while the question was open must not be lost), then loads the backup into a **new**
 database beside the current one. Only after that loads are `.env`, the database
 names, the certificates and the containers swapped, and the old database is
 dropped only once `/health` answers. Any failure swaps back; `snapshot-interrupted`
-marks a swap that never finished. `snapshot-status` feeds the status shown in
+marks a swap that never finished.
+
+**Settings file (`.env`) lost, damaged, or not the one these records were made
+with (Mac homeschool only; `snapshot.sh`, not `BedeControl.ps1`).** Restore first
+tries the settings the containers were made with (`scripts.found_settings`: one
+whole Bede of this version only, and it says so when a setting may be missing or
+older) and any earlier settings file in the folder, then the backup's `.env`,
+each with the live records: `scripts.settings_fit` tests its
+`MASTER_SECRET` on the database's own key and learner records, read as the local
+database owner. `fits` keeps the live records and saves only `.env`, last;
+`password` does the same after resetting the database's password. `other` or
+`empty` offers the full restore after a sealed copy of what is here that has been
+opened again (no copy, no restore). No answer means unknown: stop, never replace.
+Never generate a secret here.
+
+`snapshot-undo` is written before the first change and names the stage: `started`
+is put back by the next run, `answered` (Bede answered on the new data) is
+finished by it. A database named `bede_before_*` is always the family's own,
+whatever that file says, so nothing may report success while one exists; what was
+swapped in goes to `bede_kept_*`, never dropped by a later run, unless the record
+is whole: until a restore is finished only `api` and `db` run, never `caddy`, so
+nobody has used it. `snapshot.sh check` asks the database before `start.sh` and
+the sign-in help start anything; a new way to start Bede must ask too. `.env` is
+not touched until Bede has answered. A replacement without a copy that restores by
+itself keeps the old database as `bede_kept_ID`, with `.env.kept-ID` when its
+settings are known; Restore offers it back, and nothing else may delete it. Going
+back keeps the newer database the same way. `check` also refuses a whole `.env`
+of other records, since `up` would replace the containers that still hold the
+right settings; `start_db` never recreates the database container.
+Everything else that holds a secret lives in `snapshot-work` (mode 700, removed at
+the end and by the next run), and `keep_log` takes every known value out of
+`snapshot.log`. `tests/test_restore_cut_off_*.py` cut every stage.
+
+**Linux, Campus and Windows keep notes instead of `snapshot-undo`.**
+`.env.before-<number>` (the old settings) and `snapshot-interrupted` are written
+before the swap, and `snapshot-opened` gets the number, and on its second line that
+restore's own safety copy, just before Bede is opened on the restored records.
+Finishing drops what was set aside only when that own copy exists:
+`snapshot-interrupted` may still name an earlier restore's. A cut before that is put back by the next Restore
+(records that were in use become `bede_kept_<number>`, never dropped); after it,
+the restore is finished, because a family may have worked in it. Until one of
+them is done nothing may open Bede: `snapshot.sh check` answers `start.sh` and
+the sign-in help from those notes, `bede-installer` reads them itself, and on
+Windows `Test-RestoreNeeded` (`BedeControl.ps1`) and `Install-Bede.ps1` do. A
+restore that fails gives an earlier one's `snapshot-opened` back.
+`BedeControl.ps1`'s `Get-CutOffStep` is the Windows decision table;
+`tests/test_windows_restore_cut_off.py` runs the window's own functions under
+PowerShell 7 with the stand-in Docker. Windows PowerShell 5.1 and a real Windows
+restore have not been tried.
+
+A finished backup is noted in the database (`kit_state backed_up`,
+`core/backup_state.py`), which is all `GET /records-protection` and Parent Setup's
+`BackupNotice` know. `BACKUP_REMINDER_DAYS` is what counts as recent. Unknown is
+said as unknown. `BACKUPS_RECORDED` (written by `start.sh`) says that finished
+backups are noted at all; Windows does not, so there the notice stays hidden.
+
+`snapshot-status` feeds the status shown in
 the Mac app, the Windows window and the Linux reminder; it says "copy checked,
 restore not tested" and must never call a file comparison a restore test. Local
 Postgres only. Family guide: `docs/PROTECTING_YOUR_BEDE.md`.
 `tests/test_snapshot.py` uses a stand-in Docker: it does not prove the Postgres
-commands work.
+commands work. `packaging/tests/app_opens.sh` (Linux, Intel Mac) and
+`windows_app_opens.ps1` do: the release build opens, backs up and restores what its
+installers put on GitHub's own computers, and checks that an older Bede is left
+exactly as it was. Nobody presses the Mac app's buttons there, and an Apple silicon
+Mac is never run. The containers are locked
+down, so files reach the database only through its data folder (never `/tmp`),
+and restored certificates are given to root before the web server restarts.
 
 ## Erasing a leased Mac (`packaging/bundle/lease-return-erase.sh`, `docs/LEASED_MAC_ERASURE.md`)
 
@@ -803,6 +902,8 @@ core/
   provider_state.py  DB-backed override for WHICH already-configured AI adapter (services/adapters/) serves as primary — same "DB value wins over env, live, no restart" precedent again, applied to BEDE_ADAPTER_ORDER/BEDE_FORCE_ADAPTER so a parent can move off a degraded provider (e.g. a local Ollama model) from the UI without an .env edit or restart. Caches the chosen provider name in-process (refreshed at startup, like the two modules above) since services/adapters/router.py's FailoverClient consults it on every tutoring turn. Only ever stores the NAME of an already-configured adapter, never a credential. Also holds a SECONDARY override (same DB table, key="secondary" — the primary-key column was always a string rather than a hardcoded singleton for exactly this) letting a parent pick which adapter is tried first if primary errors, meaningful once 3+ adapters are configured (e.g. openai/mistral/anthropic) since with only two the non-primary one is already the only fallback there is. See "Live AI-provider switching" below.
   parent_lockout.py  DB-backed account lockout for the parent role (10 failures/30min window → 15min lock) — the piece core/audit.py's E009 anomaly watch never provided (it alerts, never blocks). DB-backed, unlike the anomaly watch's in-memory window, so a restart can't reset an attacker's progress. See "Parent account lockout & recovery" below.
   child_pin.py       Per-child sign-in PINs (table `child_pins`, one PBKDF2-hashed row per household learner that has one, keyed by `student_name` = the household storage_subject). A learner with a row is signed in ONLY by that PIN and the token carries `learner` + `learner_pin_nonce`; a learner without one keeps the shared `CHILD_PIN` + `ChildLearnerBinding` path byte for byte. Holds the per-child persisted lockout (10/30min → 15min, uniform 401 while locked). See "Per-child PINs" under "Parent account lockout & recovery" below.
+  open_sessions.py   Who is signed in. Every full sign-in goes through `issue()`: one `open_sessions` row, its id in the token, and `core/deps.py` refuses a token whose row is gone. A row ends at sign-out, at the token's own expiry, or by a rule that already ended the sign-in, never for being quiet. Nothing else may call `create_access_token` for a real sign-in (`tests/test_open_sessions.py`).
+  signin_gate.py     The pause on new sign-ins around an update: one database row, driven by `scripts/signin_gate.py` (`close`, `status`, `open`, `after-restore`). `close` never ends anyone's sign-in; it gives up while anyone but the named adult is signed in or anything is running. Every restore route runs `after-restore`.
   db_migrate.py      The migrator (`python -m core.db_migrate`, compose's `migrate` service): the only process that runs DDL, creating tables and the no-DDL runtime role `bede_app` the API connects as — see "The API runs without schema rights" above.
   credential_hash.py  PBKDF2-HMAC-SHA256 hash/verify for verify-only secrets (the parent password override, the recovery code) — reuses core/encryption.py's exact KDF primitive. Strictly stronger than this app's usual reversible AES-256-GCM encrypt_json for a secret that never needs to be read back in plaintext. Every async caller verifies through `verify_secret_off_loop` (a worker thread), since a 200k-iteration KDF on the event loop stalls every other request in this one-process API; the child-PIN dummy verify for an unknown or locked PIN goes the same way (`tests/test_credential_hash.py`).
   middleware.py      SecurityHeaders, RateLimit (per-IP sliding window; `/voice/stream/{id}/chunk|finish|events` — the mechanics of an already-approved streaming-transcription session — get their own, more generous `voice_stream_session` bucket, separate from `voice`'s stricter new-session-start budget; see docs/VOICE_SETUP.md's rate-limit regression section for why; `/auth/recovery/*` similarly gets its own `auth_recovery` bucket, separate from plain `/auth/*` login — the burst of failed logins that trips a parent lockout must not also 429 that same parent's next call to the recovery flow that's supposed to get them back in, see docs/SECURITY.md's Closed gaps; `POST /tutor/speak` gets its own `speak` bucket (`RATE_LIMIT_SPEAK_PER_MINUTE`, 240), since a reply spoken while it streams is a dozen requests; and the read-only `GET /auth/validate|locales|educator-mode|elevate` status checks every page load makes count against `api`, not `auth`, since a child who reloaded twice in a minute was otherwise sent back to sign-in — docs/CAPACITY.md), LicenseGate (unlicensed production → only login/MFA + license endpoints answer), ExfiltrationGuard (blocks known exfiltration endpoints + scans JSON response bodies for leaked key material; SSE streams pass through untouched — see Security Constraints), InstanceIdHeaderMiddleware (diagnostic-only, not part of the security stack — see `instance_id.py` below), LoggingCORSMiddleware (Starlette's `CORSMiddleware` with identical behaviour and settings, mounted by `main.py` in its place, that logs WHY a cross-origin request was refused: one `cors.preflight_refused` warning per refused preflight naming the reason (`origin`/`method`/`headers`/`private-network`), the Origin, the requested method and header names, the path, the browser/platform family and the instance id, and a `cors.origin_not_allowed` info line for a simple request from a disallowed origin, at most once per origin per 10 minutes; values are control-character-stripped, quoted and bounded, never header values, cookies, bodies, query strings or addresses. Added after a real iPhone's `OPTIONS /auth/demo-code` got 400 with nothing in the log to say why; both apps' `diagnostics.ts` now add `page=<origin>` to a failed request's `✗` line to match against it. See docs/DIAGNOSTICS.md and `tests/test_cors_refusal_logging.py`)
@@ -1258,6 +1359,8 @@ and parent-only access. This is integrity of **reported** evidence, not a
 claim that Bede administers or validates standardized tests.
 
 **Sample qualification (`.github/workflows/qualification.yml`, `scripts/qualification/`):** evidence about ONE fixed 40-hex candidate SHA, never a branch. A fail-closed preflight refuses production mode, commercial/email/billing/licence credentials, a non-service database, a superuser or non-empty database, real-data/billing/auto-enrollment/bypass/delivery markers, a non-loopback AI provider, and any `/pilot` session-launch route. It then runs the real `uvicorn main:app` with the real lifespan against Postgres as a non-superuser role, seeds sample campuses, teachers and two same-named learners through the real API, logs in by passkey on a Chromium CDP virtual authenticator, and runs one declarative matrix (G1, DIBELS/Data Day, G2, deletion). In that matrix a missing route is `ABSENT`, never skipped, and every non-`PASS` cell fails the run. The run ends by writing a manifest, `SHA256SUMS` and a fail-closed credential scan. There are exactly two stubs, both loopback: an OpenAI-compatible AI stub and a Resend-compatible mail sink. The real invite route's enrollment email reaches the sink through `RESEND_API_BASE_URL` (core/config.py; loopback-only, refused in production, pinned by `tests/test_mail_endpoint_loopback.py`). Teachers then enroll and sign in through the real passkey ceremony over the run's own TLS certificate. `minted_token` remains a documented fallback, off by default. G3/Mac is a placeholder input; nothing claims a physical Mac check. `tests/test_qualification_workflow.py` guards it against the parsed YAML. See `docs/SAMPLE_QUALIFICATION.md`.
+
+**The core family journey (`scripts/qualification/core_journey/`, `tests/test_core_journey_harness.py`):** one clean Bede, three sample children entered through Parent Setup with different settings, save, lesson, reload, two restarts, resume. `run.py --out <dir>` uses a stand-in model (evidence about the app and the harness only); `--model-url ... --model ...` uses the release model. It waits only for things it can see (a saved plan read back, a reply's own `done` event, a control that took the click), never retries, compares every control on each card before the save, after navigation and after a restart, records the product commit and the harness's SHA-256 separately, and removes only its own database and processes. Subject clicks in `ParentSetup.tsx` update from the latest state, because clicks landing before a redraw used to replace one another (`ParentSetup.fastClicks.test.tsx`).
 
 **Capacity run (`.github/workflows/capacity.yml`, `scripts/qualification/capacity/`, `docs/CAPACITY.md`): how many children ONE backend serves at once. Report only.** The API is one process (`--workers 1`), so concurrency is a property of one process, one pool and one machine, and nothing had ever measured it. Dispatch-only, `contents: read`, `ubuntu-24.04`, no secrets, every input through `env:`. The workflow boots the real compose stack with a throwaway licensed production `.env` (`stack_env.py`, production-regression.yml's licence-minting approach) and `docker-compose.capacity.yml` layered on, which changes only the api's command: `instrumented_api.py` serves the same `main.app` with the Dockerfile CMD's uvicorn flags and adds read-only cumulative counters to its own `/tmp` (the DB pool through the pool class's `_do_get`, statuses, the client address after proxy headers, 429s by bucket from the middleware's own audit detail, RSS/threads/fds/disk I/O). `run_capacity.py` then steps real Chromium sessions (1-10, the primary result; `browser_sessions.cjs` reuses the journeys' `child_steps.cjs`, extracted from `journeys.cjs` rather than copied) and API clients (`loadgen.py`, to 64, for headroom), samples the container (`docker stats`/`inspect`: memory against `mem_limit`, OOMKilled, restarts, pids, Postgres size and free space) and the runner (so a saturated runner reads as `client_side`, never as a Bede limit), and writes `report.json`, `report.md` and `SHA256SUMS` after a fail-closed credential scan (the run's secrets and every learner PIN). `report.py` owns the arithmetic as pure functions: nearest-rank percentiles; a step passes only if it RAN and met every `capacity.json` threshold (zero 5xx, 429, dropped or duplicated turns and practice answers; no OOM or restart; p95 first token within 3 s of the one-session median, so the stub's fixed delay is not counted against Bede); supported = the largest step with every smaller step also passing (a pass above a failure is noise); the required point is PASS only when 10 sessions ran and passed, otherwise FAIL or NOT_RUN, never PASS; the closest limit (DB pool, rate limit, CPU, memory, stub) is judged at the first failing step. **Every sample device has its own address** (`relay.py` binds each device's upstream connection to its own address on the stack network, local mode uses httpx `local_address` and `vite preview`'s `xfwd`), because the per-IP rate limit keys on the client address and ten browsers on one runner would otherwise measure one shared device; the report records what the API actually saw per device and, on the stack, what several devices on the runner's loopback through the published port look like. `DB_POOL_SIZE`/`DB_MAX_OVERFLOW` (core/config.py, default 20 and 20 by owner decision 2026-11-28, passed through compose, `tests/test_db_pool_settings.py` reads the real module-level engine's pool) and `RATE_LIMIT_API_PER_MINUTE` can be overridden per dispatch; such a run is labelled NON-DEFAULT. The model stub's delays are settable (`STUB_*_DELAY_S`, defaults unchanged for the journeys). `model=ollama` is reported NOT_RUN (not built). The stack target has not run in CI from this sandbox (no docker daemon here); the local target was run end to end, and its first reading (SQLite, recorded in `docs/CAPACITY.md`) is that **the DB pool binds first, as a cliff**: with the shipped 5 + 5, 8 sessions are fine and 10 browsers wait the pool's full 30-second timeout, because a lesson turn holds its request's connection for the whole streamed reply while opening further short sessions (usage, audit); 20 + 20 passed 10 browsers and 32 API clients, so 20 + 20 is now the shipped default (owner decision 2026-11-28). `tests/test_capacity_report.py` and `tests/test_capacity_workflow.py` pin the arithmetic, the fail-closed rules, the workflow shape, the change filter, and the invocations (the instrumented API booted for real, the relay's source address, the shared child steps); each guard was verified by breaking it.
 
@@ -2298,6 +2401,26 @@ cross-references rather than duplicates).
 1. `models/schemas.py` — add to `Subject` enum, `SUBJECT_DURATIONS`, `SUBJECT_LABELS`
 2. `services/ai_service.py` — add to `_SUBJECT_CONTEXT` dict
 3. `homeschool-tutor/src/types/index.ts` — add to `Subject` type, `SUBJECTS` array, and `SUBJECT_MAP`
+
+## Standing Workflow: Overcome Problems, Don't Just Report Them
+
+**Owner rule (2027-01-01): we overcome problems; we do not state a problem as
+obvious and move on. We flag the problems and actively work to achieve
+specific and effective improvements and resolution.**
+
+1. **A problem you find is yours to resolve.** Fix what engineering can fix in
+   the same piece of work, and prove the fix.
+2. **Where only the owner can decide, ask for that one decision**, with a
+   recommendation and what follows from it, and build everything that does not
+   depend on the answer.
+3. **"Closed", "not reachable today", "pre-existing" and "out of scope" are not
+   endings.** Each needs a next action, who takes it and what unblocks it. A
+   note in a document is not a resolution.
+4. **Never weaken a check, a guardrail or an approval** to make a problem
+   disappear.
+
+This is a standing rule for this repo across sessions, not a one-off for
+whichever change prompted it.
 
 ## Standing Workflow: Root-Cause Fixes
 

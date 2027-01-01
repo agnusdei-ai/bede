@@ -15,6 +15,7 @@ import { useLocation, useNavigate } from 'react-router'
 
 import { useSessionStore } from '../store/sessionStore'
 import { setLogoutNotice } from '../utils/logoutNotice'
+import { trackRequest } from '../services/openSessions'
 
 /**
  * Endpoints whose 401 means "that credential was wrong", NOT "your session
@@ -44,7 +45,15 @@ const CREDENTIAL_CHECK_PATHS = [
   '/auth/elevate',
   '/mfa/totp/authenticate/verify',
   '/mfa/webauthn/authenticate/verify',
+  // The sign-in being ended had already ended. By now somebody else may be
+  // signed in here, and it says nothing about them.
+  '/auth/logout',
 ]
+
+function tokenSentWith([input, init]: Parameters<typeof fetch>): string | null {
+  const headers = init?.headers ?? (input instanceof Request ? input.headers : undefined)
+  return new Headers(headers).get('Authorization')?.replace(/^Bearer /i, '') ?? null
+}
 
 export default function GlobalAuthInterceptor() {
   const navigate = useNavigate()
@@ -60,7 +69,9 @@ export default function GlobalAuthInterceptor() {
     const originalFetch = window.fetch.bind(window)
 
     window.fetch = async (...args) => {
-      const response = await originalFetch(...args)
+      const request = originalFetch(...args)
+      trackRequest(request)
+      const response = await request
       if (response.status === 401) {
         const url = typeof args[0] === 'string' ? args[0] : (args[0] as Request).url
         const isCredentialCheck = CREDENTIAL_CHECK_PATHS.some((p) => url.includes(p))
@@ -73,7 +84,12 @@ export default function GlobalAuthInterceptor() {
           // getState() rather than a subscribed value: this closure is built
           // once, when the effect runs, and a subscribed token would be the
           // value from that moment rather than from the moment of the 401.
-          const signedIn = !!useSessionStore.getState().token
+          const current = useSessionStore.getState().token
+          const signedIn = !!current
+          // A late answer to an earlier sign-in's request says nothing about
+          // the person signed in now.
+          const sentWith = tokenSentWith(args)
+          if (sentWith && sentWith !== current) return response
           // Nobody is signed in and this is the sign-in page: the page (or its
           // voice check) says what happened. Navigating would drop ?returnTo=,
           // and with it the child's name from a tablet link.

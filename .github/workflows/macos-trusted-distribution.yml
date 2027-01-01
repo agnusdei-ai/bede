@@ -186,6 +186,8 @@ jobs:
           set -euo pipefail
           printf '%s\n' "$IMAGES" > "$RUNNER_TEMP/IMAGE_DIGESTS"
           bash scripts/release/scan_images.sh "$RUNNER_TEMP/IMAGE_DIGESTS" "$SOURCE_ARCH"
+      - name: Scan the engine Bede runs on
+        run: bash scripts/release/scan_engine.sh "$SOURCE_ARCH"
 
   developer-id-distribution:
     name: Developer ID sign and notarize Mac candidate

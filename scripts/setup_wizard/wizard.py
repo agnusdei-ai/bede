@@ -1040,8 +1040,15 @@ def license_preflight_error(license_key: str, context: str, campus_id: str) -> s
             raise ValueError("not an object")
         expiration = payload.get("expires")
         if expiration is not None:
-            expiry = date.fromisoformat(expiration)
-            if expiry < date.today():
+            # A trial key ends at an instant (30 x 24 hours from activation);
+            # every other key carries a date. core/licensing.py reads both.
+            if "T" in expiration:
+                ends = datetime.fromisoformat(expiration)
+                expiry, over = ends.date(), ends <= datetime.now(timezone.utc)
+            else:
+                expiry = date.fromisoformat(expiration)
+                over = expiry < date.today()
+            if over:
                 if campus:
                     return f"This Bede pilot activation code expired on {expiry.isoformat()}. Request a renewed pilot code."
                 return (f"This license key expired on {expiry.isoformat()}. "

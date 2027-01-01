@@ -37,3 +37,43 @@ def test_the_backend_suite_gets_at_least_forty_five_minutes():
 def test_the_timeout_stays_within_what_the_runner_accepts():
     run = _backend_runner_step()
     assert int(re.search(r"--timeout\s+(\d+)", run).group(1)) <= 3600
+
+
+def test_every_test_file_is_in_exactly_one_part():
+    import importlib.util
+
+    root = WORKFLOW.parents[2]
+    # By path: this folder has a "scripts" package of its own.
+    spec = importlib.util.spec_from_file_location("qa_runner", root / "scripts/qa/runner.py")
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    share = runner.share
+    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+    parts = jobs["api-tests"]["strategy"]["matrix"]["part"]
+    assert f"--part ${{{{ matrix.part }}}}/{len(parts)}" in _backend_runner_step()
+    assert parts == list(range(1, len(parts) + 1))
+    api = root / "homeschool-api"
+    dealt = [x for part in parts
+             for x in share(["python", "-m", "pytest", "tests/", "-q"], api, part, len(parts))[3:] if x != "-q"]
+    assert sorted(dealt) == sorted(str(f.relative_to(api)) for f in (api / "tests").rglob("test_*.py"))
+    # A short list of affected files is split the same way, and none is lost.
+    few = ["tests/test_snapshot.py", "tests/test_open_sessions.py"]
+    split = [share(["python", "-m", "pytest", *few, "-q"], api, part, len(parts)) for part in parts]
+    assert sorted(x for argv in split for x in argv[3:] if x != "-q") == sorted(few) and [] in split
+
+
+def test_no_part_is_left_with_most_of_the_slow_files():
+    import importlib.util
+    import json
+
+    root = WORKFLOW.parents[2]
+    spec = importlib.util.spec_from_file_location("qa_runner", root / "scripts/qa/runner.py")
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    api = root / "homeschool-api"
+    slow = json.loads(runner.SLOW_TESTS.read_text())["files"]
+    assert [name for name in slow if not (api / name).is_file()] == [], "a slow file that is gone: take it out"
+    parts = yaml.safe_load(WORKFLOW.read_text())["jobs"]["api-tests"]["strategy"]["matrix"]["part"]
+    load = [sum(slow.get(name, 0) for name in runner.share(["python", "-m", "pytest", "tests/"], api, part, len(parts))[3:])
+            for part in parts]
+    assert max(load) < 1.3 * sum(load) / len(load), load

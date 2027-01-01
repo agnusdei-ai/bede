@@ -50,6 +50,7 @@ class RemovalContract(unittest.TestCase):
         operator.mkdir(parents=True)
         for file in ("RELEASE", "compose.yaml", ".env"):
             (operator / file).write_text("pilot")
+        self.own_engine(operator)
         return base, operator
 
     def invoke(self, *args, **env):
@@ -74,6 +75,52 @@ class RemovalContract(unittest.TestCase):
         self.assertIn("--volumes", self.log.read_text())
         self.assertIn("bede_campus_campus_test", self.log.read_text())
 
+    def own_engine(self, operator, remove=0, start=0):
+        """A Bede on its own engine: the real marker, stand-in engine calls."""
+        (operator / ".bede-engine").touch()
+        (operator / "bede-engine.sh").write_text(
+            'bede_engine_env() { [[ -f "$1/.bede-engine" ]]; }\n'
+            + "".join(f'bede_engine_{n}() {{ echo "engine {n}" >> "$BEDE_MOCK_LOG"; return {rc}; }}\n'
+                      for n, rc in (("start", start), ("rest", 0), ("remove", remove))))
+
+    def test_an_older_bede_is_never_removed_from_here(self):
+        """Its records are in another engine, which is never asked."""
+        for context in (("campus", "campus_test"), ("homeschool",)):
+            base, operator = self.install(context[0])
+            (operator / ".bede-engine").unlink()
+            r = self.invoke(*context)
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("Nothing was deleted", r.stderr)
+            self.assertTrue((operator / ".env").exists())
+        self.assertFalse(self.log.exists())
+
+    def test_the_last_school_bede_takes_its_engine_with_it(self):
+        for left in (0, 4):  # 4: another Bede still has records in the engine
+            base, operator = self.install()
+            self.own_engine(operator, remove=left)
+            r = self.invoke("campus", "campus_test")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertFalse(base.exists())
+        log = self.log.read_text()
+        self.assertLess(log.index("engine start"), log.index("down --remove-orphans"))
+        self.assertLess(log.index("down --remove-orphans"), log.index("engine remove"))
+
+    def test_a_family_removal_stops_the_engine_and_never_removes_it(self):
+        _, operator = self.install("homeschool")
+        self.own_engine(operator)
+        self.assertEqual(self.invoke("homeschool", "").returncode, 0)
+        self.assertIn("engine rest", self.log.read_text())
+        self.assertNotIn("engine remove", self.log.read_text())
+
+    def test_an_engine_that_will_not_start_deletes_nothing(self):
+        base, operator = self.install()
+        self.own_engine(operator, start=3)
+        r = self.invoke("campus", "campus_test")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("Nothing was deleted", r.stderr)
+        self.assertTrue(base.exists())
+        self.assertNotIn("down", self.log.read_text() if self.log.exists() else "")
+
     def test_family_removal_keeps_reinstall_material(self):
         base, operator = self.install("homeschool")
         kit = base / "backup-kit"
@@ -90,6 +137,17 @@ class RemovalContract(unittest.TestCase):
         self.assertNotIn("--volumes", calls)
         self.assertNotIn("image rm", calls)
         self.assertOutsidePreserved()
+
+    def test_settings_of_records_kept_by_a_restore_go_only_when_the_data_goes(self):
+        # The kept databases are in the volume: kept without --volumes, gone with it.
+        for context, campus, stays in (("homeschool", "", True), ("campus", "campus_test", False)):
+            with self.subTest(context=context):
+                _, operator = self.install(context)
+                held = [operator / name for name in (".env.kept-20260101000000", ".env.replaced-20260101-0000", ".env.before-20260101000000")]
+                for one in held:
+                    one.write_text("sample")
+                self.assertEqual(self.invoke(context, campus).returncode, 0)
+                self.assertEqual([one.exists() for one in held], [stays] * 3)
 
     def test_family_removal_does_not_accept_erase_flags(self):
         base, _ = self.install("homeschool")

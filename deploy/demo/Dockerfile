@@ -38,8 +38,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --no-create-home --shell /bin/false sage
 WORKDIR /app
-COPY homeschool-api/requirements.in .
-RUN pip install --no-cache-dir -r requirements.in
+COPY homeschool-api/requirements.lock.txt .
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock.txt
 # Demo only: its database lives in memory (core/database.py).
 COPY deploy/demo/requirements.lock.txt /opt/demo/requirements.lock.txt
 RUN pip install --no-cache-dir --require-hashes -r /opt/demo/requirements.lock.txt

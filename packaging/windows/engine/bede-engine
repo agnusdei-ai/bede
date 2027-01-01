@@ -1,0 +1,41 @@
+#!/bin/sh
+# Runs inside Bede's engine on Windows, called by BedeEngine.ps1.
+#   bede-engine start <Bede's Windows folder> <public key>
+#   bede-engine docker <folder under /bede> <docker arguments>
+set -eu
+answers() { timeout 10 docker info >/dev/null 2>&1; }
+case "${1:-}" in
+  start)
+    mkdir -p /bede /etc/bede-ssh
+    # One start at a time: the hidden keeper and a person opening Bede can meet.
+    exec 9> /run/bede-engine.lock
+    flock 9
+    mountpoint -q /bede || mount -t drvfs -o metadata,uid=0,gid=0 "$2" /bede 9>&-
+    [ -f /etc/bede-ssh/host ] || ssh-keygen -q -t ed25519 -N '' -f /etc/bede-ssh/host
+    printf '%s\n' "$3" > /etc/bede-ssh/allowed
+    chmod 700 /etc/bede-ssh; chmod 600 /etc/bede-ssh/allowed
+    log=/var/log/bede-engine.log
+    launched=
+    end=$(($(date +%s) + 120))
+    until answers; do
+      # A slow dockerd is waited for. A second one on the same records would
+      # leave Docker unreachable until a restart.
+      if [ -z "$launched" ] && ! pidof dockerd >/dev/null; then
+        launched=yes
+        rm -f /var/run/docker.pid /run/docker/containerd/containerd.pid
+        if [ -f "$log" ] && [ "$(wc -c < "$log")" -gt 5000000 ]; then tail -c 1000000 "$log" > "$log.new"; mv "$log.new" "$log"; fi
+        # Left running when this command ends; the tunnel keeps WSL awake.
+        setsid dockerd >> "$log" 2>&1 < /dev/null 9>&- &
+      fi
+      [ "$(date +%s)" -lt "$end" ] || { tail -n 40 "$log" >&2 || true; exit 3; }
+      sleep 1
+    done
+    ;;
+  docker)
+    shift; cd "$1"; shift
+    # Published on loopback whatever .env names; the tunnel opens the address.
+    export BEDE_LAN_BIND_IP=127.0.0.1
+    exec docker "$@"
+    ;;
+  *) echo "Usage: bede-engine start|docker ..." >&2; exit 2 ;;
+esac

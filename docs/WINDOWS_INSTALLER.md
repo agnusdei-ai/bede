@@ -35,35 +35,28 @@ with no console. `BedeRelease.iss` installs the same window.
 2. A **Bede Setup** shortcut in the Start Menu (and, if the optional
    "Create a desktop shortcut" task is checked, one on the Desktop too)
 
-Everything else — installing Docker Desktop if it's missing, downloading
-Bede, optionally setting up a local AI model, and running the setup wizard —
+Everything else — downloading Bede, optionally setting up a local AI model, and running the setup wizard —
 happens inside `Setup-Bede.ps1` when the parent runs that shortcut:
 
-1. **Docker Desktop.** If not already installed (checked via
-   `%ProgramFiles%\Docker\Docker\Docker Desktop.exe` / `docker.exe` on
-   `PATH`), downloads Docker's official installer and runs it silently
-   (`install --quiet --accept-license`), requesting admin elevation only for
-   that one step. Then waits (up to 5 minutes) for Docker to actually finish
-   starting.
-2. **The app.** `git clone`s (or `git pull`s, on a re-run) `agnusdei-ai/bede`
+1. **The app.** `git clone`s (or `git pull`s, on a re-run) `agnusdei-ai/bede`
    into `%LOCALAPPDATA%\Bede\app`. Requires Git for Windows — if it's
    missing, the script says so and opens the download page rather than
    silently chain-installing a second prerequisite.
-3. **The one question this installer asks.** "Run AI on this computer, or
+2. **The one question this installer asks.** "Run AI on this computer, or
    use a cloud account you already have?" — see "Local AI (Ollama)" below.
    Everything past this single choice is automatic; no further prompts.
-4. **The wizard.** `BedeControl.ps1` runs the same browser-based setup form
+3. **The wizard.** `BedeControl.ps1` runs the same browser-based setup form
    macOS and Linux use (`setup-gui.command`/`setup-gui.sh`, see
-   `docs/PRODUCTION_SETUP.md`), starts Bede and opens the first sign-in page.
-   If step 3 chose local AI, the wizard shows it already selected.
+   `docs/PRODUCTION_SETUP.md`), starts Bede's engine and Bede, and opens the first sign-in page.
+   If step 2 chose local AI, the wizard shows it already selected.
 
 ## Parental Notice and Consent
 
 The first screen of the browser wizard this installer hands off to is the
 Parental Notice and Consent. Declining ("I Do Not Consent") ends setup: the
 wizard exits non-zero, no `.env` is written and Bede is not started (`BedeControl.ps1`
-stops on the wizard's exit status). Docker and, if chosen, Ollama are
-installed before the wizard runs, because the wizard itself needs Docker;
+stops on the wizard's exit status). Bede's engine and, if chosen, Ollama are
+put in place before the wizard runs, because the wizard itself runs on the engine;
 they hold no child information. The wording is a draft for counsel. See
 `docs/PRODUCTION_SETUP.md`.
 
@@ -117,8 +110,7 @@ installs per-user too), pulls the chosen model, then writes
 {"base_url": "http://host.docker.internal:11434/v1", "model": "granite3.3:8b"}
 ```
 
-`host.docker.internal` is Docker Desktop's own DNS name for the host
-machine — Bede's actual FastAPI container (started later by the wizard's
+`host.docker.internal` is this computer as Bede's parts see it — Bede's actual FastAPI container (started later by the wizard's
 `docker compose up`) reaches Ollama through that, not `localhost` (which
 inside a container means the container itself). `scripts/setup_wizard/
 wizard.py` checks for this file on every page render: if present, it shows
@@ -131,24 +123,60 @@ path (`setup.sh`, `setup-gui.command`/`.sh`, or this installer when the
 family picks the cloud option), no marker file ever exists, so the wizard's
 provider picker is byte-for-byte what it was before this feature.
 
-**Cleanup.** Downloaded installer executables (`OllamaSetup.exe`,
-`DockerDesktopInstaller.exe`) are deleted from `%TEMP%` immediately after
-each install completes, and `Setup-Bede.ps1`'s handoff step sweeps for both
+**Cleanup.** The downloaded `OllamaSetup.exe` is deleted from `%TEMP%`
+immediately after it installs, and `Setup-Bede.ps1`'s handoff step sweeps for it
 plus the marker file again afterward as a belt-and-suspenders pass (in case
 the browser tab was closed before the wizard could clean up after itself) —
 a family should never find installer leftovers to clean up themselves.
 
-## Why Docker Desktop is chain-installed in PowerShell, not scripted into the wizard directly
+## Bede's own engine
 
-Inno Setup supports running arbitrary code at install time (`[Code]`
-sections, Pascal Script), so it would be possible to drive the Docker
-Desktop download/install from inside the wizard itself rather than handing
-off to `Setup-Bede.ps1` afterward. Deliberately not done that way: Docker
-ships new installer builds continuously, and anything that has to download
-and run a fast-moving external installer benefits from being a plain,
-easily-editable PowerShell script rather than Pascal Script embedded in the
-`.iss` — easier to read, test, and fix without recompiling the installer.
-See `Setup-Bede.ps1`'s own header comment.
+Bede runs on Docker Engine, which comes inside the installer (about 115 MB)
+and is run by WSL, a part of Windows. `BedeEngine.ps1` puts it in place the
+first time and starts it; `packaging/windows/engine/` builds it from the
+official Docker Engine image, pinned by digest, and the installer checks its
+SHA-256 before using it.
+
+- **What a parent sees.** Usually nothing. If WSL is off, Windows asks for
+  approval once and may need a restart. Windows also asks once before home
+  tablets are let through its firewall; saying No leaves Bede on this
+  computer only, and Windows isn't asked again until setup is run again.
+- **What it needs.** 64-bit Windows 10 version 2004 or later, or Windows 11,
+  with virtualization on. Bede says so plainly when it is off.
+- **What it can see.** One folder, `%LOCALAPPDATA%\Bede`. It has no other
+  Windows drive, cannot start Windows programs, and takes commands from
+  no network.
+- **Where the records are.** On the engine's own disk,
+  `%LOCALAPPDATA%\BedeEngine\disk`. **Never run `wsl --unregister bede-engine`
+  or delete that folder**: that deletes the records. Uninstalling Bede leaves
+  both alone.
+- **Starting with Windows.** A hidden keeper starts when the parent signs in
+  to Windows. It keeps the engine awake and carries two things over a local
+  pipe: this computer's Ollama, which stays on its own address, and home
+  devices, on the computer's one home address, ports 80 and 443. The
+  firewall rule admits the local network only. Bede is not up until someone
+  signs in to Windows. Once a minute the keeper checks that Docker and both
+  doors still answer, and starts Docker again if it stopped. A brief network
+  change doesn't close the pipe, so a lesson isn't cut off; a new home
+  address is picked up in about a minute.
+- **An earlier Bede is left alone.** A Bede set up by an older version has its
+  records somewhere else. Bede recognizes it by what it left in its own folder
+  without the file `.bede-engine`, stops, changes nothing, and asks the family
+  to write to us. **Don't delete or uninstall anything on such a computer.**
+  Make a backup with the older version before opening this one. It restores on
+  a computer that has no Bede yet. On the same computer this one keeps stopping
+  while the older one is there, so moving it is done with our help.
+- **Updating it.** Installing a newer Bede updates Bede, not the engine already
+  on the computer. Replacing that is not built (docs/DECISIONS.md entry 75).
+- **What it is made of** is in `engine-licenses.txt`, installed beside Bede.
+- **When it does not start**, the reason is in
+  `%LOCALAPPDATA%\BedeEngine\engine.log` (one older file is kept) and
+  `tunnel.log`. If WSL itself stops answering, Bede gives up after a few
+  minutes and says to restart the computer.
+
+`build-windows-installer.yml` starts the real engine on a throwaway Windows
+computer (`packaging/tests/windows_engine_boot.ps1`). It has not yet been run
+on a family's own computer.
 
 ## Building it locally
 
@@ -156,6 +184,8 @@ Needs a Windows machine (or VM) with [Inno Setup](https://jrsoftware.org/isinfo.
 installed:
 
 ```powershell
+# First build the engine, on any computer with Docker:
+#   bash packaging/windows/engine/build.sh packaging/windows/engine-build
 & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\windows\BedeSetup.iss
 # → packaging\windows\Output\BedeSetup.exe
 ```
@@ -258,25 +288,18 @@ bg.save("packaging/windows/assets/bede-wizard-small.bmp")
 
 ## Scope cuts in this first version (follow-ups, not blockers)
 
-- **Docker Desktop's EULA.** `Setup-Bede.ps1` installs Docker Desktop with
-  `--accept-license` on the parent's behalf. Docker Desktop is free for
-  personal use and small businesses under its current terms, but a
-  commercial/larger-organization deployer should review
-  [Docker's subscription terms](https://www.docker.com/pricing/) themselves
-  before relying on this — this installer doesn't evaluate which license
-  tier applies to a given household or business.
 - **Private-repo cloning.** `Setup-Bede.ps1` clones `agnusdei-ai/bede` over
   plain HTTPS. If that repository is or becomes private, `git clone` will
   prompt for credentials (or fail non-interactively) — not currently handled
   with, say, an embedded token prompt.
 - **Uninstalling** removes only the launcher script and shortcuts —
-  deliberately NOT the downloaded `%LOCALAPPDATA%\Bede\app` folder, Docker
-  Desktop, Ollama, or any pulled model, so a family doesn't lose their
+  deliberately NOT the downloaded `%LOCALAPPDATA%\Bede\app` folder, Bede's
+  engine, Ollama, or any pulled model, so a family doesn't lose their
   running deployment or its data by uninstalling the installer.
 - **`Setup-Bede.ps1` itself is not executed by CI.** `build-windows-installer.yml`
   builds and verifies the installer `.exe` itself, but nothing in this
   repo's CI actually runs the PowerShell script end to end on a real Windows
-  machine — Docker Desktop/Ollama installs, hardware detection, and the
+  machine — the Ollama install, hardware detection, and the
   wizard handoff are reviewed carefully but not exercised by an automated
   test. The one exception is the script's `local-model-tiers` region (the
   model table, hardware tiers and keep-the-existing-model logic), which

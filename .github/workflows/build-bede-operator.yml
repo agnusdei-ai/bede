@@ -412,12 +412,31 @@ jobs:
           retention-days: 30
 
 
+  # Bede's own engine for Windows (packaging/windows/engine/), carried inside
+  # the installer so nothing is downloaded.
+  windows-engine:
+    name: Bede's engine for Windows
+    if: ${{ contains(format(' {0} ', github.event_name == 'workflow_dispatch' && inputs.targets || 'mac-arm64 mac-amd64 windows-amd64 linux-amd64 linux-arm64 bundles checks'), ' windows-amd64 ') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: bash packaging/windows/engine/build.sh engine-build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: bede-windows-engine
+          path: engine-build
+          if-no-files-found: error
+
   # Windows and Mac native candidates use the SAME source-SHA operator workflow.
   # This is not production deployment or signing authorization.
   package-windows-standard:
     name: Bede Windows x64 Standard engineering installer
     if: ${{ contains(format(' {0} ', github.event_name == 'workflow_dispatch' && inputs.targets || 'mac-arm64 mac-amd64 windows-amd64 linux-amd64 linux-arm64 bundles checks'), ' windows-amd64 ') }}
-    needs: package
+    needs: [package, windows-engine]
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
@@ -425,6 +444,11 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Download Bede's engine for Windows
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v7
+        with:
+          name: bede-windows-engine
+          path: packaging/windows/engine-build
       - name: Download source-free pinned amd64 operator payload
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v7
         with:
@@ -460,7 +484,7 @@ jobs:
           [System.Management.Automation.Language.Parser]::ParseInput($script, [ref]$tokens, [ref]$parseErrors) | Out-Null
           if ($parseErrors.Count -gt 0) { throw ("PowerShell launcher syntax: " + $parseErrors[0].Message) }
           if ($script -match 'git\s+(clone|pull)') { throw 'Source checkout is not permitted in release launcher' }
-          if ($script -notmatch 'IMAGE_DIGESTS' -or $script -notmatch 'docker\.exe' -or $script -notmatch '\-\-cacert') { throw 'Missing pinning or secure health contracts' }
+          if ($script -notmatch 'IMAGE_DIGESTS' -or $script -notmatch 'BedeEngine\.ps1' -or $script -notmatch '\-\-cacert') { throw 'Missing pinning or secure health contracts' }
       - name: Build the native Windows release-candidate EXE
         uses: Minionguyjpro/Inno-Setup-Action@b8e8eb5936437c243592fda645c96dfc6488c275 # v1.2.2
         with:
@@ -474,7 +498,7 @@ jobs:
           $args = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOICONS',('/DIR=' + $installed))
           $process = Start-Process -FilePath $exe -ArgumentList $args -PassThru -Wait
           if ($process.ExitCode -ne 0) { throw "Windows installer failed: $($process.ExitCode)" }
-          foreach ($name in @('Install-Bede.ps1','BedeControl.ps1','compose.yaml','Caddyfile','bede_snapshot.py',
+          foreach ($name in @('Install-Bede.ps1','BedeControl.ps1','BedeEngine.ps1','bede-engine.tar.gz','bede-engine.sha256','compose.yaml','Caddyfile','bede_snapshot.py',
               'RELEASE','ARCH','IMAGE_DIGESTS','WIZARD_IMAGE','RELEASE_PROVENANCE.json')) {
             if (!(Test-Path -LiteralPath (Join-Path $installed $name))) { throw ("Windows EXE is missing: " + $name) }
           }
@@ -627,6 +651,9 @@ jobs:
           test ! -e /opt/bede/standard/.env
           test ! -e /etc/systemd/system/bede.service
           test ! -e /etc/systemd/system/bede-installer.service
+          # Bede must open from what was installed, and back up and restore.
+          # One processor is enough for this: the scripts are the same.
+          if [[ "$arch" == amd64 ]]; then bash packaging/tests/app_opens.sh; fi
           sudo dpkg --remove bede-installer
           test ! -e /usr/bin/bede-installer
           test -f "$fixture/learner-fixture.txt"
@@ -759,3 +786,56 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
+
+  # The installers above, used for real: open, back up, restore, and leave an
+  # older Bede alone. Sample data on GitHub's own computers, which are deleted
+  # afterwards. This never stands for a check on a person's own computer.
+  mac-opens:
+    name: Bede opens, backs up and restores on an Intel Mac
+    if: ${{ contains(format(' {0} ', github.event_name == 'workflow_dispatch' && inputs.targets || 'mac-arm64 mac-amd64 windows-amd64 linux-amd64 linux-arm64 bundles checks'), ' mac-amd64 ') }}
+    needs: package-mac-intel
+    runs-on: macos-15-intel
+    # Setup's own downloads took over 17 minutes here; this only ends a hung run.
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v7
+        with:
+          name: bede-mac-engineering-unnotarized-amd64-${{ github.event.pull_request.head.sha || github.sha }}
+          path: installer
+      - name: Open, back up and restore from the disk image's app
+        run: |
+          set -euo pipefail
+          (cd installer && shasum -a 256 -c Bede-Engineering-Mac-amd64.dmg.sha256)
+          mkdir "$RUNNER_TEMP/disk"
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/disk" installer/Bede-Engineering-Mac-amd64.dmg
+          ls "$RUNNER_TEMP/disk"
+          cp -R "$RUNNER_TEMP/disk/Bede Installer.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/disk"
+          /bin/bash packaging/tests/app_opens.sh "/Applications/Bede Installer.app"
+
+  windows-opens:
+    name: Bede opens, backs up and restores on Windows
+    if: ${{ contains(format(' {0} ', github.event_name == 'workflow_dispatch' && inputs.targets || 'mac-arm64 mac-amd64 windows-amd64 linux-amd64 linux-arm64 bundles checks'), ' windows-amd64 ') }}
+    needs: package-windows-standard
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v7
+        with:
+          name: bede-windows-engineering-unsigned-amd64-${{ github.event.pull_request.head.sha || github.sha }}
+          path: installer
+      - name: Install, open, back up and restore with the real installer
+        shell: powershell
+        run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File packaging/tests/windows_app_opens.ps1 -Installer installer\Bede-Engineering-Windows-amd64.exe

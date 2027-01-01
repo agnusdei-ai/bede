@@ -18,6 +18,7 @@ def _run(tmp_path, *args, place="At home", engine=True, adult=True, lang="en_US.
     (package / "RELEASE").write_text(SHA + "\n")
     (package / "ARCH").write_text("amd64\n")
     (package / "IMAGE_DIGESTS").write_text("x sha256:0\n")
+    (package / "Caddyfile").write_text("# web server\n")
     (package / "start.sh").write_text(
         'echo "BEDE_PROGRESS|Starting Bede|working|x"\n' + (f"exit {start_exit}\n" if start_fails or start_exit != 1 else "echo ok > .env\n"))
     script = tmp_path / "bede-installer"
@@ -54,6 +55,18 @@ def test_first_open_asks_one_plain_question_then_signs_in(tmp_path):
     assert opened.splitlines() == ["https://localhost/adult-enroll#ticket=abc", "https://localhost"]
     assert elevated == ""
     assert (tmp_path / "home/.local/share/Bede/Homeschool/local/bede-operator/.env").exists()
+
+
+def test_the_web_server_can_read_its_settings_and_others_cannot_read_bedes_folder(tmp_path):
+    """Every file was copied as private, and the web server, which has no power to
+    read those, restarted for ever: Bede never opened from the .deb or .rpm."""
+    for _ in range(2):  # set up, then opened again, which copies the files again
+        result, _, _, _ = _run(tmp_path)
+        assert result.returncode == 0, result.stderr
+        target = tmp_path / "home/.local/share/Bede/Homeschool/local/bede-operator"
+        assert (target / "Caddyfile").stat().st_mode & 0o777 == 0o644
+        assert target.stat().st_mode & 0o777 == 0o700
+        assert (target / "RELEASE").stat().st_mode & 0o077 == 0
 
 
 def test_it_does_not_ask_again(tmp_path):

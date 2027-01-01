@@ -19,6 +19,8 @@ DefaultGroupName=Bede
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+; Bede's engine needs WSL 2.
+MinVersion=10.0.19041
 OutputDir=Output
 OutputBaseFilename=BedeRelease
 SetupIconFile=assets\bede.ico
@@ -46,6 +48,11 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 ; Standard operator artifact. No source checkout or mutable image tag.
 Source: "release-payload\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "BedeControl.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "BedeEngine.ps1"; DestDir: "{app}"; Flags: ignoreversion
+; Bede's engine, built by engine\build.sh in the same workflow run.
+Source: "engine-build\bede-engine.tar.gz"; DestDir: "{app}"; Flags: ignoreversion nocompression
+Source: "engine-build\bede-engine.sha256"; DestDir: "{app}"; Flags: ignoreversion
+Source: "engine-build\engine-licenses.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "assets\bede.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
@@ -58,5 +65,5 @@ Name: "{group}\Restore Bede"; Filename: "powershell.exe"; Parameters: "-NoLogo -
 Name: "{autodesktop}\Bede"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"; Tasks: desktopicon
 
 [Run]
-; Explicit opt-in; merely installing the shell cannot launch Docker or store data.
+; Explicit opt-in; merely installing the shell cannot start the engine or store data.
 Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"" -Action Install"; WorkingDir: "{app}"; Description: "Start guided Bede setup"; Flags: postinstall nowait skipifsilent unchecked

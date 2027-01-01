@@ -11,7 +11,7 @@ This page describes only the quick, non-destructive installation/health checks t
 
 ## Option A — source-free operator archive (preferred installation evidence)
 
-On the physical server Mac, obtain the exact-SHA `bede-operator-<SHA>-arm64.tar.gz` for Apple Silicon or `...-amd64.tar.gz` for an Intel Mac, together with its `.sha256` file, from the approved `Bede self-contained operator bundle` GitHub Actions run. Check checksum and `RELEASE`/Docker architecture before using the archive; install Docker Desktop and start Docker Compose. A source checkout is **not** needed.
+On the physical server Mac, obtain the exact-SHA `bede-operator-<SHA>-arm64.tar.gz` for Apple Silicon or `...-amd64.tar.gz` for an Intel Mac, together with its `.sha256` file, from the approved `Bede self-contained operator bundle` GitHub Actions run. Check checksum and `RELEASE`/Docker architecture before using the archive; there is no container engine to install, since the bundle brings its own. A source checkout is **not** needed.
 
 From the extracted `bede-operator/` directory:
 
@@ -26,7 +26,7 @@ For a teacher's **second Mac**, deliberately enable a private LAN listener durin
 
 ## Option B — source checkout Docker smoke (developer-only)
 
-With the exact candidate source checked out, Docker Desktop running and a verified disposable sample-only database:
+With the exact candidate source checked out, Bede's engine running and a verified disposable sample-only database:
 
 ```bash
 BEDE_SAMPLE_ONLY=1 bash scripts/pilot-smoke.sh start

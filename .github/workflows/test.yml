@@ -153,6 +153,13 @@ jobs:
     needs: changes
     if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-24.04
+    # The whole suite, dealt out over four computers: each file is in exactly
+    # one part (scripts/qa/runner.py's share, balanced by slow_tests.json), and
+    # the gate needs all four.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -192,12 +199,12 @@ jobs:
         # tests/test_backend_qa_timeout.py pins it.
         env:
           BEDE_REQUIRE_PWSH: '1'
-        run: python3 scripts/qa/runner.py --repo . --plan qa-plan.json --scope backend --report qa-evidence/backend.json --timeout 2700
+        run: python3 scripts/qa/runner.py --repo . --plan qa-plan.json --scope backend --report qa-evidence/backend.json --timeout 2700 --part ${{ matrix.part }}/4
       - name: Preserve backend QA evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4
         with:
-          name: qa-backend-evidence
+          name: qa-backend-evidence-${{ matrix.part }}
           path: qa-evidence/backend.json
           if-no-files-found: warn
           retention-days: 14

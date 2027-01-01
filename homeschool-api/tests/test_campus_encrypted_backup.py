@@ -60,3 +60,19 @@ def test_no_overwrite(tmp_path):
     with pytest.raises(FileExistsError):
         backup(file, SECRET)
     assert file.read_bytes() == b"existing"
+
+
+def test_on_a_mac_the_backup_asks_bedes_own_engine_and_no_other(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(_backup.os, "environ", {"PATH": "/usr/bin", "HOME": str(tmp_path)})
+    monkeypatch.setattr(_backup.sys, "platform", "linux")
+    _backup.use_bedes_engine()
+    assert _backup.os.environ == {"PATH": "/usr/bin", "HOME": str(tmp_path)}
+    monkeypatch.setattr(_backup.sys, "platform", "darwin")
+    with pytest.raises(SystemExit, match="nothing was done"):
+        _backup.use_bedes_engine()
+    (tmp_path / ".bede-engine").touch()
+    _backup.use_bedes_engine()
+    makefile = (_module_path.parents[1] / "Makefile").read_text()
+    for name in ("DOCKER_HOST", "DOCKER_CONFIG"):
+        assert _backup.os.environ[name].endswith(makefile.split(f"export {name} := ")[2 if name == "DOCKER_HOST" else 1].splitlines()[0].split("$(HOME)")[1])

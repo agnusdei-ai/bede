@@ -29,8 +29,21 @@ operator="$installation/bede-operator"
 if [[ -s "$operator/snapshot-lock/pid" ]] && ps -ww -o command= -p "$(cat "$operator/snapshot-lock/pid")" 2>/dev/null | grep -F snapshot.sh >/dev/null; then
   echo "A backup or restore is running. Wait for it to finish, then try again. Nothing was deleted." >&2; exit 2
 fi
-command -v docker >/dev/null && docker info >/dev/null 2>&1 || {
-  echo "Start Docker Desktop before removing Bede. Nothing was deleted." >&2; exit 2;
+# Bede's own engine is started if needed.
+own_engine=false
+if [[ -f "$operator/.bede-engine" && -f "$operator/bede-engine.sh" ]]; then
+  # shellcheck source=/dev/null
+  source "$operator/bede-engine.sh"
+  if bede_engine_env "$operator"; then
+    own_engine=true
+    bede_engine_start || { echo "The engine Bede runs on did not start. Restart this Mac, then try again. Nothing was deleted." >&2; exit 2; }
+  fi
+fi
+$own_engine || {
+  echo "An older version set this Bede up, and its records are somewhere this one cannot see. Nothing was deleted. Write to bede@agnusdei.ai, and we will help." >&2; exit 2;
+}
+docker info >/dev/null 2>&1 || {
+  echo "The engine Bede runs on is not answering. Restart this Mac, then try again. Nothing was deleted." >&2; exit 2;
 }
 echo 'BEDE_REMOVE|Stopping and removing this Bede installation'
 # Include the LAN compose file only when previously enabled.
@@ -52,6 +65,7 @@ fi
 containers="$(docker ps -aq --filter "label=com.docker.compose.project=$project")"
 [[ -z "$containers" ]] || { echo "Some Bede containers remain." >&2; exit 1; }
 if [[ "$context" == homeschool ]]; then
+  if [[ "$own_engine" == true ]]; then bede_engine_rest || true; fi
   echo 'BEDE_REMOVE|Services removed. Local volumes and installation files retained.'
   exit 0
 fi
@@ -84,6 +98,11 @@ if [[ -f "$operator/IMAGE_DIGESTS" ]]; then
         ;;
     esac
   done < "$operator/IMAGE_DIGESTS"
+fi
+# The engine goes too, unless another Bede on this Mac still has records in it.
+if [[ "$own_engine" == true ]]; then
+  engine_left=0; bede_engine_remove || engine_left=$?
+  [[ "$engine_left" == 0 || "$engine_left" == 4 ]] || { echo "Bede was stopped, but the engine it runs on could not be removed. Restart this Mac, then try again." >&2; exit 1; }
 fi
 # Refuse anomalous linked content rather than deleting unexpected files.
 if find "$installation" -type l -print -quit | grep -q .; then

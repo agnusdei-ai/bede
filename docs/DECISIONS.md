@@ -4862,6 +4862,71 @@ working until its signed date after a refund.
 [`LICENSE_SERVER_SETUP.md`](LICENSE_SERVER_SETUP.md), "Open the $2,599 checkout". It has been tested against a
 mock Stripe only.
 
+## 75. `[PRODUCT]` Bede runs on its own Docker Engine, never Docker Desktop
+
+**Status:** closed
+
+**Decided** (2026-12-29, owner: "remove Docker desktop, as we are using the Docker engine instead. if this requires
+repackaging with the installer, so be it"; 2026-12-30: "Zero docker desktop can ship with this product"; 2027-01-01,
+a standing order: "Docker desktop is no longer part of the installation and release", because "we cannot redistribute
+Docker Desktop cross-platform as part of Bede's distribution"). Bede never downloads, opens, asks, uses or requires
+Docker Desktop, on any computer. Its installers bring Docker Engine themselves, in a small Linux environment that
+belongs to Bede. **This is not an option to bring back:** `homeschool-api/tests/test_bede_engine.py` fails when a file
+outside this record and the dated test records names it.
+
+**What was in the repository** (checked 2027-01-01, every commit on every branch). No Docker Desktop file was ever
+stored here, and no release was published. Earlier installers downloaded it from its maker onto the family's own
+computer; that code is removed. Past commits are not rewritten: they hold code, never the program, and every test
+result and approval names a commit that rewriting would erase.
+
+**Chosen here, for the owner to change.** On a Mac the virtual machine is Colima, with every part pinned by SHA-256 and
+downloaded once (about 500 MB) rather than packed into the installer. It can see only Bede's folder. It starts
+when the Mac's owner signs in. It takes up to 6 GB of memory, or 8 GB on a Mac with 24 GB
+or more.
+
+**Classroom access keeps its one-address rule.** macOS refuses port 443 on a single network address to an ordinary
+program, so launchd listens on the chosen private address and hands connections to Bede on loopback. Publishing on
+every address would have been simpler and was not done.
+
+**The engine hides a home device's address from Bede** on a Mac and on Windows, so Bede's own "home devices only"
+check cannot tell devices apart there. What keeps others out is the one private address and, on Windows, the
+firewall rule.
+
+**A Bede set up by an older version is left alone** (2027-01-01, replacing the rule that it stayed on Docker Desktop).
+Its records are not in Bede's own engine. Bede tells it by its own files: anything a finished setup or a backup leaves in
+its folder, without `.bede-engine`. Setup, opening, backing up, restoring and removing all stop there, change nothing,
+and ask the family not to delete or uninstall anything and to write to us. No other program is asked, so "could not
+tell" can no longer be taken for "no records". What Bede cannot know: if that whole folder was deleted, setup starts a
+new, empty Bede; the old records are not touched.
+
+**On Windows** the engine is the official Docker Engine image, pinned by digest, run by Windows' own WSL 2 and
+packed inside the installer (about 115 MB), so nothing is downloaded for it. Windows may ask for approval once, and
+may need one restart, to turn WSL on. It needs Windows 10 version 2004 or later. It sees only Bede's folder and
+cannot run Windows programs. Home devices reach Bede on the computer's one home address; the firewall rule admits
+the local network only.
+
+**What was checked** (2026-12-30). On throwaway computers in CI, the engines run Bede's real compose file, networks,
+egress gate, database and web server, with stand-ins for the images Bede builds: HTTPS from the computer and from its
+home address, the model reached only through the gate, the app shut off from the internet, and all of it again after
+the engine is stopped and started. The Mac run is on an Intel Mac.
+
+**Updates to the engine itself, open.** A new Bede brings a new `docker` command and Compose to a Mac, and carries a new
+engine file on Windows, but **neither replaces the Docker Engine already running**: that lives on the same disk as the
+records. Until a tested replacement exists, a security fix to Docker Engine reaches new installations only. The
+replacement is the same step as the move below: seal a backup, make a new engine beside the old one, restore, compare,
+and only then switch.
+
+**Moving an older Bede, not built.** The way is a sealed backup made with the older version **before** the new one is
+installed, then Restore in the new one. With the new version already installed the older Bede cannot be opened or backed
+up from Bede's window, so it is done with our help. Nothing is moved without the family.
+
+**Licenses.** The Windows installer carries the engine, so it also carries `engine-licenses.txt`: every package in it,
+with its version, license and source revision, written when the engine is built. Some are under the GPL, whose source
+has to be offered by whoever ships them; how Bede offers it is the owner's to settle, with counsel, before release. On a
+Mac the parts are downloaded from their own projects and are not shipped by Bede.
+
+**Not covered.** Linux already used Docker Engine. Release 1.0's frozen build is unchanged; this applies to the
+next one, after a run on a real Apple silicon Mac and a real family Windows computer.
 ---
 
 ## 76. `[PRODUCT]` The public demo stores nothing

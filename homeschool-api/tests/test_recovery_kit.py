@@ -141,6 +141,14 @@ async def test_the_backup_action_reads_carries_and_restores_the_kit_record(db):
 # ── Losing the Kit record must not reopen the password or look like a fresh install ──
 
 @pytest.mark.asyncio
+async def test_a_record_piped_in_by_windows_powershell_is_read(db):
+    # Windows PowerShell 5.1 starts what it pipes with a byte-order mark.
+    record = '{"hash": "sample-hash", "salt": "sample-salt", "public": "sample"}'
+    await kit_state.run(db, "import", "\ufeff" + record + "\r\n")
+    assert json.loads(await kit_state.run(db, "export")) == json.loads(record)
+
+
+@pytest.mark.asyncio
 async def test_set_up_then_losing_the_kit_record_does_not_reopen_the_password(db):
     await _enrol(db)
     assert await adult_signin.password_closed(db)

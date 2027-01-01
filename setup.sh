@@ -165,9 +165,15 @@ CONSENT_ACK_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 
 # ── Prerequisites ─────────────────────────────────────────────────────────────
 info "Checking prerequisites..."
-command -v docker >/dev/null 2>&1     || error "Docker is not installed. Visit https://docs.docker.com/get-docker/"
+# On a Mac, Bede's own engine (packaging/bundle/bede-engine.sh) and no other.
+if [[ -f packaging/bundle/bede-engine.sh ]]; then . packaging/bundle/bede-engine.sh; bede_engine_env "$PWD" || true; fi
+if [[ "$(uname -s)" == Darwin && ! -f .bede-engine ]]; then
+  if bede_older_bede "$PWD"; then error "$BEDE_OLDER_EN"; fi
+  error "On a Mac, run packaging/unix/install.sh. It sets up the engine Bede runs on."
+fi
+command -v docker >/dev/null 2>&1     || error "Docker Engine is not installed. On Linux, see https://docs.docker.com/engine/install/"
 command -v openssl >/dev/null 2>&1    || error "openssl is not installed."
-docker compose version >/dev/null 2>&1 || error "Docker Compose v2 is required. Update Docker Desktop or install the plugin."
+docker compose version >/dev/null 2>&1 || error "Docker Compose v2 is required. Install the docker-compose-plugin package."
 success "Docker and Compose found"
 
 # ── Existing .env ─────────────────────────────────────────────────────────────

@@ -14,12 +14,12 @@ verify HTTPS and system health, then enroll the administrator.
 
 - **Windows:** launch the built `Bede Setup.exe` release and choose
   **Bede Setup** in the Start Menu.
-- **macOS:** launch `setup-gui.command` from an extracted Bede checkout
+- **macOS:** run `packaging/unix/install.sh` from an extracted Bede checkout
   (or use the signed/notarized installer when one is published).
 - **Linux:** use the reviewed `packaging/unix/install.sh` installer;
   desktop packaging remains a release task.
 
-Bede checks Docker availability, starts its browser-based configuration
+Bede checks that its engine is running, starts its browser-based configuration
 wizard, and confirms the application health check. A failed check is
 **not** a successful installation. The wizard is available only on local
 loopback while configuring secrets.

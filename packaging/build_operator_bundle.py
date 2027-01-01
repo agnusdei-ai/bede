@@ -55,8 +55,10 @@ shutil.copy2(root / "packaging" / "bundle" / "start.sh", out / "start.sh")
 # start.sh, Verify-Bede.command and the Linux installer all source it, so
 # "ready" means the same thing in each: the API can reach its model.
 shutil.copy2(root / "packaging" / "bundle" / "model-readiness.sh", out / "model-readiness.sh")
-# start.sh opens Docker Desktop, if it is the selected engine, and waits.
+# start.sh checks the engine; on a Mac it uses Bede's own.
 shutil.copy2(root / "packaging" / "bundle" / "docker-ready.sh", out / "docker-ready.sh")
+shutil.copy2(root / "packaging" / "bundle" / "bede-engine.sh", out / "bede-engine.sh")
+shutil.copy2(root / "packaging" / "bundle" / "engine.lock", out / "engine.lock")
 # start.sh brings an existing .env up to the current database users before
 # every start, so an update needs no manual step.
 shutil.copy2(root / "scripts" / "db_runtime_role_env.sh", out / "db_runtime_role_env.sh")

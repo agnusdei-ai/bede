@@ -28,6 +28,7 @@ case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
     t_ready="Bede está listo."; t_failed="Bede no terminó. Quien le ayude puede ver los detalles aquí:"
     t_other_version="Este instalador es de otra versión de Bede y no puede actualizar el Bede de esta computadora. No se cambió nada y sus registros están a salvo. Si su Bede está funcionando, se abre en https://localhost. Si no se abre, vuelva a instalar el paquete con el que lo configuró y abra Bede. No borre la carpeta de Bede. Si necesita ayuda, escriba a bede@agnusdei.ai."
     t_lost="Falta el archivo de ajustes de Bede, pero esta computadora todavía tiene registros de Bede. No se cambiaron sus registros. La configuración se detuvo porque unos ajustes nuevos no podrían abrirlos. No borre nada. Guarde sus copias de seguridad y su Kit de recuperación, y escriba a bede@agnusdei.ai para recibir ayuda."
+    t_unfinished="Una restauración no terminó, así que Bede no se abrió. Sus registros están guardados. Elija Restaurar Bede en el menú de aplicaciones y Bede lo arregla primero."
     t_adult="Esto permite a la persona adulta a cargo de Bede elegir un PIN y un acceso nuevos.\n\n¿Es usted?"
     t_link="Abriendo la página de acceso en su navegador. Funciona una sola vez, durante 30 minutos."
     t_set="El acceso ya está configurado."
@@ -46,6 +47,7 @@ case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
     t_ready="Bede is ready."; t_failed="Bede did not finish. A helper can read the details here:"
     t_other_version="This installer is a different version of Bede and cannot update the Bede on this computer. Nothing was changed and your records are safe. If your Bede is running, it opens at https://localhost. If it does not open, reinstall the package you set it up with, then open Bede. Do not delete the Bede folder. If you need help, write to bede@agnusdei.ai."
     t_lost="Bede's settings file is missing, but this computer still has Bede records. Your records were not changed. Setup stopped because new settings could not open them. Do not delete anything. Keep your backups and your Recovery Kit, and write to bede@agnusdei.ai for help."
+    t_unfinished="A restore did not finish, so Bede was not opened. Your records are kept. Choose Restore Bede in the app menu and Bede puts this right first."
     t_adult="This lets the grown-up in charge of Bede choose a new PIN and sign-in.\n\nIs that you?"
     t_link="Opening the sign-in page in your browser. It works once, for 30 minutes."
     t_set="Sign-in is already set up."
@@ -201,6 +203,16 @@ if [[ -n "$snapshot" ]]; then
   exec bash "$source_dir/snapshot.sh" "$snapshot" "$target"
 fi
 
+# A restore that was cut off before it opened Bede (snapshot.sh): what is there
+# now is half of two things, and work done in it would be set aside.
+if [[ -f "$target/snapshot-interrupted" ]]; then
+  begun=""
+  for one in "$target"/.env.before-*; do
+    if [[ "$one" =~ \.env\.before-([0-9]{14})$ && -s "$one" ]]; then begun="${BASH_REMATCH[1]}"; fi
+  done
+  [[ -z "$begun" || "$(sed -n 1p "$target/snapshot-opened" 2>/dev/null || true)" == "$begun" ]] || fail "$t_unfinished"
+fi
+
 if $help_sign_in; then
   [[ -d "$target" ]] || { say "$t_not_installed"; exit 0; }
   cd "$target"
@@ -224,6 +236,10 @@ chmod 700 "$target"
 # ownership or root ACLs in the user's private runtime directory.
 cp -R "$source_dir/." "$target/"
 chmod 700 "$target"
+# The web server runs without the power to read another account's private files,
+# so its one settings file (it holds no secret) must be readable. The folder is
+# still this person's alone.
+chmod a+r "$target/Caddyfile"
 cd "$target"
 first_run=false
 [[ -s .env ]] || first_run=true

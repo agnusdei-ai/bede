@@ -154,12 +154,9 @@ struct MacCheck {
     let memoryGiB: Int
     let diskGiB: Int
     let dockerReady: Bool
-    // Docker Desktop is installed but its engine is not answering. This
-    // status check never opens it; choosing Install does (start.sh's
-    // docker-ready.sh), which is Bede's explicit startup path.
-    let dockerInstalled: Bool
-    var engineCanStart: Bool { dockerReady || dockerInstalled }
-    static let dockerDesktopApp = "/Applications/Docker.app"
+    // Bede brings its own engine, so nothing has to be installed first. This
+    // status check never starts it; choosing Install does (start.sh's
+    // docker-ready.sh and bede-engine.sh).
 
     static func inspect() -> MacCheck {
         var memory: Int64 = 0
@@ -174,8 +171,9 @@ struct MacCheck {
         cpu = "Intel"
         #endif
         let docker = Process()
-        docker.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        docker.arguments = ["docker", "info", "--format", "{{.Architecture}}"]
+        docker.executableURL = URL(fileURLWithPath: "/bin/bash")
+        // Bede's own engine, when this Mac has it, and no other.
+        docker.arguments = ["-c", "e=\"$HOME/.bede-engine/bede-engine.sh\"; [ -f \"$e\" ] && exec /bin/bash \"$e\" status; exit 1"]
         docker.environment = InstallerController.commandEnvironment()
         docker.standardOutput = Pipe()
         docker.standardError = Pipe()
@@ -191,8 +189,7 @@ struct MacCheck {
             architecture: cpu,
             memoryGiB: result == 0 ? Int(memory / 1_073_741_824) : 0,
             diskGiB: Int(freeSpace / 1_073_741_824),
-            dockerReady: working,
-            dockerInstalled: FileManager.default.fileExists(atPath: dockerDesktopApp)
+            dockerReady: working
         )
     }
 }
@@ -219,7 +216,7 @@ final class InstallerController: ObservableObject {
     @Published var architecture: DeploymentArchitecture = .containerized
     @Published var context: InstallContext = .homeschool
     @Published var campusID = "bede-mac-pilot-2026"
-    @Published var check = MacCheck(architecture: "Checking", memoryGiB: 0, diskGiB: 0, dockerReady: false, dockerInstalled: false)
+    @Published var check = MacCheck(architecture: "Checking", memoryGiB: 0, diskGiB: 0, dockerReady: false)
     @Published var checkingMac = false
 
     /// Where this Mac's Bede opens.
@@ -302,7 +299,7 @@ final class InstallerController: ObservableObject {
         // The free space is for installing. A Bede that is already set up has
         // its images and settings on this Mac and only needs starting.
         let resourcesReady = (check.diskGiB >= 30 || setUp) && check.memoryGiB >= 16 && validContext
-        return resourcesReady && (architecture == .containerized ? check.engineCanStart : nativeRuntimeReady)
+        return resourcesReady && (architecture == .containerized || nativeRuntimeReady)
     }
 
     private var installationDirectory: URL {
@@ -325,6 +322,20 @@ final class InstallerController: ObservableObject {
         let size = (try? FileManager.default.attributesOfItem(atPath: settings))?[.size] as? Int ?? 0
         return installed && size > 0
     }
+
+    /// This Bede was set up, and its settings file is now missing or empty. The
+    /// two files looked for are first made after the settings are saved, so a
+    /// setup left at its first step is not mistaken for a loss.
+    var settingsLost: Bool {
+        guard context == .homeschool && installed && !setUp else { return false }
+        return ["bede-root-ca.crt", "snapshot-status"].contains {
+            FileManager.default.fileExists(atPath: installationDirectory.appendingPathComponent("bede-operator/" + $0).path)
+        }
+    }
+
+    /// Restore needs no settings file for the family Bede: it brings one back.
+    /// snapshot.sh says so when nothing was ever set up here.
+    var canRestore: Bool { setUp || (context == .homeschool && installed) }
 
     @Published var helpingSignIn = false
     private var firstSignInOffered = false
@@ -367,13 +378,16 @@ final class InstallerController: ObservableObject {
 
     @Published var snapshotting = false
     @Published var backupStatus = ""
+    private var backupStatusRequest = 0
 
-    /// What the backup script last recorded. Reads files only; a status that
-    /// cannot be read is left blank rather than shown as good.
+    /// What the backup script last recorded, and whether a restore is
+    /// unfinished. It asks the running database, which can take some seconds, so
+    /// it runs in the background. A status that cannot be read is left blank
+    /// rather than shown as good.
     func refreshBackupStatus() {
-        guard setUp && validContext,
+        guard setUp && validContext || settingsLost,
               let script = bundleDirectory?.appendingPathComponent("snapshot.sh"),
-              FileManager.default.fileExists(atPath: script.path) else { backupStatus = ""; return }
+              FileManager.default.fileExists(atPath: script.path) else { backupStatusRequest += 1; backupStatus = ""; return }
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/bin/bash")
         task.arguments = [script.path, "status", installationDirectory.appendingPathComponent("bede-operator").path]
@@ -381,17 +395,30 @@ final class InstallerController: ObservableObject {
         let output = Pipe()
         task.standardOutput = output
         task.standardError = FileHandle.nullDevice
-        do { try task.run() } catch { backupStatus = ""; return }
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        task.waitUntilExit()
-        backupStatus = task.terminationStatus == 0
-            ? String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        backupStatusRequest += 1
+        let request = backupStatusRequest
+        Task.detached {
+            var said = ""
+            if (try? task.run()) != nil {
+                let data = output.fileHandleForReading.readDataToEndOfFile()
+                task.waitUntilExit()
+                if task.terminationStatus == 0 {
+                    said = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            }
+            let answer = said
+            // Only the newest question counts: the family may have moved on.
+            await MainActor.run { [weak self] in
+                guard let self, self.backupStatusRequest == request else { return }
+                self.backupStatus = answer
+            }
+        }
     }
 
     /// One-click full snapshot or restore. The sealed script asks its own
     /// questions in dialogs; nothing is typed into a terminal.
     func snapshot(_ action: String) {
-        guard !running && !removing && !snapshotting && !helpingSignIn && setUp && validContext,
+        guard !running && !removing && !snapshotting && !helpingSignIn && (setUp && validContext || action == "restore" && canRestore),
               let script = bundleDirectory?.appendingPathComponent("snapshot.sh"),
               FileManager.default.fileExists(atPath: script.path) else {
             message = "Backup tools are missing from this installer. Please use an updated Bede installer."
@@ -452,7 +479,7 @@ final class InstallerController: ObservableObject {
                 } else {
                     self.message = "Bede could not be completely removed."
                     self.removalError = diagnostic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        ? "Removal stopped. Check Docker Desktop and retry." :
+                        ? "Removal stopped. Restart this Mac and try again." :
                         String(diagnostic.suffix(1400))
                 }
             }
@@ -507,9 +534,7 @@ final class InstallerController: ObservableObject {
                 } else if self.completed && !inspected.dockerReady {
                     self.completed = false
                     self.finished = []
-                    self.message = inspected.dockerInstalled
-                        ? "Bede is installed, but Docker is not running. Choose Install Bede to open Docker Desktop and start Bede."
-                        : "Bede is installed, but Docker is not running. Start Docker and check again."
+                    self.message = "Bede is installed, but it is not running. Choose Install Bede to start it."
                 }
             }
         }
@@ -544,9 +569,7 @@ final class InstallerController: ObservableObject {
         current = .requirements
         guard prepared else {
             if !validContext { message = "Enter the campus ID shown in your pilot license."; return }
-            message = check.engineCanStart
-                ? "This Mac needs at least 16 GB of memory and 30 GB of free space."
-                : "Install Docker Desktop, or start your container engine, then choose Check again."
+            message = "This Mac needs at least 16 GB of memory and 30 GB of free space."
             return
         }
         guard let sealed = bundleDirectory else {
@@ -561,7 +584,7 @@ final class InstallerController: ObservableObject {
                 (try? String(contentsOf: folder.appendingPathComponent("RELEASE"), encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
             }
             let otherVersion = installed && release(payload) != release(sealed)
-            if otherVersion && setUp {
+            if otherVersion && (setUp || settingsLost) {
                 message = "This installer is a different version of Bede and cannot update the Bede on this Mac. Nothing was changed and your records are safe. If your Bede is running, it opens at \(Self.address). If it does not open, open the installer you set it up with and choose Install Bede. Do not delete the Bede folder. If you need help, write to bede@agnusdei.ai."
                 return
             }
@@ -788,7 +811,7 @@ struct InstallerView: View {
                     Text(item.rawValue).tag(item)
                 }
             }.pickerStyle(.segmented).disabled(installer.running || installer.completed)
-            Picker("Runtime (requires a container engine)", selection: $installer.architecture) {
+            Picker("Runtime", selection: $installer.architecture) {
                 ForEach(DeploymentArchitecture.allCases.filter { $0 == .containerized || installer.nativeRuntimeReady }) { item in
                     Text(item.rawValue).tag(item)
                 }
@@ -886,7 +909,7 @@ struct InstallerView: View {
                 Text("Memory: \(installer.check.memoryGiB) GB")
                 Text("Free space: \(installer.check.diskGiB) GB")
                 if installer.architecture == .containerized {
-                    Text("Container engine: \(installer.check.dockerReady ? "Ready" : installer.check.dockerInstalled ? "Docker Desktop will be opened when you install" : "Not running")")
+                    Text("Container engine: \(installer.check.dockerReady ? "Running" : "Bede starts its own when you install")")
                 } else {
                     Text("Native runtime: \(installer.nativeRuntimeReady ? "Verified" : "Not yet qualified")")
                 }
@@ -903,6 +926,8 @@ struct InstallerView: View {
         if installer.setUp && !installer.running && !installer.removing {
             Button("Back up Bede") { installer.snapshot("backup") }
                 .disabled(installer.snapshotting || installer.helpingSignIn)
+        }
+        if installer.canRestore && !installer.running && !installer.removing {
             Button("Restore from a backup…") { installer.snapshot("restore") }
                 .disabled(installer.snapshotting || installer.helpingSignIn)
         }

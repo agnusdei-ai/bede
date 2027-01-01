@@ -300,9 +300,9 @@ def _api_imports():
     os.chdir(cfg.API_DIR)
     from core.database import AsyncSessionLocal, ClassicalEducator, engine  # type: ignore
     from core.middleware import compute_fingerprint  # type: ignore
-    from core.security import create_access_token  # type: ignore
+    from core import open_sessions  # type: ignore
     from services.educator_access import provision_educator  # type: ignore
-    return AsyncSessionLocal, ClassicalEducator, engine, compute_fingerprint, create_access_token, provision_educator
+    return AsyncSessionLocal, ClassicalEducator, engine, compute_fingerprint, open_sessions.issue, provision_educator
 
 
 async def _init_keys(db) -> None:
@@ -313,12 +313,12 @@ async def _init_keys(db) -> None:
     await initialize_encryption(settings.master_secret, db)
 
 
-def _token(create_access_token, compute_fingerprint, ident: str, ev: int, ua: str) -> str:
+async def _token(db, issue, compute_fingerprint, ident: str, ev: int, ua: str) -> str:
     from datetime import timedelta
     # Exactly services/educator_passkey_runtime.verify_authentication's payload
-    # and routers/educator_passkeys.login_verify's fingerprint and lifetime.
-    return create_access_token(
-        {"role": "educator", "sub": ident, "ev": ev, "auth_method": "webauthn_uv"},
+    # and routers/educator_passkeys.login_verify's fingerprint, lifetime and open session.
+    return await issue(
+        db, {"role": "educator", "sub": ident, "ev": ev, "auth_method": "webauthn_uv"},
         fingerprint=compute_fingerprint(cfg.API_HOST, ua), expires_delta=timedelta(minutes=60))
 
 
@@ -332,7 +332,7 @@ async def _provision_and_mint(usernames: dict, ua: str) -> dict:
             for key, username in usernames.items():
                 created = await provision(db, username, secrets.token_urlsafe(48))
                 row = await db.get(Educator, created["id"])
-                out[key] = (created["id"], _token(mint, fp, created["id"], row.credential_version, ua))
+                out[key] = (created["id"], await _token(db, mint, fp, created["id"], row.credential_version, ua))
     finally:
         await engine.dispose()
     return out
@@ -343,7 +343,7 @@ async def _mint_existing(ident: str, ua: str) -> str:
     try:
         async with Session() as db:
             row = await db.get(Educator, ident)
-            return _token(mint, fp, ident, row.credential_version, ua)
+            return await _token(db, mint, fp, ident, row.credential_version, ua)
     finally:
         await engine.dispose()
 

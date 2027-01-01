@@ -3,25 +3,17 @@
 .SYNOPSIS
   Bede Setup launcher — installed by the Bede Setup .msi (packaging/windows/).
 
-  This script only prepares the computer (Docker Desktop, the app, optionally
+  This script only prepares the computer (the app, optionally
   a local AI) and asks in dialogs, never at a console. BedeControl.ps1 runs it
   behind its window and then opens the same browser wizard macOS and Linux use
   (see docs/PRODUCTION_SETUP.md).
 
 .NOTES
-  Why Docker Desktop is chain-installed HERE (a plain download + silent
-  install in this script) rather than as a WiX Burn <ExePackage> with a
-  RemotePayload hash: Docker ships new installer builds continuously, and
-  Burn's RemotePayload model requires this bundle to pin an exact file size
-  + hash for whatever version it downloads — every Docker release would
-  silently break the bundle until someone re-pins it. A plain download-and-
-  run in a maintained script always fetches Docker's current installer from
-  their own stable download URL, at the cost of losing Burn's native
-  resume/rollback for that one step — an acceptable trade for a fast-moving
-  external dependency. See docs/WINDOWS_INSTALLER.md.
+  Bede runs on its own engine, which came with the installer
+  (BedeEngine.ps1, packaging/windows/engine/). BedeControl.ps1 starts it.
 
   Local AI (Ollama) follows the same "one question, then automatic" shape
-  as everything else here: the ONLY thing a family decides is step 3 below
+  as everything else here: the ONLY thing a family decides is step 2 below
   (run AI on this computer, or use a cloud account they already have) —
   which model to pull, installing Ollama, and cleaning up afterward are
   all handled without further prompts. See docs/WINDOWS_INSTALLER.md's
@@ -46,7 +38,6 @@ function Show-BedeDialog([string]$English, [string]$SpanishText, [string]$Button
 $RepoUrl     = 'https://github.com/agnusdei-ai/bede.git'
 $InstallRoot = Join-Path $env:LOCALAPPDATA 'Bede'
 $AppDir      = Join-Path $InstallRoot 'app'
-$DockerInstallerUrl = 'https://desktop.docker.com/win/main/amd64/Docker Desktop Installer.exe'
 $OllamaInstallerUrl = 'https://ollama.com/download/OllamaSetup.exe'
 $LocalAiMarkerName  = 'local-ai.json'  # read by scripts/setup_wizard/wizard.py — keep this name in sync
 
@@ -60,49 +51,6 @@ function Assert-SignedBy([string]$Path, [string]$Publisher) {
         Remove-Item -LiteralPath $Path -ErrorAction SilentlyContinue
         throw "The downloaded installer is not signed by $Publisher, so it was not run."
     }
-}
-
-function Test-DockerDesktopInstalled {
-    $exe = Join-Path ${env:ProgramFiles} 'Docker\Docker\Docker Desktop.exe'
-    if (Test-Path $exe) { return $true }
-    return [bool](Get-Command docker.exe -ErrorAction SilentlyContinue)
-}
-
-function Install-DockerDesktop {
-    Write-Step 'Docker Desktop is not installed — downloading it now (this can take a few minutes)'
-    $installerPath = Join-Path $env:TEMP 'DockerDesktopInstaller.exe'
-    Invoke-WebRequest -Uri $DockerInstallerUrl -OutFile $installerPath -UseBasicParsing
-    Assert-SignedBy $installerPath 'Docker'
-
-    Write-Step 'Installing Docker Desktop (you may see a Windows admin prompt — approve it)'
-    # Docker Desktop's own installer requests elevation itself; -Verb RunAs
-    # here ensures OUR process waits for that whole elevated install to
-    # finish rather than returning immediately.
-    $proc = Start-Process -FilePath $installerPath -ArgumentList 'install', '--quiet', '--accept-license' -Verb RunAs -PassThru -Wait
-    Remove-Item $installerPath -ErrorAction SilentlyContinue
-
-    if ($proc.ExitCode -eq 3010 -or $proc.ExitCode -eq 1641) {
-        exit 3010  # BedeControl.ps1 tells the person to restart
-    }
-    if ($proc.ExitCode -ne 0) {
-        throw "Docker Desktop's installer exited with code $($proc.ExitCode) — see %TEMP% for its own logs."
-    }
-}
-
-function Wait-ForDockerToBeReady {
-    Write-Step 'Waiting for Docker Desktop to finish starting'
-    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-    $dockerExe = Join-Path ${env:ProgramFiles} 'Docker\Docker\Docker Desktop.exe'
-    if (-not (Get-Process 'Docker Desktop' -ErrorAction SilentlyContinue)) {
-        Start-Process -FilePath $dockerExe
-    }
-    $deadline = (Get-Date).AddMinutes(5)
-    while ((Get-Date) -lt $deadline) {
-        docker info *> $null
-        if ($LASTEXITCODE -eq 0) { return }
-        Start-Sleep -Seconds 5
-    }
-    throw 'Docker Desktop did not become ready within 5 minutes. Open it manually, wait for it to finish starting, then run this again.'
 }
 
 function Sync-BedeApp {
@@ -228,7 +176,7 @@ function Install-Ollama {
 
     Write-Step 'Installing Ollama'
     # Ollama's Windows installer is Inno Setup-based and per-user (no admin
-    # prompt) — unlike Docker Desktop above, no -Verb RunAs needed.
+    # prompt), so no -Verb RunAs is needed.
     $proc = Start-Process -FilePath $installerPath -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
     Remove-Item $installerPath -ErrorAction SilentlyContinue
     if ($proc.ExitCode -ne 0) {
@@ -260,11 +208,9 @@ function Set-LocalAI {
         }
     }
 
-    # host.docker.internal is Docker Desktop's own DNS name for the host
-    # machine, reachable from any container — Bede's actual FastAPI
-    # container (started later by BedeControl.ps1)
-    # reaches Ollama through this, not through localhost (which inside a
-    # container means the container itself).
+    # host.docker.internal is this computer, as Bede's parts see it. Ollama
+    # keeps listening on this computer's own address only; BedeEngine.ps1
+    # carries Bede's requests to it.
     $marker = [ordered]@{
         base_url = 'http://host.docker.internal:11434/v1'
         model    = $model
@@ -273,16 +219,10 @@ function Set-LocalAI {
     Write-Step "Local AI ready ($model)"
 }
 
-# ── 1. Docker Desktop ─────────────────────────────────────────────────────────
-if (-not (Test-DockerDesktopInstalled)) {
-    Install-DockerDesktop
-}
-Wait-ForDockerToBeReady
-
-# ── 2. The app itself ───────────────────────────────────────────────────────────
+# ── 1. The app itself ───────────────────────────────────────────────────────────
 Sync-BedeApp
 
-# ── 3. The one decision this installer asks: where should Bede's AI run? ───────
+# ── 2. The one decision this installer asks: where should Bede's AI run? ───────
 # Everything past this point (which model, installing Ollama, cleaning up
 # afterward) is automatic — see this file's own header comment.
 $localAiMarker = Join-Path $AppDir $LocalAiMarkerName
@@ -299,5 +239,4 @@ if ($aiChoice -eq [System.Windows.Forms.DialogResult]::Yes) {
 }
 
 # BedeControl.ps1 continues from here: the browser questions, then Bede starts.
-Remove-Item (Join-Path $env:TEMP 'DockerDesktopInstaller.exe') -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $env:TEMP 'OllamaSetup.exe') -ErrorAction SilentlyContinue

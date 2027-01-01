@@ -35,6 +35,9 @@ CONVERT_COMMAND = ["bash", str(SCRIPTS / "db_runtime_role_env.sh"), ".env"]
 # The migrator, before a restore so the roles the dump grants to exist (a
 # restore onto a new machine), and after, to put every grant back.
 MIGRATE_COMMAND = ["docker", "compose", "run", "--rm", "migrate"]
+# The backup's sign-ins, and any pause on sign-in, are of the day it was made.
+AFTER_RESTORE_COMMAND = ["docker", "compose", "run", "--rm", "--no-deps", "-T", "--entrypoint", "python",
+                         "api", "-m", "scripts.signin_gate", "after-restore"]
 # Replays the dump as the owner, leaving out grant lines for database users
 # this install does not have (they would abort the single transaction); the
 # remaining arguments go to psql.
@@ -141,6 +144,18 @@ def restore(path: Path, secret: str, *, acknowledge: bool) -> None:
             proc.kill()
             proc.wait()
     subprocess.run(MIGRATE_COMMAND, check=True)
+    subprocess.run(AFTER_RESTORE_COMMAND, check=True)
+
+
+def use_bedes_engine() -> None:
+    """On a Mac, Bede's own engine and no other, as the Makefile does."""
+    if sys.platform != "darwin":
+        return
+    if not Path(".bede-engine").exists():
+        raise SystemExit("Run this from Bede's folder. This Bede was not set up with its own engine, so nothing was done.")
+    home = Path.home() / ".bede-engine"
+    os.environ.update(DOCKER_HOST=f"unix://{home}/vm/bede/docker.sock", DOCKER_CONFIG=str(home / "docker"),
+                      PATH=f"{home}/tools/bin:{os.environ.get('PATH', '')}")
 
 
 def main() -> int:
@@ -152,6 +167,8 @@ def main() -> int:
     secret = os.environ.get("BEDE_BACKUP_PASSPHRASE", "")
     if not secret:
         parser.error("Set BEDE_BACKUP_PASSPHRASE using a protected secret source")
+    if args.action != "verify":
+        use_bedes_engine()
     if args.action == "backup":
         backup(args.path, secret)
     elif args.action == "verify":

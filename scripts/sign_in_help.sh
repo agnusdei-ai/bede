@@ -28,7 +28,7 @@ case "$language" in
     question="Esto permite a la persona adulta a cargo de Bede elegir un PIN y un acceso nuevos. ¿Es usted?"
     yes_button="Sí"; no_button="No"
     nothing="No se cambió nada."
-    no_engine="Docker Desktop, el programa en el que funciona Bede, no está funcionando. Ábralo, espere a que inicie e inténtelo de nuevo."
+    no_engine="El motor en el que funciona Bede no inició. Reinicie esta computadora e inténtelo de nuevo."
     not_running="Bede no inició. Reinicie la computadora e inténtelo de nuevo."
     too_old="Bede está funcionando, pero esta versión es demasiado antigua para esta ayuda. Escriba a bede@agnusdei.ai y le ayudaremos."
     opening="Abriendo la página de acceso en su navegador. Funciona una sola vez, durante 30 minutos."
@@ -39,7 +39,7 @@ case "$language" in
     question="This lets the grown-up in charge of Bede choose a new PIN and sign-in. Is that you?"
     yes_button="Yes"; no_button="No"
     nothing="Nothing was changed."
-    no_engine="Docker Desktop, the program Bede runs on, is not running. Open it, wait until it has started, then try again."
+    no_engine="The engine Bede runs on didn't start. Restart this computer, then try again."
     not_running="Bede did not start. Restart your computer and try again."
     too_old="Bede is running, but this version is too old for this help. Write to bede@agnusdei.ai and we will help."
     opening="Opening the sign-in page in your browser. It works once, for 30 minutes."
@@ -76,6 +76,15 @@ confirmed() {
   esac
 }
 
+# Never on records that a cut-off restore left in place, nor without the settings
+# they need: snapshot.sh knows, and says so in the family's language.
+stop_if_restore_is_needed() {
+  [ -f compose.yaml ] && grep -q '== check' snapshot.sh 2>/dev/null || return 0
+  records="$(LC_ALL="$language" bash ./snapshot.sh check "$folder" 2>/dev/null)" && return 0
+  say "${records:-$not_running}"
+  exit 1
+}
+
 # An installed release (compose.yaml, no source code) has its own project name
 # and files, the same ones start.sh and uninstall.sh use. The optional parts,
 # such as the local database, come from COMPOSE_PROFILES in its .env.
@@ -83,6 +92,7 @@ compose=(docker compose)
 up=(up -d)
 if [ -f compose.yaml ] && [ -f RELEASE ]; then
   if [ ! -s .env ]; then
+    stop_if_restore_is_needed
     [ "$first_time" = true ] || say "$not_installed"
     exit 0
   fi
@@ -103,14 +113,29 @@ if [ "$first_time" = false ] && ! confirmed; then
 fi
 
 # Start what Bede runs on rather than asking the person to.
-if ! docker info >/dev/null 2>&1; then
-  [ "$(uname)" = "Darwin" ] && open -a Docker >/dev/null 2>&1
+# Point docker at Bede's own engine on a Mac. An older Bede's folder has no such
+# file, so the one that came with this script is used.
+came_with="$(cd "$(dirname "$0")/.." && pwd)"
+for engine in "$came_with/bede-engine.sh" "$came_with/packaging/bundle/bede-engine.sh" "$folder/bede-engine.sh"; do
+  if [ -f "$engine" ]; then . "$engine"; bede_engine_env "$folder" || true; break; fi
+done
+if declare -F bede_older_bede >/dev/null && bede_older_bede "$folder"; then
+  case "$language" in es*) say "$BEDE_OLDER_ES" ;; *) say "$BEDE_OLDER_EN" ;; esac
+  exit 1
+fi
+# One bounded question, so an engine that accepts the connection and never
+# replies is not waited for without end.
+docker_answers() { if declare -F bede_docker_usable >/dev/null; then bede_docker_usable; else docker info >/dev/null 2>&1; fi; }
+if ! docker_answers; then
+  if [ -f "$folder/.bede-engine" ] && [ "$(uname)" = "Darwin" ]; then bede_engine_start; fi
   waited=0
-  until docker info >/dev/null 2>&1; do
+  until docker_answers; do
     if [ "$waited" -ge "$engine_wait" ]; then say "$no_engine"; exit 1; fi
     sleep 2; waited=$((waited + 2))
   done
 fi
+
+stop_if_restore_is_needed  # asked before anything is started
 
 link_command() {
   if [ "$first_time" = true ]; then

@@ -13,8 +13,9 @@ echo "Release SHA: $(cat RELEASE 2>/dev/null || echo missing)"
 echo "Bundle CPU: $(cat ARCH 2>/dev/null || echo missing)"
 echo "Host: $(uname -srm)"
 if command -v sw_vers >/dev/null 2>&1; then echo "macOS: $(sw_vers -productVersion)"; fi
+if [[ -f bede-engine.sh ]]; then source ./bede-engine.sh; bede_engine_env "$PWD" || true; fi
 if ! docker info >/dev/null 2>&1; then
-  echo "BLOCKED: Docker Desktop must be running."; exit 2
+  echo "BLOCKED: the engine Bede runs on is not running. Open the Bede installer and choose Install Bede."; exit 2
 fi
 echo "Docker CPU: $(docker info --format '{{.Architecture}}')"
 docker compose version

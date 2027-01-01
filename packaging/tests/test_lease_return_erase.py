@@ -115,6 +115,12 @@ class LeaseReturnErase(unittest.TestCase):
         self.assertRefusedUntouched(r)
         self.assertEqual(self.records_written(), [])
 
+    def test_refuses_while_bedes_engine_is_still_here(self):
+        (self.home / ".bede-engine").mkdir()
+        r = self.run_tool()
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("engine Bede runs on", r.stdout + r.stderr)
+
     def test_docker_not_running_is_recorded_not_blocking(self):
         r = self.run_tool(MOCK_DOCKER_DOWN=1)
         self.assertEqual(r.returncode, 0, r.stdout)

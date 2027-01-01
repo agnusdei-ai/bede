@@ -34,5 +34,14 @@ class NativeLinuxReleaseTests(unittest.TestCase):
         self.assertNotIn("git clone", source)
         self.assertNotIn("git pull", source)
 
+    def test_the_packages_ask_for_every_tool_back_up_and_restore_use(self):
+        # A plain Fedora has none of these, and a backup stopped there without cmp.
+        build = (ROOT / "packaging/linux/build-native-packages.sh").read_text()
+        deb, rpm = (next(line for line in build.splitlines() if line.startswith(word)) for word in ("Depends:", "Requires:"))
+        for tool in ("diffutils", "openssl", "procps"):
+            self.assertIn(tool, deb)
+            self.assertIn(tool, rpm)
+
+
 if __name__ == "__main__":
     unittest.main()

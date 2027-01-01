@@ -78,11 +78,12 @@ parent password, and a child PIN, generates the cryptographic secrets,
 writes `.env`, and starts everything.
 
 **Browser wizard** — no terminal typing at all, for anyone who isn't
-comfortable with the above. Requires [Docker Desktop](https://docker.com/products/docker-desktop)
-already installed and running (that part still needs its own installer —
-this doesn't replace installing Docker itself, just everything after):
+comfortable with the above:
 
-- **macOS**: double-click `setup-gui.command` in the repo folder.
+- **macOS**: run `packaging/unix/install.sh`, which sets up the engine Bede
+  runs on and then opens the wizard (see
+  `docs/UNIX_INSTALLER.md`). After that, `setup-gui.command` in the repo
+  folder opens the wizard again.
 - **Windows**: run the **Bede Setup** installer (`BedeSetup.exe`, see
   `docs/WINDOWS_INSTALLER.md`). There are no batch files; one window does
   everything.
@@ -124,9 +125,9 @@ change either later without rerunning setup, edit the line in `.env` and run
 meaning off. The native installers (Windows, macOS, Linux, the operator
 bundle) all hand off to the browser wizard and ask these the same way.
 
-**Windows installer** (`Bede Setup.exe`) — no Docker Desktop pre-install
-step either: double-click the installer, run "Bede Setup" from the Start Menu
-it adds, and it installs Docker Desktop for you if needed before handing off
+**Windows installer** (`Bede Setup.exe`) — nothing to install first
+either: double-click the installer, run "Bede Setup" from the Start Menu
+it adds, and it starts the engine it brought with it before handing off
 to the same browser wizard above. It also asks one question of its own —
 run Bede's AI on this computer (it installs Ollama and picks a model sized
 to your hardware automatically) or use a cloud account you already have —
@@ -510,7 +511,7 @@ containment, `docs/INCIDENT_RESPONSE.md`) with a weak replacement value.
 
 ## Security posture settings
 
-Five optional settings control how strict this deployment is. All have safe
+Seven optional settings control how strict this deployment is. All have safe
 defaults, none is required to boot, and **the API logs each one's state at
 startup** — so if you'd rather not read this section, start the stack and
 read the log. `GET /admin/status` reports the same facts.
@@ -519,6 +520,8 @@ read the log. `GET /admin/status` reports the same facts.
 |---|---|---|
 | `ELEVATION_ENFORCED` | `true` | Require a password step-up for management-plane actions — audit log, AI provider, MFA/recovery changes, permanent student deletion. |
 | `ELEVATION_TTL_MINUTES` | `10` | How long a step-up lasts, absolute from the moment of elevation. |
+| `BACKUP_REMINDER_DAYS` | `14` | How old the last complete backup may be before Parent Setup and the Bede Installer say so. The guide asks for one a week, so 14 days is one missed week. Anything but 1 to 365 is read as 14. |
+| `BACKUPS_RECORDED` | `false` | Whether finished backups are noted in Bede. The Mac and Linux installers set it to `true`. Where it is false, as on Windows, Parent Setup says nothing about backups. |
 | `LEGACY_TOKEN_GRACE` | `false` | Accept JWTs issued before identity domains existed. |
 | `DEMO_SECRET_KEY` | unset | Independent signing key for the public demo's identity domain. |
 | `LOCUTO_IPC_ENABLED` | `false` | Run the local-IPC listener that lets a paired `agnusdei-ai/locuto` installation on the same machine talk to Bede. Off by default, and also needs `COMPOSE_PROFILES=locuto`. See below. |

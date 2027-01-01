@@ -133,8 +133,9 @@ def open_snapshot(source: Path, folder: Path, code: str) -> None:
                 tar.extractall(folder, filter="data")
 
 
-# Logs grow on their own, so they would make two equal copies look different.
-UNCOUNTED = {"audit_log", "api_usage_events"}
+# Logs grow on their own, and a restore ends every sign-in, so counting these
+# would make two equal copies look different.
+UNCOUNTED = {"audit_log", "api_usage_events", "open_sessions", "signin_gate"}
 
 
 def summary(folder: Path) -> dict[str, str]:

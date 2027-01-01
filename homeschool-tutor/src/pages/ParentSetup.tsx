@@ -19,10 +19,12 @@ import RecitationPassagePicker from '../components/RecitationPassagePicker'
 import OratorPassagesEditor from '../components/OratorPassagesEditor'
 import ParentSecuritySettings from '../components/ParentSecuritySettings'
 import DeviceSettings from '../components/DeviceSettings'
+import OpenSessions from '../components/OpenSessions'
 import LicenseSettings from '../components/LicenseSettings'
 import ParentGreetingSettings from '../components/ParentGreetingSettings'
 import { useParentName } from '../hooks/useParentName'
 import AIProviderSettings from '../components/AIProviderSettings'
+import BackupNotice from '../components/BackupNotice'
 import VoiceStatusNotice from '../components/VoiceStatusNotice'
 import PilotOwnerPanel from '../components/PilotOwnerPanel'
 import AgenticLoopInsights from '../components/AgenticLoopInsights'
@@ -468,12 +470,14 @@ export default function ParentSetup() {
 
   const toggleSubject = (i: number, id: Subject) => {
     if (MANDATORY_SUBJECTS.includes(id)) return
-    const s = students[i]
-    update(i, {
+    // From the latest plan, not the one last drawn: clicks can arrive before
+    // the page redraws, and each must add to the others, not replace them.
+    setStudents((prev) => prev.map((s, idx) => idx !== i ? s : {
+      ...s,
       selected_subjects: s.selected_subjects.includes(id)
         ? s.selected_subjects.filter((x) => x !== id)
         : [...s.selected_subjects, id],
-    })
+    }))
   }
 
   const addStudent = () => setStudents((prev) => [...prev, blankStudent()])
@@ -806,9 +810,11 @@ export default function ParentSetup() {
           )}
         </div>
 
+        <BackupNotice token={token!} />
         <ParentGreetingSettings token={token!} name={parentName} onChange={setParentName} />
         <ParentSecuritySettings token={token!} />
         <DeviceSettings token={token!} />
+        <OpenSessions token={token!} />
         <LicenseSettings token={token!} />
         <AIProviderSettings token={token!} />
         <VoiceStatusNotice token={token!} />

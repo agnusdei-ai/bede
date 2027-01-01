@@ -112,7 +112,7 @@ $found = Find-BedeInstall -LocalAppData '{tmp_path}'
 def test_a_downloaded_installer_is_checked_before_it_runs():
     script = _text(ROOT / "packaging" / "windows" / "Setup-Bede.ps1")
     downloads = [m.start() for m in re.finditer(r"Invoke-WebRequest -Uri \$\w+InstallerUrl", script)]
-    assert len(downloads) == 2
+    assert len(downloads) == 1  # Ollama; the engine comes inside the installer
     for start in downloads:
         block = script[start:script.index("Start-Process -FilePath $installerPath", start)]
         assert "Assert-SignedBy $installerPath" in block
@@ -121,7 +121,7 @@ def test_a_downloaded_installer_is_checked_before_it_runs():
 def test_a_downloaded_mac_app_is_checked_before_it_is_installed():
     script = _text(ROOT / "packaging" / "unix" / "install.sh")
     copies = [line for line in script.splitlines() if line.strip().startswith("cp -R") and "/Applications/" in line]
-    assert len(copies) == 2
+    assert len(copies) == 1  # Ollama, and nothing else is installed
     for copy in copies:
         app = copy.split('"')[1]
         assert f'require_signed_app "{app}"' in script[:script.index(copy)]

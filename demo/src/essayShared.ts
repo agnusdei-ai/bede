@@ -34,3 +34,9 @@ export class ParentalConsentRequiredError extends Error {
  * live demo's does), so it is stripped as api.ts's apiBase() does; left in,
  * every Essay Studio request went to "//essay-studio" and got a 404. */
 export const DEMO_ESSAY_BASE = `${((import.meta.env.VITE_DEMO_API_BASE as string | undefined) ?? '').replace(/\/+$/, '')}/essay-studio/demo`
+
+/** The demo has no server sign-out that must wait for a last save, so there is
+ * nothing to remember; the save itself is sent as before. */
+export function trackSaves(saves: Promise<unknown>): void {
+  void saves
+}

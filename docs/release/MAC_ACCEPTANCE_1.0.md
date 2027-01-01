@@ -40,8 +40,10 @@ measured; the owner decides whether the experience is acceptable.
 2. Apple's command-line tools: `xcode-select --install`. Check `git --version` and
    `python3 --version` (3.9 or later; macOS has no `python` command, only `python3`).
 3. Homebrew (brew.sh), then `brew install gh` and `gh auth login` (GitHub.com, HTTPS, web browser).
-4. Docker Desktop for Apple silicon, running, with at least 8 GB of memory in Settings > Resources;
-   `docker run --rm hello-world` works.
+4. Nothing to install for Docker: Bede brings its own engine. If this Mac already has a Bede from an older
+   version, make a backup with that version first; this one stops in front of it. CI can't boot the engine on
+   Apple silicon, so check here: the first install starts it, Bede opens after the Mac is restarted and
+   signed in to, and (school setup) another Mac opens it on the classroom address.
 5. A copy of the repository: `git clone https://github.com/agnusdei-ai/bede.git ~/Code/bede`.
 6. Your Family licence file on the Mac (AirDrop or USB, not email or chat).
 7. About 40 GB free (`df -h ~`).

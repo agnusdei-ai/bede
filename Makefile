@@ -1,4 +1,15 @@
 SHELL := /bin/bash
+# On a Mac, Bede's own engine (packaging/bundle/bede-engine.sh) and no other. A
+# copy without it is pointed at a socket that is never there.
+ifeq ($(shell uname -s),Darwin)
+ifeq ($(wildcard .bede-engine),)
+export DOCKER_HOST := unix://$(HOME)/.bede-engine/not-set-up
+else
+export PATH := $(HOME)/.bede-engine/tools/bin:$(PATH)
+export DOCKER_CONFIG := $(HOME)/.bede-engine/docker
+export DOCKER_HOST := unix://$(HOME)/.bede-engine/vm/bede/docker.sock
+endif
+endif
 .PHONY: setup setup-gui start stop restart logs logs-api logs-ui status caddy-trust update backup-env db-backup db-restore clean help generate-wizard-narration
 
 ##@ First-time setup
@@ -141,6 +152,8 @@ db-restore:      ## Restore the LOCAL Postgres database from a backup: make db-r
 	@bash scripts/hash_env_secrets.sh .env
 	@bash scripts/check_disk_encryption.sh .env
 	docker compose run --rm migrate
+	@# The backup's sign-ins, and any pause on sign-in, are of the day it was made.
+	docker compose run --rm --no-deps -T --entrypoint python api -m scripts.signin_gate after-restore
 	@echo "Restored from $(FILE) — restart the API so it picks up any changed encryption keys: make restart"
 
 clean:           ## Remove stopped containers and dangling images (data stays in database)

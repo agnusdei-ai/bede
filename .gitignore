@@ -2,6 +2,12 @@
 .env
 .env.backup
 .env.local
+.env.before-*
+.env.replaced-*
+.env.kept-*
+.env.new
+.env.old
+/snapshot-work/
 
 # Local Postgres backups (make db-backup) — never commit these
 /backups/
@@ -78,3 +84,7 @@ node_modules/
 
 # Signed disk-encryption waivers name a person
 waivers/
+
+# Says this copy of Bede runs on its own engine (packaging/bundle/bede-engine.sh)
+.bede-engine
+packaging/windows/engine-build/

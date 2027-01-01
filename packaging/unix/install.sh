@@ -130,8 +130,7 @@ case "$OS_KERNEL" in
 esac
 
 case "$ARCH_RAW" in
-  x86_64|amd64)  ARCH="x86_64" ;;
-  arm64|aarch64) ARCH="arm64" ;;
+  x86_64|amd64|arm64|aarch64) ;;
   *) die "Unrecognized CPU architecture: $ARCH_RAW. Bede needs x86_64 or arm64/aarch64." ;;
 esac
 
@@ -158,7 +157,7 @@ install_docker_linux() {
       ;;
     arch)
       step "Installing Docker (pacman — Arch ships Docker in its own official repos, no third-party script needed)"
-      sudo pacman -Sy --noconfirm docker docker-compose
+      sudo pacman -Sy --noconfirm docker docker-compose diffutils
       sudo systemctl enable --now docker
       ;;
     *)
@@ -183,38 +182,18 @@ require_signed_app() {  # <app bundle>
   fi
 }
 
-install_docker_macos() {
-  local dmg_arch dmg_url mount_point work_dir dmg_path
-  dmg_arch="$([ "$ARCH" = "arm64" ] && echo arm64 || echo amd64)"
-  dmg_url="https://desktop.docker.com/mac/main/${dmg_arch}/Docker.dmg"
-
-  # Download into a fresh private directory (mktemp -d, 0700, unguessable
-  # name) rather than a fixed /tmp/Docker.dmg.
-  #
-  # /tmp is world-writable. A fixed filename there lets any other local
-  # account pre-create that path — as a real file it may be writable
-  # through, as a symlink it redirects our write somewhere else entirely —
-  # and whatever ends up at that path is then mounted and copied into
-  # /Applications as a trusted app. mktemp -d removes the predictability
-  # the attack depends on; the trap makes sure the directory does not
-  # outlive this function even on a failed download or a mount error.
-  work_dir="$(mktemp -d)" || die "Could not create a temporary download directory."
-  # shellcheck disable=SC2064  # expand work_dir now, not at trap time
-  trap "rm -rf '$work_dir'" RETURN
-  dmg_path="$work_dir/Docker.dmg"
-
-  step "Downloading Docker Desktop for Mac (this can take a few minutes)"
-  curl -fsSL -o "$dmg_path" "$dmg_url"
-
-  step "Installing Docker Desktop (you may see a macOS permission prompt — approve it)"
-  mount_point="$(hdiutil attach "$dmg_path" -nobrowse | tail -1 | awk -F'\t' '{print $NF}')"
-  [ -d "$mount_point/Docker.app" ] || die "The downloaded Docker disk image did not contain Docker.app — not installing it."
-  require_signed_app "$mount_point/Docker.app"
-  cp -R "$mount_point/Docker.app" /Applications/
-  hdiutil detach "$mount_point" >/dev/null
-
-  step "Starting Docker Desktop for the first time — finish any prompts it shows you"
-  open -a Docker
+# A Mac runs Bede on its own copy of Docker Engine and on no other.
+# The parts and their checksums are pinned in the code just downloaded.
+start_mac_engine() {
+  # shellcheck source=/dev/null
+  . "$APP_DIR/packaging/bundle/bede-engine.sh"
+  if bede_older_bede "$APP_DIR"; then die "$BEDE_OLDER_EN"; fi
+  step "Getting the engine Bede runs on (about 500 MB the first time; free and open source)"
+  : > "$APP_DIR/.bede-engine"
+  bede_engine_env "$APP_DIR"
+  mkdir -p "$BEDE_ENGINE_HOME"
+  printf '%s' "$INSTALL_ROOT" > "$BEDE_ENGINE_HOME/shared-folder"
+  bede_engine_start || die "The engine Bede runs on didn't start. Check your internet connection, restart this Mac, then run this again."
 }
 
 wait_for_docker() {
@@ -256,8 +235,8 @@ install_ollama_linux() {
 }
 
 install_ollama_macos() {
-  # Same predictable-/tmp-path reasoning as install_docker_macos above —
-  # and it matters more here, because the payload is extracted straight
+  # Never a fixed /tmp path, which another account on this Mac could prepare in
+  # advance. It matters here because the payload is extracted straight
   # into /Applications with -o (overwrite). An attacker-supplied archive
   # at a guessable path would be unpacked over whatever it names.
   local work_dir zip_path
@@ -385,10 +364,8 @@ setup_local_ai() {
       || die "Downloading the $model model failed. Check your internet connection; if Ollama says it needs a newer version, update Ollama (https://ollama.com/download), then run this again."
   fi
 
-  # host.docker.internal is Docker Desktop's own DNS name for the host
-  # machine on Windows/Mac; on Linux the api container gets the same
-  # mapping via docker-compose.yml's extra_hosts (host-gateway) — see that
-  # file's own comment. Same URL works everywhere either way.
+  # host.docker.internal is this computer as Bede's containers see it
+  # (docker-compose.yml's extra_hosts).
   local picture="" apple=0 ram_gb=0
   if [ "$OS" = "macos" ]; then
     apple="$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)"
@@ -408,13 +385,17 @@ setup_local_ai() {
 }
 
 # ── 1. Docker ────────────────────────────────────────────────────────────────
-if ! docker_installed; then
-  if [ "$OS" = "linux" ]; then install_docker_linux; else install_docker_macos; fi
+if [ "$OS" != "macos" ]; then
+  docker_installed || install_docker_linux
+  wait_for_docker
+elif [ -s "$APP_DIR/.env" ] && [ ! -f "$APP_DIR/.bede-engine" ]; then
+  # Before its files are updated, so the older Bede still works as it did.
+  die "An older version of Bede was set up on this computer, and its records are not in this one yet. Nothing was changed. Do not delete anything. Write to bede@agnusdei.ai and we will help you move your records."
 fi
-wait_for_docker
 
 # ── 2. The app itself ─────────────────────────────────────────────────────────
 sync_bede_app
+[ "$OS" != "macos" ] || start_mac_engine
 
 # ── 3. The one decision this installer asks: where should Bede's AI run? ─────
 # Everything past this point (which model, installing Ollama, cleaning up

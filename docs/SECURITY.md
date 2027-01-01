@@ -175,7 +175,7 @@ network, not about a separate program.
 | Enforced | Recommended only |
 |---|---|
 | The installers' tables contain no Ollama cloud model (a tag ending in `-cloud` runs on Ollama's servers rather than on the computer); `tests/test_local_model_default.py` pins this. | Bede does not firewall Ollama. To hold the rule, block outbound traffic from Ollama with a host firewall, and allow it only while you run `ollama pull`. The Ollama desktop app's own update check is also outbound traffic and is blocked by the same rule. |
-| The wizard accepts the installer's marker only with the exact address `http://host.docker.internal:11434/v1`, so the installer path always points Bede at the computer's own Ollama. | Ollama listens on `127.0.0.1:11434` by default; leave it there where that works (Docker Desktop on Windows and macOS). If you set `OLLAMA_HOST` to another address so containers can reach it, block port 11434 from the rest of your network with a host firewall. |
+| The wizard accepts the installer's marker only with the exact address `http://host.docker.internal:11434/v1`, so the installer path always points Bede at the computer's own Ollama. | Ollama listens on `127.0.0.1:11434` by default; leave it there where that works (Bede's own engine on Windows and macOS). If you set `OLLAMA_HOST` to another address so containers can reach it, block port 11434 from the rest of your network with a host firewall. |
 | `BEDE_OFFLINE_INSTALLATION` ("Keep everything on this computer" in setup) makes Bede's **API process** refuse every connection except loopback, its own parts by the names `.env` gives them (model, database, voice) and Resend when email is configured (`core/offline_boundary.py`); it refuses to start on uvloop, whose network calls the hook cannot see, or with any setting that reaches outside. | That boundary covers Bede's API only, not Ollama or vLLM, and it is a Python audit hook, not an operating-system sandbox. A vLLM server should run without outbound network access once its weights are downloaded (for example with `HF_HUB_OFFLINE=1` and a firewall rule). |
 
 ## Known open gaps
@@ -694,6 +694,14 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   `tests/test_educator_recovery_without_mail.py` (each guard verified by
   breaking it).
 
+- **Signing out did not end a parent, child or educator token — closed
+  2026-12-29.** Such a token stayed valid until it expired. Each now names a
+  row in `open_sessions` (`core/open_sessions.py`), checked on every request
+  and deleted at sign-out, so a signed-out token is refused from the next
+  request. **What remains:** a sign-out that never reaches the server leaves
+  the token valid until it expires, as before. Pinned by
+  `tests/test_open_sessions.py`.
+
 - **A tablet's device id stood in for a child's identity (#761 follow-up) —
   closed for every child who has their own PIN, 2026-11-07.** After #761 a
   child token was bound to a learner by the tablet's `ChildLearnerBinding`
@@ -804,14 +812,15 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   settings never reached the container" incident. Run locally with
   `--fix` to regenerate both after editing either `.in` file.
 
-  `homeschool-api/Dockerfile` still installs from `requirements.in`
-  (rename only, behavior unchanged): its CPU-only-`torch` install relies
-  on resemblyzer's transitive `torch` dependency rather than an exact
-  hash, and switching it to the lockfile wasn't verifiable here — the
-  sandbox's egress proxy blocks `download.pytorch.org`. Verified end to
-  end otherwise: the lockfile was generated for real, and `pip install
-  --require-hashes -r requirements-dev.lock.txt` succeeded against a
-  clean virtualenv before this was considered done.
+  **The shipped image now installs from the lockfile too (2027-01-01).**
+  `homeschool-api/Dockerfile` went on installing from `requirements.in` after
+  this entry, because its CPU-only `torch` could not be checked against a hash
+  at the time. `torch` has since left the image, so the one reason is gone:
+  the product and demo images run `pip install --require-hashes -r
+  requirements.lock.txt`, and a family gets the versions CI tested and
+  `pip-audit` checked. Every locked package has a prebuilt file for Python
+  3.12 on both `x86_64` and `aarch64`. `tests/test_image_dependencies_locked.py`
+  refuses an unlocked `pip install` in any shipped Dockerfile.
 
 - **Public demo had no hard per-visitor cost ceiling — OWASP LLM10
   "Unbounded Consumption" — closed 2026-08-12.** `core/demo_code_session.py`'s
@@ -1471,8 +1480,8 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   `tests/test_injection_pattern.py` covers 20 hostile phrasings and 9
   benign parent notes that must survive untouched.
 - **Predictable `/tmp` paths in the Unix installer, closed 2026-07-30.**
-  `packaging/unix/install.sh` downloaded Docker Desktop to a fixed
-  `/tmp/Docker.dmg` and Ollama to `/tmp/Ollama-darwin.zip`, then mounted
+  `packaging/unix/install.sh` downloaded a Mac app to a fixed
+  name in `/tmp` and Ollama to `/tmp/Ollama-darwin.zip`, then mounted
   and `cp -R`'d the first into `/Applications` and `unzip -o`'d the second
   directly over it. `/tmp` is world-writable, so a fixed filename lets any
   other local account pre-place a file or symlink at that path and have

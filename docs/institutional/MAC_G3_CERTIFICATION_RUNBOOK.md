@@ -14,7 +14,7 @@ This is the controlling G3 test procedure for the above code baseline. Use [MAC_
 
 **Once per Mac:**
 
-1. Install and start Docker Desktop. Optionally install Ollama with a model, so the instance has a local model to call. Inference is not part of G3-01, and the script records whether a model answered.
+1. Bede brings its own container engine; nothing has to be installed for it. Optionally install Ollama with a model, so the instance has a local model to call. Inference is not part of G3-01, and the script records whether a model answered.
 2. `brew install zstd gh`, then `gh auth login`. The script only downloads the workflow artifact with it. For `--mac-check`, also have Python 3.12 or newer, Node 20 or newer, and Apple's command-line tools (`xcode-select --install`): two pinned Python packages ship as source and are compiled on the Mac.
 3. Mint a campus key for a disposable sample campus and save the command's output to a file. The script reads the key from its `LICENSE_KEY=` line, and a bare key in a file works too.
 
@@ -62,7 +62,7 @@ The draft marks a row PASS only from something the script measured. G3-04 to G3-
 
 ## 2. Test configuration and restrictions
 
-Record exact physical **server Mac** model, chip, CPU architecture, unified memory, internal storage, macOS build, FileVault state, Docker Desktop/Compose versions and local AI model/runtime version. If using a **second educator Mac**, separately record its model, macOS version, Safari/Chrome version, passkey type and network trust. The educator Mac needs only a compatible HTTPS browser and authenticator: it does **not** require Docker, a model or a repository checkout.
+Record exact physical **server Mac** model, chip, CPU architecture, unified memory, internal storage, macOS build, FileVault state, Docker Engine/Compose versions and local AI model/runtime version. If using a **second educator Mac**, separately record its model, macOS version, Safari/Chrome version, passkey type and network trust. The educator Mac needs only a compatible HTTPS browser and authenticator: it does **not** require Docker, a model or a repository checkout.
 
 The packaging workflow `.github/workflows/build-bede-operator.yml` creates `bede-operator-<40-char SHA>-amd64.tar.gz` or `...-arm64.tar.gz`, with a `.sha256` sidecar. Verify that the artifact was built for the **exact source SHA selected for certification**; the archived `RELEASE`, `ARCH`, image tags and Docker engine architecture must agree. The previously qualified 146/146 candidate commit is evidence for its code, but does **not** certify a different package or a rebuilt image without traceable provenance.
 
@@ -70,7 +70,7 @@ Preconditions:
 
 - Only **disposable, explicitly sample** school identities, educator mailboxes, campus UUIDs, learners, assessments, transcripts and backup data. No Valor/student production records, school production credentials, real external inference keys or billing activation.
 - A separately controlled test administrator with a **real** Bede user-verified WebAuthn session, and at least one sample educator test mailbox and authenticator. For the loopback `mac_check.py`, only the **teacher** authenticator is physical; the administrator authenticator is virtual.
-- Docker Desktop and Docker Compose started on the host Mac; a package for its native Docker architecture, trusted HTTPS hostname, configured Postgres, and a suitable locally controlled inference service for the actual tutoring test. A loopback inference stub proves qualification plumbing, **not** model quality or physical inference capacity.
+- Bede's own engine started on the host Mac; a package for its native Docker architecture, trusted HTTPS hostname, configured Postgres, and a suitable locally controlled inference service for the actual tutoring test. A loopback inference stub proves qualification plumbing, **not** model quality or physical inference capacity.
 - For two Macs, stable **private** IPv4 and organization-controlled **private DNS** for the server. Enable LAN mode expressly in the wizard, restrict host/network firewall ingress, and trust the **specific** exported Bede CA on the client only after fingerprint comparison. Never expose Bede with router port-forwarding, use a bare LAN IP as WebAuthn origin, or accept unexplained browser certificate warnings.
 - Do not rerun setup against an established encrypted database to change network settings. Setup can regenerate master keys and render existing encrypted records inaccessible. Test on a fresh disposable instance.
 - Record actual administrator identity approval/out-of-band affiliation verification; a campus directory/SSO account must **not** become Bede recovery or backup administrator by virtue of directory membership.

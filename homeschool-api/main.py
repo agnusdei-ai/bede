@@ -32,9 +32,10 @@ from core.database import AsyncSessionLocal, LicenseConfig, create_tables, engin
 from core.encryption import get_or_create_install_id, initialize_encryption
 from core.middleware import (
     ExfiltrationGuard, InstanceIdHeaderMiddleware, LicenseGateMiddleware, LoggingCORSMiddleware,
-    RateLimitMiddleware, SecurityHeadersMiddleware,
+    RateLimitMiddleware, RunningRequests, SecurityHeadersMiddleware,
 )
-from routers import admin, adult_signin, auth, catalog, classical_practice, consent, diagnostic, educator_passkeys, essay_studio, educators, feedback, inquiries, k2_practice, lesson_bookmarks, logic_practice, map_practice, mfa, music_practice, narration, orators_studio, play_back, pilot_assessments, pilot_campuses, pilot_diagnostic, pilot_journey, pilot_owner, pilot_tutor, pilot_tutor_history, pod, practice, recitation, recovery, sandbox, transcripts, tutor, voice
+from core.open_sessions import purge_expired as purge_expired_sign_ins
+from routers import admin, adult_signin, auth, backup_status, catalog, classical_practice, consent, diagnostic, educator_passkeys, educators, essay_studio, feedback, inquiries, k2_practice, lesson_bookmarks, logic_practice, map_practice, mfa, music_practice, narration, open_sessions, orators_studio, pilot_assessments, pilot_campuses, pilot_diagnostic, pilot_journey, pilot_owner, pilot_tutor, pilot_tutor_history, play_back, pod, practice, recitation, recovery, sandbox, transcripts, tutor, voice
 
 logging.basicConfig(
     level=logging.INFO,
@@ -235,6 +236,15 @@ async def _periodic_data_purge():
                 await elevation.purge_expired(db)
         except Exception:
             log.warning("Elevation purge failed — will retry next interval", exc_info=True)
+
+        # Sign-ins whose token has expired (core/open_sessions.py). An expired
+        # row counts for nothing already; this is so none is kept.
+        try:
+            async with AsyncSessionLocal() as db:
+                await purge_expired_sign_ins(db)
+                await db.commit()
+        except Exception:
+            log.warning("Expired sign-in purge failed — will retry next interval", exc_info=True)
 
 
 _LICENSE_REFRESH_INTERVAL_SECONDS = 24 * 60 * 60  # once a day — see below
@@ -620,9 +630,9 @@ app = FastAPI(
 # the LAST `add_middleware()` call becomes the OUTERMOST layer — first to
 # see the request, LAST to touch the response before it leaves the process.
 #
-# Declared here so the *last* call is GZip, making it genuinely outermost:
-#   request  →  GZip → LicenseGate → CORS → RateLimit → ExfiltrationGuard → SecurityHeaders → InstanceIdHeader → routes
-#   response ←  GZip ← LicenseGate ← CORS ← RateLimit ← ExfiltrationGuard ← SecurityHeaders ← InstanceIdHeader ← routes
+# Declared here so GZip is outside every layer that touches a response:
+#   request  →  RunningRequests → GZip → LicenseGate → CORS → RateLimit → ExfiltrationGuard → SecurityHeaders → InstanceIdHeader → routes
+#   response ←  RunningRequests ← GZip ← LicenseGate ← CORS ← RateLimit ← ExfiltrationGuard ← SecurityHeaders ← InstanceIdHeader ← routes
 #
 # ExfiltrationGuard must inspect the PLAINTEXT response body — the whole
 # point of _BLOCKED_PATTERNS is scanning for leaked key material — so it has
@@ -672,17 +682,22 @@ app.add_middleware(
 # on the way out) and after CORS (so a gated response still carries CORS
 # headers) — unchanged from the original relative ordering of these two.
 app.add_middleware(LicenseGateMiddleware)
-# Added LAST: outermost layer, compresses only after every other middleware
+# Outermost of the layers that touch a response: compresses only after every other middleware
 # — including ExfiltrationGuard's scan — has already run. See the ordering
 # note above.
 app.add_middleware(GZipMiddleware, minimum_size=500)
+# Added LAST, so outside all of them. It only counts, and must see the whole
+# life of every request (core/signin_gate.py).
+app.add_middleware(RunningRequests)
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 app.include_router(auth.router)
 app.include_router(educator_passkeys.router)
 app.include_router(mfa.router)
 app.include_router(adult_signin.router)
+app.include_router(backup_status.router)
 app.include_router(recovery.router)
+app.include_router(open_sessions.router)
 app.include_router(tutor.router)
 app.include_router(narration.router)
 app.include_router(transcripts.router)

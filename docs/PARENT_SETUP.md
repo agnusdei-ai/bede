@@ -15,7 +15,9 @@ a form in your browser. The whole setup takes under 20 minutes either way.
   time your family uses Bede, and everyone's tablets connect to it over your home Wi-Fi.
   Any of these is genuinely fine; see "Choosing your server machine" below if you're
   buying something for this or wondering whether what you already own is enough.
-- [Docker](https://docs.docker.com/get-docker/) installed on that machine.
+- Nothing else to install on a Mac or a Windows PC: Bede brings what it runs on.
+  On Linux, Bede runs on [Docker Engine](https://docs.docker.com/engine/install/),
+  which its installer gets for you.
 - An AI provider for Bede's actual tutoring conversation. Pick whichever
   fits your family, `make setup` asks and there's no default forced on you:
   an [Anthropic](https://console.anthropic.com/), [OpenAI](https://platform.openai.com/api-keys),
@@ -182,7 +184,8 @@ ahead to step 4 below; the installer already did steps 2 and 3 for you.
 
 Open the unzipped folder and:
 
-- **macOS**: double-click `setup-gui.command`.
+- **macOS**: run `packaging/unix/install.sh` from the unzipped folder. It sets up
+  what Bede runs on, then opens the form. Later, `setup-gui.command` opens the form again.
 - **Windows**: run the **Bede Setup** installer (`BedeSetup.exe`); everything happens in its window.
 
 A browser tab opens with a short form: fill in the items from step 1

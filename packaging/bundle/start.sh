@@ -48,7 +48,7 @@ diagnose_exit() {
     printf 'docker_available=%s\n' "$(if phase="docker-preflight"
 command -v docker >/dev/null 2>&1; then echo yes; else echo no; fi)"
     printf 'compose_available=%s\n' "$(if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then echo yes; else echo no; fi)"
-    printf 'docker_running=%s\n' "$(if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then echo yes; else echo no; fi)"
+    printf 'docker_running=%s\n' "$(if declare -F bede_docker_usable >/dev/null && bede_docker_usable; then echo yes; else echo no; fi)"
     printf 'model_state=%s\n' "${BEDE_MODEL_STATE:-not_checked_yet}"
     printf 'model_reason=%s\n' "${BEDE_MODEL_REASON:-none}"
     printf 'result=%s\n' "$(if [[ "$status" != 0 ]]; then echo setup_incomplete; elif [[ "${BEDE_MODEL_STATE:-}" = ready || "${BEDE_MODEL_STATE:-}" = not_checked ]]; then echo ready_for_operator_verification; elif [[ "${BEDE_MODEL_STATE:-}" = fallback ]]; then echo ready_on_backup_provider; else echo services_started_model_not_ready; fi)"
@@ -64,16 +64,16 @@ command -v docker >/dev/null 2>&1; then echo yes; else echo no; fi)"
 }
 trap 'diagnose_exit "$?"' EXIT
 fail() { printf 'Bede installation incomplete: %s\n' "$*" >&2; exit 1; }
-# The selected Docker engine must answer. This is Bede's explicit startup
-# path, so on a Mac it may open the existing Docker Desktop app and wait a
-# bounded time (docker-ready.sh); it never changes Docker's settings.
+# The engine Bede runs on must answer. This is Bede's explicit startup path,
+# so on a Mac it downloads and starts Bede's own engine (docker-ready.sh,
+# bede-engine.sh).
 if [[ -f docker-ready.sh ]]; then
   # shellcheck source=docker-ready.sh
   source ./docker-ready.sh
   # The Mac app shows only BEDE_PROGRESS lines, so the next step travels as one.
   bede_ensure_docker || { progress "Checking this Mac" failed "$BEDE_DOCKER_PROBLEM"; fail "$BEDE_DOCKER_PROBLEM"; }
 else
-  command -v docker >/dev/null || fail "Docker Desktop / Engine is required"
+  command -v docker >/dev/null || fail "Docker Engine is required"
   docker info >/dev/null 2>&1 || fail "Start Docker, then reopen Bede Setup"
 fi
 docker compose version >/dev/null 2>&1 || fail "Docker Compose is unavailable"
@@ -98,12 +98,33 @@ fi
 # install and one abandoned in the wizard have neither. A volume without .env
 # means the file was lost: the wizard would make new secrets that cannot open
 # those records. Exit 3 lets a launcher say this in the family's language.
-if [[ ! -s .env ]]; then
+# On a Mac a family's Restore puts this right, so a file without a name Compose
+# requires (cut short by a power failure, say) stops here too, and so does a
+# restore that was cut off: the records in place may not be the family's own.
+settings=""
+family_mac=false
+[[ "$install_context" != homeschool || "$(uname -s)" != Darwin ]] || family_mac=true
+if $family_mac && [[ -e snapshot-undo ]]; then
+  phase="settings-check"
+  stop_check "A restore did not finish. Do not delete anything. Choose Restore from a backup, and Bede finishes it or puts your records back first."
+fi
+if [[ ! -s .env ]]; then settings=missing
+elif $family_mac; then
+  for name in $(grep -o '\${[A-Z0-9_]*:?' compose.yaml | tr -cd 'A-Z0-9_\n' | sort -u); do
+    [[ -n "$(sed -n "s/^$name=//p" .env | tail -n 1)" ]] || settings=damaged
+  done
+fi
+if [[ -n "$settings" ]]; then
   phase="settings-check"
   volumes="$(docker volume ls -q 2>/dev/null)" ||
     stop_check "Docker could not say whether this computer already has Bede records, so setup stopped. Nothing was changed. Restart Docker, then try again."
   if grep -qxF "${COMPOSE_PROJECT_NAME}_pgdata" <<< "$volumes"; then
-    lost="Bede's settings file is missing, but this computer still has Bede records. Your records were not changed. Setup stopped because new settings could not open them. Do not delete anything. Keep your backups and your Recovery Kit, and write to bede@agnusdei.ai for help."
+    lost="Bede's settings file is $settings, but this computer still has Bede records. Your records were not changed. Setup stopped because new settings could not open them. Do not delete anything."
+    if $family_mac; then
+      lost="$lost Choose Restore from a backup to bring Bede back. It looks for the settings on this computer first, so you may not need the backup. If you need help, write to bede@agnusdei.ai."
+    else
+      lost="$lost Keep your backups and your Recovery Kit, and write to bede@agnusdei.ai for help."
+    fi
     progress "Checking this Mac" failed "$lost"
     printf '%s\n' "$lost" >&2
     exit 3
@@ -185,6 +206,9 @@ chmod 600 .env
 if [[ -f db_runtime_role_env.sh ]]; then
   bash ./db_runtime_role_env.sh .env >/dev/null || fail "Could not update the database settings"
 fi
+# snapshot.sh tells Bede about each finished backup; Parent Setup speaks about
+# backups only where that is so.
+grep -q '^BACKUPS_RECORDED=' .env || printf '\nBACKUPS_RECORDED=true\n' >> .env || fail "Could not update the settings"
 compose_files=(-f compose.yaml)
 if grep -qx 'BEDE_LAN_ENABLED=true' .env; then
   [[ -f compose.lan.yaml ]] || fail "Private LAN configuration is missing"
@@ -203,12 +227,28 @@ if grep -qx 'BEDE_LAN_ENABLED=true' .env; then
   else fail "Refusing a non-private LAN bind address (never use 0.0.0.0)"
   fi
   compose_files+=(-f compose.lan.yaml)
+  if [[ -f .bede-engine && "$(uname -s)" = Darwin ]]; then
+    bede_engine_classroom "$lan_ip" || fail "Classroom access could not be opened at $lan_ip. Check that this Mac still has that address, then run this again."
+  fi
   echo "Private LAN access requested. Verify local DNS, firewall restrictions and certificate trust on each teacher Mac before enrollment."
+elif [[ -f .bede-engine && "$(uname -s)" = Darwin ]]; then
+  bede_engine_classroom off
 fi
 progress "Completing setup" done "Settings are saved"
 phase="configuration-validation"
 docker compose --env-file .env "${compose_files[@]}" config --quiet || fail "Invalid setup configuration"
 progress "Starting Bede" working "Starting local services"
+# The database itself is asked whether a restore is unfinished: then the records
+# in place may not be the family's own, and Bede must not open on them. Elsewhere
+# (Linux, Campus) that is read from what the restore wrote down.
+phase="records-check"
+if [[ -f snapshot.sh ]]; then
+  records="$(LC_ALL=en_US.UTF-8 bash ./snapshot.sh check "$(pwd)" 2>/dev/null)" || {
+    records="$(tr '\n' ' ' <<< "${records:-Bede could not check its records, so it did not start. Restart this computer, then try again.}")"
+    progress "Starting Bede" failed "$records"
+    fail "$records"
+  }
+fi
 phase="container-start"
 docker compose --env-file .env "${compose_files[@]}" up -d --no-build --pull never || fail "Bede containers did not start"
 # `up -d` leaves a running container alone, so an API whose watchdog has used

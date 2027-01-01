@@ -1,6 +1,8 @@
 # Private instructor workstation access: only opt-in when Bede's setup wizard
 # has written validated LAN host settings and the operator approved a firewall.
 # Do not use 0.0.0.0; localhost remains available only to the Mac mini itself.
+# On a Mac with Bede's own engine this resolves to loopback, and
+# bede-engine.sh opens the private address on the Mac itself.
 services:
   caddy:
     ports:

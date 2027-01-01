@@ -132,6 +132,7 @@ def test_http_status_and_mint_exchange_at_cutoff(monkeypatch):
     async def no_database():
         yield None
     app.dependency_overrides[get_db] = no_database
+    app.dependency_overrides[auth.require_sign_in_open] = lambda: None
     mint, redeem = AsyncMock(), AsyncMock()
     monkeypatch.setattr(auth, "generate_code", mint)
     monkeypatch.setattr(auth, "redeem_code", redeem)

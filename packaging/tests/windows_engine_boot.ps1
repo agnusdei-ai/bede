@@ -82,6 +82,11 @@ Check 'a file written by Bede is in the Windows folder' ((Get-Content (Join-Path
 $out = Join-Path $install 'copied.txt'
 Docker @('compose', 'cp', 'web:/shared/made.txt', $out) | Out-Null
 Check 'a copy to a Windows path works' (Test-Path -LiteralPath $out)
+# The web server's certificates: a folder and a file only their owner may open.
+Docker @('compose', 'exec', '-T', 'web', 'sh', '-c', 'umask 077; mkdir -p /kept/pki/authority; echo sample > /kept/pki/authority/root.key') | Out-Null
+Docker @('compose', 'cp', 'web:/kept/pki', (Join-Path $install 'copied-pki')) | Out-Null
+$sealed = Docker @('compose', 'run', '--rm', '--no-deps', '-T', '--cap-drop', 'ALL', '--user', '0:0', '-v', ($install + ':/work'), '--entrypoint', 'tar', 'web', '-cf', '/work/sealed.tar', '-C', '/work', 'copied-pki')
+Check 'a backup can read the certificates it copied out' ($sealed.Code -eq 0) $sealed.Output
 
 Check 'this computer opens Bede' (Wait-For { (Get-Page '127.0.0.1') -eq 'bede' })
 $lan = Get-HomeAddress

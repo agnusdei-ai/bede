@@ -385,10 +385,13 @@ setup_local_ai() {
 }
 
 # ── 1. Docker ────────────────────────────────────────────────────────────────
-if ! docker_installed; then
-  [ "$OS" = "macos" ] || install_docker_linux
+if [ "$OS" != "macos" ]; then
+  docker_installed || install_docker_linux
+  wait_for_docker
+elif [ -s "$APP_DIR/.env" ] && [ ! -f "$APP_DIR/.bede-engine" ]; then
+  # Before its files are updated, so the older Bede still works as it did.
+  die "An older version of Bede was set up on this computer, and its records are not in this one yet. Nothing was changed. Do not delete anything. Write to bede@agnusdei.ai and we will help you move your records."
 fi
-[ "$OS" = "macos" ] || wait_for_docker
 
 # ── 2. The app itself ─────────────────────────────────────────────────────────
 sync_bede_app

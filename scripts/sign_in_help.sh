@@ -113,8 +113,10 @@ if [ "$first_time" = false ] && ! confirmed; then
 fi
 
 # Start what Bede runs on rather than asking the person to.
-# Point docker at Bede's own engine on a Mac.
-for engine in "$folder/bede-engine.sh" "$folder/packaging/bundle/bede-engine.sh"; do
+# Point docker at Bede's own engine on a Mac. An older Bede's folder has no such
+# file, so the one that came with this script is used.
+came_with="$(cd "$(dirname "$0")/.." && pwd)"
+for engine in "$came_with/bede-engine.sh" "$came_with/packaging/bundle/bede-engine.sh" "$folder/bede-engine.sh"; do
   if [ -f "$engine" ]; then . "$engine"; bede_engine_env "$folder" || true; break; fi
 done
 if declare -F bede_older_bede >/dev/null && bede_older_bede "$folder"; then

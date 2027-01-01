@@ -51,14 +51,18 @@ function Test-OlderBede {
     # A Bede set up before it had its own engine: anything a finished setup or a
     # backup leaves in its folder, without the engine's mark. Its records are not
     # in this engine. Only Bede's own files are read; no other program is asked.
-    # bede-engine.sh has the same list.
+    # An older one in the other place Bede is installed counts too: a new, empty
+    # Bede beside it would hide its records. bede-engine.sh has the same list.
     param([string]$InstallFolder)
-    if (-not (Test-Path -LiteralPath $InstallFolder)) { return $false }
     if (Test-Path -LiteralPath (Join-Path $InstallFolder '.bede-engine')) { return $false }
-    return @(Get-ChildItem -LiteralPath $InstallFolder -Force | Where-Object {
-        ($_.Name -ceq '.env' -and $_.Length -gt 0) -or
-        $_.Name -cmatch '^(\.env\.(before|replaced|kept)-.+|bede-root-ca\.crt|snapshot-(status|key\.pub|undo|interrupted|opened|folder))$'
-    }).Count -gt 0
+    foreach ($folder in $InstallFolder, (Join-Path $env:LOCALAPPDATA 'Bede\app')) {
+        if (-not (Test-Path -LiteralPath $folder) -or (Test-Path -LiteralPath (Join-Path $folder '.bede-engine'))) { continue }
+        if (@(Get-ChildItem -LiteralPath $folder -Force | Where-Object {
+            ($_.Name -ceq '.env' -and $_.Length -gt 0) -or
+            $_.Name -cmatch '^(\.env\.(before|replaced|kept)-.+|bede-root-ca\.crt|snapshot-(status|key\.pub|undo|interrupted|opened|folder))$'
+        }).Count -gt 0) { return $true }
+    }
+    return $false
 }
 
 function Test-HomeAddress {

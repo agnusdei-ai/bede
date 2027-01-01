@@ -39,8 +39,11 @@ def ready_to_start(install):
     folder, _, _, bin_dir = install
     for name in ("snapshot.sh", "bede_snapshot.py"):
         shutil.copy(ROOT / "scripts/snapshot" / name, folder)
-    shutil.copy(ROOT / "packaging/bundle/start.sh", folder)
+    for name in ("start.sh", "bede-engine.sh"):
+        shutil.copy(ROOT / "packaging/bundle" / name, folder)
     for name, text in {"ARCH": "arm64", "WIZARD_IMAGE": "wizard", "IMAGE_DIGESTS": "", "images.tar": "x", "Caddyfile": "",
+                       # The engine is already running: getting it is packaging/tests/test_docker_ready.py's subject.
+                       "docker-ready.sh": "source ./bede-engine.sh\nbede_ensure_docker() { bede_engine_env \"$PWD\" || true; }\n",
                        "model-readiness.sh": "bede_model_readiness() { return 0; }\nbede_model_message() { echo ready; }\n"}.items():
         (folder / name).write_text(text)
     for name in ("curl", "open"):

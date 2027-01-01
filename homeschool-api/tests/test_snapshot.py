@@ -360,6 +360,7 @@ def make_install(tmp_path):
     folder.mkdir(parents=True)
     (folder / "compose.yaml").write_text("services: {}\n")
     (folder / "RELEASE").write_text("a" * 40)
+    (folder / ".bede-engine").touch()  # on a Mac, Bede's own engine (test_bede_engine.py)
     (folder / ".env").write_text("COMPOSE_PROFILES=local-db\nPOSTGRES_PASSWORD=abc123\nMASTER_SECRET=original\n")
     state = tmp_path / "state"
     (state / "caddy" / "pki").mkdir(parents=True)

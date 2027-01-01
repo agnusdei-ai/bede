@@ -112,7 +112,9 @@ $priorShaPath = Join-Path $runtimeDir 'RELEASE'
 $priorConfig = Join-Path $runtimeDir '.env'
 if (Test-Path -LiteralPath $priorShaPath -PathType Leaf) {
     $priorSha = (Get-Content -LiteralPath $priorShaPath -Raw).Trim()
-    if ($priorSha -cne $sourceSha) {
+    # A setup that was never finished has nothing to keep, as on Mac and Linux.
+    $wasSetUp = @('.env', 'bede-root-ca.crt', 'snapshot-status' | Where-Object { Test-Path -LiteralPath (Join-Path $runtimeDir $_) }).Count -gt 0
+    if ($priorSha -cne $sourceSha -and $wasSetUp) {
         Stop-Install 'other_version' 'An existing installation uses another SHA. A separately authorized, non-destructive upgrade is required.'
     }
 } elseif (Test-Path -LiteralPath $priorConfig -PathType Leaf) {

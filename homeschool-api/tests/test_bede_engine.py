@@ -163,6 +163,40 @@ def test_the_mac_knows_an_older_bede_by_the_same_files(tmp_path):
     assert [window.count(f"'{text}'") for text in (en, es)] == [2, 2]
 
 
+def test_a_new_bede_is_never_set_up_beside_an_older_one(pwsh, tmp_path):
+    """The source installer and the release use different folders; the older one's records would be hidden."""
+    (tmp_path / "uname").write_text("#!/bin/sh\necho Darwin\n")
+    (tmp_path / "uname").chmod(0o755)
+    def asked(mark):
+        for app in (tmp_path / "home/Bede/app", pwsh.local / "Bede/app"):
+            app.mkdir(parents=True, exist_ok=True)
+            (app / ".env").write_text("A=1\n")
+            if mark:
+                (app / ".bede-engine").touch()
+        mac = subprocess.run(["bash", "-c", f"source '{ROOT}/packaging/bundle/bede-engine.sh'; bede_older_bede '{tmp_path}/new'"],
+                             env={**os.environ, "HOME": str(tmp_path / "home"), "PATH": f"{tmp_path}:/usr/bin:/bin"}).returncode == 0
+        return mac, pwsh("Test-OlderBede (Join-Path $env:LOCALAPPDATA 'Bede/Homeschool/local/bede-operator') | ConvertTo-Json")
+    assert asked(mark=False) == (True, True)
+    assert asked(mark=True) == (False, False)
+
+
+def test_an_older_source_install_is_noticed_before_its_files_are_updated():
+    unix = (ROOT / "packaging/unix/install.sh").read_text()
+    main = unix[unix.index("# ── 1. Docker"):]
+    assert main.index("An older version of Bede was set up") < main.index("\nsync_bede_app")
+    window = CONTROL.read_text(encoding="utf-8-sig")
+    setup = window[window.index("function Invoke-SourceSetup"):]
+    assert setup.index("Test-OlderBede") < setup.index("Invoke-ChildScript $prepare")
+
+
+def test_windows_seals_a_backup_as_the_owner_of_the_files_docker_copied():
+    """Docker copies as root there, and the web server's certificates are for their owner only."""
+    window = CONTROL.read_text(encoding="utf-8-sig")
+    with_files = re.findall(r"@\('run'[^\n]*(?:\n[^\n]*)?\$Work \+ ':/work'", window)
+    assert len(with_files) == window.count("$Work + ':/work'") == 2
+    assert all("'--user', '0:0'" in call for call in with_files)
+
+
 def test_two_windows_opened_at_once_put_the_engine_in_place_once(pwsh, tmp_path):
     """The second used to import it again, and take the refusal for a Windows part that is missing."""
     pwsh.put("wsl.exe", """#!/bin/bash
@@ -220,12 +254,16 @@ def test_the_installer_uses_bedes_own_engine(pwsh):
 NAME = "docker " + "desktop"
 MAY_NAME_IT = {"docs/DECISIONS.md", "CLAUDE.md", "docs/release/RELEASE_RECORD_1.0.md",
                "docs/release/evidence/1.0/adaptive-reasoning/README.md"}
-WAYS_BACK = re.compile(NAME.replace(" ", r"[\s_.-]*") + r"|desktop\.docker\.com|Docker\.dmg|open\s+-a\s+[\"']?Docker\b|docker\.exe\b", re.I)
+WAYS_BACK = re.compile(NAME.replace(" ", r"[\s_.-]*") + r"|desktop\.docker\.com|Docker\.dmg|open\s+-a\s+[\"']?Docker\b|docker\.exe\b"
+                       r"|docs\.docker\.com/(?:get-docker|desktop)|\bDocker\.app\b|cask\s+docker\b", re.I)
+# Named here so a change to one of these alone still runs this file (scripts/qa/selector.py).
+GUIDES = {"docs/PARENT_SETUP.md", "docs/PRODUCTION_SETUP.md", "docs/UNIX_INSTALLER.md", "docs/WINDOWS_INSTALLER.md", "README.md"}
 
 
 def test_it_is_never_an_option_again():
     """No file downloads, opens, calls, needs or names it."""
     listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\0")
+    assert GUIDES < set(listed)
     found = {}
     for name in filter(None, listed):
         path = ROOT / name
@@ -240,7 +278,9 @@ def test_it_is_never_an_option_again():
         if hits:
             found[name] = hits
     assert not found, found
-    for planted in ("Docker " + "Desktop", "Docker" + "Desktop.exe", "Docker" + ".dmg", "https://desktop" + ".docker.com/win", "open -a " + "Docker", "& docker" + ".exe info"):
+    for planted in ("Docker " + "Desktop", "Docker" + "Desktop.exe", "Docker" + ".dmg", "https://desktop" + ".docker.com/win", "open -a " + "Docker", "& docker" + ".exe info",
+                    "https://docs.docker.com/get" + "-docker/", "https://docs.docker.com/desk" + "top/", "/Applications/Docker" + ".app/Contents",
+                    "brew install --cask " + "docker"):
         assert WAYS_BACK.search(planted), planted
     for plain in ("Docker Engine", "docker compose up", "open docker-compose.yml", "https://docs.docker.com/engine/install/"):
         assert not WAYS_BACK.search(plain), plain
@@ -465,9 +505,9 @@ def test_every_question_about_the_records_goes_to_the_engine_that_holds_them(tmp
     folder, state, _, bin_dir = install
     _first_backup(install)
     pretend_to_be(bin_dir, "Darwin")
-    shutil.copy(ROOT / "packaging/bundle/bede-engine.sh", folder)
-    if own:
-        (folder / ".bede-engine").touch()
+    if not own:
+        (folder / ".bede-engine").unlink()
+    # Neither folder has bede-engine.sh: an older Bede never had one.
     (bin_dir / "docker").rename(bin_dir / "docker-real")
     (bin_dir / "docker").write_text(f"""#!/bin/bash
 echo "${{DOCKER_HOST:-other}} $1" >> "{state}/asked"

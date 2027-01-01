@@ -8,7 +8,7 @@
 set -euo pipefail
 umask 077
 [[ "${1:-}" != check ]] || export BEDE_NO_DIALOGS=1  # the caller shows what it says
-export PATH="$PATH:/usr/local/bin:/opt/homebrew/bin:/Applications/Docker.app/Contents/Resources/bin"
+export PATH="$PATH:/usr/local/bin:/opt/homebrew/bin"
 
 action="${1:-}"
 [[ "$action" == backup || "$action" == restore || "$action" == status || "$action" == check ]] || { echo "Usage: snapshot.sh backup|restore|status|check [folder]" >&2; exit 2; }
@@ -342,8 +342,9 @@ if [[ -f compose.yaml ]]; then
   export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-$project}"
 fi
 # Point docker at Bede's own engine on a Mac before anything is asked of docker:
-# "status" and "check" ask it too.
-for engine in "$folder/bede-engine.sh" "$folder/packaging/bundle/bede-engine.sh"; do
+# "status" and "check" ask it too. An older Bede's folder has no such file, so
+# the one that came with this script is used.
+for engine in "$here/bede-engine.sh" "$here/../../packaging/bundle/bede-engine.sh" "$folder/bede-engine.sh"; do
   if [[ -f "$engine" ]]; then . "$engine"; bede_engine_env "$folder" || true; break; fi
 done
 if declare -F bede_older_bede >/dev/null && bede_older_bede "$folder"; then
@@ -909,6 +910,12 @@ from_containers() {  # <file>: the settings Bede's own containers were made with
   if [[ -s .env ]]; then cp .env "$work/left.env"; else : > "$work/left.env"; fi || return 1
   api_python scripts.found_settings build /work/containers.json /work/left.env "${files[@]}" > "$work/built" || return 1
   grep -v '^# check$' "$work/built" > "$1" || return 1
+  # On a Mac the containers only know this computer; the engine remembers the address other devices use.
+  local address; address="$(cat "${BEDE_ENGINE_HOME:-}/classroom" 2>/dev/null || true)"
+  if [[ -n "$address" && -f .bede-engine ]] && ! grep -qx 'BEDE_LAN_ENABLED=true' "$1"; then
+    grep -v '^BEDE_LAN_' "$1" > "$work/with-address" && printf 'BEDE_LAN_ENABLED=true\nBEDE_LAN_BIND_IP=%s\n' "$address" >> "$work/with-address" &&
+      mv -f "$work/with-address" "$1" || return 1
+  fi
   # Compose itself must read the file back as the very same settings.
   local reads=(docker compose --env-file "$1" -f compose.yaml)
   ! grep -qx 'BEDE_LAN_ENABLED=true' "$1" || reads+=(-f compose.lan.yaml)

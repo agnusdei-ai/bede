@@ -5,6 +5,8 @@ the settings Bede's own containers were made with, with no backup at all.
 """
 import re
 
+import pytest
+
 from test_lost_settings_recovery import NEWER, SETTINGS, _lose
 from test_restore_cut_off_matrix import (
     ENVS, KEEPS, UNDO, cut, never_opens_on_the_wrong_records, no_secret_in_the_log, ready_to_start, every_undo,
@@ -104,3 +106,21 @@ def test_every_stage_that_leaves_the_records_alone(tmp_path):
     checked = every_undo(tmp_path, list(_cases()), _check, _undos)
     assert {undo for undo, way, *_ in checked if way == "password"} == set(UNDO)
     assert {way for _, way, *_ in checked} == {"password", "fits", "found", "found, password"}
+
+
+@pytest.mark.parametrize("address", ["192.168.1.20", ""])
+def test_the_familys_other_devices_keep_their_address_on_a_mac(tmp_path, address):
+    """There the containers are published on this computer only; the engine holds the address."""
+    install = make_install(tmp_path / "case")
+    folder, state, _, _ = install
+    (folder / "compose.yaml").write_text(COMPOSE)
+    (folder / "compose.lan.yaml").write_text("services:\n  caddy: {}\n")
+    _lose(install)
+    (state / "api_env").write_text(SETTINGS)
+    (state / ".bede-engine").mkdir(exist_ok=True)
+    (state / ".bede-engine" / "classroom").write_text(address + "\n")
+    done = _run(install, "restore", [])
+    assert done.returncode == 0, done.stdout + done.stderr
+    lines = (folder / ".env").read_text().splitlines()
+    assert [line for line in lines if line.startswith("BEDE_LAN_")] == (
+        ["BEDE_LAN_ENABLED=true", f"BEDE_LAN_BIND_IP={address}"] if address else [])

@@ -49,16 +49,21 @@ bede_engine_env() {
 
 # True for a Bede set up before it had its own engine: anything a finished setup
 # or a backup leaves in <folder>, without the engine's mark. Only Bede's own files
-# are read. BedeEngine.ps1's Test-OlderBede has the same list.
+# are read. An older one in the other place Bede is installed counts too: a new,
+# empty Bede beside it would hide its records. BedeEngine.ps1's Test-OlderBede
+# has the same list.
 BEDE_OLDER_EN="An older version of Bede was set up on this computer, and its records are not in this one yet. Nothing was changed. Do not delete anything and do not uninstall any programs. Keep your backups and your Recovery Kit, and write to bede@agnusdei.ai. We will help you move your records."
 BEDE_OLDER_ES="En esta computadora se configuró una versión anterior de Bede, y sus registros todavía no están en esta. No se cambió nada. No borre nada ni desinstale ningún programa. Guarde sus copias y su Kit de recuperación, y escriba a bede@agnusdei.ai. Le ayudaremos a pasar sus registros."
 bede_older_bede() {
-  local left
+  local folder left
   [[ "$(uname -s)" == Darwin && ! -f "$1/.bede-engine" ]] || return 1
-  [[ ! -s "$1/.env" ]] || return 0
-  for left in "$1"/.env.before-* "$1"/.env.replaced-* "$1"/.env.kept-* "$1/bede-root-ca.crt" \
-    "$1"/snapshot-{status,key.pub,undo,interrupted,opened,folder}; do
-    [[ ! -e "$left" ]] || return 0
+  for folder in "$1" "$HOME/Bede/app"; do
+    [[ ! -f "$folder/.bede-engine" ]] || continue
+    [[ ! -s "$folder/.env" ]] || return 0
+    for left in "$folder"/.env.before-* "$folder"/.env.replaced-* "$folder"/.env.kept-* "$folder/bede-root-ca.crt" \
+      "$folder"/snapshot-{status,key.pub,undo,interrupted,opened,folder}; do
+      [[ ! -e "$left" ]] || return 0
+    done
   done
   return 1
 }

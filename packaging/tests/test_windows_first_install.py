@@ -423,6 +423,7 @@ $answer = @{ status = $said; shown = @($script:shown); closed = $script:closed; 
         def other_version():
             self.runtime.mkdir(parents=True, exist_ok=True)
             (self.runtime / "RELEASE").write_text("b" * 40, encoding="ascii")
+            settings("A=1\n")
 
         def cut_off_restore():
             settings("A=1\n")
@@ -454,6 +455,12 @@ $answer = @{ status = $said; shown = @($script:shown); closed = $script:closed; 
                     self.assertTrue(answer["status"].startswith(said), answer)
                     self.assertEqual(len(answer["shown"]), 1)
                     self.assertTrue(answer["shown"][0].startswith(said), answer)
+
+    def test_a_first_setup_another_version_never_finished_does_not_stop_this_one(self):
+        self.runtime.mkdir(parents=True)
+        (self.runtime / "RELEASE").write_text("b" * 40, encoding="ascii")
+        self.assertEqual(self.through_the_window()["status"], self.wording("ready"))
+        self.assertEqual((self.runtime / "RELEASE").read_text().strip(), SHA)
 
     def test_the_notes_of_a_restore_and_the_file_swap_work_in_windows_powershell(self):
         """The rest of a cut-off restore runs under PowerShell 7: homeschool-api/tests/test_windows_restore_cut_off.py."""

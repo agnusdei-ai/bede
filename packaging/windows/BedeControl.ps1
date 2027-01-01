@@ -784,7 +784,9 @@ function Invoke-SnapshotTool($Install, [string]$Work, [string[]]$Arguments) {
     $tool = Join-Path $PSScriptRoot 'bede_snapshot.py'
     if (-not (Test-Path -LiteralPath $tool)) { $tool = Join-Path $Install.Folder 'scripts\snapshot\bede_snapshot.py' }
     Copy-Item -LiteralPath $tool -Destination (Join-Path $Work 'bede_snapshot.py') -Force
-    return Invoke-BedeCompose $Install (@('run', '--rm', '--no-deps', '-T', '-e', 'BEDE_SNAPSHOT_CODE',
+    # Docker copies files in and out here as root, and only their owner may read
+    # the certificates among them.
+    return Invoke-BedeCompose $Install (@('run', '--rm', '--no-deps', '-T', '--user', '0:0', '-e', 'BEDE_SNAPSHOT_CODE',
         '-v', ($Work + ':/work'), '--entrypoint', 'python', 'api', '/work/bede_snapshot.py') + $Arguments)
 }
 
@@ -1037,7 +1039,7 @@ function Get-SettingsFit($Install, [string]$Work) {
         if ((Invoke-BedeCompose $Install @('cp', 'db:/var/lib/postgresql/data/bede-records.json', (Join-Path $Work 'records.json'))).Code -ne 0) { return '' }
     } finally { Invoke-BedeCompose $Install @('exec', '-T', 'db', 'rm', '-f', '/var/lib/postgresql/data/bede-records.json') | Out-Null }
     Copy-Item -LiteralPath (Join-Path $Install.Folder '.env') -Destination (Join-Path $Work 'undone.env')
-    $said = Invoke-BedeCompose $Install @('run', '--rm', '--no-deps', '-T', '-v', ($Work + ':/work'), '--entrypoint', 'python', 'api',
+    $said = Invoke-BedeCompose $Install @('run', '--rm', '--no-deps', '-T', '--user', '0:0', '-v', ($Work + ':/work'), '--entrypoint', 'python', 'api',
         '-m', 'scripts.settings_fit', '/work/undone.env', '/work/records.json')
     if ($said.Code -ne 0) { return '' }
     return "$(@($said.Output | Where-Object { $_.Trim() }) | Select-Object -Last 1)".Trim()
@@ -1349,6 +1351,8 @@ function Invoke-SourceSetup {
     # start Bede, then open the first sign-in page.
     $prepare = Join-Path $PSScriptRoot 'Setup-Bede.ps1'
     if (-not $BedeFolder -and (Test-Path -LiteralPath $prepare)) {
+        # Before its files are updated, so the older Bede still works as it did.
+        if (Test-OlderBede (Join-Path $env:LOCALAPPDATA 'Bede\app')) { $script:Failed = $true; Set-Status $T.engine_older_bede; return }
         Set-Status $T.preparing
         $prepared = Invoke-ChildScript $prepare @()
         if ($prepared.Code -eq 3010) { Set-Status $T.restart; return }

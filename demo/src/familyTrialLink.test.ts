@@ -24,7 +24,7 @@ describe('family contact links while trials and purchase are closed', () => {
       expect(document.body.innerHTML).not.toMatch(/30 days at no charge|trial details|licensing\.agnusdei\.ai/i)
       expect(terms).toContain('up to six children')
       expect(terms).toContain('$449 a month')
-      expect(terms).toContain('$4,849.20 a year')
+      expect(terms).toContain('$4,849 a year')
       expect(terms).not.toMatch(/no card|lessons stop|paid membership is not open|subscribe|checkout/i)
     },
   )

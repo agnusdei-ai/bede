@@ -286,20 +286,20 @@ describe("membership settlement and reversals through signed notifications", () 
     const env = makeEnv();
     const base = { customer: "cus_sub_1", livemode: false, currency: "usd" };
     const period = { start: 1800000000, end: 1831536000 };
-    const invoice = { ...base, id: "in_1", status: "paid", subtotal: 484920, total: 484920,
-      amount_due: 484920, amount_paid: 484920, billing_reason: "subscription_create",
+    const invoice = { ...base, id: "in_1", status: "paid", subtotal: 484900, total: 484900,
+      amount_due: 484900, amount_paid: 484900, billing_reason: "subscription_create",
       parent: { subscription_details: { subscription: "sub_1" } },
       lines: { data: [{ pricing: { price_details: { price: "price_1" } }, quantity: 1, period }] } };
     const sub = { ...fakeSubscription({ id: "sub_1" }), created: 2100000000, livemode: false,
       metadata: { bede_plan: "family_annual", bede_operation: "op" }, latest_invoice: invoice,
-      items: { data: [{ price: { id: "price_1", unit_amount: 484920 }, quantity: 1,
+      items: { data: [{ price: { id: "price_1", unit_amount: 484900 }, quantity: 1,
         current_period_start: period.start, current_period_end: period.end }] } };
-    const charge = { ...base, id: "ch", payment_intent: "pi", amount_captured: 484920,
+    const charge = { ...base, id: "ch", payment_intent: "pi", amount_captured: 484900,
       paid: true, refunded: false, disputed: false, amount_refunded: 0 };
-    const refund = { id: "re", charge: "ch", status: "succeeded", currency: "usd", amount: 484920 };
-    const payment = { ...base, status: "succeeded", amount_received: 484920, latest_charge: charge };
+    const refund = { id: "re", charge: "ch", status: "succeeded", currency: "usd", amount: 484900 };
+    const payment = { ...base, status: "succeeded", amount_received: 484900, latest_charge: charge };
     const session = { ...base, mode: "subscription", status: "complete", payment_status: "paid",
-      amount_total: 484920, subscription: "sub_1" };
+      amount_total: 484900, subscription: "sub_1" };
     const cancel = vi.fn(async (id: string) => ({ id, status: "canceled" }));
     setStripeFactoryForTests(() => ({
       subscriptions: { retrieve: async () => sub, cancel },
@@ -307,14 +307,14 @@ describe("membership settlement and reversals through signed notifications", () 
         ({ ...input, livemode: false, url: "https://billing.stripe.com/p/session/test_fixture" }) } },
       checkout: { sessions: { retrieve: async () => session } },
       invoicePayments: { list: async () => ({ data: [{ invoice: invoice.id,
-        payment: { payment_intent: "pi" }, amount_paid: 484920 }] }) },
+        payment: { payment_intent: "pi" }, amount_paid: 484900 }] }) },
       paymentIntents: { retrieve: async () => payment },
       invoices: { retrieve: async () => invoice },
       charges: { retrieve: async () => charge },
       refunds: { retrieve: async () => refund, list: async () => ({ data: [refund], has_more: false }) },
     }) as never);
     await env.DB.prepare(`insert into membership_orders values
-      ('op','h','cus_sub_1','family_annual','price_1','usd',484920,484920,'cs',null,2100000000,null)`).run();
+      ('op','h','cus_sub_1','family_annual','price_1','usd',484900,484900,'cs',null,2100000000,null)`).run();
     const send = (id: string, type: string) => handleStripeWebhook(
       signed(stripeEvent(id, type, { object: "refund", id: "re", charge: "ch" })), env);
     return { env, sub, invoice, charge, refund, payment, session, cancel, send };

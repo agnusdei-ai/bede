@@ -4925,11 +4925,11 @@ confirmation is recorded, and two more weeks of the demo do not settle it
 Family prices. It replaces the Family price amounts and the "no monthly offer"
 rule in entries 69 and 70, and in the pricing row of the v1.0 reconciliation
 table; those keep their original words as the record. A family pays $449 a month, or prepays a year at 10%
-off ($4,849.20). The first 100 families on an annual contract pay 10% off
-($4,849.20), kept while they renew. Prices are before tax. The values live in
+off ($4,849, rounded down to the dollar). The first 100 families on an annual contract pay 10% off
+($4,849), kept while they renew. Prices are before tax. The values live in
 `license-server/src/pricing.json` under `family_pricing`, and
 `node scripts/sync-prices.mjs` publishes them. Monthly checkout is not built.
 
 The founding price and the prepaid annual price are the same amount. The $999
-deposit is unchanged, so its balance is $3,850.20. Nothing already bought is
+deposit is unchanged, so its balance is $3,850. Nothing already bought is
 re-priced.

@@ -32,7 +32,7 @@ describe("src/pricing.json", () => {
   it("yearly Family amounts follow $449 a month less 10% (entry 79); checkout sells no monthly plan yet", () => {
     expect(foundingPlan()).toMatchObject({
       id: "family_founding_annual",
-      amount_cents: 484_920,
+      amount_cents: 484_900,
       cadence: "annual",
       currency: "usd",
       children: 6,
@@ -41,7 +41,7 @@ describe("src/pricing.json", () => {
     });
     expect(standardPlan()).toMatchObject({
       id: "family_annual",
-      amount_cents: 484_920,
+      amount_cents: 484_900,
       cadence: "annual",
       currency: "usd",
       children: 6,
@@ -59,7 +59,7 @@ describe("src/pricing.json", () => {
 
   it("the deposit sits on the founding plan, is $999, and the balance is the founding price less the deposit", () => {
     const deposit = foundingPlan().deposit!;
-    expect(deposit).toMatchObject({ amount_cents: 99_900, balance_cents: 385_020, currency: "usd", lookup_key: "bede_family_deposit" });
+    expect(deposit).toMatchObject({ amount_cents: 99_900, balance_cents: 385_000, currency: "usd", lookup_key: "bede_family_deposit" });
     expect(deposit.amount_cents + deposit.balance_cents).toBe(foundingPlan().amount_cents);
     expect(deposit.balance_due).toBe("seven days before the confirmed onboarding date");
     expect(standardPlan().deposit).toBeUndefined();
@@ -88,7 +88,7 @@ describe("src/pricing.json", () => {
     const founding = foundingPlan();
     const standard = standardPlan();
     expect(() => checkPriceList([founding, standard])).not.toThrow();
-    expect(() => checkPriceList([{ ...founding, deposit: { ...founding.deposit!, balance_cents: 385_120 } }, standard])).toThrow(/deposit plus balance/);
+    expect(() => checkPriceList([{ ...founding, deposit: { ...founding.deposit!, balance_cents: 385_100 } }, standard])).toThrow(/deposit plus balance/);
     expect(() => checkPriceList([{ ...founding, deposit: { ...founding.deposit!, amount_cents: 99_800 } }, standard])).toThrow(/deposit plus balance/);
     expect(() => checkPriceList([{ ...founding, amount_cents: 259_900 }, standard])).toThrow(/deposit plus balance/);
     expect(() => checkPriceList([{ ...founding, deposit: { ...founding.deposit!, amount_cents: 99_900.5 } }, standard])).toThrow(/whole positive cents/);

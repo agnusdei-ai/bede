@@ -12,7 +12,7 @@ installing, pasting the key, what the License card shows — is
 [`PRODUCTION_SETUP.md`](PRODUCTION_SETUP.md). Why the service exists and the
 architecture decisions behind it: [`LICENSE_SERVER_DESIGN.md`](LICENSE_SERVER_DESIGN.md).
 What is for sale at launch: [`DECISIONS.md`](DECISIONS.md) entry 35 — the
-annual Family Membership ($4,849.20 a year, before tax, up to six children; the
+annual Family Membership ($4,849 a year, before tax, up to six children; the
 first 100 founding families keep their price while they renew;
 [`DECISIONS.md`](DECISIONS.md) entry 79) and a free 30-day
 no-card trial, self-serve; the published $449 monthly price has no checkout; Co-op and Network
@@ -54,7 +54,7 @@ insufficient permissions, an unexpected domain, or an API error returns only
 `credential_or_configuration_unavailable` and a nonzero exit status. No
 production inspection has been run by adding this script.
 
-## Open the $4,849.20 checkout
+## Open the $4,849 checkout
 
 The standard family plan is built and ships closed ([`DECISIONS.md`](DECISIONS.md)
 entry 74). A family buys, gets its key, renews, changes a card, pays a failed
@@ -73,7 +73,7 @@ one setting.
 | # | Where | Set |
 |---|---|---|
 | 1 | D1 | Apply every migration, through `0015_family_checkout.sql`, before the code is deployed |
-| 2 | Stripe, Products | One yearly price at $4,849.20 with lookup key `bede_family_annual`, tax behavior "exclusive", and the product's tax code |
+| 2 | Stripe, Products | One yearly price at $4,849 with lookup key `bede_family_annual`, tax behavior "exclusive", and the product's tax code |
 | 3 | Stripe, Tax | Active, with a registration in each state where tax must be collected |
 | 4 | Stripe, Customer portal | A configuration with card update and invoice history on, cancellation at the end of the period, no proration, no plan switching (section 1) |
 | 5 | Stripe, Webhooks | The endpoint and every event in section 1's table |
@@ -188,17 +188,17 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    `license-server/src/pricing.json`: plan id, label, cadence, amount in
    cents, currency, children, Stripe lookup key, and whether checkout may sell
    it. Checkout has two yearly Family plans and no monthly one (DECISIONS.md
-   entry 79): the **founding** plan, **$4,849.20 USD per year**, kept
+   entry 79): the **founding** plan, **$4,849 USD per year**, kept
    while a founding household renews continuously, and the **standard**
-   plan, **$4,849.20 USD per year**, for every household after the first 100.
+   plan, **$4,849 USD per year**, for every household after the first 100.
    Every price is before tax. School plans are sold by inquiry and have no
    Stripe price. In the Stripe dashboard, create one product, "Bede Family
    Membership", with a recurring yearly price for each plan, each with
    **tax behavior "exclusive"** (before tax), and give each price the
    **lookup key** pricing.json names for it: `bede_family_founding_annual`
-   for the founding price ($4,849.20, every year), `bede_family_annual` for the
-   standard price ($4,849.20). **There is no coupon.** The founding price is its
-   own recurring price, so a founding household's renewals stay at $4,849.20
+   for the founding price ($4,849, every year), `bede_family_annual` for the
+   standard price ($4,849). **There is no coupon.** The founding price is its
+   own recurring price, so a founding household's renewals stay at $4,849
    without a discount being reapplied (entry 70; that this behaves as
    intended across renewals is subject to engineering verification in Stripe
    test mode, which has not been run). `GET /v1/health` fails while the
@@ -523,7 +523,7 @@ Run it, and review its output, before production checkout opens.
 
 ### Deposit
 
-The 1.0 offer includes an optional **$999 deposit**, with the **$3,850.20
+The 1.0 offer includes an optional **$999 deposit**, with the **$3,850
 balance** (the founding price less the deposit) **due seven days before the
 confirmed onboarding date**. `src/pricing.json` records the deposit, the
 balance, the due date and the lookup key `bede_family_deposit` (a one-time,
@@ -900,7 +900,7 @@ npx wrangler deploy            # production: the top-level block (same as --env=
 Wrangler prints the Worker's URL (`https://<your-worker-subdomain>.workers.dev`).
 Opening it in a browser renders the storefront page: the Family Membership
 card and, only where `FAMILY_TRIALS` is `enabled`, the trial form, with the figures from `src/pricing.json` (founding
-$449 a month, or $4,849.20 a year paid in advance, and the same yearly
+$449 a month, or $4,849 a year paid in advance, and the same yearly
 amount for the first 100 founding families, kept while they renew; before tax, up to six children) and, once checkout is open, one
 path into it, no processor choice. The storefront test checks those figures
 against `docs/marketing/membership-pricing.html` and

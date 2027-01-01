@@ -8,7 +8,8 @@ const check = process.argv.includes("--check");
 const priceFile = new URL("license-server/src/pricing.json", root);
 const data = JSON.parse(readFileSync(priceFile, "utf8"));
 const t = data.family_pricing;
-const yearly = (off) => Math.round((t.monthly_cents * 12 * (100 - off)) / 100);
+// Whole dollars, rounded down, so the saving is never less than stated.
+const yearly = (off) => Math.floor((t.monthly_cents * (100 - off) * 12) / 10000) * 100;
 const annual = yearly(t.annual_prepay_discount_percent);
 const founding = yearly(t.founding_annual_discount_percent);
 const usd = (c) => "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0 });

@@ -18,7 +18,7 @@ afterEach(() => assumeOfferRestrictionsEnforcedForTests(false));
 const TAX_CODE = "txcd_10000000";
 const ANNUAL: LivePrice = {
   lookup_key: "bede_family_annual",
-  unit_amount: 484920,
+  unit_amount: 484900,
   currency: "usd",
   interval: "year",
   interval_count: 1,
@@ -30,7 +30,7 @@ const ANNUAL: LivePrice = {
 const FOUNDING: LivePrice = {
   ...ANNUAL,
   lookup_key: "bede_family_founding_annual",
-  unit_amount: 484920,
+  unit_amount: 484900,
   product_id: "prod_family_founding",
 };
 /** Mock Stripe answers: Stripe Tax's settings active. */

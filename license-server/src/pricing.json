@@ -12,7 +12,7 @@
       "label": "Family Membership",
       "audience": "family",
       "cadence": "annual",
-      "amount_cents": 484920,
+      "amount_cents": 484900,
       "currency": "usd",
       "unit": "household",
       "children": 6,
@@ -20,7 +20,7 @@
       "checkout": true,
       "deposit": {
         "amount_cents": 99900,
-        "balance_cents": 385020,
+        "balance_cents": 385000,
         "currency": "usd",
         "lookup_key": "bede_family_deposit",
         "balance_due": "seven days before the confirmed onboarding date"
@@ -46,7 +46,7 @@
       "label": "Family Membership",
       "audience": "family",
       "cadence": "annual",
-      "amount_cents": 484920,
+      "amount_cents": 484900,
       "currency": "usd",
       "unit": "household",
       "children": 6,

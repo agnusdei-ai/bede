@@ -133,14 +133,14 @@ describe("GET / — the storefront page", () => {
   });
 
   it("shows the monthly, prepaid and founding prices before tax, and says checkout sells only the year (entry 79)", () => {
-    expect(FOUNDING_PRICE_CENTS).toBe(484920);
-    expect(ANNUAL_PRICE_CENTS).toBe(484920);
+    expect(FOUNDING_PRICE_CENTS).toBe(484900);
+    expect(ANNUAL_PRICE_CENTS).toBe(484900);
     for (const canPay of [true, false]) {
       const page = storefrontPage({ checkoutAvailable: canPay });
       const text = page.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
       expect(text).toContain("$449 a month.");
-      expect(text).toContain("Pay a year in advance and save 10%: $4,849.20 a year.");
-      expect(text).toContain("Founding families (first 100) on an annual contract: $4,849.20 a year, kept while you renew.");
+      expect(text).toContain("Pay a year in advance and save 10%: $4,849 a year.");
+      expect(text).toContain("Founding families (first 100) on an annual contract: $4,849 a year, kept while you renew.");
       expect(text.includes("Online checkout sells the yearly membership only.")).toBe(canPay);
       expect(page).not.toMatch(/\$1,999|\$2,599|\$199\b/);
       expect(page).toContain("Prices are before tax");
@@ -149,11 +149,11 @@ describe("GET / — the storefront page", () => {
 
   it("names the deposit and its balance in plain words only where a deposit can be paid, which is nowhere yet", () => {
     expect(DEPOSIT_CENTS).toBe(99_900);
-    expect(BALANCE_CENTS).toBe(385_020);
+    expect(BALANCE_CENTS).toBe(385_000);
     expect(storefrontPage()).not.toContain('id="deposit-option"');
     expect(storefrontPage({ checkoutAvailable: true })).not.toContain("deposit");
     const opened = storefrontPage({ checkoutAvailable: true, depositAvailable: true });
-    expect(opened).toContain("You can start with a $999 deposit. The $3,850.20 balance is due seven days before your onboarding date.");
+    expect(opened).toContain("You can start with a $999 deposit. The $3,850 balance is due seven days before your onboarding date.");
   });
 
   /**
@@ -393,9 +393,9 @@ describe("/checkout/family-annual", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       session_url: "https://checkout.stripe.com/c/pay/cs_test_fake",
-      subtotal_cents: 484920,
-      tax_cents: 24_246,
-      total_cents: 509_166,
+      subtotal_cents: 484900,
+      tax_cents: 24_245,
+      total_cents: 509_145,
       tax_status: "taxed",
       destination: "US-TX",
     });
@@ -403,7 +403,7 @@ describe("/checkout/family-annual", () => {
     expect(stripe.calls.some((c) => c.startsWith("coupons"))).toBe(false);
     expect(stripe.taxCalculations[0]).toMatchObject({
       currency: "usd",
-      line_items: [{ amount: 484920, tax_code: SAMPLE_TAX_CODE, tax_behavior: "exclusive" }],
+      line_items: [{ amount: 484900, tax_code: SAMPLE_TAX_CODE, tax_behavior: "exclusive" }],
       customer_details: { address: { state: "TX", country: "US", postal_code: "78701" }, address_source: "billing" },
     });
     expect(stripe.customers[0]).toMatchObject({ email: "family@example.com", address: { state: "TX", country: "US" } });
@@ -424,12 +424,12 @@ describe("/checkout/family-annual", () => {
 
   it("the address form and the total page use the founding-price wording, never a first-year price", () => {
     const flat = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-    expect(flat(addressFormPage(foundingPlan()))).toContain("Founding families: $4,849.20 a year, kept while you renew. Prices are before tax.");
-    expect(flat(addressFormPage(standardPlan()))).toContain("$4,849.20 a year for up to six children, before tax.");
+    expect(flat(addressFormPage(foundingPlan()))).toContain("Founding families: $4,849 a year, kept while you renew. Prices are before tax.");
+    expect(flat(addressFormPage(standardPlan()))).toContain("$4,849 a year for up to six children, before tax.");
     const decision = { status: "taxed", destination: "US-TX", taxCents: 0, totalCents: 0, reasons: [], obligation: "required", blockReason: null } as const;
-    expect(flat(totalPage(standardPlan(), decision, "https://x/"))).toContain("Your membership renews each year at $4,849.20 plus tax.");
+    expect(flat(totalPage(standardPlan(), decision, "https://x/"))).toContain("Your membership renews each year at $4,849 plus tax.");
     for (const page of [addressFormPage(foundingPlan()), addressFormPage(standardPlan()), totalPage(foundingPlan(), decision, "https://x/"), totalPage(standardPlan(), decision, "https://x/")]) {
-      expect(page).not.toMatch(/first year|then \$4,849.20/i);
+      expect(page).not.toMatch(/first year|then \$4,849/i);
     }
   });
 
@@ -437,10 +437,10 @@ describe("/checkout/family-annual", () => {
     const response = await handleFamilyAnnualCheckout(checkoutRequest(SAMPLE_ADDRESS, { accept: "text/html" }), makeEnv(), createSlidingWindowLimiter());
     expect(response.status).toBe(200);
     const page = await response.text();
-    expect(page).toContain('<span id="subtotal">$4,849.20</span>');
-    expect(page).toContain('Tax (TX): <span id="tax-line">$242.46</span>');
-    expect(page).toContain('Total today: <span id="total">$5,091.66</span>');
-    expect(page).toContain("renews at $4,849.20 a year plus any tax due then, while you keep renewing");
+    expect(page).toContain('<span id="subtotal">$4,849</span>');
+    expect(page).toContain('Tax (TX): <span id="tax-line">$242.45</span>');
+    expect(page).toContain('Total today: <span id="total">$5,091.45</span>');
+    expect(page).toContain("renews at $4,849 a year plus any tax due then, while you keep renewing");
     expect(page).not.toMatch(/first year/i);
     expect(page).toContain('href="https://checkout.stripe.com/c/pay/cs_test_fake"');
   });
@@ -486,7 +486,7 @@ const PAGES: readonly (readonly [string, string])[] = [
   ["billing address form, standard", addressFormPage(standardPlan())],
   ["total, standard", totalPage(standardPlan(), { status: "taxed", destination: "US-TX", taxCents: 12_345, totalCents: 272_245, reasons: ["standard_rated"], obligation: "required", blockReason: null }, "https://checkout.stripe.com/x")],
   ["total, taxed", totalPage(familyPlanForCopy(), { status: "taxed", destination: "US-TX", taxCents: 12_345, totalCents: 212_245, reasons: ["standard_rated"], obligation: "required", blockReason: null }, "https://checkout.stripe.com/x")],
-  ["total, established zero", totalPage(familyPlanForCopy(), { status: "established_zero", destination: "US-OR", taxCents: 0, totalCents: 484920, reasons: ["not_subject_to_tax"], obligation: "unresolved", blockReason: null }, "https://checkout.stripe.com/x")],
+  ["total, established zero", totalPage(familyPlanForCopy(), { status: "established_zero", destination: "US-OR", taxCents: 0, totalCents: 484900, reasons: ["not_subject_to_tax"], obligation: "unresolved", blockReason: null }, "https://checkout.stripe.com/x")],
 ];
 
 function familyPlanForCopy() {

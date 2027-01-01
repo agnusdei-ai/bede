@@ -470,12 +470,14 @@ export default function ParentSetup() {
 
   const toggleSubject = (i: number, id: Subject) => {
     if (MANDATORY_SUBJECTS.includes(id)) return
-    const s = students[i]
-    update(i, {
+    // From the latest plan, not the one last drawn: clicks can arrive before
+    // the page redraws, and each must add to the others, not replace them.
+    setStudents((prev) => prev.map((s, idx) => idx !== i ? s : {
+      ...s,
       selected_subjects: s.selected_subjects.includes(id)
         ? s.selected_subjects.filter((x) => x !== id)
         : [...s.selected_subjects, id],
-    })
+    }))
   }
 
   const addStudent = () => setStudents((prev) => [...prev, blankStudent()])

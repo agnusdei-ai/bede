@@ -187,9 +187,10 @@ uvicorn main:app --reload --port 8000
 floor-pinned (`>=`) source of intent — same file either name has always
 been, just renamed to pip-tools' own convention.
 `requirements.lock.txt`/`requirements-dev.lock.txt` are the fully-pinned,
-hash-verified lockfiles CI actually installs from
-(`pip-compile --generate-hashes`, `.github/workflows/test.yml`), so what
-CI tests is byte-for-byte what a fresh install produces rather than
+hash-verified lockfiles CI and every shipped image actually install from
+(`pip-compile --generate-hashes`, `.github/workflows/test.yml`,
+`homeschool-api/Dockerfile`, `tests/test_image_dependencies_locked.py`), so what
+CI tests is byte-for-byte what a family runs rather than
 whatever the resolver happens to pick that day. After editing either
 `.in` file, regenerate both lockfiles with
 `homeschool-api/scripts/check_lockfile_freshness.sh --fix` and commit the

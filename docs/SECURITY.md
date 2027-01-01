@@ -816,14 +816,15 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   settings never reached the container" incident. Run locally with
   `--fix` to regenerate both after editing either `.in` file.
 
-  `homeschool-api/Dockerfile` still installs from `requirements.in`
-  (rename only, behavior unchanged): its CPU-only-`torch` install relies
-  on resemblyzer's transitive `torch` dependency rather than an exact
-  hash, and switching it to the lockfile wasn't verifiable here — the
-  sandbox's egress proxy blocks `download.pytorch.org`. Verified end to
-  end otherwise: the lockfile was generated for real, and `pip install
-  --require-hashes -r requirements-dev.lock.txt` succeeded against a
-  clean virtualenv before this was considered done.
+  **The shipped image now installs from the lockfile too (2027-01-01).**
+  `homeschool-api/Dockerfile` went on installing from `requirements.in` after
+  this entry, because its CPU-only `torch` could not be checked against a hash
+  at the time. `torch` has since left the image, so the one reason is gone:
+  the product and demo images run `pip install --require-hashes -r
+  requirements.lock.txt`, and a family gets the versions CI tested and
+  `pip-audit` checked. Every locked package has a prebuilt file for Python
+  3.12 on both `x86_64` and `aarch64`. `tests/test_image_dependencies_locked.py`
+  refuses an unlocked `pip install` in any shipped Dockerfile.
 
 - **Public demo had no hard per-visitor cost ceiling — OWASP LLM10
   "Unbounded Consumption" — closed 2026-08-12.** `core/demo_code_session.py`'s

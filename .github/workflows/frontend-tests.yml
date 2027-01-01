@@ -325,6 +325,12 @@ jobs:
     if: needs.changes.outputs.license == 'true'
     runs-on: ubuntu-24.04
     steps:
+      - name: Watch outbound traffic (reports only, never blocks a build)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        continue-on-error: true
+        timeout-minutes: 3
+        with:
+          egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0

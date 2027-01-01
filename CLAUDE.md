@@ -289,6 +289,12 @@ cut of the filter check that passed with the entry deleted because
 it now splits the alternation and requires the directory as a whole
 alternative.
 
+**Linux test builds are watched for outbound traffic, never blocked.**
+Harden-Runner (`egress-policy: audit`, `continue-on-error`) is the first step
+of the read-only jobs listed in `tests/test_build_traffic_watch.py`, and of no
+job that can publish, sign, deploy or read a secret. See
+`docs/BUILD_TRAFFIC_WATCH.md`.
+
 **Licence expiry has to happen, and for a long time it did not.**
 `core/license_state.py`'s `current()` returns a **cached** `EffectiveLicense`,
 and `refresh()` had exactly two call sites: `main.py`'s startup lifespan

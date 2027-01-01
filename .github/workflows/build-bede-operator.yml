@@ -795,7 +795,8 @@ jobs:
     if: ${{ contains(format(' {0} ', github.event_name == 'workflow_dispatch' && inputs.targets || 'mac-arm64 mac-amd64 windows-amd64 linux-amd64 linux-arm64 bundles checks'), ' mac-amd64 ') }}
     needs: package-mac-intel
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    # Setup's own downloads took over 17 minutes here; this only ends a hung run.
+    timeout-minutes: 90
     permissions:
       contents: read
     steps:

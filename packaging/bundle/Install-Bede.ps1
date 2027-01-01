@@ -222,7 +222,11 @@ while ((Get-Date) -lt $modelDeadline) {
     if ($LASTEXITCODE -eq 0 -and $raw) {
         try {
             $health = ($raw -join '') | ConvertFrom-Json
-            if ($health.model) { $modelState = [string]$health.model.state; $modelReason = [string]$health.model.reason }
+            if ($health.model) {
+                # A healthy Bede sends no reason, and StrictMode refuses a missing one.
+                $modelState = [string]$health.model.state; $modelReason = ''
+                if ($health.model.PSObject.Properties['reason']) { $modelReason = [string]$health.model.reason }
+            }
         } catch { $modelState = 'unknown' }
     }
     if ($modelState -ne 'checking' -and $modelState -ne 'unknown') { break }

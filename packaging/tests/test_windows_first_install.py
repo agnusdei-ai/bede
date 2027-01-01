@@ -258,7 +258,7 @@ class FirstInstall(unittest.TestCase):
             shutil.copy(ENGINE, folder)
         (self.window / "bede-engine.tar.gz").write_bytes(b"engine")
         (self.window / "bede-engine.sha256").write_text(hashlib.sha256(b"engine").hexdigest() + "\n")
-        self.say(health=json.dumps({"model": {"state": "ready", "reason": ""}}), wizard="save")
+        self.say(health=json.dumps({"model": {"state": "ready"}}), wizard="save")
         system = Path(os.environ["SystemRoot"], "System32")
         self.env = {**os.environ, "BEDE_TEST_STATE": str(self.state), "LOCALAPPDATA": str(self.local),
                     "BEDE_TEST_PROGRAMS": str(self.programs),

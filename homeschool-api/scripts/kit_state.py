@@ -37,7 +37,8 @@ async def run(db, command: str, given: str = "") -> str:
     if command == "set_up":
         return "yes" if await adult_signin.enrolled(db) else ""
     if command == "import":
-        record = json.loads(given)
+        # Windows PowerShell 5.1 starts what it pipes in with a byte-order mark.
+        record = json.loads(given.lstrip("\ufeff"))
         if not (isinstance(record, dict) and record.get("hash") and record.get("salt")):
             raise ValueError("not a Recovery Kit record")
         await _write(db, _KIT, record)

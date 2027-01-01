@@ -270,12 +270,17 @@ class MacWindowsCandidateContract(unittest.TestCase):
         # curl.exe uses Windows' own checks, which refuse a private certificate
         # with no revocation list unless told otherwise (curl, schannel_verify.c).
         # Never by skipping the check: no -k beside --cacert, no --ssl-no-revoke.
+        # The one unchecked request only makes Bede issue its certificate.
+        trigger = "Invoke-BedeProbe 'curl.exe' @('-k','-s','--max-time','5','https://localhost/api/health') | Out-Null"
         for script in ("packaging/bundle/Install-Bede.ps1", "packaging/tests/windows_app_opens.ps1"):
-            lines = [x for x in (ROOT / script).read_text(encoding="utf-8-sig").splitlines() if "--cacert" in x]
+            lines = [x.strip() for x in (ROOT / script).read_text(encoding="utf-8-sig").splitlines()
+                     if "curl.exe" in x and "https://localhost" in x and x.strip() != trigger]
             self.assertTrue(lines, script)
             for line in lines:
+                self.assertIn("--cacert", line)
                 self.assertIn("--ssl-revoke-best-effort", line)
-                self.assertNotRegex(line, r"--ssl-no-revoke|--insecure|'-k'|\s-\w*k\w*\s")
+                # No -k in any bundle of short options, quoted or not.
+                self.assertNotRegex(line, r"--ssl-no-revoke|--insecure|(?<![\w-])-(?!-)\w*k\w*(?![\w-])")
 
 
 if __name__ == "__main__":

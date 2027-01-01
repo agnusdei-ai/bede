@@ -664,7 +664,7 @@ def test_the_walk_finds_the_whole_application():
 
 def test_no_route_of_bedes_own_is_refused_by_its_own_guard():
     """ExfiltrationGuard refuses any address containing a blocked word, and
-    alerts. Setup's backup check once lived at /records-protection: it worked in its
+    alerts. Setup's backup check once lived at /backup-status: it worked in its
     own tests, which mounted it without the guard, and was refused in every
     real Bede, so every family was told its backups could not be checked."""
     from core.middleware import _BLOCKED_ENDPOINTS

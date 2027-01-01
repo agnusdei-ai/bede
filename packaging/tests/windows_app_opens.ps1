@@ -91,22 +91,30 @@ foreach ($older in $runtime, $source) {
 
 # What a parent types on the setup page. The license is a sample no key signed:
 # Bede starts locked with it, which is enough for everything here.
+# The page appears when setup's downloads are done, however long that takes: the
+# wait ends with the page, or with Press 'Install' returning, which stops it.
+# Anything the page refuses is said and setup is cancelled, so nothing waits on.
 $parent = Start-Job {
     $page = 'http://127.0.0.1:8765'
-    for ($i = 0; $i -lt 1200; $i++) { & curl.exe -fs --max-time 2 -o NUL "$page/"; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 1 }
+    while ($true) { & curl.exe -fs --max-time 2 -o NUL "$page/"; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 1 }
+    function Stop-Setup { & curl.exe -s --max-time 5 -X POST "$page/cancel" -o NUL }
     & curl.exe -fsS -X POST "$page/consent" --data-urlencode agree=yes -o NUL
+    if ($LASTEXITCODE -ne 0) { Stop-Setup; 'The setup page refused the consent.'; return }
     $field = [regex]::Match("$(& curl.exe -fsS "$page/")", 'name="child_pin"[^>]*').Value
     $pin = @([regex]::Matches($field, '[0-9]{6,}'))[-1].Value
     $license = '{"id":"sample","licensee":"Sample family","tier":"trial","seats":6,"issued":"2026-01-01","expires":"2099-01-01"}'
     $license = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($license)).Replace('+', '-').Replace('/', '_').TrimEnd('=') + '.c2FtcGxl'
     $form = 'provider=anthropic', 'anthropic_key=sk-ant-sample', 'db_choice=local', 'parent_password=Sample-Orchard-4471', 'passwordless=yes',
         "child_pin=$pin", "license_key=$license", 'private=no'
-    & curl.exe -sS -X POST "$page/submit" -o NUL @($form | ForEach-Object { '--data-urlencode'; $_ })
+    $said = "$(& curl.exe -sS -X POST "$page/submit" -o NUL -w '%{http_code}' @($form | ForEach-Object { '--data-urlencode'; $_ }))"
+    if ($said -ne '200') { Stop-Setup; 'The setup page refused the form: HTTP ' + $said }
 }
 Press 'Install'
 Receive-Job $parent -ErrorAction SilentlyContinue | Out-Host
+Stop-Job $parent; Remove-Job $parent
 $opens = Test-Opens
-Check 'Set up Bede finishes, and Bede opens over a checked secure connection' (-not $script:Failed -and $opens)
+Check 'Set up Bede finishes and says it is ready, and Bede opens over a checked secure connection' (
+    -not $script:Failed -and $status.Text -ceq $T.ready -and $opens)
 if ($script:bad) { exit 1 }
 Press 'Open'
 Check 'Open Bede opens it again' ($status.Text -ceq $T.ready -and (Test-Opens))

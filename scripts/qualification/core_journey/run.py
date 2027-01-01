@@ -68,7 +68,7 @@ def free_port() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
-    ap.add_argument("--product", default=str(HERE.parents[2]), help="checkout of the Bede under test, with the app built")
+    ap.add_argument("--product", default=str(HERE.parents[2]), help="checkout of the Bede under test, with the app's packages installed")
     ap.add_argument("--model-url", help="the release model's address; without it a stand-in answers")
     ap.add_argument("--model", help="the release model's name")
     ap.add_argument("--browser", default="chromium", choices=["chromium", "chrome", "msedge", "webkit"])
@@ -76,12 +76,18 @@ def main() -> int:
     if bool(a.model_url) != bool(a.model):
         raise SystemExit("--model-url and --model go together")
     repo = Path(a.product).resolve()
-    if not (repo / "homeschool-tutor" / "dist" / "index.html").exists():
-        raise SystemExit("build the app first: npm ci && npm run build in homeschool-tutor")
+    app = repo / "homeschool-tutor"
+    if not (app / "node_modules").exists():
+        raise SystemExit("install the app's packages first: npm ci in homeschool-tutor")
 
     run_id = time.strftime("%Y%m%dT%H%M%S") + "-" + secrets.token_hex(3)
     out = Path(a.out).resolve() / run_id
     (out / "ctl").mkdir(parents=True)
+    # Built here, every run: an app built earlier could be from another commit,
+    # and the result would name a commit that was never tested.
+    with open(out / "build.log", "w") as built:
+        if subprocess.run(["npm", "run", "build"], cwd=app, stdout=built, stderr=subprocess.STDOUT).returncode:
+            raise SystemExit("the app did not build: " + str(out / "build.log"))
     api_port, ui_port, stub_port = free_port(), free_port(), free_port()
     password = "sample-" + secrets.token_hex(12)
     env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY") and not k.startswith(("STRIPE_", "AZURE_"))}

@@ -7,7 +7,7 @@
 # buttons themselves are not pressed. windows_app_opens.ps1 is the Windows one.
 # Nothing else checks this: a package that installs cleanly once never opened,
 # and a stand-in docker once let every backup pass while the real one failed.
-set -euo pipefail
+set -Eeuo pipefail  # -E: report a failure inside a function too
 if [[ "$(uname -s)" == Darwin ]]; then
   sealed="${1:?the app from the disk image}/Contents/Resources/bede-operator"
   home="$HOME/Library/Application Support/Bede/Homeschool/local/bede-operator"
@@ -25,7 +25,8 @@ fi
 [[ "$(id -u)" -ne 0 && ! -e "$home" ]] || { echo "Needs an ordinary account with no Bede on it" >&2; exit 2; }
 unset DISPLAY WAYLAND_DISPLAY  # questions in the terminal, so they can be answered here
 log="$(mktemp -d)"
-trap 'echo "FAILED at line $LINENO"; tail -n 40 "$log"/* "$home/snapshot.log" "$HOME/.bede-engine/engine.log" 2>/dev/null || true; docker ps -a || true; docker logs --tail 20 bede_homeschool_local-caddy-1 || true' ERR
+# The setup page is cancelled first, so a failure never leaves it waiting for a person.
+trap 'echo "FAILED at line $LINENO"; curl -s --max-time 5 -X POST http://127.0.0.1:8765/cancel -o /dev/null || true; tail -n 40 "$log"/* "$home/snapshot.log" "$HOME/.bede-engine/engine.log" 2>/dev/null || true; docker ps -a || true; docker logs --tail 20 bede_homeschool_local-caddy-1 || true' ERR
 ok() { echo "PASS  $*"; }
 bede() { docker exec -i "bede_homeschool_local-$1-1" "${@:2}"; }
 opens() { curl -fsS --max-time 8 --cacert "$home/bede-root-ca.crt" https://localhost/api/health >/dev/null; }
@@ -49,19 +50,27 @@ fi
 
 # What a parent types on the setup page. The license is a sample no key signed:
 # Bede starts locked with it, which is enough for everything here.
+# The page appears when setup's downloads are done, however long that takes, so
+# it is waited for as long as setup itself is still running.
 fill_in() {
-  local page=http://127.0.0.1:8765 pin license
-  for _ in $(seq 900); do curl -fsS --max-time 2 "$page/" >/dev/null 2>&1 && break; sleep 1; done
+  local page=http://127.0.0.1:8765 pin license said
+  until curl -fsS --max-time 2 "$page/" >/dev/null 2>&1; do
+    kill -0 "$1" 2>/dev/null || { echo "Setup ended before its page answered"; return 1; }
+    sleep 1
+  done
   curl -fsS -X POST "$page/consent" --data-urlencode agree=yes -o /dev/null
   pin="$(curl -fsS "$page/" | grep -o 'name="child_pin"[^>]*' | grep -oE '[0-9]{6,}' | tail -n 1)"
   license="$(printf '{"id":"sample","licensee":"Sample family","tier":"trial","seats":6,"issued":"2026-01-01","expires":"2099-01-01"}' | base64 | tr '+/' '-_' | tr -d '=\n').c2FtcGxl"
-  curl -sS -X POST "$page/submit" --data-urlencode provider=anthropic --data-urlencode anthropic_key=sk-ant-sample \
+  said="$(curl -sS -o "$log/page" -w '%{http_code}' -X POST "$page/submit" --data-urlencode provider=anthropic --data-urlencode anthropic_key=sk-ant-sample \
     --data-urlencode db_choice=local --data-urlencode parent_password=Sample-Orchard-4471 --data-urlencode passwordless=yes \
-    --data-urlencode "child_pin=$pin" --data-urlencode "license_key=$license" --data-urlencode private=no -o "$log/page" || true
+    --data-urlencode "child_pin=$pin" --data-urlencode "license_key=$license" --data-urlencode private=no)"
+  [[ "$said" == 200 ]] || { echo "The setup page refused the form (HTTP $said)"; return 1; }
 }
-fill_in & filling=$!
-printf '1\n' | start > "$log/first" 2>&1
-wait "$filling"
+# What setup says is shown as it happens, so a stopped run still shows how far it got.
+printf '1\n' | start > >(tee "$log/first") 2>&1 &
+setting_up=$!
+fill_in "$setting_up"
+wait "$setting_up"
 [[ "$(uname -s)" != Darwin ]] || bede_engine_env "$home"
 opens; ok "Bede opens the first time, over a checked secure connection"
 mode() { ls -ld "$1" | cut -c 1-10; }

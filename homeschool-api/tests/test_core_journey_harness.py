@@ -46,4 +46,4 @@ def test_the_product_and_the_harness_are_recorded_apart(tmp_path):
 
 def test_a_stand_in_result_says_so():
     source = (HERE / "run.py").read_text()
-    assert '"stand_in": not a.model_url' in source and "(stand-in model)" in source
+    assert '"model": {"stand_in": not a.model_url,' in source and "(stand-in model)" in source

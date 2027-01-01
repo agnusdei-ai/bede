@@ -354,18 +354,23 @@ function ConvertTo-BedeArgument {
 # A restore that was cut off is told apart by what it wrote down, never by whether
 # something can be read now (as in scripts/snapshot/snapshot.sh, Linux and Campus):
 # .env.before-<number> is written before its first change, and the same number goes
-# in snapshot-opened just before Bede is opened on the restored records. Before
-# that, put back what there was. After it, a family may have worked in them: finish
-# the restore instead. Records that were in use are renamed, never dropped.
+# in snapshot-opened just before Bede is opened on the restored records, with that
+# restore's own safety copy on the next line. Before that, put back what there was.
+# After it, a family may have worked in them: finish the restore instead. Records
+# that were in use are renamed, and dropped only when that copy holds them.
 function Get-RestoreNotes {
     # Begun: the number of the last restore that saved the settings, or ''.
     param([Parameter(Mandatory)][string]$Folder)
     $begun = @(Get-ChildItem -LiteralPath $Folder -Force -File |
         Where-Object { $_.Length -gt 0 -and $_.Name -cmatch '^\.env\.before-[0-9]{14}$' } | Sort-Object Name)
-    $notes = @{ Interrupted = Test-Path -LiteralPath (Join-Path $Folder 'snapshot-interrupted'); Begun = ''; Opened = '' }
+    $notes = @{ Interrupted = Test-Path -LiteralPath (Join-Path $Folder 'snapshot-interrupted'); Begun = ''; Opened = ''; Copy = '' }
     if ($begun.Count -gt 0) { $notes.Begun = $begun[-1].Name.Substring('.env.before-'.Length) }
     $file = Join-Path $Folder 'snapshot-opened'
-    if (Test-Path -LiteralPath $file) { $notes.Opened = "$(Get-Content -LiteralPath $file -TotalCount 1)".Trim() }
+    if (Test-Path -LiteralPath $file) {
+        $lines = @(Get-Content -LiteralPath $file -TotalCount 2 -Encoding UTF8)
+        if ($lines.Count -gt 0) { $notes.Opened = $lines[0].Trim() }
+        if ($lines.Count -gt 1) { $notes.Copy = $lines[1].Trim() }
+    }
     # Until Bede was opened, what is there now is half of two things.
     $notes.NeverOpened = $notes.Interrupted -and $notes.Begun -and $notes.Begun -cne $notes.Opened
     return $notes
@@ -401,15 +406,42 @@ function Get-CutOffStep {
 function Set-FileAtomically {
     # All of it in place, or the old one untouched, even when the power goes.
     param([Parameter(Mandatory)][string]$Path, [byte[]]$Bytes)
+    # Windows can fail half-way with no file under the name at all. With a name for
+    # the old one it is put back here, or by Restore-MissingSettings.
     $new = $Path + '.new'
+    $old = $Path + '.old'
+    $had = Test-Path -LiteralPath $Path
     try {
         $stream = [System.IO.File]::Open($new, 'Create', 'Write', 'None')
         try { $stream.Write($Bytes, 0, $Bytes.Length); $stream.Flush($true) } finally { $stream.Dispose() }
-        if (Test-Path -LiteralPath $Path) { [System.IO.File]::Replace($new, $Path, [NullString]::Value, $true) }
-        else { [System.IO.File]::Move($new, $Path) }
-    } catch { Remove-Item -LiteralPath $new -Force -ErrorAction SilentlyContinue; throw }
+        if ($had) {
+            Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue
+            [System.IO.File]::Replace($new, $Path, $old, $true)
+            Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue
+        } else { [System.IO.File]::Move($new, $Path) }
+    } catch {
+        if ($had -and -not (Test-Path -LiteralPath $Path)) {
+            if (-not (Test-Path -LiteralPath $old)) { throw }  # the new one is all there is
+            [System.IO.File]::Move($old, $Path)
+        }
+        Remove-Item -LiteralPath $new -Force -ErrorAction SilentlyContinue
+        throw
+    }
 }
 function Copy-FileAtomically([string]$From, [string]$To) { Set-FileAtomically $To ([System.IO.File]::ReadAllBytes($From)) }
+
+function Restore-MissingSettings([string]$Folder) {
+    # A restore cut off just as the settings were replaced can leave none in place.
+    # Both files were whole by then. Resolve-CutOffRestore decides the rest.
+    $envFile = Join-Path $Folder '.env'
+    $notes = Get-RestoreNotes $Folder
+    if ((Test-Path -LiteralPath $envFile) -or -not $notes.Interrupted) { return }
+    foreach ($name in '.env.old', '.env.new') {
+        $file = Join-Path $Folder $name
+        if ((Test-Path -LiteralPath $file) -and (Get-Item -LiteralPath $file -Force).Length -gt 0) { [System.IO.File]::Move($file, $envFile); return }
+    }
+    if ($notes.NeverOpened) { Copy-FileAtomically (Join-Path $Folder ('.env.before-' + $notes.Begun)) $envFile }
+}
 
 # Do these settings belong to these records? RECORDS_SQL in scripts/snapshot/snapshot.sh.
 $RecordsSql = @"
@@ -851,6 +883,7 @@ function Read-Answer([string]$Question) {
 
 function Invoke-Snapshot {
     param($Install, [switch]$Restore)
+    if ($Restore) { Restore-MissingSettings $Install.Folder }
     if (-not (Test-Path -LiteralPath (Join-Path $Install.Folder '.env'))) { Set-Status $T.notInstalled; return }
     if (-not (Test-LocalData $Install)) { Set-Status $T.remoteData; return }
     if (-not (Start-Engine)) { return }
@@ -999,6 +1032,15 @@ function Get-SettingsFit($Install, [string]$Work) {
     return "$(@($said.Output | Where-Object { $_.Trim() }) | Select-Object -Last 1)".Trim()
 }
 
+function Remove-OlderSettings($Install) {
+    # What an older Bede left opens records it may also have set aside: kept while any are.
+    try {
+        if (@(Get-DatabaseNames $Install | Where-Object { $_ -cmatch '^bede_before_[0-9]{14}$' }).Count -eq 0) {
+            Remove-Item -LiteralPath (Join-Path $Install.Folder '.env.before-old') -Force -ErrorAction SilentlyContinue
+        }
+    } catch { Write-BedeLog ($_ | Out-String) }
+}
+
 function Undo-CutOffRestore($Install, [string]$Work, [string]$Id, [bool]$Swap) {
     # Everything as it was before that restore. $true when records that somebody
     # could have worked in were set aside under another name.
@@ -1028,10 +1070,11 @@ function Undo-CutOffRestore($Install, [string]$Work, [string]$Id, [bool]$Swap) {
     if (@('fits', 'empty') -cnotcontains (Get-SettingsFit $Install $Work)) { throw 'The settings put back do not open the records.' }
     Invoke-BedeCompose $Install @('exec', '-T', 'db', 'psql', '-X', '-q', '-U', 'sage', '-d', 'postgres', '-c', "DROP DATABASE IF EXISTS bede_incoming_$Id") | Out-Null
     $kept = Test-Database $Install "bede_kept_$Id"
+    Remove-OlderSettings $Install
     Start-Services $Install | Out-Null
     # The marker first: without it nothing says a restore was cut off.
     Remove-Item -LiteralPath (Join-Path $Install.Folder 'snapshot-interrupted') -Force
-    Remove-Item -LiteralPath $settings, $old -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $settings -Force -ErrorAction SilentlyContinue
     return $kept
 }
 
@@ -1041,22 +1084,31 @@ function Start-Services($Install) {
     return Invoke-BedeCompose $Install $up
 }
 
-function Complete-OpenedRestore($Install, [string]$Id) {
+function Complete-OpenedRestore($Install, [hashtable]$Notes) {
+    # snapshot-interrupted may name the copy an earlier restore made. Only this
+    # one's own copy holds what this one set aside.
+    $id = $Notes.Begun
+    $copy = $Notes.Copy
     $marker = Join-Path $Install.Folder 'snapshot-interrupted'
     $earlier = "$(Get-Content -LiteralPath $marker -TotalCount 1 -Encoding UTF8)".Trim()
     Start-Database $Install
     if ((Start-Services $Install).Code -ne 0) { throw 'Bede did not start.' }
     Wait-BedeAnswer $Install
     $message = $T.finished
-    $saved = $earlier -like '*.bedesnapshot' -and (Test-Path -LiteralPath $earlier) -and (Get-Item -LiteralPath $earlier).Length -gt 0
+    $saved = Test-BackupFile $copy
     if ($saved) {
-        Invoke-Sql $Install "DROP DATABASE IF EXISTS bede_before_$Id"
-        $message += "`r`n`r`n" + $T.keptThen + ":`r`n" + $earlier
+        Invoke-Sql $Install "DROP DATABASE IF EXISTS bede_before_$id"
+        $message += "`r`n`r`n" + $T.keptThen + ":`r`n" + $copy
     }
+    if ($earlier -cne $copy -and (Test-BackupFile $earlier)) { $message += "`r`n`r`n" + $T.earlier + "`r`n" + $earlier }
     Remove-Item -LiteralPath $marker -Force
     Remove-Item -LiteralPath (Join-Path $Install.Folder 'snapshot-opened') -Force
-    if ($saved) { Remove-Item -LiteralPath (Join-Path $Install.Folder ('.env.before-' + $Id)) -Force }
+    if ($saved) { Remove-Item -LiteralPath (Join-Path $Install.Folder ('.env.before-' + $id)) -Force }
     Show-BedeMessage $message
+}
+
+function Test-BackupFile([string]$File) {
+    return $File -like '*.bedesnapshot' -and (Test-Path -LiteralPath $File) -and (Get-Item -LiteralPath $File).Length -gt 0
 }
 
 function Resolve-CutOffRestore($Install, [string]$Work) {
@@ -1066,7 +1118,7 @@ function Resolve-CutOffRestore($Install, [string]$Work) {
     Set-Status $T.restoring
     if ($notes.Begun -and -not $notes.NeverOpened) {
         # Bede may not start on these records: choosing a backup is the way on.
-        try { Complete-OpenedRestore $Install $notes.Begun } catch { Write-BedeLog ($_ | Out-String) }
+        try { Complete-OpenedRestore $Install $notes } catch { Write-BedeLog ($_ | Out-String) }
         return $true
     }
     try {
@@ -1168,7 +1220,8 @@ function Restore-Snapshot($Install, [string]$Work) {
     $opened = Join-Path $Install.Folder 'snapshot-opened'
     # An earlier restore that Bede was opened on, and that is still to be finished:
     # this one writes its own number over it, and gives it back if it fails.
-    $openedBefore = (Get-RestoreNotes $Install.Folder).Opened
+    $openedBefore = $null
+    if (Test-Path -LiteralPath $opened) { $openedBefore = [System.IO.File]::ReadAllBytes($opened) }
     $marker = Join-Path $Install.Folder 'snapshot-interrupted'
     $wasBroken = Test-Path -LiteralPath $marker
     # 1. Load the backup beside the current data. Any failure leaves Bede as it was.
@@ -1214,14 +1267,14 @@ function Restore-Snapshot($Install, [string]$Work) {
         if ($setUp) { Invoke-KitState $Install 'mark_set_up' | Out-Null }
         # A backup brings back who was signed in, and any pause on sign-in, of the day it was made.
         Invoke-Step $Install @('run', '--rm', '--no-deps', '-T', '--entrypoint', 'python', 'api', '-m', 'scripts.signin_gate', 'after-restore')
-        Set-FileAtomically $opened ([System.Text.Encoding]::ASCII.GetBytes($id))
+        Set-FileAtomically $opened ([System.Text.Encoding]::UTF8.GetBytes($id + "`r`n" + $safety + "`r`n"))
         Start-Restored $Install (Join-Path $new 'caddy')
     } catch {
         Write-BedeLog ($_ | Out-String)
         $script:Failed = $true
         try {
             Invoke-BedeCompose $Install @('down', '--remove-orphans') | Out-Null
-            if ($openedBefore) { Set-FileAtomically $opened ([System.Text.Encoding]::ASCII.GetBytes($openedBefore)) }
+            if ($openedBefore) { Set-FileAtomically $opened $openedBefore }
             elseif (Test-Path -LiteralPath $opened) { Remove-Item -LiteralPath $opened -Force }
             Copy-FileAtomically $envBefore $envFile
             $Install = Get-BedeInstall -Folder $Install.Folder
@@ -1248,7 +1301,8 @@ function Restore-Snapshot($Install, [string]$Work) {
     if ($wasBroken) { $earlier = "$(Get-Content -LiteralPath $marker -TotalCount 1 -Encoding UTF8)".Trim() }
     if ($safety) { Invoke-BedeCompose $Install @('exec', '-T', 'db', 'psql', '-X', '-q', '-U', 'sage', '-d', 'postgres', '-c', "DROP DATABASE IF EXISTS $previous") | Out-Null }
     Remove-Item -LiteralPath $marker, $opened -ErrorAction SilentlyContinue
-    if ($safety) { Remove-Item -LiteralPath $envBefore, (Join-Path $Install.Folder '.env.before-old') -Force -ErrorAction SilentlyContinue }
+    if ($safety) { Remove-Item -LiteralPath $envBefore -Force -ErrorAction SilentlyContinue }
+    Remove-OlderSettings $Install
     $keyLine = ''
     $kit = $null
     try { $kit = Get-KitPublic (Invoke-KitState $Install 'public') } catch { Write-BedeLog ($_ | Out-String) }

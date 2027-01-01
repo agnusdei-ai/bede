@@ -351,8 +351,9 @@ running() {  # [lock folder]: is the run that holds the lock still alive?
 # restore that was cut off is told apart by what it wrote down, never by whether
 # something can be read now: .env.before-<number> is written before its first
 # change, and the same number goes in snapshot-opened just before Bede is opened
-# on the restored records. Before that, put back what there was. After it, a
-# family may have worked in them: finish the restore instead.
+# on the restored records, with that restore's own safety copy on the next line.
+# Before that, put back what there was. After it, a family may have worked in
+# them: finish the restore instead.
 number="" before_env=""
 last_begun() {
   local one
@@ -361,7 +362,7 @@ last_begun() {
   done
   [[ -n "$number" ]]
 }
-opened_number() { cat snapshot-opened 2>/dev/null || true; }
+opened_number() { sed -n 1p snapshot-opened 2>/dev/null || true; }
 never_opened() { [[ -f snapshot-interrupted ]] && last_begun && [[ "$(opened_number)" != "$number" ]]; }
 if [[ "$action" == check ]] && ! $recoverable; then
   never_opened || exit 0
@@ -1093,13 +1094,16 @@ undo_cut_off() {
   rm -f "$before_env"
 }
 finish_opened() {
-  local earlier saved=false; earlier="$(sed -n 1p snapshot-interrupted)"
+  # snapshot-interrupted may name the copy an earlier restore made. Only this
+  # one's own copy holds what this one set aside.
+  local copy earlier saved=false; copy="$(sed -n 2p snapshot-opened)"; earlier="$(sed -n 1p snapshot-interrupted)"
   start_db && dc "${up[@]}" && wait_api || return 1
   message="$t_finished"
-  if [[ "$earlier" == *.bedesnapshot && -s "$earlier" ]]; then
+  if [[ "$copy" == *.bedesnapshot && -s "$copy" ]]; then
     ! sql "DROP DATABASE IF EXISTS bede_before_$number" || saved=true
-    message="$message\n\n$t_kept_then:\n$earlier"
+    message="$message\n\n$t_kept_then:\n$copy"
   fi
+  [[ "$earlier" != *.bedesnapshot || ! -s "$earlier" || "$earlier" == "$copy" ]] || message="$message\n\n$t_earlier\n$earlier"
   rm -f snapshot-interrupted snapshot-opened
   ! $saved || rm -f "$before_env"
   info "$message"
@@ -1332,7 +1336,7 @@ dc exec -T db rm -f /tmp/bede-snapshot.sql
 
 # An earlier restore that Bede was opened on, and that is still to be finished:
 # this one writes its own number over it, and gives it back if it fails.
-opened_before="$(opened_number)"
+opened_before="$(cat snapshot-opened 2>/dev/null || true)"
 # 2. Swap it in. The current database is renamed, not deleted, until Bede answers.
 was_broken=false
 [[ ! -f snapshot-interrupted ]] || was_broken=true
@@ -1360,7 +1364,7 @@ swap_in() {
   if exists bede; then sql "ALTER DATABASE bede RENAME TO $previous" || return 1; fi
   sql "ALTER DATABASE $incoming RENAME TO bede" && set_password "$new/env" &&
     dc run --rm -T migrate && keep_kit && fresh_sign_ins &&
-    { printf '%s\n' "$id" > snapshot-opened && sync; } && put_certificates "$new/caddy" && dc "${up[@]}" && wait_api
+    { printf '%s\n%s\n' "$id" "$safety" > snapshot-opened && sync; } && put_certificates "$new/caddy" && dc "${up[@]}" && wait_api
 }
 put_back() {
   if $recoverable; then
@@ -1386,11 +1390,13 @@ put_back() {
   set_password .env && dc run --rm -T migrate && put_certificates "$before/caddy" && dc "${up[@]}" && wait_api
 }
 # Stopped half-way (a closed window, a shutdown): put things back first.
-trap 'trap "" INT TERM HUP; put_back && { rm -f ".env.before-$id"; $was_broken || rm -f snapshot-interrupted; }; exit 1' INT TERM HUP
+# snapshot-interrupted goes first: with it, an older .env.before-* would be taken
+# for a restore that never opened Bede.
+settled() { $was_broken || rm -f snapshot-interrupted; rm -f ".env.before-$id"; }
+trap 'trap "" INT TERM HUP; ! put_back || settled; exit 1' INT TERM HUP
 if ! swap_in && [[ "$(stage)" != answered ]]; then
   if put_back; then
-    rm -f ".env.before-$id"
-    $was_broken || rm -f snapshot-interrupted
+    settled
     if [[ -n "$lost" ]]; then info "$t_lost_rolled\n$log_file"; else info "$t_rolled\n$log_file"; fi
   elif $recoverable; then
     if [[ -e snapshot-undo ]]; then info "$t_undo_failed\n$log_file"

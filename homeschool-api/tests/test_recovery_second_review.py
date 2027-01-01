@@ -333,15 +333,19 @@ def test_a_failure_while_putting_back_is_not_taken_for_a_finished_restore(instal
     assert _database(state) == records and (folder / ".env").read_text() == settings
 
 
-@pytest.mark.parametrize("cut", ["", r"RENAME TO bede$"])
-def test_a_second_restore_that_fails_keeps_the_note_that_the_first_was_opened(install, cut):
-    folder, state, _, bin_dir = install
+def _numbered_by_order(bin_dir):
     (bin_dir / "date").write_text("""#!/bin/bash
 # Two restores in one second would share a number; a family's never do.
 if [[ "$*" == +%Y%m%d%H%M%S ]]; then n=$(($(cat "$FAKE_STATE/n" 2>/dev/null || echo 0) + 1)); echo $n > "$FAKE_STATE/n"; printf '20260101%06d\\n' $n
 else exec /bin/date "$@"; fi
 """)
     (bin_dir / "date").chmod(0o755)
+
+
+@pytest.mark.parametrize("cut", ["", r"RENAME TO bede$"])
+def test_a_second_restore_that_fails_keeps_the_note_that_the_first_was_opened(install, cut):
+    folder, state, _, bin_dir = install
+    _numbered_by_order(bin_dir)
     kit, backup = _on_linux(install, False)
     _run(install, "restore", [str(backup), kit, "y"], FAKE_CUT="exec -T api python")
     held = state / "databases" / "bede"
@@ -365,6 +369,72 @@ else exec /bin/date "$@"; fi
     assert "three weeks" in _database(state), result.stdout
     assert ("has now finished it" if not cut else "put your records back") in result.stdout, result.stdout
     assert not (folder / "snapshot-interrupted").exists()
+
+
+@pytest.mark.parametrize("has_copy", [True, False])
+def test_finishing_a_second_restore_drops_only_what_its_own_copy_holds(install, has_copy):
+    """The note of the first restore names the first one's copy, which has none of the work done since."""
+    folder, state, _, bin_dir = install
+    _numbered_by_order(bin_dir)
+    kit, backup = _on_linux(install, False)
+    _run(install, "restore", [str(backup), kit, "y"], FAKE_CUT="exec -T api python")
+    [first_copy] = folder.glob("before-restore-*")
+    held = state / "databases" / "bede"
+    held.write_text(held.read_text() + "-- three weeks of lessons\n")
+    records = _database(state)
+    # Finishing the first fails once. Another is chosen, opens Bede, and is cut off too.
+    docker, first = bin_dir / "docker", 'if args == ["info"]:'
+    good = docker.read_text()
+    docker.write_text(good.replace(first, """if "exec -T api python" in line:
+    asked = (state / "asked").exists()
+    (state / "asked").write_text("")
+    if asked:
+        os.killpg(0, 9)
+    sys.exit(1)
+""" + first, 1))
+    cut = _run(install, "restore", [str(backup), kit, "y", "y"], **({} if has_copy else {"FAKE_FAIL": " seal "}))
+    assert cut.returncode == -9 and "three weeks" not in _database(state), cut.stdout
+    docker.write_text(good)
+    done = _run(install, "restore", [])
+    assert "has now finished it" in done.stdout, done.stdout
+    kept = [d.read_text() for d in (state / "databases").iterdir()]
+    copies = [c for c in folder.glob("before-restore-*") if c != first_copy]
+    assert str(first_copy) in done.stdout
+    if has_copy:
+        [own] = copies
+        assert str(own) in done.stdout and records not in kept
+        assert _run(install, "restore", [str(own), kit, "y"]).returncode == 0
+        assert "three weeks" in _database(state)
+    else:
+        assert not copies and records in kept, "the only copy of the newer work is gone"
+        assert [s for s in folder.glob(".env.before-*") if s.stat().st_size], "nothing here opens it"
+
+
+def test_cut_off_while_tidying_after_a_failure_an_older_restore_is_not_undone(install):
+    folder, state, _, bin_dir = install
+    kit, backup = _on_linux(install, False)
+    # An older restore that had no copy, so what it set aside is still here.
+    (folder / ".env.before-20250101000000").write_text(SETTINGS)
+    (state / "databases" / "bede_before_20250101000000").write_text("-- older records\n")
+    settings, records = (folder / ".env").read_text(), _database(state)
+    (bin_dir / "rm").write_text("""#!/bin/bash
+# The power goes just before the second of the two notes is removed.
+if [[ -e "$FAKE_STATE/put-back" && "$*" =~ snapshot-interrupted|\\.env\\.before-[0-9]{14}$ ]]; then
+  [[ ! -e "$FAKE_STATE/one-gone" ]] || kill -9 0
+  touch "$FAKE_STATE/one-gone"
+fi
+exec /bin/rm "$@"
+""")
+    (bin_dir / "rm").chmod(0o755)
+    docker, first = bin_dir / "docker", 'if args == ["info"]:'
+    docker.write_text(docker.read_text().replace(first, """if "DROP DATABASE IF EXISTS bede_incoming" in line:
+    (state / "put-back").write_text("")
+""" + first, 1))
+    cut = _run(install, "restore", [str(backup), kit, "y"], FAKE_FAIL="kit_state import")
+    assert cut.returncode == -9 and (state / "one-gone").exists(), cut.stdout + cut.stderr
+    (bin_dir / "rm").unlink()
+    _run(install, "restore", [])
+    assert _database(state) == records and (folder / ".env").read_text() == settings
 
 
 def test_linux_does_not_open_bede_on_a_restore_that_was_cut_off():

@@ -210,7 +210,7 @@ if [[ -f "$target/snapshot-interrupted" ]]; then
   for one in "$target"/.env.before-*; do
     if [[ "$one" =~ \.env\.before-([0-9]{14})$ && -s "$one" ]]; then begun="${BASH_REMATCH[1]}"; fi
   done
-  [[ -z "$begun" || "$(cat "$target/snapshot-opened" 2>/dev/null || true)" == "$begun" ]] || fail "$t_unfinished"
+  [[ -z "$begun" || "$(sed -n 1p "$target/snapshot-opened" 2>/dev/null || true)" == "$begun" ]] || fail "$t_unfinished"
 fi
 
 if $help_sign_in; then

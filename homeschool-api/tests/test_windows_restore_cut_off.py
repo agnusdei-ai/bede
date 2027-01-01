@@ -140,7 +140,7 @@ def _databases(install):
 
 def _nothing_left(install):
     folder = install[0]
-    left = [p.name for p in folder.iterdir() if re.match(r"snapshot-(interrupted|opened|work)|\.env\.(before|new)|.*\.new$", p.name)]
+    left = [p.name for p in folder.iterdir() if re.match(r"snapshot-(interrupted|opened|work)|\.env\.(before|new|old)|.*\.new$", p.name)]
     assert not left, left
 
 
@@ -270,6 +270,91 @@ if "exec -T api python" in line and not (state / "tried").exists():
     assert "has now finished it" in done.stdout and "before-restore-" in done.stdout, done.stdout + done.log
     assert "three weeks" in _database(state) and _databases(install) == {"bede"}
     _nothing_left(install)
+
+
+@pytest.mark.parametrize("has_copy", [True, False])
+def test_finishing_a_second_restore_drops_only_what_its_own_copy_holds(window, tmp_path, has_copy):
+    """The note of the first restore names the first one's copy, which has none of the work done since."""
+    tmp_path = tmp_path / "Jos\u00e9 P\u00e9rez"  # the copy's name is written down, accents and all
+    tmp_path.mkdir()
+    install, kit, backup = _case(tmp_path)
+    folder, state, _, bin_dir = install
+    assert window(install, "restore", [str(backup), kit, "y"], FAKE_CUT="exec -T api python").returncode == -9
+    [first_copy] = folder.glob("before-restore-*")
+    held = state / "databases/bede"
+    held.write_text(held.read_text() + "-- three weeks of lessons\n")
+    records = _database(state)
+    # Finishing the first fails until its time runs out. Another is chosen, opens Bede, and is cut off too.
+    docker, first = bin_dir / "docker", 'if args == ["info"]:'
+    good = docker.read_text()
+    docker.write_text(good.replace(first, """if "scripts.signin_gate" in args:
+    (state / "second").write_text("")
+if "exec -T api python" in line:
+    if (state / "second").exists():
+        os.killpg(0, 9)
+    sys.exit(1)
+""" + first, 1))
+    cut = window(install, "restore", [str(backup), kit, "y", "y"], **({} if has_copy else {"FAKE_FAIL": " seal "}))
+    assert cut.returncode == -9 and "three weeks" not in _database(state), cut.stdout + cut.log
+    docker.write_text(good)
+    done = window(install, "restore")
+    assert "has now finished it" in done.stdout and str(first_copy) in done.stdout, done.stdout + done.log
+    kept = [d.read_text() for d in (state / "databases").iterdir()]
+    copies = [c for c in folder.glob("before-restore-*") if c != first_copy]
+    if has_copy:
+        [own] = copies
+        assert str(own) in done.stdout and records not in kept
+        assert window(install, "restore", [str(own), kit, "y"]).returncode == 0
+        assert "three weeks" in _database(state)
+    else:
+        assert not copies and records in kept, "the only copy of the newer work is gone"
+        assert [s for s in folder.glob(".env.before-*") if s.stat().st_size], "nothing here opens it"
+
+
+@pytest.mark.parametrize("left", [".env.old", ".env.new", ""])
+def test_settings_lost_while_they_were_replaced_are_put_back(window, tmp_path, left):
+    """Windows can fail a replacement with no file under the name at all."""
+    install, kit, backup = _case(tmp_path)
+    folder = install[0]
+    before = _in_use(install)
+    assert window(install, "restore", [str(backup), kit, "y"], FAKE_CUT="RENAME TO bede_before").returncode == -9
+    if left:
+        (folder / ".env").rename(folder / left)
+    else:
+        (folder / ".env").unlink()
+    tried = window(install, "open")
+    assert tried.returncode == 1 and "BEDE IS OPEN" not in tried.stdout
+    done = window(install, "restore")
+    assert done.returncode == 0 and "put your records back" in done.stdout, done.stdout + done.log
+    assert _in_use(install) == before
+    _nothing_left(install)
+
+
+def test_settings_an_older_bede_left_stay_while_the_records_they_open_do(window, tmp_path):
+    install, kit, backup = _case(tmp_path)
+    folder, state, _, _ = install
+    (folder / ".env.before-old").write_text("MASTER_SECRET=older\n")
+    older = state / "databases/bede_before_20250101000000"
+    older.write_text("-- older records\n")
+    assert window(install, "restore", [str(backup), kit, "y"]).returncode == 0
+    assert older.exists() and (folder / ".env.before-old").read_text() == "MASTER_SECRET=older\n"
+    older.unlink()
+    assert window(install, "restore", [str(backup), kit, "y"]).returncode == 0
+    assert not (folder / ".env.before-old").exists()
+
+
+def test_a_replacement_that_fails_leaves_the_settings_in_place(pwsh, tmp_path):
+    """What Windows does on its error 1177: the old file is already under its other name."""
+    logic = _real().split("#region bede-logic", 1)[1].split("#endregion bede-logic", 1)[0]
+    real = "[System.IO.File]::Replace($new, $Path, $old, $true)"
+    assert logic.count(real) == 1
+    logic = logic.replace(real, "[System.IO.File]::Move($Path, $old); throw 'error 1177'")
+    (tmp_path / ".env").write_text("A=1\n")
+    (tmp_path / "run.ps1").write_text(logic + f"\ntry {{ Set-FileAtomically '{tmp_path}/.env' ([byte[]](66)) }} catch {{ \"$_\" }}\n", encoding="utf-8-sig")
+    ran = subprocess.run([pwsh, "-NoProfile", "-File", str(tmp_path / "run.ps1")], capture_output=True, text=True, check=True, timeout=60,
+                         env={**os.environ, "POWERSHELL_TELEMETRY_OPTOUT": "1"})
+    assert "error 1177" in ran.stdout and (tmp_path / ".env").read_text() == "A=1\n"
+    assert sorted(f.name for f in tmp_path.iterdir()) == [".env", "run.ps1"]
 
 
 @pytest.mark.parametrize("settings", ["kept in the work folder", "gone"])

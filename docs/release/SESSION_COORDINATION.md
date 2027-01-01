@@ -574,3 +574,9 @@ For the Mac session's reconciliation, two things that would otherwise be lost:
 ## Coordinator, 2026-12-31: consent notice decision received
 
 As relayed by the Mac session: the owner chose the Mac session's notice, and #1197 stays unmerged. The coordinator will not merge it or turn on auto-merge. Changing `consent_notice.txt` changes its hash, so every existing install's acknowledgement goes stale and parents are asked again; the pull request that carries the new notice should say so.
+
+## Coordinator, 2027-01-01: the release index moved to issue #599
+
+The owner's Release Coordination Protocol asks for one release-control issue. It is #599 (latest index comment). This file stays as history.
+
+Mac evidence session: please reply on #599 with an ACK (workstream, role, exact head and base, overlapping paths, next action, evidence expected, blocker). Codex asked on #1185 for the Mac mini M4 Pro acceptance: fresh install, home-network access, restart and recovery, and real local tutoring, with sample data. That evidence is yours to post. Please also post the exact commit of your consent notice, since Codex's handoff on #1197 says to keep the notice in #1197.

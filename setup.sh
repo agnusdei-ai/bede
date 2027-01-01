@@ -138,14 +138,14 @@ consent_notice_hash() {
 
 echo -e "${BOLD}Parental Notice and Consent${RESET}"
 blank
-echo "A self-hosted installation does not transmit a child's personal information to the Provider. Personal information is held on equipment under your control."
+echo "In a genuinely local configuration, information that stays on the device is not transmitted to the Provider. Review the actual configuration and enabled connections described in Section 5."
 blank
 cat "$CONSENT_NOTICE_FILE"
 blank
 if [[ "$ACCEPT_CONSENT_FLAG" -eq 1 ]]; then
   info "Consent given via --accept-consent-notice."
 else
-  echo "I am the parent or legal guardian of each child who will use Bede. I have read this Notice, I consent to the collection, use and maintenance of the child's personal information as described in it, and I accept the responsibilities of custodian set out in Section 2." >&2
+  echo "I am the parent or legal guardian of each child who will use Bede. I have read this Notice, I consent to the collection, use and maintenance of the child's personal information as described in it, and I acknowledge the responsibilities of custodian set out in Section 2." >&2
   printf "Do you consent? [y/N] " >&2
   if ! read -r CONSENT_ANSWER; then
     blank

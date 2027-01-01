@@ -95,6 +95,9 @@ def test_the_notice_is_shown_before_any_prompt(sandbox):
     r = _run(sandbox, "n\n")
     assert "Parental Notice and Consent" in r.stdout
     assert NOTICE.read_text().splitlines()[0] in r.stdout
+    assert "In a genuinely local configuration" in r.stdout
+    assert "Review the actual configuration and enabled connections described in Section 5." in r.stdout
+    assert "does not transmit a child" not in r.stdout
     assert "AI provider" not in r.stdout
 
 

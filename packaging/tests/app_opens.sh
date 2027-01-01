@@ -25,8 +25,18 @@ fi
 [[ "$(id -u)" -ne 0 && ! -e "$home" ]] || { echo "Needs an ordinary account with no Bede on it" >&2; exit 2; }
 unset DISPLAY WAYLAND_DISPLAY  # questions in the terminal, so they can be answered here
 log="$(mktemp -d)"
-# The setup page is cancelled first, so a failure never leaves it waiting for a person.
-trap 'echo "FAILED at line $LINENO"; curl -s --max-time 5 -X POST http://127.0.0.1:8765/cancel -o /dev/null || true; tail -n 40 "$log"/* "$home/snapshot.log" "$HOME/.bede-engine/engine.log" 2>/dev/null || true; docker ps -a || true; docker logs --tail 20 bede_homeschool_local-caddy-1 || true' ERR
+# On a failure: the setup page is cancelled first, so nothing waits for a person,
+# then what is needed to read it. Said once, by the script itself.
+stopped() {
+  [[ $BASH_SUBSHELL -eq 0 ]] || return 0
+  echo "FAILED at line $1"
+  curl -s --max-time 5 -X POST http://127.0.0.1:8765/cancel -o /dev/null || true
+  _bede_engine_export 2>/dev/null || true  # a Mac's containers are in Bede's own engine
+  tail -n 40 "$log"/* "$home/snapshot.log" "$HOME/.bede-engine/engine.log" 2>/dev/null || true
+  docker ps -a || true
+  docker logs --tail 20 bede_homeschool_local-caddy-1 || true
+}
+trap 'stopped "$LINENO"' ERR
 ok() { echo "PASS  $*"; }
 bede() { docker exec -i "bede_homeschool_local-$1-1" "${@:2}"; }
 opens() { curl -fsS --max-time 8 --cacert "$home/bede-root-ca.crt" https://localhost/api/health >/dev/null; }

@@ -45,8 +45,18 @@ trust Bede again on each tablet.
 Today, the Bede Installer app for Mac, the Windows release installer and the
 Linux package cannot update a Bede that is already set up. If you open a
 different version, it stops and changes nothing. Keep using the Bede you have.
-Do not remove it or delete its folder to make room for a newer one. Questions:
-bede@agnusdei.ai.
+Do not remove it or delete its folder to make room for a newer one.
+
+To move to a newer Bede:
+
+1. **Make a backup with the Bede you have now**, before you open the newer one.
+   Keep your Recovery Kit with it.
+2. On a computer that has no Bede yet, install the newer one and choose
+   **Restore from a backup…**.
+3. Keep the old computer as it is until you have seen your records in the new one.
+
+To move on the same computer, write to us first: bede@agnusdei.ai. The newer
+Bede stops there, and we will help you.
 
 ## Get it back
 
@@ -187,7 +197,18 @@ en Bede en cada tableta.
 instalador de Windows y el paquete de Linux no pueden actualizar un Bede que ya
 está configurado. Si abre una versión distinta, se detiene y no cambia nada.
 Siga usando el Bede que tiene. No lo quite ni borre su carpeta para poner uno
-más nuevo. Si tiene preguntas, escriba a bede@agnusdei.ai.
+más nuevo.
+
+Para pasar a un Bede más nuevo:
+
+1. **Haga una copia con el Bede que tiene ahora**, antes de abrir el más nuevo.
+   Guarde con ella su Kit de recuperación.
+2. En una computadora que todavía no tenga Bede, instale el más nuevo y elija
+   **Restore from a backup…** (restaurar).
+3. No toque la computadora anterior hasta que haya visto sus registros en la nueva.
+
+Para hacerlo en la misma computadora, escríbanos antes: bede@agnusdei.ai. Ahí el
+Bede más nuevo se detiene, y le ayudaremos.
 
 **Si en una Mac Bede dice que su archivo de ajustes falta o está dañado**, no
 borre nada: sus registros siguen en la Mac. Abra la aplicación Bede Installer,

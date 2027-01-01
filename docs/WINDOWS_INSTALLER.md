@@ -163,8 +163,9 @@ SHA-256 before using it.
   records somewhere else. Bede recognizes it by what it left in its own folder
   without the file `.bede-engine`, stops, changes nothing, and asks the family
   to write to us. **Don't delete or uninstall anything on such a computer.**
-  Make a backup with the older version before installing this one, then restore
-  it here; that is the way to move.
+  Make a backup with the older version before opening this one. It restores on
+  a computer that has no Bede yet. On the same computer this one keeps stopping
+  while the older one is there, so moving it is done with our help.
 - **Updating it.** Installing a newer Bede updates Bede, not the engine already
   on the computer. Replacing that is not built (docs/DECISIONS.md entry 75).
 - **What it is made of** is in `engine-licenses.txt`, installed beside Bede.

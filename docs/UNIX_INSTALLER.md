@@ -177,7 +177,9 @@ runs it in a small Linux virtual machine that belongs to Bede. The Mac app and
   records somewhere else. Bede recognizes it by what it left in its own folder
   without the file `.bede-engine`, stops, changes nothing, and asks the family
   to write to us. **Don't delete or uninstall anything on such a Mac.** Make a
-  backup with the older version before installing this one, then restore it here.
+  backup with the older version before opening this one. It restores on a Mac
+  that has no Bede yet. On the same Mac this one keeps stopping while the older
+  one is there, so moving it is done with our help.
 - **Updating it.** A newer Bede updates the `docker` command and Compose the next
   time the engine is stopped. The Docker Engine inside the virtual machine is not
   replaced; that is not built (docs/DECISIONS.md entry 75). If the update can't

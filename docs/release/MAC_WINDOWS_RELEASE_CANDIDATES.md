@@ -4,6 +4,20 @@ This document describes the **engineering packaging** path. It does not
 authorize launch, real learner data, commercial distribution, or Pilot GO.
 The owner and participating school administrator approve Pilot GO separately.
 
+## Before anyone with an older Bede opens a new one
+
+**They make a backup with the older version first.** Every release note,
+download page and support reply for 1.0 says so. A new Bede never updates an
+older one: it stops, says nothing was changed, and leaves the older one running.
+On a Mac or Windows the older Bede can no longer be opened or backed up from the
+new one's window.
+
+- **With that backup:** it restores on a computer that has no Bede yet.
+- **On the same computer:** not self-service. The family writes to
+  bede@agnusdei.ai. Nobody deletes or uninstalls anything first.
+
+Family wording: docs/PROTECTING_YOUR_BEDE.md, "Newer versions".
+
 ## Native candidates on a single source commit
 
 Run `.github/workflows/build-bede-operator.yml` on the exact reviewed source

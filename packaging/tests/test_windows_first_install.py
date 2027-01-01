@@ -473,7 +473,7 @@ $answer = @{ status = $said; shown = @($script:shown); closed = $script:closed; 
     def test_a_restore_that_bede_was_opened_on_does_not_stop_the_install(self):
         self.runtime.mkdir(parents=True)
         for name, text in {".env": "A=1\n", "RELEASE": SHA, "snapshot-interrupted": "x\n", "snapshot-opened": "20260101000000",
-                           ".env.before-20260101000000": "B=1\n"}.items():
+                           ".bede-engine": "", ".env.before-20260101000000": "B=1\n"}.items():
             (self.runtime / name).write_text(text, encoding="ascii")
         run, result = self.install()
         self.assertEqual((run.returncode, result), (0, "ready"), run.stdout + run.stderr)

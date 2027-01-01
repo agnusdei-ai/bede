@@ -294,6 +294,18 @@ list as items are closed.
   Mac bundle still uses the plain names, since an image loaded from a file has
   no registry digest.
 
+- **Nothing looked for keys committed to this public repository — closed in
+  code 2027-01-01.** `.github/workflows/secret-scan.yml` runs
+  `scripts/secret_scan.py` on every pull request, commit by commit, so a key
+  added and then removed is still found, and on the whole history each week. It
+  recognizes the key shapes of the services Bede uses, prints only a
+  fingerprint, and fails when it cannot run. A harmless value is recorded with
+  its reason in `.github/secret-scan-allowlist.json`. The first run read 3,076
+  commits on every branch and found only test values. **Limits:** a password
+  or a key with no fixed prefix is not recognized, and the scan runs after the
+  push. GitHub's own push protection stops the push itself; it is a repository
+  setting and was off when this was written.
+
 - **Containers could reach the internet, and Bede answered it (2026-12-30).**
   Every service but the voice shared one network with a route out, so the web
   server, the certificate page, Caddy and the database could all open
@@ -1193,7 +1205,6 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   costs ~760 bytes per key against a list's ~64 — the wrong trade when the
   demo's keys are overwhelmingly sparse and the device may have 1-2 GB
   total.
-
 
 - **`MASTER_SECRET` had no rotation path at all, closed 2026-08-02.**
   `core/encryption.py`'s own docstring, and `docs/INCIDENT_RESPONSE.md`'s

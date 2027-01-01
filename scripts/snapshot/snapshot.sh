@@ -1336,6 +1336,9 @@ previous="bede_before_$id"
 exists() { "${compose[@]}" "${psql[@]}" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$1'" </dev/null 2>>"$log" | grep -q 1; }
 put_certificates() {  # <caddy folder>
   [[ -d "$1" && -n "$(ls -A "$1")" ]] || return 0
+  # Opening Bede checks the page with this copy of the authority.
+  local authority="$1/caddy/pki/authorities/local/root.crt"
+  [[ ! -s "$authority" ]] || cp "$authority" bede-root-ca.crt || return 1
   # A copy keeps this person as the owner, and the web server may read only its own files.
   dc "${up[@]}" --no-deps caddy && dc cp "$1/." caddy:/data &&
     dc run --rm -T --no-deps --cap-add CHOWN --cap-add DAC_OVERRIDE --entrypoint chown caddy -R 0:0 /data &&

@@ -630,6 +630,20 @@ def test_restore_shows_a_summary_and_brings_everything_back(install):
     assert not (folder / "snapshot-interrupted").exists()
 
 
+def test_a_restore_on_a_new_computer_checks_the_page_with_the_certificate_it_brought(install):
+    """With the new computer's own copy, opening Bede waited a minute and doubted a good connection."""
+    folder, state, _, _ = install
+    held = state / "caddy/caddy/pki/authorities/local/root.crt"
+    held.parent.mkdir(parents=True)
+    held.write_text("the older computer's")
+    code, snapshot = _first_backup(install)
+    _damage(install)
+    for copy in (held, folder / "bede-root-ca.crt"):
+        copy.write_text("this computer's")
+    assert _run(install, "restore", [str(snapshot), code, "y"]).returncode == 0
+    assert held.read_text() == (folder / "bede-root-ca.crt").read_text() == "the older computer's"
+
+
 def test_the_safety_backup_brings_back_what_was_replaced(install):
     folder, state, _, _ = install
     code, snapshot = _first_backup(install)

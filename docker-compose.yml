@@ -176,6 +176,9 @@ services:
       # harmful-file alerts and an adult's sign-in link. Reuses RESEND_API_KEY
       # above. Never used for a child who may be telling Bede about harm.
       - PARENT_EMAIL=${PARENT_EMAIL:-}
+      # Optional: a second address for blocked data-access notices. Empty
+      # sends none; Agnus Dei is never told by default.
+      - BEDE_SECURITY_ALERT_EMAIL=${BEDE_SECURITY_ALERT_EMAIL:-}
       - SCHOOL_SAFEGUARDING_EMAIL=${SCHOOL_SAFEGUARDING_EMAIL:-}
       # Optional — where in-app feedback is routed. Unset means POST
       # /feedback returns 404 and the frontend hides the feedback UI

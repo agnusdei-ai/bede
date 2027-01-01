@@ -151,6 +151,10 @@ services:
         sync: false
       - key: RESEND_FROM_ADDRESS
         sync: false
+      # The demo is ours to run, so its blocked-access notices come to us. An
+      # installed Bede sends none here (core/security_alerts.py).
+      - key: BEDE_SECURITY_ALERT_EMAIL
+        value: bede@agnusdei.ai
       # The demo has always offered its one session-notes email; kept on
       # here, since the product default is off (docs/DECISIONS.md entry 53).
       - key: SESSION_NOTES_EMAIL_ENABLED

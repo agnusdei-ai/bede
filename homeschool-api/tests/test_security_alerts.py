@@ -15,8 +15,31 @@ from core import security_alerts
 class SecurityAlertTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         security_alerts._last_alert.clear()
+        named = patch.dict(os.environ, {"BEDE_SECURITY_ALERT_EMAIL": "it@school.example"})
+        named.start()
+        self.addCleanup(named.stop)
 
-    async def test_default_mailbox_and_redacted_payload(self):
+    async def test_a_family_install_tells_nobody_else(self):
+        """Unset, or passed through compose as an empty value: no second email,
+        to Agnus Dei or anyone. The blocked attempt is still logged."""
+        for env in ({}, {"BEDE_SECURITY_ALERT_EMAIL": ""}, {"BEDE_SECURITY_ALERT_EMAIL": "  "}):
+            os.environ.pop("BEDE_SECURITY_ALERT_EMAIL", None)
+            sender = AsyncMock(return_value=True)
+            with patch.dict(os.environ, env), patch("core.security_alerts._send_alert_email", sender), \
+                    self.assertLogs("core.security_alerts", "WARNING") as logs:
+                self.assertFalse(await security_alerts.alert_blocked_access("prohibited_endpoint", "192.0.2.10"))
+            sender.assert_not_awaited()
+            self.assertIn("security.access_blocked", logs.output[0])
+            self.assertNotIn("192.0.2.10", logs.output[0])
+
+    def test_no_shipped_file_names_agnus_dei_as_the_recipient(self):
+        root = Path(__file__).resolve().parents[2]
+        for name in ("docker-compose.yml", ".env.example", "setup.sh", "scripts/setup_wizard/wizard.py"):
+            for line in (root / name).read_text(encoding="utf-8").splitlines():
+                if "BEDE_SECURITY_ALERT_EMAIL" in line:
+                    self.assertNotIn("agnusdei", line, name)
+
+    async def test_named_mailbox_and_redacted_payload(self):
         sender = AsyncMock(return_value=True)
         with patch.dict(os.environ, {"BEDE_SECURITY_ALERT_EMAIL": "bede@agnusdei.ai"}), patch(
             "core.security_alerts._send_alert_email", sender

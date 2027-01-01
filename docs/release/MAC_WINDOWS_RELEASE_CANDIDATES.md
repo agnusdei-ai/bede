@@ -76,6 +76,20 @@ production deliverables. Offline Linux `.deb`/`.rpm`, offline native DMGs,
 Windows offline EXEs and container-free native Mac/Linux app runtimes still
 require distinct implementation and qualification.
 
+## Each installer is used for real before anyone relies on it
+
+The same run then uses what it built, with sample data, on GitHub's own
+computers: it leaves an older Bede exactly as it was (Mac and Windows), opens
+Bede, opens it again, backs up and restores.
+
+| Computer | Job | What is not covered |
+| --- | --- | --- |
+| Ubuntu 24.04, DEB | `package-linux-native` | Fedora, Arch and ARM |
+| Intel Mac, DMG | `mac-opens` | Pressing the app's buttons; an Apple silicon Mac |
+| Windows Server 2025, EXE | `windows-opens` | Windows 10 and 11 themselves; Windows' own message and file boxes are answered by the check |
+
+A pass there is not a check on a family's or school's own computer.
+
 ## Target and artifact accounting
 
 There are **five target platforms/architectures and seven native package files**:

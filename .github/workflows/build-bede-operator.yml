@@ -653,7 +653,7 @@ jobs:
           test ! -e /etc/systemd/system/bede-installer.service
           # Bede must open from what was installed, and back up and restore.
           # One processor is enough for this: the scripts are the same.
-          if [[ "$arch" == amd64 ]]; then bash packaging/tests/linux_app_opens.sh; fi
+          if [[ "$arch" == amd64 ]]; then bash packaging/tests/app_opens.sh; fi
           sudo dpkg --remove bede-installer
           test ! -e /usr/bin/bede-installer
           test -f "$fixture/learner-fixture.txt"
@@ -786,3 +786,55 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
+
+  # The installers above, used for real: open, back up, restore, and leave an
+  # older Bede alone. Sample data on GitHub's own computers, which are deleted
+  # afterwards. This never stands for a check on a person's own computer.
+  mac-opens:
+    name: Bede opens, backs up and restores on an Intel Mac
+    if: ${{ contains(format(' {0} ', github.event_name == 'workflow_dispatch' && inputs.targets || 'mac-arm64 mac-amd64 windows-amd64 linux-amd64 linux-arm64 bundles checks'), ' mac-amd64 ') }}
+    needs: package-mac-intel
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v7
+        with:
+          name: bede-mac-engineering-unnotarized-amd64-${{ github.event.pull_request.head.sha || github.sha }}
+          path: installer
+      - name: Open, back up and restore from the disk image's app
+        run: |
+          set -euo pipefail
+          (cd installer && shasum -a 256 -c Bede-Engineering-Mac-amd64.dmg.sha256)
+          mkdir "$RUNNER_TEMP/disk"
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/disk" installer/Bede-Engineering-Mac-amd64.dmg
+          ls "$RUNNER_TEMP/disk"
+          cp -R "$RUNNER_TEMP/disk/Bede Installer.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/disk"
+          /bin/bash packaging/tests/app_opens.sh "/Applications/Bede Installer.app"
+
+  windows-opens:
+    name: Bede opens, backs up and restores on Windows
+    if: ${{ contains(format(' {0} ', github.event_name == 'workflow_dispatch' && inputs.targets || 'mac-arm64 mac-amd64 windows-amd64 linux-amd64 linux-arm64 bundles checks'), ' windows-amd64 ') }}
+    needs: package-windows-standard
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v7
+        with:
+          name: bede-windows-engineering-unsigned-amd64-${{ github.event.pull_request.head.sha || github.sha }}
+          path: installer
+      - name: Install, open, back up and restore with the real installer
+        shell: powershell
+        run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File packaging/tests/windows_app_opens.ps1 -Installer installer\Bede-Engineering-Windows-amd64.exe

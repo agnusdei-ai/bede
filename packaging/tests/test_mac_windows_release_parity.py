@@ -6,11 +6,14 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import textwrap
 import unittest
+
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -67,7 +70,7 @@ class MacWindowsCandidateContract(unittest.TestCase):
             before_next_step = section.split("\n      - ", 1)[0]
             self.assertIn(f"ref: {expression}", before_next_step)
             self.assertIn("persist-credentials: false", before_next_step)
-        self.assertEqual(workflow.count(checkout), 8)
+        self.assertEqual(workflow.count(checkout), 10)
         self.assertIn('run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"', workflow)
         self.assertIn('os.environ["SOURCE_SHA"]', workflow)
         self.assertIn("$env:SOURCE_SHA", workflow)
@@ -247,6 +250,21 @@ class MacWindowsCandidateContract(unittest.TestCase):
         self.assertIn("Unexpected code signing publisher identity", windows)
         self.assertNotIn("  pull_request:", windows)
         self.assertNotIn("  push:", windows)
+
+    def test_every_systems_installer_is_opened_backed_up_and_restored_for_real(self):
+        jobs = yaml.safe_load((ROOT / ".github/workflows/build-bede-operator.yml").read_text())["jobs"]
+        runs = {name: "\n".join(step.get("run", "") for step in job["steps"]) for name, job in jobs.items()}
+        self.assertIn("bash packaging/tests/app_opens.sh", runs["package-linux-native"])
+        for name, needs, script in (("mac-opens", "package-mac-intel", "packaging/tests/app_opens.sh"),
+                                    ("windows-opens", "package-windows-standard", "packaging/tests/windows_app_opens.ps1")):
+            self.assertEqual(jobs[name]["needs"], needs)
+            self.assertNotIn("continue-on-error", str(jobs[name]))
+            self.assertIn(script, runs[name])
+        # What the Windows one answers for the person must be all the window asks with.
+        window = (ROOT / "packaging/windows/BedeControl.ps1").read_text(encoding="utf-8-sig")
+        check = (ROOT / "packaging/tests/windows_app_opens.ps1").read_text()
+        for box in set(re.findall(r"New-Object System\.Windows\.Forms\.\w*Dialog|\[[\w.]+\]::(?:Show|InputBox)\(", window)):
+            self.assertIn(f"@('{box}'", check)
 
 
 if __name__ == "__main__":

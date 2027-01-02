@@ -27,21 +27,21 @@ function world(options: { paidDaysAgo?: number; activatedDaysAgo?: number | null
   const paidAt = now() - (options.paidDaysAgo ?? 3) * DAY;
   const base = { customer: "cus_1", livemode: false, currency: "usd" };
   const calls: string[] = [];
-  const invoice = { ...base, id: "in_1", status: "paid", total: 275_494, amount_due: 275_494, amount_paid: 275_494,
+  const invoice = { ...base, id: "in_1", status: "paid", total: 513994, amount_due: 513994, amount_paid: 513994,
     billing_reason: "subscription_create", status_transitions: { paid_at: paidAt },
     parent: { subscription_details: { subscription: "sub_1" } } };
   const sub = { ...base, id: "sub_1", status: "active", cancel_at_period_end: false, latest_invoice: "in_1",
     metadata: { bede_plan: "family_annual" },
     items: { has_more: false, data: [{ current_period_end: paidAt + 365 * DAY,
-      price: { nickname: null, unit_amount: 259_900, currency: "usd", recurring: { interval: "year" } } }] } };
+      price: { nickname: null, unit_amount: 484900, currency: "usd", recurring: { interval: "year" } } }] } };
   const charge = { ...base, id: "ch_1", payment_intent: "pi_1", paid: true, disputed: false, refunded: false,
-    amount_captured: 275_494, amount_refunded: 0 };
+    amount_captured: 513994, amount_refunded: 0 };
   const refunds: Array<Record<string, unknown>> = [];
   const state = { calls, invoice, invoices: [invoice] as unknown[], sub, charge, refunds, keys: [] as string[],
     stopWorks: true, refundWorks: true,
     settle(status = "succeeded") {
       refunds[0]!.status = status;
-      if (status === "succeeded") Object.assign(charge, { refunded: true, amount_refunded: 275_494 });
+      if (status === "succeeded") Object.assign(charge, { refunded: true, amount_refunded: 513994 });
     } };
   setStripeFactoryForTests(() => ({
     subscriptions: {
@@ -56,7 +56,7 @@ function world(options: { paidDaysAgo?: number; activatedDaysAgo?: number | null
     invoices: { list: async (q: { status?: string }) => ({ has_more: false, data: q.status === "open" ? [] : state.invoices }),
       retrieve: async () => invoice },
     invoicePayments: { list: async () => ({ has_more: false,
-      data: [{ invoice: "in_1", amount_paid: 275_494, payment: { payment_intent: "pi_1" } }] }) },
+      data: [{ invoice: "in_1", amount_paid: 513994, payment: { payment_intent: "pi_1" } }] }) },
     paymentIntents: { retrieve: async () => ({ latest_charge: charge }) },
     charges: { retrieve: async () => charge },
     refunds: {
@@ -115,7 +115,7 @@ describe("the 30-day form", () => {
   it("shows the refund, the installment and access lines, and changes nothing when opened", async () => {
     const s = world(); const env = await seed();
     const html = await (await post(env, "/cancel/view", { license_key: KEY })).text();
-    expect(html).toContain("$2,754.94");
+    expect(html).toContain("$5,139.94");
     expect(html).toContain("We will not charge you again.");
     expect(html).toContain("Lessons keep working until your refund is complete");
     expect(html).toContain("My family will not be enrolling in Bede");
@@ -133,7 +133,7 @@ describe("the 30-day form", () => {
     const html = await res.text();
     expect(res.status).toBe(200);
     expect(s.calls).toEqual(["stop", "refund"]);
-    expect(html).toMatch(/<strong>\$2,754\.94<\/strong> refund has started/);
+    expect(html).toMatch(/<strong>\$5,139\.94<\/strong> refund has started/);
     expect(html).not.toMatch(/<\/strong> refund is complete|Lessons have stopped/);
     expect(await licenseStatus(env)).toBe("active");
     expect(await row(env)).toMatchObject({ state: "refund_started", signed_name: "Sample Parent", feedback: "Sample note",
@@ -198,7 +198,7 @@ describe("the 30-day form", () => {
     const s = world(); const env = await seed(); s.stopWorks = false;
     await post(env, "/cancel/contract", SIGNED);
     s.stopWorks = true;
-    s.refunds.push({ id: "re_hand", status: "succeeded", charge: "ch_1", amount: 275_494, currency: "usd" });
+    s.refunds.push({ id: "re_hand", status: "succeeded", charge: "ch_1", amount: 513994, currency: "usd" });
     await finishContractCancellations(env);
     expect(s.calls).not.toContain("refund");
     expect((await row(env))!.state).toBe("review");

@@ -22,7 +22,7 @@ NOT_OFFERED = ("locuto", "family portal", "co-op portal")
 
 APPROVED = {
     "site/homeschool/index.html": [
-        "One yearly membership for your household, for up to six children, with tutoring and parent tools.",
+        "One membership for your household, for up to six children, with tutoring and parent tools.",
         "The Bede tutor and parent tools for planning and reviewing your children's work, for up to six children.",
     ],
     "site/faq/index.html": [

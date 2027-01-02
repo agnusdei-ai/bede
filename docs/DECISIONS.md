@@ -4916,3 +4916,26 @@ keep their original words as the record. Nothing else about the demo changes.
 **Still open.** Zero data retention and the Mistral training switch were to be confirmed before the demo closed. No
 confirmation is recorded, and two more weeks of the demo do not settle it
 ([`VENDOR_DATA_FLOW.md`](VENDOR_DATA_FLOW.md)).
+
+## 79. `[COMMERCIAL]` Family Membership is $449 a month (2027-01-01)
+
+**Status:** closed
+
+**Decided (2027-01-01, owner):** this pricing update supersedes the December 30
+Family prices. It replaces the Family price amounts and the "no monthly offer"
+rule in entries 69 and 70, and in the pricing row of the v1.0 reconciliation
+table; those keep their original words as the record. A family pays $449 a month, or prepays a year at 10%
+off ($4,849, rounded down to the dollar). The first 100 families on an annual contract pay 10% off
+($4,849), kept while they renew. Prices are before tax. The values live in
+`license-server/src/pricing.json` under `family_pricing`, and
+`node scripts/sync-prices.mjs` publishes them. Monthly checkout is not built.
+
+The founding price and the prepaid annual price are the same amount. The $999
+deposit is unchanged, so its balance is $3,850. Nothing already bought is
+re-priced.
+
+**Release freeze (entry 50).** The owner ruled on 2027-01-01 that an update to
+pricing and commercial terms does not count against the freeze. Families are told
+the membership covers the AI tutoring system, its development and updates, and
+online homeschooling events including training; books, live tutoring,
+educational coaching and any online AI service bill are outside it.

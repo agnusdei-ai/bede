@@ -81,7 +81,7 @@ it("requests a separate expiring management code for the pre-bound fictional pai
     external_customer_id,external_subscription_id,license_key,created_at) values (?, 'customer','core',6,2,'active',
     '2099-01-01','stripe','cus_fixture','sub_fixture','not-a-credential','now')`).bind(ref).run();
   await DB.prepare(`insert into membership_orders (operation,household,customer,plan,price,currency,subtotal,total,session,subscription,expires)
-    values ('op_fixture','family','cus_fixture','family_annual','price_fixture','usd',259900,259900,'cs_test_fixture','sub_fixture',unixepoch()+600)`).run();
+    values ('op_fixture','family','cus_fixture','family_annual','price_fixture','usd',484900,484900,'cs_test_fixture','sub_fixture',unixepoch()+600)`).run();
   const send = vi.fn(async (_url: string, _options: RequestInit) => Response.json({ id: "msg_test" }));
   vi.stubGlobal("fetch", send);
   try {

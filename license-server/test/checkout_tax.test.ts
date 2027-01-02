@@ -361,7 +361,7 @@ describe("duplicate payment events", () => {
 describe("existing subscriptions are never re-priced", () => {
   it("a subscription bought before this change syncs on its own terms: nothing is written to Stripe", async () => {
     const env = webhookEnv();
-    // Sold at the earlier $1,999 a year; its period end is its own.
+    // Sold at the earlier $2,599 a year; its period end is its own.
     stripe.put(fakeSubscription({ id: "sub_old", periodEnd: 1_800_000_000 }));
     for (const id of ["evt_o1", "evt_o2", "evt_o3"]) await handleStripeWebhook(signed(sessionCompleted(id, "sub_old")), env);
     const row = await env.DB.prepare("select status, valid_until from licenses").first<{ status: string; valid_until: string }>();
@@ -415,7 +415,7 @@ describe("the tax charged is compared with the tax shown, once, on the first pai
       customer: `cus_${sub}`,
       billing_reason: "subscription_create",
       customer_address: state === null ? null : { country: "US", state, postal_code: "78701", city: null, line1: null, line2: null },
-      total_taxes: charged === null ? null : [{ amount: charged, tax_behavior: "exclusive", tax_rate_details: { tax_rate: "txr_1" }, taxability_reason: "standard_rated", taxable_amount: 199_900, type: "tax_rate_details" }],
+      total_taxes: charged === null ? null : [{ amount: charged, tax_behavior: "exclusive", tax_rate_details: { tax_rate: "txr_1" }, taxability_reason: "standard_rated", taxable_amount: 484900, type: "tax_rate_details" }],
       parent: { type: "subscription_details", subscription_details: { subscription: sub, metadata } },
       lines: { data: [] },
     });
@@ -531,10 +531,10 @@ describe("renewal invoices are checked with the same rules (mock invoice.created
       id: `in_${id}`,
       customer: "cus_r",
       billing_reason: input.reason ?? "subscription_cycle",
-      subtotal: 259_900,
+      subtotal: 484900,
       automatic_tax: { enabled: true, status: input.status ?? "complete", liability: null, disabled_reason: null, provider: "stripe" },
       customer_address: { country: "US", state: input.state ?? "TX", postal_code: "78701", city: null, line1: null, line2: null },
-      total_taxes: input.taxes.map((t) => ({ amount: t.amount, tax_behavior: "exclusive", tax_rate_details: { tax_rate: "txr_1", ...(t.state ? { state: t.state } : {}) }, taxability_reason: t.reason, taxable_amount: 259_900, type: "tax_rate_details" })),
+      total_taxes: input.taxes.map((t) => ({ amount: t.amount, tax_behavior: "exclusive", tax_rate_details: { tax_rate: "txr_1", ...(t.state ? { state: t.state } : {}) }, taxability_reason: t.reason, taxable_amount: 484900, type: "tax_rate_details" })),
       parent: {
         type: "subscription_details",
         subscription_details: {

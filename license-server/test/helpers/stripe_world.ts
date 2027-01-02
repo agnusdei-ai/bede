@@ -93,11 +93,11 @@ export class StripeWorld {
   private bill(sub: Row, reason: string, total: number) {
     const item = sub.items.data[0];
     const invoice = { id: this.id("in"), object: "invoice", livemode: false, status: "open", attempted: false, customer: sub.customer, currency: "usd",
-      billing_reason: reason, collection_method: "charge_automatically", subtotal: 259_900, total, amount_due: total, amount_paid: 0,
+      billing_reason: reason, collection_method: "charge_automatically", subtotal: 484900, total, amount_due: total, amount_paid: 0,
       hosted_invoice_url: "https://invoice.stripe.com/i/sample", created: now(), status_transitions: { paid_at: null },
       parent: { type: "subscription_details", subscription_details: { subscription: sub.id, metadata: sub.metadata } },
       lines: { has_more: false, data: [{ period: { start: item.current_period_start, end: item.current_period_end },
-        pricing: { price_details: { price: this.prices[0]!.id } }, price: { id: this.prices[0]!.id }, quantity: 1, amount: 259_900, subscription: sub.id }] } };
+        pricing: { price_details: { price: this.prices[0]!.id } }, price: { id: this.prices[0]!.id }, quantity: 1, amount: 484900, subscription: sub.id }] } };
     this.invoices.set(invoice.id, invoice);
     sub.latest_invoice = invoice.id;
   }
@@ -135,9 +135,9 @@ export class StripeWorld {
       customers: { create: call("customers.create", (p: Row) => { const c = { id: this.id("cus"), object: "customer", ...p }; this.customers.set(c.id, c); return c; }) },
       checkout: { sessions: {
         create: call("sessions.create", (p: Row) => {
-          const tax = Math.round(259_900 * this.taxRate);
+          const tax = Math.round(484900 * this.taxRate);
           const s = { id: this.id("cs"), object: "checkout.session", livemode: false, mode: p.mode, status: "open", payment_status: "unpaid", customer: p.customer,
-            metadata: p.metadata, sub_metadata: p.subscription_data.metadata, subscription: null, currency: "usd", amount_total: 259_900 + tax,
+            metadata: p.metadata, sub_metadata: p.subscription_data.metadata, subscription: null, currency: "usd", amount_total: 484900 + tax,
             created: now(), expires_at: now() + DAY, params: p, url: "" };
           s.url = `https://checkout.stripe.com/c/pay/${s.id}`;
           this.sessions.set(s.id, s);

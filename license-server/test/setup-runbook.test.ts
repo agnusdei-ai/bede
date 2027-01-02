@@ -150,7 +150,7 @@ describe("the setup runbook matches the Worker's own D1 binding", () => {
    * deposit's balance (entries 69 and 70). */
   it("states no annual price but the ones the storefront prints", () => {
     const allowed = [foundingPlan().amount_cents, standardPlan().amount_cents, foundingPlan().deposit?.balance_cents].map((c) => dollars(c ?? 0));
-    const figures = [...RUNBOOK.matchAll(/\$\d,\d{3}/g)].map((m) => m[0]);
+    const figures = [...RUNBOOK.matchAll(/\$\d,\d{3}(?:\.\d\d)?/g)].map((m) => m[0]);
     expect(figures.length).toBeGreaterThan(0);
     for (const figure of figures) expect(allowed).toContain(figure);
   });

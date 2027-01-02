@@ -31,6 +31,8 @@
 | Tax across 50 states and D.C. | `checkout_tax.test.ts` | Local 51-jurisdiction matrix; unresolved tax must block. Live provider tax/address-lock evidence not verified. |
 | Deposit and $1,999 founding membership | `pricing.test.ts`, `checkout_tax.test.ts` | Both prices match sandbox catalog. Deposit cannot issue a license. First-100 policy and actual founding sale remain closed. |
 
+The hosted results above were recorded at the earlier prices of $1,999 and $2,599. Entry 79 in [`DECISIONS.md`](../DECISIONS.md) replaced them, so the catalog match needs checking again at $4,849.
+
 Repeat the local licensing checks from the repository, with locked dependencies installed:
 
 ```sh
@@ -60,7 +62,7 @@ Next staging exercise:
 ## 3. Commerce preflight (no live sale)
 
 - [ ] Read the authorized live Stripe account; confirm mode/account before any action. Current connected Stripe account list provides sandbox only.
-- [ ] Compare live price lookup keys, product, annual USD $2,599/$1,999 amounts, exclusive tax treatment, and product tax code with `pricing.json`; no live writes in this preflight.
+- [ ] Compare live price lookup keys, product, annual USD $4,849 amounts, exclusive tax treatment, and product tax code with `pricing.json`; no live writes in this preflight.
 - [ ] Record actual tax registrations and reviewed jurisdiction decisions, including 51/51 resolved classifications, in the existing configuration. Confirm provider calculation and locked address; unresolved states fail closed.
 - [ ] Enforce the approved 100-household restriction and exact deposit cutoff. Reserve only after verified provider settlement; separate trial, temporary checkout hold, deposit, balance and entitlement. Do not assume unsettled business rules.
 - [ ] Verify the production webhook version, scoped event set, signatures, restricted credential names, and billing portal terms, without logging credential values.

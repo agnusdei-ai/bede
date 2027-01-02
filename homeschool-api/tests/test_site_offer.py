@@ -33,14 +33,11 @@ def _dollars(cents: int) -> str:
     return f"${cents // 100:,}" if cents % 100 == 0 else f"${cents / 100:,.2f}"
 
 
-# The founding price (docs/DECISIONS.md entries 69 and 70): $1,999 a year, the
-# figure the retired chooser fixture showed for the annual plan. The fixture's
-# $199/month and $389 saving belong to the monthly plan entry 69 withdrew, so
-# they are checked as withdrawn rather than as current prices.
-FIRST_YEAR_CENTS = _plan("family_founding_annual")["amount_cents"]
-ANNUAL = _dollars(FIRST_YEAR_CENTS)
-WITHDRAWN = {"$199", "$389"}
+# The retired chooser fixture keeps the figures it showed. All of them are
+# superseded (docs/DECISIONS.md entry 79), so none may be a current price.
+ANNUAL_IN_FIXTURE = 1999
 CURRENT = {_dollars(p["amount_cents"]) for p in PRICING["plans"] if p.get("audience") == "family"}
+CURRENT.add(_dollars(PRICING["family_pricing"]["monthly_cents"]))
 
 
 def _section() -> str:
@@ -87,20 +84,12 @@ def test_the_trial_length_is_the_signed_one():
 
 
 @pytest.mark.parametrize("figure", ["$1,999", "$199", "$389"])
-def test_legacy_prices_remain_consistent_with_the_storefront(figure):
-    """The storefront prints license-server/src/pricing.json, which it
-    imports. The chooser fixture's annual figure is still the founding price;
-    its monthly and saving figures are from the withdrawn monthly plan and
-    must not be current Family prices."""
+def test_retired_prices_are_not_current_ones(figure):
     assert figure in OFFER, f"{figure} is missing from the chooser"
-    if figure in WITHDRAWN:
-        assert figure not in CURRENT, f"{figure} is a withdrawn monthly figure but pricing.json carries it"
-        assert not any(p.get("cadence") == "monthly" and p.get("audience") == "family" for p in PRICING["plans"]), \
-            "pricing.json has a Family monthly plan again"
-    else:
-        assert figure in CURRENT, f"{figure} is not a price in license-server/src/pricing.json"
+    assert figure not in CURRENT, f"{figure} is superseded but license-server/src/pricing.json carries it"
     assert 'from "../pricing"' in STOREFRONT, "the storefront no longer reads its prices from pricing.json"
     assert figure not in LAUNCH, f"{figure} must not be published on the marketing page"
+
 
 def test_legacy_coop_price_is_not_a_public_marketing_offer():
     assert "$149" in OFFER
@@ -114,8 +103,8 @@ def test_no_other_dollar_figure_appears():
     assert shown - per_child <= published, f"unpublished figures: {shown - per_child - published}"
 
 
-def test_the_annual_price_is_the_storefronts():
-    assert ANNUAL == "$1,999" and f'data-annual="{FIRST_YEAR_CENTS // 100}"' in OFFER
+def test_the_fixtures_annual_figure_is_the_one_its_slider_uses():
+    assert f'data-annual="{ANNUAL_IN_FIXTURE}"' in OFFER
 
 
 def test_six_children_matches_the_seats_signed_into_the_licence():

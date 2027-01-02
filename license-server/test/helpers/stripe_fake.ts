@@ -42,8 +42,8 @@ export function fakeSubscription(input: {
       id: `in_${input.id}`,
       object: "invoice",
       status: invoice === "open" ? "open" : invoice === "free" ? "draft" : "paid",
-      amount_due: invoice === "free" ? 0 : 199_900,
-      amount_paid: invoice === "paid" ? 199_900 : 0,
+      amount_due: invoice === "free" ? 0 : 484900,
+      amount_paid: invoice === "paid" ? 484900 : 0,
     },
   };
 }
@@ -67,13 +67,13 @@ export const SAMPLE_TAX_CODE = "txcd_10000000";
 
 /** The founding plan's own recurring yearly price. */
 export function foundingFakePrice(overrides: Partial<FakePrice> = {}): FakePrice {
-  return annualFakePrice({ id: "price_live_founding", lookup_key: "bede_family_founding_annual", unit_amount: 199_900, ...overrides });
+  return annualFakePrice({ id: "price_live_founding", lookup_key: "bede_family_founding_annual", unit_amount: 484900, ...overrides });
 }
 export function annualFakePrice(overrides: Partial<FakePrice> = {}): FakePrice {
   return {
     id: "price_live_annual",
     lookup_key: "bede_family_annual",
-    unit_amount: 259_900,
+    unit_amount: 484900,
     currency: "usd",
     recurring: { interval: "year", interval_count: 1 },
     tax_behavior: "exclusive",

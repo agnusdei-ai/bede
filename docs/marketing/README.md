@@ -7,7 +7,7 @@ here, or the two drift and the register stops being the source of truth.
 
 | File | What it says |
 | --- | --- |
-| `membership-pricing.pdf` | The Family Membership: founding families $1,999 a year, kept while they renew; after the first 100, $2,599 a year; before tax; no monthly offer (DECISIONS.md entries 69 and 70), plus the co-op and network tiers |
+| `membership-pricing.pdf` | The Family Membership: $449 a month, or $4,849 a year paid in advance; founding families (first 100) $4,849 a year, kept while they renew; before tax; monthly checkout not built (DECISIONS.md entry 79), plus the co-op and network tiers |
 | `one-environment.pdf` | What a membership carries, and the four values |
 
 **The `.html` file is the source; the `.pdf` is generated.** Edit the HTML,

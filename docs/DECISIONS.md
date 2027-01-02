@@ -4933,3 +4933,9 @@ off ($4,849, rounded down to the dollar). The first 100 families on an annual co
 The founding price and the prepaid annual price are the same amount. The $999
 deposit is unchanged, so its balance is $3,850. Nothing already bought is
 re-priced.
+
+**Release freeze (entry 50).** The owner ruled on 2027-01-01 that an update to
+pricing and commercial terms does not count against the freeze. Families are told
+the membership covers the AI tutoring system, its development and updates, and
+online homeschooling events including training; books, live tutoring,
+educational coaching and any online AI service bill are outside it.

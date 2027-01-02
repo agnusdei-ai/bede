@@ -395,7 +395,7 @@ export function storefrontPage(options: { checkoutAvailable?: boolean; depositAv
       </div>
     </div>`}
     <p class="fine" id="before-tax">Prices are before tax. Tax is worked out from your billing address, and you see it before you pay.</p>
-    <p class="fine" id="what-is-covered">Your membership covers the Bede AI tutoring system and its software updates while your license is active. It does not include books, live tutoring or educational coaching. If you choose an online AI service, that company bills you separately.</p>
+    <p class="fine" id="what-is-covered">Your membership covers the Bede AI tutoring system, its ongoing development and updates, and our online homeschooling events, including training. It does not include books, live tutoring or educational coaching. If you choose an online AI service, that company bills you separately.</p>
     ${canDeposit
       ? `<p class="fine" id="deposit-option">You can start with a ${dollars(DEPOSIT_CENTS)} deposit. The ${dollars(BALANCE_CENTS)} balance is due seven days before your onboarding date.</p>`
       : ""}

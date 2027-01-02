@@ -37,7 +37,7 @@
   "vars": {
     "PUBLIC_BASE_URL": "https://licensing.agnusdei.ai",
     "STRIPE_CHECKOUT_LOOKUP_KEYS": "",
-    "STRIPE_PORTAL_CONFIGURATION": "",
+    "STRIPE_PORTAL_CONFIGURATION": "bpc_1UtIesAe1qZ7iSofRVKK1PV3",
     // Tax at checkout (docs/LICENSE_SERVER_SETUP.md, "Tax at checkout"). All
     // empty: no tax code means no sale, and a state in neither obligation
     // list is unresolved, so a "not collecting" zero there blocks.
@@ -49,7 +49,7 @@
     "FAMILY_TRIALS": "",
     // The deposit checkout stays closed whatever this says (src/pricing.ts).
     "FAMILY_DEPOSIT_CHECKOUT": "",
-    "OPERATOR_ALERT_EMAIL": "",
+    "OPERATOR_ALERT_EMAIL": "bede@agnusdei.ai",
     "EMAIL_RECIPIENT_ALLOWLIST": "",
     "BEDE_ENVIRONMENT": "production"
   },
